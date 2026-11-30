@@ -10,6 +10,7 @@ import { MediaViewerCanvas } from './MediaViewerCanvas';
 import { MediaViewerInspector } from './MediaViewerInspector';
 import { MediaViewerComposers } from './MediaViewerComposers';
 import { MediaViewerZoomControls } from './MediaViewerControls';
+import { MediaViewerEnhance } from './MediaViewerEnhance';
 import './mediaViewerGlass.css';
 
 export function MediaViewerView({ model }: { model: MediaViewerModel }) {
@@ -33,6 +34,7 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
             </div>
             {controlsInHeader && model.isImg && <div className="media-viewer-header-viewing-controls"><MediaViewerZoomControls model={model} inline /></div>}
             <div className="media-viewer-header-controls">
+              <MediaViewerEnhance model={model} />
               {model.canInteractSingleMedia && model.onToggleFavorite && <Button variant="ghost" size="icon" className={`media-viewer-icon-button ${currentFile.is_favorite ? 'media-viewer-liked' : ''}`} onClick={() => model.onToggleFavorite?.(currentFile.id)} aria-label={currentFile.is_favorite ? 'Unlike image' : 'Like image'} aria-pressed={Boolean(currentFile.is_favorite)}><Heart className={currentFile.is_favorite ? 'fill-current' : ''} /></Button>}
               <MediaViewerActions model={model} />
               <Button variant="ghost" size="icon" className="media-viewer-icon-button" onClick={onClose} aria-label="Close media viewer"><X /></Button>
