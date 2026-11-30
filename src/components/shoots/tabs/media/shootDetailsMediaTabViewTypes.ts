@@ -139,7 +139,7 @@ export interface ShootDetailsMediaTabViewProps {
   editedTwilight: MediaFile[];
   editedDrone: MediaFile[];
   editedExtras: MediaFile[];
-  openViewer: (index: number, files: MediaFile[], source: 'uploaded' | 'edited') => void;
+  openViewer: (index: number, files: MediaFile[], source: 'uploaded' | 'edited', stacks?: ReadonlyMap<string, number[]>) => void;
   toggleSelection: (fileId: string) => void;
   setSelectedFiles: Dispatch<SetStateAction<Set<string>>>;
   manualOrder: string[];

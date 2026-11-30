@@ -23,6 +23,9 @@ export interface MediaFile {
   path?: string;
   fileType?: string;
   workflowStage?: string;
+  uploaded_by?: string | number | null;
+  source_file_id?: string | number | null;
+  reference_only?: boolean;
   content_version?: number;
   pending_version_id?: string | null;
   /** File-level deletion permission, evaluated by the server for the current user. */
@@ -182,6 +185,9 @@ export const normalizeShootMediaFile = (payload: Record<string, unknown>): Media
   path: value.path,
   fileType: value.file_type || value.fileType,
   workflowStage: value.workflow_stage || value.workflowStage,
+  uploaded_by: value.uploaded_by,
+  source_file_id: value.source_file_id,
+  reference_only: value.reference_only,
   content_version: value.content_version,
   pending_version_id: value.pending_version_id,
   can_delete: typeof value.can_delete === 'boolean' ? value.can_delete : undefined,

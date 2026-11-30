@@ -1,4 +1,5 @@
 import type { MediaFile } from '@/hooks/useShootFiles';
+import { isImageFile } from './mediaViewerFileTypes';
 import { isRawFile } from '@/services/rawPreviewService';
 
 export interface MediaStack {
@@ -21,6 +22,7 @@ interface BuildMediaStacksOptions {
   shouldStackRawFiles: boolean;
   normalizedRawStackSize: number | null;
   isVideo?: (file: MediaFile) => boolean;
+  includeTaggedPhotos?: boolean;
 }
 
 export function buildMediaStacks(
@@ -29,6 +31,7 @@ export function buildMediaStacks(
     shouldStackRawFiles,
     normalizedRawStackSize,
     isVideo,
+    includeTaggedPhotos = false,
   }: BuildMediaStacksOptions,
 ): MediaStack[] {
   const parseCapturedSecond = (value?: string) => {
@@ -99,7 +102,8 @@ export function buildMediaStacks(
   const isRawStackCandidate = (file: MediaFile) =>
     !file.isExtra &&
     !isVideo?.(file) &&
-    ((file.media_type || '').toLowerCase() === 'raw' || isRawFile(file.filename));
+    ((file.media_type || '').toLowerCase() === 'raw' || isRawFile(file.filename)
+      || (includeTaggedPhotos && Number(file.bracket_group) > 0 && isImageFile(file)));
   
   const buildStacks = (stackFiles: MediaFile[]): MediaStack[] => {
     if (!shouldStackRawFiles) {
@@ -320,4 +324,3 @@ export function buildMediaStacks(
 
   return buildStacks(stackFiles);
 }
-

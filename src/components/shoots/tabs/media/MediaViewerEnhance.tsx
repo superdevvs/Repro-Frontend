@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { Loader2, Sparkle, Star } from 'lucide-react';
+import { Eye, Loader2, Sparkle, Star } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { normalizeApiError } from '@/services/apiError';
 import { openMediaVersions } from '@/services/mediaVersions';
 import { BRAND_EMAIL } from '@/config/brand';
+import { isOriginalRawPhoto } from './rawPhotoStacks';
 import { isRawFile } from '@/services/rawPreviewService';
 import type { MediaViewerModel } from './MediaViewerActions';
 import { MediaEnhancementReview } from './MediaEnhancementReview';
@@ -26,15 +27,19 @@ export function MediaViewerEnhance(props: Props) {
   const { user, role } = useAuth();
   const file = model.currentFile;
   const shootId = model.shoot?.id ?? file.shoot_id;
-  const supported = model.isVid || model.isImg || isRawFile(file.filename);
-  if (!user?.id || !shootId || !supported || file.is_hidden || file.uses_watermark || file.can_interact === false || file.media_type === 'floorplan') return null;
-  return <EnhanceAction key={[user.id, role, shootId, file.id, file.content_version].join(':')} {...props} shootId={shootId} />;
+  const stage = file.workflowStage?.toLowerCase();
+  const type = file.media_type?.toLowerCase();
+  const rawPhoto = model.sourceTab !== 'edited' && (model.isImg || isRawFile(file.filename))
+    && isOriginalRawPhoto(file)
+    && (stage === 'todo' || model.sourceTab === 'uploaded' || type === 'raw' || isRawFile(file.filename));
+  if (!user?.id || !shootId || (!model.isVid && !rawPhoto) || file.is_hidden || file.is_client_hidden || file.uses_watermark || file.can_interact === false || type === 'floorplan') return null;
+  return <EnhanceAction key={[user.id, role, shootId, file.id, file.content_version, model.isVid, model.stackFileIds?.join(',')].join(':')} {...props} shootId={shootId} />;
 }
 
 function EnhanceAction({ model, shootId, reviewing, onReviewChange, buttonRef, videoDuration }: Props & { shootId: string | number }) {
   const file = model.currentFile;
   const path = `/shoots/${encodeURIComponent(shootId)}/files/${encodeURIComponent(file.id)}/enhancement`;
-  const { state, pendingAction, error, mutate, refresh } = useMediaEnhancement(path);
+  const { state, pendingAction, error, mutate, refresh } = useMediaEnhancement(path, model.isVid ? undefined : model.stackFileIds);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const savedId = useRef<number | null>(null);
   const job = state?.job;
@@ -60,7 +65,9 @@ function EnhanceAction({ model, shootId, reviewing, onReviewChange, buttonRef, v
     : undefined;
   const exceedsDuration = maxSeconds > 0 && videoDuration != null && Number.isFinite(videoDuration) && videoDuration > maxSeconds;
   const tooLong = exceedsDuration && !reviewable && !pending && !pendingAction && !unavailable && !needsReview && !exhausted && !error;
-  const label = reviewable ? (job.status === 'applying' ? 'Preparing…' : 'Review enhancement')
+  const photoReady = state?.kind === 'photo' && reviewable;
+  const photoWorking = state?.kind === 'photo' && !reviewable && (pending || pendingAction);
+  const label = photoReady ? 'View edited' : reviewable ? (job.status === 'applying' ? 'Preparing…' : 'Review enhancement')
     : pending || pendingAction ? 'Enhancing…' : needsReview ? 'Needs review' : tooLong ? 'Video too long' : job?.status === 'failed' ? 'Retry enhance' : 'Enhance';
   const count = state?.pro ? 'Included in Pro' : state?.limit != null ? `${state.remaining}/${state.limit} remaining` : 'Check availability';
   const explanation = unavailable ? (state?.kind === 'video' ? 'Video enhancement is coming soon.' : 'Photo enhancement is unavailable.')
@@ -74,18 +81,23 @@ function EnhanceAction({ model, shootId, reviewing, onReviewChange, buttonRef, v
     catch (cause) { model.toast({ title: 'Enhancement could not start', description: normalizeApiError(cause).message, variant: 'destructive' }); }
   };
   const plansUrl = model.isClient ? '/listing-studio?tab=billing' : `mailto:${BRAND_EMAIL}?subject=Enhance%20Pro%20access`;
-  return <>
-    <button ref={buttonRef} type="button" className="media-enhance-button" aria-expanded={reviewable ? reviewing : undefined}
+  const action = <button ref={buttonRef} type="button" className="media-enhance-button" aria-expanded={reviewable ? reviewing : undefined}
       disabled={unavailable || needsReview || pendingAction || (pending && !reviewable) || tooLong} title={explanation}
       aria-label={[label, count, durationLimit, 'Pro', explanation].filter(Boolean).join(', ')} onClick={() => void activate()}>
-      <span className="media-enhance-glyph" aria-hidden="true">{pending || pendingAction ? <Loader2 className="animate-spin" /> : <Sparkle fill="currentColor" />}</span>
+      <span className="media-enhance-glyph" aria-hidden="true">{pending || pendingAction ? <Loader2 className="animate-spin" /> : photoReady ? <Eye /> : <Sparkle fill="currentColor" />}</span>
       <span className="media-enhance-caption"><strong>{label === 'Review enhancement' ? <>Review<span className="media-enhance-long-label"> enhancement</span></> : label}</strong><small>{count}</small>{durationLimit && <small>{durationLimit}</small>}</span>
       <span className="media-enhance-pro"><Star aria-hidden="true" fill="currentColor" />Pro</span>
-    </button>
+    </button>;
+  const stage = model.zoomStageRef.current;
+  return <>
+    {photoReady ? (!reviewing && stage && createPortal(<div className="media-enhance-photo-overlay">{action}</div>, stage)) : action}
+    {photoWorking && stage && createPortal(<div className="media-enhance-photo-overlay media-enhance-working" role="status">
+      <Sparkle aria-hidden="true" /> Editing photo…
+    </div>, stage)}
     {reviewing && state?.job && reviewable && model.zoomStageRef.current && createPortal(<MediaEnhancementReview path={path} state={state} filename={model.displayFilename}
       original={(model.isVid ? model.videoUrl : model.imageUrl || model.previewImageUrl) || ''} busy={pendingAction} onApply={mutate}
       originalAspect={model.imageElement?.naturalHeight ? model.imageElement.naturalWidth / model.imageElement.naturalHeight : file.width && file.height ? file.width / file.height : undefined}
-      onClose={() => onReviewChange(false)} onVersions={() => { model.onClose(); openMediaVersions({ shootId, fileId: file.id, name: model.displayFilename, mediaType: model.isVid ? 'video' : 'image' }); }} />, model.zoomStageRef.current)}
+      onClose={() => onReviewChange(false)} onVersions={() => { model.onClose(); openMediaVersions({ shootId, fileId: state.job?.shoot_file_id ?? file.id, name: model.displayFilename, mediaType: model.isVid ? 'video' : 'image' }); }} />, model.zoomStageRef.current)}
     {upgradeOpen && <Dialog open onOpenChange={open => { if (!open) closeUpgrade(); }}>
       <DialogContent className="media-viewer-composer-dialog" onKeyDown={event => event.stopPropagation()} onEscapeKeyDown={event => event.stopPropagation()}>
         <DialogHeader><DialogTitle>Upgrade to Pro</DialogTitle><DialogDescription>You’ve used your {state?.limit} free {state?.kind === 'video' ? 'video enhancement' : 'photo enhancements'}. Continue enhancing with a Listing Studio Pro or Studio plan.</DialogDescription></DialogHeader>

@@ -1,12 +1,13 @@
 import type React from 'react';
 import type { MediaFile } from '@/hooks/useShootFiles';
 import type { MediaImageSize } from './mediaPreviewUtils';
+import type { MediaStack } from './mediaGridStacks';
 import type { MediaSortOrder } from './mediaSort';
 
 export interface MediaGridProps {
   files: MediaFile[];
   shootAddress?: string;
-  onFileClick: (index: number, sortedFiles: MediaFile[]) => void;
+  onFileClick: (index: number, sortedFiles: MediaFile[], stacks?: ReadonlyMap<string, number[]>) => void;
   selectedFiles: Set<string>;
   onSelectionChange: (fileId: string | string[]) => void;
   onSelectAll?: () => void;
@@ -36,7 +37,6 @@ export interface MediaGridProps {
   onAddComment?: (fileId: string, comment: string) => void;
   onDownloadSingle?: (fileId: string) => void | Promise<void>;
   downloadingFileIds?: ReadonlySet<string>;
-  enableRawStacks?: boolean;
-  rawStackSize?: number | null;
+  rawStacks?: ReadonlyMap<string, MediaStack>;
   renderScanStatus?: (file: MediaFile) => React.ReactNode | null;
 }

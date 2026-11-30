@@ -30,6 +30,7 @@ import { isSalesRepRole } from '@/utils/shootManagementAccess';
 import { type MediaFile } from '@/hooks/useShootFiles';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { buildRawPhotoStackIndex } from './rawPhotoStacks';
 import { MediaGrid } from './MediaGrid';
 import { MediaServiceSections } from './MediaServiceSections';
 import { ClientWorkInProgressPanel } from './ClientWorkInProgressPanel';
@@ -424,10 +425,12 @@ export function useShootDetailsMediaTab({
   // A search change must not leave an invisible selection available for bulk actions.
   useEffect(() => { clearSelection(); }, [effectiveMediaQuery, clearSelection]);
   const [viewerSourceTab, setViewerSourceTab] = useState<'uploaded' | 'edited'>('uploaded');
+  const [viewerStacks, setViewerStacks] = useState<ReadonlyMap<string, number[]>>();
   const [batchRenameOpen, setBatchRenameOpen] = useState(false);
   const openViewerWithSource = useCallback(
-    (index: number, files: MediaFile[], source: 'uploaded' | 'edited' = displayTab) => {
+    (index: number, files: MediaFile[], source: 'uploaded' | 'edited' = displayTab, stacks?: ReadonlyMap<string, number[]>) => {
       setViewerSourceTab(source);
+      setViewerStacks(stacks);
       openViewer(index, files);
     },
     [displayTab, openViewer],
@@ -527,6 +530,7 @@ export function useShootDetailsMediaTab({
     includeHidden: true,
     cacheKey: shootFilesCacheKey,
   });
+  const rawStacks = useMemo(() => displayTab === 'uploaded' ? buildRawPhotoStackIndex(allRawFiles, fullShoot) : undefined, [allRawFiles, displayTab, fullShoot]);
   const unassignedFiles = useMemo(() => isClient ? [] : (displayTab === 'uploaded' ? allRawFiles : allEditedFiles)
     .filter(file => !(file.shoot_service_id ?? file.shootServiceId)), [allEditedFiles, allRawFiles, displayTab, isClient]);
 
@@ -1112,13 +1116,11 @@ export function useShootDetailsMediaTab({
       );
     }
 
-    const rawStackSize = Number(shoot.bracketMode ?? shoot.package?.bracketMode ?? 0);
-
     const renderGrid = (paneFiles: MediaFile[]) => (
           <MediaGrid
             files={paneFiles}
             shootAddress={shoot.location?.fullAddress || shoot.location?.address}
-            onFileClick={(index, sorted) => openViewerWithSource(index, sorted, displayTab)}
+            onFileClick={(index, sorted, stacks) => openViewerWithSource(index, sorted, displayTab, stacks)}
             selectedFiles={selectedFiles}
             onSelectionChange={toggleSelection}
             onSelectAll={() => {
@@ -1167,8 +1169,7 @@ export function useShootDetailsMediaTab({
             onAddComment={handleAddComment}
             onDownloadSingle={(canDownloadSingleMediaInActiveTab || isClient) ? handleDownloadSingleFile : undefined}
             downloadingFileIds={downloadingFileIds}
-            enableRawStacks={displayTab === 'uploaded'}
-            rawStackSize={Number.isFinite(rawStackSize) && rawStackSize > 1 ? rawStackSize : null}
+            rawStacks={rawStacks}
             renderScanStatus={renderScanStatus}
           />
     );
@@ -1375,6 +1376,8 @@ export function useShootDetailsMediaTab({
         onApplyAll={applyPostRenameAll}
       />
       <ShootDetailsMediaTabDialogs
+        viewerSourceTab={viewerSourceTab}
+        stackFileIds={viewerStacks?.get(viewerFiles[viewerIndex]?.id)}
         viewerOpen={viewerOpen}
         setViewerOpen={setViewerOpen}
         viewerFiles={viewerFiles}

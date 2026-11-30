@@ -15,6 +15,25 @@
 .media-enhance-caption small { font-size: 10px; line-height: 1.1; color: #d8d3e0; font-variant-numeric: tabular-nums; }
 .media-enhance-pro { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 999px; color: #241735; background: #d7befc; font-size: 10px; font-weight: 700; line-height: 1.35; }
 .media-enhance-pro svg { width: 10px; height: 10px; }
+.media-enhance-photo-overlay {
+  position: absolute; z-index: 2; inset-inline: 8px; bottom: 12px; width: fit-content;
+  margin-inline: auto; filter: drop-shadow(0 3px 10px #0007);
+}
+.media-enhance-photo-overlay .media-enhance-button { background: #232029f2; border-color: #ddcafa80; }
+.media-enhance-working {
+  display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+  background: #211c29ee; color: #f4eaff; font-size: 13px; font-weight: 600; pointer-events: none;
+}
+.media-enhance-working svg { width: 16px; height: 16px; color: #ddc4ff; }
+@media (prefers-reduced-motion: no-preference) {
+  .media-viewer-stage:has(.media-enhance-working) .media-viewer-photo::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: 12px;
+    background: linear-gradient(105deg, transparent 33%, #ac91f222 45%, #ede1ff73 50%, #b899ff20 55%, transparent 67%);
+    background-size: 300% 100%; animation: media-enhance-scan 2.8s ease-in-out infinite;
+  }
+  @keyframes media-enhance-scan { from { background-position: 100% 0; } to { background-position: 0 0; } }
+}
+@media (prefers-reduced-motion: reduce) { .media-enhance-button .animate-spin { animation: none; } }
 .media-enhance-review {
   position: absolute;
   inset: 0;
@@ -95,8 +114,8 @@
   white-space: normal;
 }
 .media-enhance-review-actions button:hover:enabled { background: #ffffff1c; }
-.media-enhance-review-actions button ~ button { background: #d7befc; color: #241735; }
-.media-enhance-review-actions button ~ button:hover:enabled { background: #e5d3ff; }
+.media-enhance-review-actions .media-enhance-apply { background: #d7befc; color: #241735; }
+.media-enhance-review-actions .media-enhance-apply:hover:enabled { background: #e5d3ff; }
 .media-enhance-review:has(video) .media-enhance-review-actions { bottom: 64px; }
 @container (max-width: 520px) {
   .media-enhance-review-actions {
@@ -106,6 +125,7 @@
   }
   .media-enhance-review-actions:has(button ~ button) { grid-template-columns: minmax(0,auto) minmax(0,auto); }
   .media-enhance-review-actions p { grid-column: 1 / -1; max-width: none; text-align: center; }
+  .media-enhance-review-actions:has(button[aria-pressed]) .media-enhance-apply { grid-column: 1 / -1; }
   .media-enhance-review-actions button { min-width: 0; min-height: 44px; }
 }
 @container (max-height: 150px) {

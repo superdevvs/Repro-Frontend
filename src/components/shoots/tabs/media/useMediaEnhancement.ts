@@ -6,7 +6,8 @@ export const enhancementInProgress = (state: EnhancementState | null) =>
   ['pending', 'processing', 'applying'].includes(state?.job?.status ?? '');
 
 /** The server owns both the job and its quota. Reopening the file only reads them. */
-export function useMediaEnhancement(path: string) {
+export function useMediaEnhancement(path: string, stackFileIds?: number[]) {
+  const stackQuery = new URLSearchParams(stackFileIds?.map(id => ['stack_file_ids[]', String(id)])).toString();
   const [state, setState] = useState<EnhancementState | null>(null);
   const [error, setError] = useState('');
   const [pendingAction, setPendingAction] = useState(false);
@@ -29,7 +30,8 @@ export function useMediaEnhancement(path: string) {
     async function read() {
       try {
         const jobId = savingJobId.current;
-        const value = await mediaEnhancement.status(jobId ? path + '?job_id=' + jobId : path, controller.signal);
+        const query = jobId ? 'job_id=' + jobId : stackQuery;
+        const value = await mediaEnhancement.status(query ? path + '?' + query : path, controller.signal);
         if (controller.signal.aborted) return;
         setState(value);
         setError('');
@@ -48,7 +50,7 @@ export function useMediaEnhancement(path: string) {
     }
     void read();
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [path, revision]);
+  }, [path, stackQuery, revision]);
 
   const mutate = async (jobToApply?: number) => {
     if (actionLock.current) return;
@@ -57,7 +59,7 @@ export function useMediaEnhancement(path: string) {
     setPendingAction(true);
     setError('');
     try {
-      const next = jobToApply ? await mediaEnhancement.apply(path, jobToApply) : await mediaEnhancement.start(path);
+      const next = jobToApply ? await mediaEnhancement.apply(path, jobToApply) : await mediaEnhancement.start(path, stackFileIds);
       if (!active.current) return;
       if (jobToApply) savingJobId.current = jobToApply;
       setState(next);

@@ -40,6 +40,8 @@ import {
 } from './mediaViewerTypes';
 import { markMenuOptions, type ReclassifyMediaType } from './shootMediaActionTypes';
 export function useMediaViewerController({
+  sourceTab,
+  stackFileIds,
   isOpen,
   onClose,
   files,
@@ -757,6 +759,8 @@ export function useMediaViewerController({
     'block h-full max-h-full min-h-0 w-full max-w-full min-w-0 select-none object-contain object-top rounded-none shadow-none md:object-center lg:rounded-xl lg:shadow-2xl';
   return {
     isOpen,
+    sourceTab,
+    stackFileIds,
     onClose,
     files,
     currentIndex,

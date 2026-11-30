@@ -546,7 +546,7 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
                               <MediaGrid
                                 shootAddress={shoot.location?.fullAddress || shoot.location?.address}
                                 files={paneFiles}
-                                onFileClick={(index, sorted) => openViewer(index, sorted, 'uploaded')}
+                                onFileClick={(index, sorted, stacks) => openViewer(index, sorted, 'uploaded', stacks)}
                                 selectedFiles={selectedFiles}
                                 onSelectionChange={toggleSelection}
                                 onSelectAll={() => {

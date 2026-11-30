@@ -11,7 +11,7 @@ vi.mock('@/services/mediaEnhancement', () => ({ mediaEnhancement: api }));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 44 }, role: 'client' }) }));
 vi.mock('@/services/api', () => ({ getApiHeaders: () => ({}), getImpersonatedUserId: () => null, apiClient: { get: vi.fn() } }));
 vi.mock('framer-motion', async importOriginal => ({ ...await importOriginal<typeof import('framer-motion')>(), useReducedMotion: () => true }));
-const source: MediaFile = { id: '18', shoot_id: 6, filename: 'kitchen.jpg', fileType: 'image/jpeg', web_url: '/kitchen.jpg', content_version: 1 };
+const source: MediaFile = { id: '18', shoot_id: 6, filename: 'kitchen.jpg', workflowStage: 'todo', fileType: 'image/jpeg', web_url: '/kitchen.jpg', content_version: 1 };
 const tour: MediaFile = { ...source, filename: 'tour.mp4', fileType: 'video/mp4', original_url: '/tour.mp4' };
 function reportDuration(seconds: number) {
   const video = screen.getByRole('region', { name: 'Media preview' }).querySelector('.media-viewer-stage > video')!;
@@ -41,13 +41,18 @@ describe('Enhance in the media viewer', () => {
     const button = await screen.findByRole('button', { name: 'Enhance, 10/10 remaining, Pro' });
     fireEvent.click(button);
     await waitFor(() => expect(screen.getByRole('button', { name: /Enhancing.*9\/10/ })).toBeDisabled());
+    expect(screen.getByText('Editing photo…').closest('.media-viewer-stage')).toContainElement(document.querySelector('.media-viewer-photo'));
+    expect(api.file).not.toHaveBeenCalled();
     first.unmount();
     api.status.mockResolvedValue(ready);
     api.file.mockResolvedValue(new Blob(['preview'], { type: 'image/jpeg' }));
     render(<MediaViewer {...viewer} />);
     const dialog = screen.getByRole('dialog', { name: 'Media Viewer' });
     const stage = within(dialog).getByRole('region', { name: 'Media preview' }).querySelector('.media-viewer-stage');
-    fireEvent.click(await screen.findByRole('button', { name: /Review enhancement.*9\/10/ }));
+    const edit = await screen.findByRole('button', { name: /View edited.*9\/10/ });
+    expect(stage).toContainElement(edit);
+    expect(screen.queryByRole('region', { name: 'Review enhancement' })).not.toBeInTheDocument();
+    fireEvent.click(edit);
     const review = await within(dialog).findByRole('region', { name: 'Review enhancement' });
     expect(stage).toContainElement(review);
     expect(screen.getAllByRole('dialog', { hidden: true })).toEqual([dialog]);
@@ -57,9 +62,12 @@ describe('Enhance in the media viewer', () => {
     expect(save).toBeDisabled();
     expect(within(actions).getByRole('button', { name: 'Close review' })).toBeEnabled();
     fireEvent.load(enhanced);
+    expect(enhanced.style.clipPath).toBe('');
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Compare original' }));
     fireEvent.change(screen.getByRole('slider'), { target: { value: '70' } });
     expect(enhanced).toHaveStyle({ clipPath: 'inset(0 0 0 70%)' });
-    expect(api.start).toHaveBeenCalledExactlyOnceWith(path);
+    expect(api.start).toHaveBeenCalledExactlyOnceWith(path, undefined);
     expect(api.file).toHaveBeenCalledWith(path, 22, 'preview', expect.any(AbortSignal));
     const applied = { ...ready, job: { ...ready.job, status: 'applied' } };
     api.apply.mockResolvedValue(applied);
@@ -68,14 +76,16 @@ describe('Enhance in the media viewer', () => {
     await waitFor(() => expect(api.apply).toHaveBeenCalledExactlyOnceWith(path, 22));
     expect(await within(actions).findByRole('button', { name: 'Download enhancement' })).toBeEnabled();
   });
-  it('returns focus to the header on Escape or Close review and leaves the viewer open', async () => {
+  it('returns focus to the edited photo overlay on Escape or Close review and leaves the viewer open', async () => {
     const user = userEvent.setup();
     api.status.mockResolvedValue(ready);
     api.file.mockResolvedValue(new Blob(['preview']));
     const second = { ...source, id: '19', filename: 'hall.jpg', web_url: '/hall.jpg' };
     render(<MediaViewer {...viewer} files={[source, second]} />);
-    const trigger = await screen.findByRole('button', { name: /Review enhancement.*9\/10/ });
+    const trigger = await screen.findByRole('button', { name: /View edited.*9\/10/ });
     await user.click(trigger);
+    fireEvent.load(await screen.findByAltText('Enhanced preview'));
+    await user.click(screen.getByRole('button', { name: 'Compare original' }));
     const slider = await screen.findByRole('slider', { name: 'Original photo visible' });
     const touch = { clientX: 180, clientY: 100 };
     fireEvent.touchStart(slider, { touches: [touch], changedTouches: [touch] });
@@ -83,13 +93,13 @@ describe('Enhance in the media viewer', () => {
     slider.focus();
     await user.keyboard('{ArrowRight}{Escape}');
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Review enhancement' })).not.toBeInTheDocument());
-    expect(trigger).toHaveFocus();
+    expect(screen.getByRole('button', { name: /View edited/ })).toHaveFocus();
     expect(viewer.onIndexChange).not.toHaveBeenCalled();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:fixture');
-    await user.click(trigger);
+    await user.click(screen.getByRole('button', { name: /View edited/ }));
     await user.click(await screen.findByRole('button', { name: 'Close review' }));
     expect(screen.getByRole('dialog', { name: 'Media Viewer' })).toBeVisible();
-    expect(trigger).toHaveFocus();
+    expect(screen.getByRole('button', { name: /View edited/ })).toHaveFocus();
     expect(viewer.onClose).not.toHaveBeenCalled();
     expect(api.start).not.toHaveBeenCalled();
     expect(api.apply).not.toHaveBeenCalled();
@@ -101,7 +111,7 @@ describe('Enhance in the media viewer', () => {
     api.file.mockImplementation(() => new Promise<Blob>(resolve => { resolvePreview = resolve; }));
     const files = [source, { ...source, id: '19', filename: 'hall.jpg', web_url: '/hall.jpg' }];
     const view = render(<MediaViewer {...viewer} files={files} />);
-    await user.click(await screen.findByRole('button', { name: /Review enhancement/ }));
+    await user.click(await screen.findByRole('button', { name: /View edited/ }));
     await waitFor(() => expect(api.file).toHaveBeenCalledWith(path, 22, 'preview', expect.any(AbortSignal)));
     const signal: AbortSignal = api.file.mock.calls[0][3];
     await user.click(screen.getByRole('button', { name: 'View hall.jpg' }));
@@ -119,7 +129,7 @@ describe('Enhance in the media viewer', () => {
     api.status.mockResolvedValue(ready);
     api.file.mockRejectedValueOnce({ response: { status: 503, data: { message: 'Preview temporarily unavailable' } } }).mockResolvedValue(new Blob(['preview']));
     render(<MediaViewer {...viewer} />);
-    await user.click(await screen.findByRole('button', { name: /Review enhancement/ }));
+    await user.click(await screen.findByRole('button', { name: /View edited/ }));
     const review = await screen.findByRole('region', { name: 'Review enhancement' });
     const actions = within(review).getByRole('group', { name: 'Enhancement actions' });
     expect(await within(review).findByRole('alert')).toHaveTextContent('Preview temporarily unavailable');
@@ -191,7 +201,7 @@ describe('Enhance in the media viewer', () => {
     first.unmount();
     api.status.mockResolvedValue({ ...ready, remaining: 0 });
     render(<MediaViewer {...viewer} />);
-    expect(await screen.findByRole('button', { name: /Review enhancement, 0\/10/ })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: /View edited, 0\/10/ })).toBeEnabled();
   });
   it('omits the affordance for watermarked access and a denied file', async () => {
     const first = render(<MediaViewer {...viewer} files={[{ ...source, uses_watermark: true }]} />);
@@ -201,5 +211,35 @@ describe('Enhance in the media viewer', () => {
     render(<MediaViewer {...viewer} />);
     await waitFor(() => expect(api.status).toHaveBeenCalledOnce());
     expect(screen.queryByRole('button', { name: /Enhance/ })).toBeNull();
+  });
+  it('only requests photo enhancement on raw originals, including raw-lane JPEGs with legacy workflow data', async () => {
+    api.status.mockResolvedValue(photo);
+    const jpeg = { ...source, workflowStage: undefined };
+    const { rerender } = render(<MediaViewer {...viewer} sourceTab="edited" files={[jpeg]} />);
+    for (const file of [{ ...source, workflowStage: 'verified' }, { ...source, media_type: 'edited' }, { ...source, isAiEdited: true }, { ...source, source_file_id: 99 }]) {
+      rerender(<MediaViewer {...viewer} sourceTab="uploaded" files={[file]} />);
+    }
+    expect(api.status).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /enhanc/i })).toBeNull();
+    rerender(<MediaViewer {...viewer} sourceTab="uploaded" files={[jpeg]} />);
+    expect(await screen.findByRole('button', { name: 'Enhance, 10/10 remaining, Pro' })).toBeEnabled();
+    api.status.mockResolvedValue({ ...photo, kind: 'video', limit: 1, remaining: 1 });
+    rerender(<MediaViewer {...viewer} sourceTab="edited" files={[tour]} />);
+    expect(await screen.findByRole('button', { name: 'Enhance, 1/1 remaining, Pro' })).toBeEnabled();
+  });
+  it('reads and starts the displayed inferred stack, then requests its ready preview by job id', async () => {
+    const ids = [17, 18, 19];
+    api.status.mockResolvedValue(photo);
+    api.start.mockResolvedValue(ready);
+    api.file.mockResolvedValue(new Blob(['edit']));
+    render(<MediaViewer {...viewer} stackFileIds={ids} />);
+    const button = await screen.findByRole('button', { name: /Enhance, 10\/10/ });
+    const query = new URLSearchParams(api.status.mock.calls[0][0].split('?')[1]);
+    expect(query.getAll('stack_file_ids[]')).toEqual(['17', '18', '19']);
+    api.status.mockResolvedValue(ready);
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole('button', { name: /View edited/ }));
+    expect(api.start).toHaveBeenCalledExactlyOnceWith(path, ids);
+    expect(api.file).toHaveBeenCalledWith(path, 22, 'preview', expect.any(AbortSignal));
   });
 });

@@ -12,7 +12,8 @@ import {
   getMediaVideoUrl,
   getMediaImageUrl, getMediaSrcSet, isCustomerRestoreRow,
 } from './mediaPreviewUtils';
-import { buildMediaStacks, type MediaStack } from './mediaGridStacks';
+import { visibleMediaStacks } from './rawPhotoStacks';
+import type { MediaStack } from './mediaGridStacks';
 import type { MediaGridProps } from './mediaGridTypes';
 import { SortableMediaItem } from './SortableMediaItem';
 import { useMediaGridDragAndDrop } from './useMediaGridDragAndDrop';
@@ -55,8 +56,7 @@ export function MediaGrid({
   onAddComment,
   onDownloadSingle,
   downloadingFileIds,
-  enableRawStacks = false,
-  rawStackSize = null,
+  rawStacks,
   renderScanStatus,
 }: MediaGridProps) {
   const getImageUrl: MediaGridProps['getImageUrl'] = (file, size) => isCustomerRestoreRow(file)
@@ -85,21 +85,23 @@ export function MediaGrid({
   const extraFiles = separateExtras ? visibleSorted.filter(f => f.isExtra) : [];
   const reorderableFiles = regularFiles.filter(file => canReorderFile?.(file) !== false);
   const visibleRegularIds = reorderableFiles.map((file) => file.id);
-  const normalizedRawStackSize =
-    typeof rawStackSize === 'number' && Number.isFinite(rawStackSize) && rawStackSize > 1
-      ? Math.round(rawStackSize)
-      : null;
-  const shouldStackRawFiles = enableRawStacks && viewMode === 'grid' && !isManualSortEnabled;
-
+  const showStacks = viewMode === 'grid' && !isManualSortEnabled;
   const regularStacks = useMemo(
-    () =>
-      buildMediaStacks(regularFiles, {
-        shouldStackRawFiles,
-        normalizedRawStackSize,
-        isVideo,
-      }),
-    [isVideo, normalizedRawStackSize, regularFiles, shouldStackRawFiles],
+    () => visibleMediaStacks(regularFiles, showStacks ? rawStacks : undefined),
+    [regularFiles, showStacks, rawStacks],
   );
+  const openFile = (index: number) => {
+    const inferred = new Map<string, number[]>();
+    for (const stack of new Set(rawStacks?.values())) {
+      if (stack.files.length < 2 || stack.files.some(file => Number(file.bracket_group) > 0)) continue;
+      const ids = stack.files.map(file => Number(file.id));
+      if (ids.every(id => Number.isSafeInteger(id) && id > 0)) {
+        for (const file of stack.files) inferred.set(file.id, ids);
+      }
+    }
+    if (inferred.size) onFileClick(index, sortedFiles, inferred);
+    else onFileClick(index, sortedFiles);
+  };
   useEffect(() => {
     if (!hoveredStackId) {
       return undefined;
@@ -230,7 +232,7 @@ export function MediaGrid({
           (stack?.files ?? [file]).some(f => f.has_open_request) ? 'border-orange-500' : isSelected ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-primary/50'
         } ${isExtraSection ? 'opacity-90' : ''} ${isDragging ? 'opacity-50 scale-95' : ''} ${isDragOver ? 'ring-2 ring-blue-500 border-blue-500' : ''} ${isManualSortEnabled && !isExtraSection ? 'cursor-grab active:cursor-grabbing' : ''}`}
         onClick={() => {
-          onFileClick(actualIndex, sortedFiles);
+          openFile(actualIndex);
         }}
       >
         <div className="relative aspect-[4/3] bg-muted/40">
@@ -462,7 +464,7 @@ export function MediaGrid({
             className={`relative rounded-xl overflow-hidden border transition-all group select-none bg-card flex flex-col ${
               file.has_open_request ? 'border-orange-500' : isSelected ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-primary/50'
             } ${isDragging ? 'opacity-60 scale-95 shadow-xl' : ''}`}
-            onClick={() => onFileClick(actualIndex, sortedFiles)}
+            onClick={() => openFile(actualIndex)}
           >
             <div className="relative aspect-[4/3] bg-muted/40">
             {(() => {
@@ -494,7 +496,7 @@ export function MediaGrid({
                   className={getGridPreviewMediaClassName(file)}
                   loading="lazy"
                   draggable={false}
-                  onDoubleClick={() => onFileClick(actualIndex, sortedFiles)}
+                  onDoubleClick={() => openFile(actualIndex)}
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
                     const fallback = e.currentTarget.parentElement?.querySelector('.file-fallback') as HTMLElement;
@@ -598,7 +600,7 @@ export function MediaGrid({
 
     return <MediaListRow key={file.id} file={file} shootAddress={shootAddress}
       selected={selectedFiles.has(file.id)} canSelect={canSelect && canSelectFile?.(file) !== false}
-      onSelect={() => onSelectionChange(file.id)} onOpen={() => onFileClick(actualIndex, sortedFiles)}
+      onSelect={() => onSelectionChange(file.id)} onOpen={() => openFile(actualIndex)}
       previewUrl={thumbSrc} srcSet={getSrcSet(file)} hasStillPreview={hasStillPreview}
       isVideo={isVid} videoUrl={videoThumbSrc} isClient={isClient}
       latestComment={getLatestCommentText(file)} scanStatus={renderScanStatus?.(file)}

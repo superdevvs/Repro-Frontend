@@ -17,6 +17,7 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
   const { isOpen, onClose, currentFile, displayFilename, currentIndex, files, shoot, isClient, viewerMode, slideshowCurrentFile } = model;
   const [mobileInformationOpen, setMobileInformationOpen] = useState(false);
   const enhanceButton = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
   const [reviewKey, setReviewKey] = useState<string | null>(null);
   const fileKey = [shoot?.id ?? currentFile.shoot_id, currentFile.id, currentFile.content_version].join(':');
   const videoKey = fileKey + ':' + model.videoUrl;
@@ -25,8 +26,14 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
   useEffect(() => { setReviewKey(null); }, [fileKey, viewerMode]);
   const changeReview = useCallback((open: boolean) => {
     setReviewKey(open ? fileKey : null);
-    if (!open) enhanceButton.current?.focus({ preventScroll: true });
+    returnFocus.current = !open;
   }, [fileKey]);
+  useEffect(() => {
+    if (!reviewing && returnFocus.current) {
+      returnFocus.current = false;
+      enhanceButton.current?.focus({ preventScroll: true });
+    }
+  }, [reviewing]);
   const controlsInHeader = useMediaQuery('(min-width: 1001px)');
   return <>
     <Dialog open={isOpen} onOpenChange={next => { if (!next) onClose(); }}>
