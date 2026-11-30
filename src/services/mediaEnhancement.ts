@@ -4,6 +4,7 @@ export type EnhancementJob = {
   id: number;
   shoot_file_id?: number;
   status: 'pending' | 'processing' | 'ready' | 'applying' | 'applied' | 'failed';
+  phase?: 'queued' | 'merging' | 'enhancing';
   error: string | null;
   can_retry?: boolean;
   version_id: string | null;
@@ -25,7 +26,7 @@ type StateResponse = { data: EnhancementState };
 
 export const mediaEnhancement = {
   async status(path: string, signal: AbortSignal) {
-    const response = await apiClient.get<StateResponse>(path, { signal });
+    const response = await apiClient.get<StateResponse>(path, { signal, timeout: 15000 });
     return response.data.data;
   },
   async start(path: string, stackFileIds?: number[]) {

@@ -15,7 +15,7 @@ export function useMediaEnhancement(path: string, stackFileIds?: number[]) {
   const actionLock = useRef(false);
   const active = useRef(false);
   const request = useRef<AbortController>();
-  const savingJobId = useRef<number | null>(null);
+  const currentJobId = useRef<number | null>(null);
 
   useEffect(() => {
     active.current = true;
@@ -29,13 +29,16 @@ export function useMediaEnhancement(path: string, stackFileIds?: number[]) {
     request.current = controller;
     async function read() {
       try {
-        const jobId = savingJobId.current;
+        const jobId = currentJobId.current;
         const query = jobId ? 'job_id=' + jobId : stackQuery;
         const value = await mediaEnhancement.status(query ? path + '?' + query : path, controller.signal);
         if (controller.signal.aborted) return;
         setState(value);
         setError('');
-        if (enhancementInProgress(value)) timer = setTimeout(read, 4000);
+        if (enhancementInProgress(value)) {
+          currentJobId.current = value.job!.id;
+          timer = setTimeout(read, 4000);
+        }
       } catch (cause) {
         if (controller.signal.aborted) return;
         const failure = normalizeApiError(cause);
@@ -52,6 +55,27 @@ export function useMediaEnhancement(path: string, stackFileIds?: number[]) {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [path, stackQuery, revision]);
 
+  const needsStatus = enhancementInProgress(state) || Boolean(error);
+  useEffect(() => {
+    if (!needsStatus) return;
+    let wake: ReturnType<typeof setTimeout>;
+    const onReturn = () => {
+      if (document.visibilityState === 'hidden') return;
+      clearTimeout(wake);
+      // Returning to a tab can fire both focus and visibilitychange.
+      wake = setTimeout(() => { if (!actionLock.current) refresh(); }, 100);
+    };
+    window.addEventListener('online', onReturn);
+    window.addEventListener('focus', onReturn);
+    document.addEventListener('visibilitychange', onReturn);
+    return () => {
+      clearTimeout(wake);
+      window.removeEventListener('online', onReturn);
+      window.removeEventListener('focus', onReturn);
+      document.removeEventListener('visibilitychange', onReturn);
+    };
+  }, [needsStatus, refresh]);
+
   const mutate = async (jobToApply?: number) => {
     if (actionLock.current) return;
     actionLock.current = true;
@@ -61,7 +85,7 @@ export function useMediaEnhancement(path: string, stackFileIds?: number[]) {
     try {
       const next = jobToApply ? await mediaEnhancement.apply(path, jobToApply) : await mediaEnhancement.start(path, stackFileIds);
       if (!active.current) return;
-      if (jobToApply) savingJobId.current = jobToApply;
+      currentJobId.current = next.job?.id ?? null;
       setState(next);
     } finally {
       actionLock.current = false;

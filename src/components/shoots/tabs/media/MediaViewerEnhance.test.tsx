@@ -76,6 +76,50 @@ describe('Enhance in the media viewer', () => {
     await waitFor(() => expect(api.apply).toHaveBeenCalledExactlyOnceWith(path, 22));
     expect(await within(actions).findByRole('button', { name: 'Download enhancement' })).toBeEnabled();
   });
+  it('shows server phases and recovers a pending read when returning to the tab', async () => {
+    const job = { ...ready.job, status: 'processing' };
+    let staleSignal: AbortSignal | undefined;
+    let finishStale: ((value: typeof ready) => void) | undefined;
+    api.status.mockResolvedValueOnce({ ...photo, job: { ...job, status: 'pending', phase: 'queued' } })
+      .mockImplementationOnce((_path, signal) => {
+        staleSignal = signal;
+        return new Promise(resolve => { finishStale = resolve; });
+      })
+      .mockResolvedValueOnce({ ...photo, job: { ...job, phase: 'merging' } })
+      .mockResolvedValueOnce({ ...photo, job: { ...job, phase: 'enhancing' } })
+      .mockResolvedValueOnce(ready);
+    render(<MediaViewer {...viewer} />);
+    expect(await screen.findByText('Queued for editing')).toBeVisible();
+    fireEvent(window, new Event('focus'));
+    await waitFor(() => expect(staleSignal).toBeDefined());
+    fireEvent(document, new Event('visibilitychange'));
+    expect(await screen.findByText('Merging exposures…')).toBeVisible();
+    expect(staleSignal?.aborted).toBe(true);
+    await act(async () => { finishStale?.({ ...ready, job }); });
+    expect(screen.getByText('Merging exposures…')).toBeVisible();
+    fireEvent(window, new Event('online'));
+    expect(await screen.findByText('Enhancing photo…')).toBeVisible();
+    fireEvent(window, new Event('focus'));
+    expect(await screen.findByRole('button', { name: /View edited/ })).toBeEnabled();
+    expect(api.status).toHaveBeenLastCalledWith(path + '?job_id=22', expect.any(AbortSignal));
+    expect(api.start).not.toHaveBeenCalled();
+  });
+
+  it('makes Check status read the same job after a connection error without spending another use', async () => {
+    api.status.mockResolvedValueOnce(photo).mockRejectedValueOnce(new Error('Connection lost')).mockResolvedValueOnce(ready);
+    api.start.mockResolvedValue({ ...photo, job: { ...ready.job, status: 'processing', phase: 'merging' } });
+    render(<MediaViewer {...viewer} />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Enhance,/ }));
+    const check = await screen.findByRole('button', { name: /^Check status,/ });
+    expect(screen.getByText('Reconnecting…')).toBeVisible();
+    expect(check).toBeEnabled();
+    fireEvent.click(check);
+    expect(await screen.findByRole('button', { name: /View edited/ })).toBeEnabled();
+    expect(api.status).toHaveBeenLastCalledWith(path + '?job_id=22', expect.any(AbortSignal));
+    expect(api.start).toHaveBeenCalledTimes(1);
+    expect(api.apply).not.toHaveBeenCalled();
+  });
+
   it('returns focus to the edited photo overlay on Escape or Close review and leaves the viewer open', async () => {
     const user = userEvent.setup();
     api.status.mockResolvedValue(ready);

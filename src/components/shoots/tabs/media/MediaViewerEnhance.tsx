@@ -67,7 +67,12 @@ function EnhanceAction({ model, shootId, reviewing, onReviewChange, buttonRef, v
   const tooLong = exceedsDuration && !reviewable && !pending && !pendingAction && !unavailable && !needsReview && !exhausted && !error;
   const photoReady = state?.kind === 'photo' && reviewable;
   const photoWorking = state?.kind === 'photo' && !reviewable && (pending || pendingAction);
-  const label = photoReady ? 'View edited' : reviewable ? (job.status === 'applying' ? 'Preparing…' : 'Review enhancement')
+  const phase = job?.phase ?? (job?.status === 'pending' ? 'queued' : undefined);
+  const progress = error ? 'Reconnecting…' : phase === 'queued' ? 'Queued for editing'
+    : phase === 'merging' ? 'Merging exposures…' : phase === 'enhancing' ? 'Enhancing photo…'
+    : pendingAction && !job ? 'Starting enhancement…' : 'Editing photo…';
+  const label = error ? 'Check status' : photoReady ? 'View edited' : reviewable ? (job.status === 'applying' ? 'Preparing…' : 'Review enhancement')
+    : photoWorking && phase === 'queued' ? 'Queued' : photoWorking && phase === 'merging' ? 'Merging…'
     : pending || pendingAction ? 'Enhancing…' : needsReview ? 'Needs review' : tooLong ? 'Video too long' : job?.status === 'failed' ? 'Retry enhance' : 'Enhance';
   const count = state?.pro ? 'Included in Pro' : state?.limit != null ? `${state.remaining}/${state.limit} remaining` : 'Check availability';
   const explanation = unavailable ? (state?.kind === 'video' ? 'Video enhancement is coming soon.' : 'Photo enhancement is unavailable.')
@@ -82,17 +87,17 @@ function EnhanceAction({ model, shootId, reviewing, onReviewChange, buttonRef, v
   };
   const plansUrl = model.isClient ? '/listing-studio?tab=billing' : `mailto:${BRAND_EMAIL}?subject=Enhance%20Pro%20access`;
   const action = <button ref={buttonRef} type="button" className="media-enhance-button" aria-expanded={reviewable ? reviewing : undefined}
-      disabled={unavailable || needsReview || pendingAction || (pending && !reviewable) || tooLong} title={explanation}
+      disabled={pendingAction || (!error && (unavailable || needsReview || (pending && !reviewable) || tooLong))} title={explanation}
       aria-label={[label, count, durationLimit, 'Pro', explanation].filter(Boolean).join(', ')} onClick={() => void activate()}>
-      <span className="media-enhance-glyph" aria-hidden="true">{pending || pendingAction ? <Loader2 className="animate-spin" /> : photoReady ? <Eye /> : <Sparkle fill="currentColor" />}</span>
+      <span className="media-enhance-glyph" aria-hidden="true">{!error && (pending || pendingAction) ? <Loader2 className="animate-spin" /> : photoReady ? <Eye /> : <Sparkle fill="currentColor" />}</span>
       <span className="media-enhance-caption"><strong>{label === 'Review enhancement' ? <>Review<span className="media-enhance-long-label"> enhancement</span></> : label}</strong><small>{count}</small>{durationLimit && <small>{durationLimit}</small>}</span>
       <span className="media-enhance-pro"><Star aria-hidden="true" fill="currentColor" />Pro</span>
     </button>;
   const stage = model.zoomStageRef.current;
   return <>
     {photoReady ? (!reviewing && stage && createPortal(<div className="media-enhance-photo-overlay">{action}</div>, stage)) : action}
-    {photoWorking && stage && createPortal(<div className="media-enhance-photo-overlay media-enhance-working" role="status">
-      <Sparkle aria-hidden="true" /> Editing photo…
+    {photoWorking && stage && createPortal(<div className="media-enhance-photo-overlay media-enhance-working" data-reconnecting={Boolean(error)} role="status">
+      <Sparkle aria-hidden="true" /> {progress}
     </div>, stage)}
     {reviewing && state?.job && reviewable && model.zoomStageRef.current && createPortal(<MediaEnhancementReview path={path} state={state} filename={model.displayFilename}
       original={(model.isVid ? model.videoUrl : model.imageUrl || model.previewImageUrl) || ''} busy={pendingAction} onApply={mutate}

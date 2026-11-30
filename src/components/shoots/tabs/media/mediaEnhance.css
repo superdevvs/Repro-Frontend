@@ -26,7 +26,7 @@
 }
 .media-enhance-working svg { width: 16px; height: 16px; color: #ddc4ff; }
 @media (prefers-reduced-motion: no-preference) {
-  .media-viewer-stage:has(.media-enhance-working) .media-viewer-photo::after {
+  .media-viewer-stage:has(.media-enhance-working[data-reconnecting='false']) .media-viewer-photo::after {
     content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: 12px;
     background: linear-gradient(105deg, transparent 33%, #ac91f222 45%, #ede1ff73 50%, #b899ff20 55%, transparent 67%);
     background-size: 300% 100%; animation: media-enhance-scan 2.8s ease-in-out infinite;
