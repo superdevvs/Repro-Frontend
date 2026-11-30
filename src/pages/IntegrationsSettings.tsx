@@ -23,6 +23,7 @@ import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { CopilotIntegration } from '@/components/integrations/CopilotIntegration';
 import { IntegrationTabs } from '@/components/integrations/IntegrationTabs';
 import { AryeoApiIntegration } from '@/components/integrations/AryeoApiIntegration';
+import { HiggsfieldIntegration } from '@/components/integrations/HiggsfieldIntegration';
 import axios from 'axios';
 import { API_BASE_URL } from '@/config/env';
 import { BRAND_NAME } from '@/config/brand';
@@ -238,7 +239,14 @@ const normalizeBrightMlsSettings = (value?: Partial<BrightMlsSettings> | null): 
 // Export the content component for use in Settings page
 export const IntegrationsSettingsContent = () => {
   const [searchParams] = useSearchParams();
-  const [integrationTab, setIntegrationTab] = useState(searchParams.get('tab') === 'aryeo' ? 'aryeo' : searchParams.get('integration') === 'copilot' ? 'copilot' : 'zillow');
+  const { role } = useAuth();
+  const canManageHiggsfield = role === 'admin' || role === 'superadmin';
+  const provider = searchParams.get('integration');
+  const linkedTab = searchParams.get('tab') === 'aryeo' ? 'aryeo'
+    : provider === 'copilot' || (provider === 'higgsfield' && canManageHiggsfield) ? provider : 'zillow';
+  const [selectedTab, setIntegrationTab] = useState<string>(linkedTab);
+  useEffect(() => { setIntegrationTab(linkedTab); }, [linkedTab]);
+  const integrationTab = selectedTab === 'higgsfield' && !canManageHiggsfield ? 'zillow' : selectedTab;
   const { toast } = useToast();
 
   // Zillow/Bridge Settings
@@ -570,7 +578,8 @@ export const IntegrationsSettingsContent = () => {
   return (
     <div className="space-y-6">
         <Tabs value={integrationTab} onValueChange={setIntegrationTab} className="w-full">
-            <IntegrationTabs value={integrationTab} />
+            <IntegrationTabs value={integrationTab} showHiggsfield={canManageHiggsfield} />
+            {canManageHiggsfield && <TabsContent value="higgsfield" className="mt-6"><HiggsfieldIntegration /></TabsContent>}
             <TabsContent value="aryeo" className="mt-6"><AryeoApiIntegration /></TabsContent>
 
             <TabsContent value="copilot" className="mt-6"><CopilotIntegration /></TabsContent>
@@ -1467,7 +1476,7 @@ export const IntegrationsSettingsContent = () => {
 
           </Tabs>
 
-          {!['copilot', 'aryeo'].includes(integrationTab) && <div className="flex justify-end gap-4 pt-6">
+          {!['copilot', 'aryeo', 'higgsfield'].includes(integrationTab) && <div className="flex justify-end gap-4 pt-6">
             <Button variant="outline" onClick={loadSettings}>
               Reset
             </Button>

@@ -8,7 +8,7 @@ import Integrations from './Integrations';
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), toast: vi.fn() }));
 vi.mock('@/services/api', () => ({ apiClient: { get: mocks.get, post: mocks.post } }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mocks.toast }) }));
-vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { role: 'admin' } }) }));
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ role: 'admin', user: { role: 'admin' } }) }));
 vi.mock('@/components/layout/DashboardLayout', () => ({ DashboardLayout: () => null }));
 vi.mock('@/components/settings/AddressLookupTester', () => ({ AddressLookupTester: () => null }));
 
@@ -22,7 +22,7 @@ describe('remaining integration settings', () => {
   it('preserves the five other providers and adds ChatGPT without a Dropbox connection surface or request', async () => {
     render(<MemoryRouter initialEntries={['/settings?tab=integrations&dropbox=connected']}><IntegrationsSettingsContent /></MemoryRouter>);
     await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(6));
-    expect(screen.getAllByRole('tab').map(tab => tab.getAttribute('aria-label'))).toEqual(['Zillow', 'Aryeo delivery', 'Bright MLS', 'iGUIDE', 'MMM', 'Repro API', 'ChatGPT']);
+    expect(screen.getAllByRole('tab').map(tab => tab.getAttribute('aria-label'))).toEqual(['Zillow', 'Aryeo delivery', 'Bright MLS', 'iGUIDE', 'MMM', 'Repro API', 'ChatGPT', 'Higgsfield']);
     expect(screen.queryByText(/dropbox/i)).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Zillow' })).toHaveAttribute('aria-selected', 'true');
     expect(mocks.get.mock.calls.every(([url]) => !String(url).toLowerCase().includes('dropbox'))).toBe(true);

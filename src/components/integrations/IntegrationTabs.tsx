@@ -1,4 +1,4 @@
-import { Home, Layers, Settings2, Building2, KeyRound, Sparkles } from 'lucide-react';
+import { Home, Layers, Settings2, Building2, KeyRound, Sparkles, Film } from 'lucide-react';
 import { AutoExpandingTabsList } from '@/components/ui/auto-expanding-tabs';
 
 const tabs = [
@@ -11,6 +11,7 @@ const tabs = [
   { value: 'copilot', label: 'ChatGPT', icon: Sparkles },
 ];
 
-export function IntegrationTabs({ value }: { value: string }) {
-  return <AutoExpandingTabsList tabs={tabs} value={value} ariaLabel="Integration providers" />;
+export function IntegrationTabs({ value, showHiggsfield }: { value: string; showHiggsfield: boolean }) {
+  const visibleTabs = showHiggsfield ? [...tabs, { value: 'higgsfield', label: 'Higgsfield', icon: Film }] : tabs;
+  return <AutoExpandingTabsList tabs={visibleTabs} value={value} ariaLabel="Integration providers" />;
 }
