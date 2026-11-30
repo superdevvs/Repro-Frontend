@@ -10,6 +10,7 @@
 .media-enhance-glyph { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 8px; background: #4b3c62; color: #e3d3ff; }
 .media-enhance-glyph svg { width: 17px; height: 17px; }
 .media-enhance-caption { display: grid; gap: 2px; padding-left: 8px; border-left: 1px solid #ffffff26; }
+.media-enhance-caption:has(small + small) { gap: 0; }
 .media-enhance-caption strong { font-size: 12px; font-weight: 650; line-height: 1.1; }
 .media-enhance-caption small { font-size: 10px; line-height: 1.1; color: #d8d3e0; font-variant-numeric: tabular-nums; }
 .media-enhance-pro { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 999px; color: #241735; background: #d7befc; font-size: 10px; font-weight: 700; line-height: 1.35; }

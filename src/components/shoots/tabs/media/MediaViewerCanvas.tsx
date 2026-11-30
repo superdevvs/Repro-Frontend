@@ -9,7 +9,9 @@ import { MediaViewerZoomControls } from './MediaViewerControls';
 import { useViewerSwipe } from './useViewerSwipe';
 import type { MediaViewerModel } from './MediaViewerActions';
 
-export function MediaViewerCanvas({ model, controlsInHeader = false, reviewing = false }: { model: MediaViewerModel; controlsInHeader?: boolean; reviewing?: boolean }) {
+export function MediaViewerCanvas({ model, controlsInHeader = false, reviewing = false, onVideoDurationChange }: {
+  model: MediaViewerModel; controlsInHeader?: boolean; reviewing?: boolean; onVideoDurationChange: (seconds: number) => void;
+}) {
   const { zoom, zoomStageRef, isPanningZoomStage, handlePrevious, handleNext, currentIndex, files, currentFile,
     isImg, isVid, videoUrl, videoUrlCandidates, setVideoSourceIndex, fitMediaClassName, displayFilename } = model;
   const swipe = useViewerSwipe(!reviewing && zoom <= 1 && isImg, handlePrevious, handleNext);
@@ -20,7 +22,9 @@ export function MediaViewerCanvas({ model, controlsInHeader = false, reviewing =
       {currentFile.is_hidden && <span className="media-viewer-media-label" data-hidden="true">{currentFile.is_client_hidden ? 'Hidden from client' : 'Hidden image'}</span>}
       <div ref={zoomStageRef} data-enhancement-review={reviewing} {...swipe} className={`media-viewer-stage ${!reviewing && zoom > 1 ? `${isPanningZoomStage ? 'cursor-grabbing' : 'cursor-grab'} touch-none overflow-auto` : 'overflow-hidden touch-pan-y'}`}
         onPointerDown={reviewing ? undefined : model.handleZoomStagePointerDown} onPointerMove={reviewing ? undefined : model.handleZoomStagePointerMove} onPointerUp={model.handleZoomStagePointerUp} onPointerCancel={model.handleZoomStagePointerUp} onLostPointerCapture={() => model.stopZoomPan()}>
-        {!reviewing && (isImg ? <MediaViewerPhoto model={model} /> : isVid ? videoUrl ? <video key={`${currentFile.id}-${videoUrl}`} src={videoUrl} controls playsInline preload="metadata" className={`${fitMediaClassName} bg-black`} onError={() => setVideoSourceIndex(current => Math.min(current + 1, videoUrlCandidates.length - 1))} /> : <div className="media-viewer-unavailable"><FileIcon /><p>Video preview is not available.</p></div> : <div className="media-viewer-unavailable"><FileIcon /><p>{displayFilename}</p></div>)}
+        {!reviewing && (isImg ? <MediaViewerPhoto model={model} /> : isVid ? videoUrl ? <video key={`${currentFile.id}-${currentFile.content_version}-${videoUrl}`} src={videoUrl} controls playsInline preload="metadata" className={`${fitMediaClassName} bg-black`}
+          onDurationChange={event => onVideoDurationChange(event.currentTarget.duration)}
+          onError={() => setVideoSourceIndex(current => Math.min(current + 1, videoUrlCandidates.length - 1))} /> : <div className="media-viewer-unavailable"><FileIcon /><p>Video preview is not available.</p></div> : <div className="media-viewer-unavailable"><FileIcon /><p>{displayFilename}</p></div>)}
       </div>
       {currentIndex > 0 && <Button variant="ghost" size="icon" className="media-viewer-arrow media-viewer-previous" aria-label="Previous photo" onClick={handlePrevious}><ChevronLeft /></Button>}
       {currentIndex < files.length - 1 && <Button variant="ghost" size="icon" className="media-viewer-arrow media-viewer-next" aria-label="Next photo" onClick={handleNext}><ChevronRight /></Button>}

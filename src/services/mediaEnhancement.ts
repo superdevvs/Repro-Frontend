@@ -14,6 +14,7 @@ export type EnhancementState = {
   pro: boolean;
   remaining: number | null;
   limit: number | null;
+  max_duration_seconds?: number;
   can_apply: boolean;
   destination: 'private' | 'version';
   job: EnhancementJob | null;

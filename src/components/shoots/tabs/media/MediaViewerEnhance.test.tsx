@@ -12,6 +12,12 @@ vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id:
 vi.mock('@/services/api', () => ({ getApiHeaders: () => ({}), getImpersonatedUserId: () => null, apiClient: { get: vi.fn() } }));
 vi.mock('framer-motion', async importOriginal => ({ ...await importOriginal<typeof import('framer-motion')>(), useReducedMotion: () => true }));
 const source: MediaFile = { id: '18', shoot_id: 6, filename: 'kitchen.jpg', fileType: 'image/jpeg', web_url: '/kitchen.jpg', content_version: 1 };
+const tour: MediaFile = { ...source, filename: 'tour.mp4', fileType: 'video/mp4', original_url: '/tour.mp4' };
+function reportDuration(seconds: number) {
+  const video = screen.getByRole('region', { name: 'Media preview' }).querySelector('.media-viewer-stage > video')!;
+  Object.defineProperty(video, 'duration', { configurable: true, value: seconds });
+  fireEvent.durationChange(video);
+}
 const viewer = {
   isOpen: true, onClose: vi.fn(), onIndexChange: vi.fn(), currentIndex: 0, files: [source],
   isClient: true, getImageUrl: (file: MediaFile) => file.web_url ?? '',
@@ -133,6 +139,47 @@ describe('Enhance in the media viewer', () => {
     expect(button).toBeDisabled();
     expect(button).toHaveTextContent(pro ? 'Included in Pro' : '1/1 remaining');
     fireEvent.click(button);
+    expect(api.start).not.toHaveBeenCalled();
+  });
+  it.each([
+    { pro: false, cap: 15, caption: '15 sec max' },
+    { pro: true, cap: 120, caption: '2 min max' },
+  ])('shows the server limit and stops an overlong new submission for Pro=$pro', async ({ pro, cap, caption }) => {
+    api.status.mockResolvedValue({ ...photo, kind: 'video', pro, remaining: pro ? null : 1, limit: pro ? null : 1, max_duration_seconds: cap });
+    const { rerender } = render(<MediaViewer {...viewer} files={[tour]} />);
+    const button = await screen.findByRole('button', { name: /Enhance, .* max, Pro/ });
+    expect(button).toHaveTextContent(caption);
+    reportDuration(cap);
+    expect(button).toBeEnabled();
+    reportDuration(cap + 0.1);
+    expect(button).toHaveAccessibleName(/Video too long/);
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(api.start).not.toHaveBeenCalled();
+    const second = { ...tour, id: '19', filename: 'second.mp4', original_url: '/second.mp4' };
+    rerender(<MediaViewer {...viewer} files={[tour, second]} currentIndex={1} />);
+    expect(await screen.findByRole('button', { name: /Enhance, .* max, Pro/ })).toBeEnabled();
+  });
+  it('keeps review, upgrade, and older server states usable beyond the duration limit', async () => {
+    const videoState = { ...photo, kind: 'video', max_duration_seconds: 15, remaining: 0, limit: 1 };
+    api.status.mockResolvedValue({ ...videoState, job: ready.job });
+    const first = render(<MediaViewer {...viewer} files={[tour]} />);
+    const review = await screen.findByRole('button', { name: /Review enhancement/ });
+    reportDuration(120);
+    expect(review).toBeEnabled();
+    first.unmount();
+    api.status.mockResolvedValue(videoState);
+    const second = render(<MediaViewer {...viewer} files={[tour]} />);
+    const upgrade = await screen.findByRole('button', { name: /View Pro plans/ });
+    reportDuration(120);
+    fireEvent.click(upgrade);
+    expect(screen.getByRole('link', { name: 'View plans' })).toBeVisible();
+    second.unmount();
+    api.status.mockResolvedValue({ ...photo, kind: 'video', remaining: 1, limit: 1 });
+    render(<MediaViewer {...viewer} files={[tour]} />);
+    const legacy = await screen.findByRole('button', { name: 'Enhance, 1/1 remaining, Pro' });
+    reportDuration(120);
+    expect(legacy).toBeEnabled();
     expect(api.start).not.toHaveBeenCalled();
   });
   it('opens plans at zero remaining while a finished job remains reviewable at zero', async () => {

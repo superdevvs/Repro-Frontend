@@ -19,6 +19,8 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
   const enhanceButton = useRef<HTMLButtonElement>(null);
   const [reviewKey, setReviewKey] = useState<string | null>(null);
   const fileKey = [shoot?.id ?? currentFile.shoot_id, currentFile.id, currentFile.content_version].join(':');
+  const videoKey = fileKey + ':' + model.videoUrl;
+  const [videoMetadata, setVideoMetadata] = useState<{ key: string; seconds: number }>();
   const reviewing = reviewKey === fileKey && viewerMode !== 'slideshow';
   useEffect(() => { setReviewKey(null); }, [fileKey, viewerMode]);
   const changeReview = useCallback((open: boolean) => {
@@ -46,13 +48,18 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
             </div>
             {controlsInHeader && model.isImg && <div className="media-viewer-header-viewing-controls" style={reviewing ? { visibility: 'hidden' } : undefined}><MediaViewerZoomControls model={model} inline /></div>}
             <div className="media-viewer-header-controls">
-              <MediaViewerEnhance model={model} reviewing={reviewing} onReviewChange={changeReview} buttonRef={enhanceButton} />
+              <MediaViewerEnhance model={model} reviewing={reviewing} onReviewChange={changeReview} buttonRef={enhanceButton}
+                videoDuration={videoMetadata?.key === videoKey ? videoMetadata.seconds : undefined} />
               {model.canInteractSingleMedia && model.onToggleFavorite && <Button variant="ghost" size="icon" className={`media-viewer-icon-button ${currentFile.is_favorite ? 'media-viewer-liked' : ''}`} onClick={() => model.onToggleFavorite?.(currentFile.id)} aria-label={currentFile.is_favorite ? 'Unlike image' : 'Like image'} aria-pressed={Boolean(currentFile.is_favorite)}><Heart className={currentFile.is_favorite ? 'fill-current' : ''} /></Button>}
               <MediaViewerActions model={model} />
               <Button variant="ghost" size="icon" className="media-viewer-icon-button" onClick={onClose} aria-label="Close media viewer"><X /></Button>
             </div>
           </header>
-          <div className="media-viewer-workspace"><MediaViewerCanvas model={model} controlsInHeader={controlsInHeader} reviewing={reviewing} /><MediaViewerInspector model={model} mobileOpen={mobileInformationOpen} setMobileOpen={setMobileInformationOpen} /></div>
+          <div className="media-viewer-workspace">
+            <MediaViewerCanvas model={model} controlsInHeader={controlsInHeader} reviewing={reviewing}
+              onVideoDurationChange={seconds => setVideoMetadata({ key: videoKey, seconds })} />
+            <MediaViewerInspector model={model} mobileOpen={mobileInformationOpen} setMobileOpen={setMobileInformationOpen} />
+          </div>
           <footer className="media-viewer-keyboard-hint">{reviewing ? '← → to navigate · Esc to close review' : '← → to navigate · + − to zoom · Esc to close'}</footer>
         </div>}
       </DialogContent>
