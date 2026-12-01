@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RequestManagerProvider } from '@/context/RequestManagerContext';
@@ -26,6 +27,37 @@ function Queue({ revised = false }: { revised?: boolean }) {
 
 afterEach(cleanup);
 describe('request category manager', () => {
+  it('updates pending and failure feedback in an open overdue manager without changing balances', () => {
+    const clients = [{ id: 20, name: 'Overdue client', email: null, phone: null, balanceDue: 425, oldestDays: 40,
+      shoots: [{ id: 101, address: '123 Example Street', completedAt: '2026-10-01T12:00:00Z', daysSinceCompletion: 40,
+        balanceDue: 425, invoiceId: 501, canSendReminder: true }] }];
+    let rejectReminder: () => void = () => undefined;
+    function DashboardQueue() {
+      const [state, setState] = useState<'idle' | 'pending' | 'failed'>('idle');
+      rejectReminder = () => { setState('failed'); };
+      return <PendingReviewsCard reviews={[]} issues={[]} onSelect={vi.fn()} showClientTab overdueClients={{
+        ...overdue, clients, total: 1, reminding: state === 'pending' ? 101 : null,
+        reminderFeedback: state === 'failed' ? { scope: 'salesRep:1', shootId: 101, isError: true, message: 'Reminder failed. Please retry.' } : null,
+        sendReminder: () => { setState('pending'); },
+      }} />;
+    }
+    render(<RequestManagerProvider><DashboardQueue /><RequestManagerModal /></RequestManagerProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Overdue (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View all overdue' }));
+    const manager = within(screen.getByRole('dialog', { name: 'Request Manager' }));
+    fireEvent.click(manager.getByText('Overdue client').closest('summary')!);
+    const send = manager.getByRole('button', { name: 'Send payment reminder for 123 Example Street' });
+    fireEvent.click(send);
+    expect(send).toBeDisabled();
+    expect(send).toHaveTextContent('Sending');
+    act(() => { rejectReminder(); });
+    expect(manager.getByRole('alert')).toHaveTextContent('Reminder failed. Please retry.');
+    expect(send).toBeEnabled();
+    fireEvent.click(send);
+    expect(send).toBeDisabled();
+    expect(manager.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it.each(['Client', 'Editing', 'Cancellation', 'Hold', 'Reschedule', 'Overdue'])('opens View all %s in its own manager tab', (category) => {
     render(<Queue />);
     fireEvent.click(screen.getByRole('button', { name: category }));

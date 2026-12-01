@@ -254,7 +254,7 @@ export const PendingReviewsCard: React.FC<PendingReviewsCardProps> = React.memo(
   const clientRequestsRef = useRef(clientRequests);
   clientRequestsRef.current = clientRequests;
   const categorySignature = tabs.map(({ id, label, count }) => `${id}:${label}:${count}`).join('|');
-  const contentSignature = JSON.stringify([aryeoRequests, clientRequests, editingRequests, editingRequestsLoading, clientRequestsLoading, cancellationShoots, issues, holdRequests?.shoots, holdRequests?.loading, holdRequests?.error, holdRequests?.actioning, rescheduleRequests?.requests, rescheduleRequests?.loading, rescheduleRequests?.error, rescheduleRequests?.actioning, overdueClients?.clients, overdueClients?.page, overdueClients?.loading, overdueClients?.error]);
+  const contentSignature = JSON.stringify([aryeoRequests, clientRequests, editingRequests, editingRequestsLoading, clientRequestsLoading, cancellationShoots, issues, holdRequests?.shoots, holdRequests?.loading, holdRequests?.error, holdRequests?.actioning, rescheduleRequests?.requests, rescheduleRequests?.loading, rescheduleRequests?.error, rescheduleRequests?.actioning, overdueClients?.clients, overdueClients?.page, overdueClients?.loading, overdueClients?.error, overdueClients?.reminding, overdueClients?.reminderFeedback]);
   useEffect(() => {
     if (managerMode || !registerCategories) return;
     const categories = categorySignature.split('|').map((entry) => {
