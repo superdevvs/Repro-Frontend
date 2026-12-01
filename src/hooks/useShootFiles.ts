@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { registerShootDetailRefresh } from '@/realtime/realtimeRefreshBus';
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { API_BASE_URL } from '@/config/env';
 import { getImpersonatedUserId } from '@/services/api';
+import { useSignedMediaPreviewRenewal } from './useSignedMediaPreviewRenewal';
 
 const getToken = (sessionToken?: string | null) => {
   const localToken =
@@ -345,6 +346,9 @@ export const useShootFiles = (
     gcTime: 5 * 60 * 1000, // 5 minutes
   });
   const { refetch } = query;
+  const renewPreviews = useCallback(() => refetch({ cancelRefetch: false }), [refetch]);
+  const previewScope = JSON.stringify([shootId, type, impersonatedUserId, user?.id, user?.role, isImpersonating]);
+  useSignedMediaPreviewRenewal(query.data, shootId, previewScope, Boolean(shootId) && options?.enabled !== false, renewPreviews);
   useEffect(() => {
     if (!shootId || options?.enabled === false) return;
     return registerShootDetailRefresh(shootId, () => { void refetch(); });

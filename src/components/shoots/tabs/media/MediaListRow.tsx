@@ -6,6 +6,7 @@ import { HiddenMediaOverlay } from './HiddenMediaOverlay';
 import { MediaTileBadges } from './MediaTileBadges';
 import { formatMediaDateTime, formatMediaFileSize, getHiddenMediaClassName, getMediaResolution } from './mediaGridPresentation';
 import { getDisplayMediaFilename } from './mediaPreviewUtils';
+import { MediaThumbnailImage } from './MediaThumbnailImage';
 
 interface MediaListRowProps {
   file: MediaFile;
@@ -37,6 +38,13 @@ export function MediaListRow({ file, shootAddress, selected, canSelect, onSelect
   const extension = filename.split('.').pop()?.toUpperCase() || 'FILE';
   const capturedAt = file.captured_at || file.created_at;
   const resolution = getMediaResolution(file);
+  const fallback = <div className="file-fallback absolute inset-0 items-center justify-center bg-muted text-muted-foreground"
+    style={{ display: 'flex' }}>
+    <div className="flex flex-col items-center gap-1">
+      {isVideo ? <Play className="h-5 w-5" /> : <ImageIcon className="h-5 w-5" />}
+      <span className="text-[9px] font-semibold uppercase tracking-wide">{extension}</span>
+    </div>
+  </div>;
 
   return (
     <div
@@ -47,25 +55,14 @@ export function MediaListRow({ file, shootAddress, selected, canSelect, onSelect
     >
       <div className="shoot-media-list-preview relative overflow-hidden rounded-lg bg-muted">
         {hasStillPreview ? (
-          <img src={previewUrl} srcSet={srcSet || undefined} sizes="(max-width: 639px) 30vw, 180px" alt={filename}
+          <MediaThumbnailImage src={previewUrl} srcSet={srcSet || undefined} sizes="(max-width: 639px) 30vw, 180px" alt={filename}
             className={`absolute inset-0 h-full w-full object-cover ${getHiddenMediaClassName(file)}`}
-            loading="lazy" draggable={false}
-            onError={event => {
-              event.currentTarget.style.display = 'none';
-              const fallback = event.currentTarget.parentElement?.querySelector<HTMLElement>('.file-fallback');
-              if (fallback) fallback.style.display = 'flex';
-            }} />
+            loading="lazy" draggable={false} fallback={fallback} />
         ) : isVideo ? (
           <VideoThumbnail src={videoUrl} alt={filename}
             className={`absolute inset-0 z-[1] h-full w-full object-cover ${getHiddenMediaClassName(file)}`} />
         ) : null}
-        <div className="file-fallback absolute inset-0 items-center justify-center bg-muted text-muted-foreground"
-          style={{ display: !hasStillPreview ? 'flex' : 'none' }}>
-          <div className="flex flex-col items-center gap-1">
-            {isVideo ? <Play className="h-5 w-5" /> : <ImageIcon className="h-5 w-5" />}
-            <span className="text-[9px] font-semibold uppercase tracking-wide">{extension}</span>
-          </div>
-        </div>
+        {!hasStillPreview && fallback}
         {isVideo && <div className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center">
           <span className="rounded-full bg-black/55 p-1.5"><Play className="h-3.5 w-3.5 fill-white text-white" /></span>
         </div>}

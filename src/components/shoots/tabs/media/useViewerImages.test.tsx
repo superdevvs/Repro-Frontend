@@ -2,6 +2,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useViewerImages } from './useViewerImages';
 import type { MediaFile } from '@/hooks/useShootFiles';
+import { SIGNED_MEDIA_PREVIEW_REFRESH } from '@/utils/signedMediaPreview';
 
 class ImageStub {
   static images: ImageStub[] = [];
@@ -28,6 +29,26 @@ it('refreshes failed authorized metadata once, then loads a renewed URL', async 
   await act(async () => ImageStub.images.at(-1)?.onload?.());
   expect(result.current.ready).toBe(true);
   expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+it('requests shared recovery for each failed signed URL generation without refreshing an already renewed source', async () => {
+  const refresh = vi.fn();
+  const recovery = vi.fn();
+  window.addEventListener(SIGNED_MEDIA_PREVIEW_REFRESH, recovery);
+  const signed = (expires: number) => `/api/public/shoot-media/curation-preview/6022/1/2479?expires=${expires}&signature=authorized`;
+  try {
+    const { rerender } = renderHook(({ url }) => useViewerImages([{ ...photo, web_url: url }], 0, 'web', true, true, 'client2479', refresh),
+      { initialProps: { url: signed(1_800_000_000) } });
+    act(() => ImageStub.images.at(-1)?.onerror?.());
+    await waitFor(() => expect(recovery).toHaveBeenCalledTimes(1));
+    rerender({ url: signed(1_800_000_900) });
+    expect(recovery).toHaveBeenCalledTimes(1);
+    act(() => ImageStub.images.at(-1)?.onerror?.());
+    await waitFor(() => expect(recovery).toHaveBeenCalledTimes(2));
+    expect(refresh).not.toHaveBeenCalled();
+  } finally {
+    window.removeEventListener(SIGNED_MEDIA_PREVIEW_REFRESH, recovery);
+  }
 });
 
 it('does not use originals for missing Web derivatives or unsupported originals', async () => {

@@ -26,6 +26,16 @@ import {
 import { HiddenMediaOverlay } from './HiddenMediaOverlay';
 import { MediaGridLayout } from './MediaGridLayout';
 import { MediaListRow } from './MediaListRow';
+import { MediaThumbnailImage } from './MediaThumbnailImage';
+
+const imageFallback = (isVideo: boolean, extension?: string) => (
+  <div className="file-fallback w-full h-full items-center justify-center bg-muted absolute inset-0" style={{ display: 'flex' }}>
+    <div className="flex flex-col items-center gap-1 text-muted-foreground">
+      {isVideo ? <Play className="h-6 w-6" /> : <ImageIcon className="h-6 w-6" />}
+      <span className="text-[10px] font-semibold uppercase">{extension || 'FILE'}</span>
+    </div>
+  </div>
+);
 
 export function MediaGrid({ 
   files,
@@ -271,12 +281,13 @@ export function MediaGrid({
                           className={`h-full w-full object-cover transition-all duration-200 ${getHiddenMediaClassName(stackFile)}`}
                         />
                       ) : hasDisplayableStackImage ? (
-                        <img
+                        <MediaThumbnailImage
                           src={stackThumbSrc}
                           alt={stackDisplayFilename}
                           className={`h-full w-full object-cover transition-all duration-200 ${getHiddenMediaClassName(stackFile)}`}
                           loading="lazy"
                           draggable={false}
+                          fallback={<div className="flex h-full w-full items-center justify-center bg-muted text-muted-foreground"><ImageIcon className="h-6 w-6" /></div>}
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center bg-muted text-muted-foreground">
@@ -303,17 +314,17 @@ export function MediaGrid({
           
           // For videos without a backend thumbnail, generate one client-side
           if (isVid && !hasDisplayableImage) {
-            return videoThumbSrc ? (
+            return <>{videoThumbSrc ? (
               <VideoThumbnail
                 src={videoThumbSrc}
                 alt={file.filename}
                 className={`${getGridPreviewMediaClassName(file)} z-[1]`}
               />
-            ) : null;
+            ) : null}{imageFallback(isVid, ext)}</>;
           }
           
             return hasDisplayableImage ? (
-              <img
+              <MediaThumbnailImage
                 src={thumbSrc}
                 srcSet={getSrcSet?.(file) || undefined}
                 sizes={MEDIA_GRID_SIZES_ATTR}
@@ -321,38 +332,10 @@ export function MediaGrid({
                 className={getGridPreviewMediaClassName(file)}
                 loading="lazy"
                 draggable={false}
-              onError={(e) => {
-                // On error, hide image and show fallback
-                e.currentTarget.style.display = 'none';
-                const fallback = e.currentTarget.parentElement?.querySelector('.file-fallback') as HTMLElement;
-                if (fallback) fallback.style.display = 'flex';
-              }}
+                fallback={imageFallback(isVid, ext)}
             />
-          ) : null;
+          ) : imageFallback(isVid, ext);
         })()}
-        
-        {/* Fallback placeholder - shown if no thumbnail or on load error */}
-        <div 
-          className="file-fallback w-full h-full items-center justify-center bg-muted absolute inset-0"
-          style={{ display: (() => {
-            const hasProcessedThumb = isRaw 
-              ? !!(file.thumbnail_path || file.web_path)
-              : true;
-            const thumbSrc = thumbUrl || getLegacyThumb(file);
-            const hasDisplayableImage = hasDisplayableStillThumbnail(
-              thumbSrc,
-              videoThumbSrc,
-              isVid,
-              hasProcessedThumb,
-            );
-            return !hasDisplayableImage ? 'flex' : 'none';
-          })() }}
-        >
-          <div className="flex flex-col items-center gap-1 text-muted-foreground">
-            {isVid ? <Play className="h-6 w-6" /> : <ImageIcon className="h-6 w-6" />}
-            <span className="text-[10px] font-semibold uppercase">{ext || 'FILE'}</span>
-          </div>
-        </div>
 
         {/* Video play overlay */}
         {isVid && (
@@ -478,17 +461,17 @@ export function MediaGrid({
               );
 
               if (isVid && !hasDisplayableImage) {
-                return videoThumbSrc ? (
+                return <>{videoThumbSrc ? (
                   <VideoThumbnail
                     src={videoThumbSrc}
                     alt={file.filename}
                     className={`${getGridPreviewMediaClassName(file)} z-[1]`}
                   />
-                ) : null;
+                ) : null}{imageFallback(isVid, ext)}</>;
               }
 
               return hasDisplayableImage ? (
-                <img
+                <MediaThumbnailImage
                   src={thumbSrc}
                   srcSet={getSrcSet?.(file) || undefined}
                   sizes={MEDIA_GRID_SIZES_ATTR}
@@ -497,34 +480,10 @@ export function MediaGrid({
                   loading="lazy"
                   draggable={false}
                   onDoubleClick={() => openFile(actualIndex)}
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                    const fallback = e.currentTarget.parentElement?.querySelector('.file-fallback') as HTMLElement;
-                    if (fallback) fallback.style.display = 'flex';
-                  }}
+                  fallback={imageFallback(isVid, ext)}
                 />
-              ) : null;
+              ) : imageFallback(isVid, ext);
             })()}
-
-            <div
-              className="file-fallback w-full h-full items-center justify-center bg-muted absolute inset-0"
-              style={{ display: (() => {
-                const hasProcessedThumb = isRaw ? !!(file.thumbnail_path || file.web_path) : true;
-                const thumbSrc = thumbUrl || getLegacyThumb(file);
-                const hasDisplayableImage = hasDisplayableStillThumbnail(
-                  thumbSrc,
-                  videoThumbSrc,
-                  isVid,
-                  hasProcessedThumb,
-                );
-                return !hasDisplayableImage ? 'flex' : 'none';
-              })() }}
-            >
-              <div className="flex flex-col items-center gap-1 text-muted-foreground">
-                {isVid ? <Play className="h-6 w-6" /> : <ImageIcon className="h-6 w-6" />}
-                <span className="text-[10px] font-semibold uppercase">{ext || 'FILE'}</span>
-              </div>
-            </div>
 
             {isVid && (
               <div className="absolute inset-0 z-[2] flex items-center justify-center pointer-events-none">

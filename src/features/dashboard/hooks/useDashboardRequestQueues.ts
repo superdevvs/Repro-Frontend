@@ -13,7 +13,7 @@ export function useDashboardRequestQueues(role: string, userId: string | number 
   const { canReview: canReviewReschedules, viewerScope: rescheduleViewerScope } = useRescheduleAccess();
   const rescheduleRequests = useRescheduleRequests(canReviewReschedules, rescheduleViewerScope);
   const showOverdueClients = canViewOverdueClients(role);
-  const overdueClients = useOverdueClients(showOverdueClients, scope);
+  const overdueClients = useOverdueClients(showOverdueClients, scope, role);
   return {
     holdRequests, aryeoRequests, rescheduleRequests, overdueClients,
     aryeoRequestsForUi: showAryeoRequests ? aryeoRequests : undefined,

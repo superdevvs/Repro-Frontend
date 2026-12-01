@@ -4,6 +4,7 @@ import { getMediaFullSizeImageUrl, getMediaViewerImageCandidates } from './media
 import { isRawFile } from '@/services/rawPreviewService';
 import { isPreviewableImage, isVideoFile } from './mediaViewerFileTypes';
 import { ViewerImageBuffer, type ImageRequest } from './viewerImageBuffer';
+import { requestSignedMediaPreviewRefresh, signedMediaPreview } from '@/utils/signedMediaPreview';
 
 export function useViewerImages(files: MediaFile[], index: number, mode: 'web' | 'full', enabled: boolean, canViewFullSize: boolean, scope: string, refresh?: () => void) {
   const [, redraw] = useReducer((v: number) => v + 1, 0);
@@ -63,16 +64,20 @@ export function useViewerImages(files: MediaFile[], index: number, mode: 'web' |
     };
   };
   const current = resolve(files[index]);
-  const failedPreview = files[index] ? [...buffer.failed].some(failed => failed.startsWith(key(files[index], 'web') + ':')) : false;
+  const failedPreviewUrls = files[index] ? getMediaViewerImageCandidates(files[index])
+    .filter(url => buffer.failed.has(`${key(files[index], 'web')}:${url}`)) : [];
+  const failedPreview = failedPreviewUrls.length > 0;
   const failedOriginal = files[index] ? buffer.entries.get(request(files[index], true, true).key)?.state === 'error' : false;
+  const signedFailure = failedPreviewUrls.find(url => signedMediaPreview(url));
+  const refreshKey = files[index] ? `${key(files[index], 'refresh')}:${signedFailure ?? ''}` : '';
   useEffect(() => {
-    const file = files[index];
-    if (!enabled || !file || (!current.error && !failedOriginal && !failedPreview) || !refresh) return;
-    const refreshKey = key(file, 'refresh');
+    if (!enabled || !refreshKey || (!current.error && !failedOriginal && !failedPreview) || !refresh) return;
     if (refreshed.current.has(refreshKey)) return;
     refreshed.current.add(refreshKey);
-    refresh();
-  }, [enabled, files, index, current.error, failedOriginal, failedPreview, refresh, scope]);
+    // Signed preview recovery shares the gallery's request coalescing/cooldown.
+    if (signedFailure) requestSignedMediaPreviewRefresh(signedFailure);
+    else refresh();
+  }, [enabled, current.error, failedOriginal, failedPreview, refresh, refreshKey, signedFailure]);
   return { ...current, resolve, fail: () => {
     const file = files[index];
     if (file) buffer.fail(request(file, current.displayed === 'full', true).key);

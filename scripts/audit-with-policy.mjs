@@ -4,13 +4,11 @@ import path from 'node:path';
 import { assertRuntimeSource } from './build-glob-review.mjs';
 
 const projectRoot = path.resolve(import.meta.dirname, '..');
-const allowedAdvisory = 'GHSA-qwww-vcr4-c8h2';
 const buildOnlyPackages = new Set([
   'braces', 'micromatch', 'fast-glob', 'chokidar', 'tailwindcss', 'lovable-tagger',
   'typescript-eslint', '@typescript-eslint/eslint-plugin', '@typescript-eslint/parser',
   '@typescript-eslint/type-utils', '@typescript-eslint/typescript-estree', '@typescript-eslint/utils',
 ]);
-const allowedRouterVersion = '7.18.2';
 // GHSA-fc5q-39xc-vjpf: picomatch <=4.0.7 ReDoS through attacker-controlled extglob patterns.
 // No fixed release exists (reviewed 2026-11-18). picomatch only reaches build and test
 // tooling, which matches repository-controlled globs; build-glob-review.mjs refuses these
@@ -36,9 +34,6 @@ const ignoredDirectories = new Set(['__tests__', 'dist', 'node_modules']);
 const packageJson = JSON.parse(
   readFileSync(path.join(projectRoot, 'package.json'), 'utf8'),
 );
-const packageLock = JSON.parse(
-  readFileSync(path.join(projectRoot, 'package-lock.json'), 'utf8'),
-);
 
 const frameworkPackages = Object.keys({
   ...packageJson.dependencies,
@@ -47,21 +42,7 @@ const frameworkPackages = Object.keys({
 
 if (frameworkPackages.length > 0) {
   throw new Error(
-    `Router audit exception is SPA-only; framework packages are not allowed: ${frameworkPackages.join(', ')}`,
-  );
-}
-
-const installedRouterDomVersion =
-  packageLock.packages?.['node_modules/react-router-dom']?.version;
-const installedRouterVersion = packageLock.packages?.['node_modules/react-router']?.version;
-
-if (
-  packageJson.dependencies?.['react-router-dom'] !== allowedRouterVersion ||
-  installedRouterDomVersion !== allowedRouterVersion ||
-  installedRouterVersion !== allowedRouterVersion
-) {
-  throw new Error(
-    `The narrowly reviewed Router exception only covers react-router-dom/react-router ${allowedRouterVersion}.`,
+    `The dashboard is SPA-only; Router framework packages are not allowed: ${frameworkPackages.join(', ')}`,
   );
 }
 
@@ -105,7 +86,7 @@ const unsafeFiles = sourceFiles.filter((file) => {
 
 if (unsafeFiles.length > 0) {
   throw new Error(
-    `Router audit exception is invalid when RSC/server APIs are imported:\n${unsafeFiles
+    `Router RSC/server APIs are not allowed in the SPA runtime:\n${unsafeFiles
       .map((file) => `- ${path.relative(projectRoot, file)}`)
       .join('\n')}`,
   );
@@ -160,9 +141,8 @@ for (const packageName of Object.keys(vulnerabilities)) {
     continue;
   }
   for (const id of ids) {
-    const routerAllowed = id === allowedAdvisory && ['react-router', 'react-router-dom'].includes(packageName);
     const picomatchAllowed = id === reviewedPicomatchAdvisory.id && reviewedPicomatchAdvisory.packages.has(packageName);
-    if (!routerAllowed && !picomatchAllowed) {
+    if (!picomatchAllowed) {
       unexpected.push(`${packageName}: ${id}`);
     }
   }
@@ -173,14 +153,10 @@ if (unexpected.length > 0) {
 }
 
 if (Object.keys(vulnerabilities).length === 0) {
-  console.log(
-    `Audit policy passed. npm reports no vulnerabilities: ${allowedAdvisory} is no longer ` +
-      `flagged for Router ${allowedRouterVersion}. The exception in this script is now dormant ` +
-      'and can be deleted once upstream confirms the advisory no longer applies.',
-  );
+  console.log('Audit policy passed. npm reports no vulnerabilities.');
 } else {
   console.log(
-    `Audit policy passed with the reviewed SPA-only Router ${allowedRouterVersion} exception. ` +
+    'Audit policy passed with the reviewed build-only picomatch exception. ' +
       'Use npm run audit:raw to view the non-zero upstream report.',
   );
 }

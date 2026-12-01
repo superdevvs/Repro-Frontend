@@ -43,6 +43,23 @@ export function OverdueClientsPanel({ overdue }: { overdue: OverdueClientsState 
                       <span>{shoot.daysSinceCompletion} days since completion</span>
                       <span className="font-semibold tabular-nums">{money.format(shoot.balanceDue)} due</span>
                     </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <Button size="sm" variant="outline" className="h-8 text-xs"
+                        aria-label={`Send payment reminder for ${shoot.address || `shoot ${shoot.id}`}`}
+                        disabled={overdue.reminding !== null || !shoot.canSendReminder || !shoot.invoiceId}
+                        onClick={() => overdue.sendReminder(shoot)}>
+                        {overdue.reminding === shoot.id ? 'Sending…' : 'Send reminder'}
+                      </Button>
+                      {shoot.lastReminderAt && <span className="text-[10px] text-muted-foreground">
+                        {['QUEUED', 'SCHEDULED'].includes(shoot.reminderStatus ?? '') ? 'Reminder queued' : 'Last reminder'}: {new Date(shoot.lastReminderAt).toLocaleString()}
+                      </span>}
+                    </div>
+                    {!shoot.canSendReminder && shoot.reminderUnavailableReason && <p className="mt-1 text-[10px] text-muted-foreground">{shoot.reminderUnavailableReason}</p>}
+                    {overdue.reminderFeedback?.shootId === shoot.id && <p
+                      role={overdue.reminderFeedback.isError ? 'alert' : 'status'}
+                      className={`mt-2 text-xs ${overdue.reminderFeedback.isError ? 'text-destructive' : 'text-muted-foreground'}`}>
+                      {overdue.reminderFeedback.message}
+                    </p>}
                   </div>
                 ))}
               </div>

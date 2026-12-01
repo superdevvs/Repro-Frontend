@@ -297,8 +297,8 @@ export const markInvoiceAsPaid = async (
  */
 export const sendInvoicePaymentReminder = async (
   invoiceId: string | number,
-  options: { asSalesRep?: boolean } = {}
-): Promise<{ message: string; sent_at?: string }> => {
+  options: { asSalesRep?: boolean; shootId?: number } = {}
+): Promise<{ message: string; sent_at?: string; status?: string; already_sent?: boolean }> => {
   const token = getAuthToken();
   if (!token) {
     throw new Error('Authentication required');
@@ -310,6 +310,7 @@ export const sendInvoicePaymentReminder = async (
     {
       method: 'POST',
       headers: buildHeaders(),
+      ...(options.shootId ? { body: JSON.stringify({ shoot_id: options.shootId }) } : {}),
     }
   );
 

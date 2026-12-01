@@ -15,7 +15,7 @@ const reschedules = {
   pendingCount: 0, loading: false, error: null, actioning: null, refresh: vi.fn(), decide: vi.fn(),
 };
 const hold = { shoots: [], loading: false, error: null, actioning: null, refresh: vi.fn(), decide: vi.fn() };
-const overdue = { clients: [], total: 0, page: 1, lastPage: 1, loading: false, error: null, refresh: vi.fn(), setPage: vi.fn() };
+const overdue = { clients: [], total: 0, page: 1, lastPage: 1, loading: false, error: null, refresh: vi.fn(), setPage: vi.fn(), reminding: null, reminderFeedback: null, sendReminder: vi.fn() };
 
 function Queue({ revised = false }: { revised?: boolean }) {
   return <RequestManagerProvider>
