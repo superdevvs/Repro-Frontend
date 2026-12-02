@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, FileIcon, Play } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { isRawFile } from '@/services/rawPreviewService';
 import VideoThumbnail from '../../VideoThumbnail';
@@ -9,8 +9,8 @@ import { MediaViewerZoomControls } from './MediaViewerControls';
 import { useViewerSwipe } from './useViewerSwipe';
 import type { MediaViewerModel } from './MediaViewerActions';
 
-export function MediaViewerCanvas({ model, controlsInHeader = false, reviewing = false, onVideoDurationChange }: {
-  model: MediaViewerModel; controlsInHeader?: boolean; reviewing?: boolean; onVideoDurationChange: (seconds: number) => void;
+export function MediaViewerCanvas({ model, controlsInHeader = false, reviewing = false, stageOverlay, onVideoDurationChange }: {
+  model: MediaViewerModel; controlsInHeader?: boolean; reviewing?: boolean; stageOverlay?: ReactNode; onVideoDurationChange: (seconds: number) => void;
 }) {
   const { zoom, zoomStageRef, isPanningZoomStage, handlePrevious, handleNext, currentIndex, files, currentFile,
     isImg, isVid, videoUrl, videoUrlCandidates, setVideoSourceIndex, fitMediaClassName, displayFilename } = model;
@@ -25,6 +25,7 @@ export function MediaViewerCanvas({ model, controlsInHeader = false, reviewing =
         {!reviewing && (isImg ? <MediaViewerPhoto model={model} /> : isVid ? videoUrl ? <video key={`${currentFile.id}-${currentFile.content_version}-${videoUrl}`} src={videoUrl} controls playsInline preload="metadata" className={`${fitMediaClassName} bg-black`}
           onDurationChange={event => onVideoDurationChange(event.currentTarget.duration)}
           onError={() => setVideoSourceIndex(current => Math.min(current + 1, videoUrlCandidates.length - 1))} /> : <div className="media-viewer-unavailable"><FileIcon /><p>Video preview is not available.</p></div> : <div className="media-viewer-unavailable"><FileIcon /><p>{displayFilename}</p></div>)}
+        {stageOverlay}
       </div>
       {currentIndex > 0 && <Button variant="ghost" size="icon" className="media-viewer-arrow media-viewer-previous" aria-label="Previous photo" onClick={handlePrevious}><ChevronLeft /></Button>}
       {currentIndex < files.length - 1 && <Button variant="ghost" size="icon" className="media-viewer-arrow media-viewer-next" aria-label="Next photo" onClick={handleNext}><ChevronRight /></Button>}

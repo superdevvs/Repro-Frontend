@@ -578,7 +578,7 @@ export function useMediaViewerController({
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || showRenameComposer || showRequestComposer) return;
-      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable="true"], [role="menu"], [role="menuitem"], [role="tablist"]')) return;
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable="true"], [role="menu"], [role="menuitem"], [role="tablist"]')) return;
       if (viewerMode === 'slideshow') {
         if (e.key === 'Escape') {
           e.preventDefault();

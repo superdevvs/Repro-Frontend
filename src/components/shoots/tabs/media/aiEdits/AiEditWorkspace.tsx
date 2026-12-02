@@ -1,0 +1,123 @@
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { Eye, House, Loader2, Sparkles } from 'lucide-react';
+import { editWorking, editLabels, type EditJob, type EditTool } from '@/services/lightboxAiEdits';
+import { isRawFile } from '@/services/rawPreviewService';
+import type { MediaViewerModel } from '../MediaViewerActions';
+import { MediaViewerCanvas } from '../MediaViewerCanvas';
+import { MediaViewerInspector } from '../MediaViewerInspector';
+import { isOriginalRawPhoto } from '../rawPhotoStacks';
+import { EditSidebar } from './EditSidebar';
+import { EditReview } from './EditReview';
+import { EditRegionSelector } from './EditRegionSelector';
+import { jobLabel, sceneLabel } from './editLabels';
+import { useLightboxAiEdits } from './useLightboxAiEdits';
+import { useEditPreview } from './useEditPreview';
+import './lightboxAiEdits.css';
+
+type Props = {
+  model: MediaViewerModel; controlsInHeader: boolean; enhancementReview: boolean; authenticated: boolean; canEditRaw: boolean;
+  reviewId: number | null; setReviewId: (id: number | null) => void;
+  mobileOpen: boolean; setMobileOpen: (value: boolean) => void;
+  cancelAreaSelection: MutableRefObject<(() => void) | null>;
+  onVideoDurationChange: (seconds: number) => void;
+};
+function aiEditPath(model: MediaViewerModel, authenticated: boolean, canEditRaw: boolean) {
+  const file = model.currentFile;
+  const shootId = model.shoot?.id ?? file.shoot_id;
+  const type = file.media_type?.toLowerCase();
+  if (!authenticated || !model.isOpen || !shootId || model.isVid || (!model.isImg && !isRawFile(file.filename)) || file.is_hidden ||
+      file.is_client_hidden || file.uses_watermark || file.reference_only || file.can_interact === false || ['floorplan', 'iguide', 'reference', 'extra', 'additional'].includes(type ?? '')) return null;
+  const raw = canEditRaw && model.sourceTab !== 'edited' && isOriginalRawPhoto(file) && (model.sourceTab === 'uploaded' || type === 'raw' || isRawFile(file.filename));
+  const delivered = model.sourceTab !== 'uploaded' && (model.sourceTab === 'edited' || type === 'edited' || ['completed', 'verified', 'delivered'].includes(file.workflowStage?.toLowerCase() ?? ''));
+  return raw || delivered ? '/shoots/' + encodeURIComponent(shootId) + '/files/' + encodeURIComponent(file.id) + '/ai-edits' : null;
+}
+
+export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHeader, enhancementReview, reviewId, setReviewId, mobileOpen, setMobileOpen, cancelAreaSelection, onVideoDurationChange }: Props) {
+  const path = aiEditPath(model, authenticated, canEditRaw);
+  const session = useLightboxAiEdits(path, model.stackFileIds);
+  const { catalog, job } = session;
+  const [aiTab, setAiTab] = useState(false);
+  const [initiated, setInitiated] = useState(false);
+  const [markingKey, setMarkingKey] = useState<string>();
+  const keyForArea = (tool?: EditTool) => JSON.stringify([tool, session.parent?.id, catalog?.source.signature, catalog?.source.version, model.stackFileIds]);
+  const selectionKey = keyForArea(session.selection);
+  const areaTool = session.selection === 'declutter' || session.selection === 'virtual-staging' || session.selection === 'green-grass' ? session.selection : null;
+  const marking = markingKey === selectionKey && aiTab && !reviewId && !enhancementReview
+    && Boolean(areaTool);
+  const opener = useRef<HTMLElement | null>(null);
+  const wasReviewing = useRef(false);
+  const publishedJob = useRef<string>();
+  const parentVisible = Boolean(session.parent && aiTab && !enhancementReview && !reviewId && !marking);
+  const parentPreview = useEditPreview(path ?? '', parentVisible ? session.parent!.id : null, 0);
+  const tabAvailable = Boolean(path && !session.forbidden && (catalog || session.connectionError || session.parent));
+  const review = catalog?.jobs.find(item => item.id === reviewId && item.has_preview);
+  useEffect(() => {
+    if (reviewId !== null && (!review || enhancementReview)) setReviewId(null);
+  }, [reviewId, review, enhancementReview, setReviewId]);
+  const openTab = useCallback(() => {
+    setReviewId(null); setAiTab(true);
+    if (window.matchMedia?.('(max-width: 600px), (max-width: 950px) and (max-height: 500px)').matches) setMobileOpen(true);
+  }, [setMobileOpen, setReviewId]);
+  const showReview = (selected: EditJob) => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setMobileOpen(false); session.selectJob(selected.id); setReviewId(selected.id);
+  };
+  useEffect(() => {
+    if (wasReviewing.current && !reviewId && opener.current?.isConnected) opener.current.focus({ preventScroll: true });
+    wasReviewing.current = Boolean(reviewId);
+  }, [reviewId]);
+  const published = job?.status === 'published' ? [job.id, job.current_version, job.undone_at].join(':') : undefined;
+  const onShootUpdate = model.onShootUpdate;
+  useEffect(() => {
+    if (published && publishedJob.current === 'pending') onShootUpdate?.();
+    publishedJob.current = job?.status === 'publishing' ? 'pending' : published;
+  }, [published, job?.status, onShootUpdate]);
+  const showJob = job && (!parentVisible || job.id !== session.parent?.id) && (editWorking(job) || ((initiated || aiTab) && (job.has_preview || job.status === 'failed')) || job.status === 'ready');
+  const suggestions = catalog?.scene.suggestions.filter(slug => catalog.scene.tools.includes(slug) && catalog.tools.some(tool => tool.id === slug && tool.enabled && tool.remaining > 0)).slice(0, 2);
+  const markLawn = job?.tool === 'green-grass' && job.status === 'failed' && job.needs_regions && catalog?.scene.tools.includes('green-grass')
+    && job.source_version === catalog.source.version && (!catalog.source.signature || job.source_signature === catalog.source.signature)
+    && (job.parent_id ?? null) === (session.parent?.id ?? null)
+    && catalog.tools.some(tool => tool.id === 'green-grass' && tool.enabled && tool.remaining > 0);
+  const elapsed = job?.created_at ? Math.max(0, Math.floor((Date.now() - Date.parse(job.created_at)) / 1000)) : 0;
+  const elapsedLabel = elapsed >= 60 ? Math.floor(elapsed / 60) + 'm ' + (elapsed % 60) + 's elapsed' : '';
+  const endMarking = useCallback(() => { setMarkingKey(undefined); openTab(); }, [openTab]);
+  useEffect(() => {
+    cancelAreaSelection.current = marking ? endMarking : null;
+    if (!marking && markingKey !== undefined) setMarkingKey(undefined);
+    return () => { cancelAreaSelection.current = null; };
+  }, [cancelAreaSelection, marking, markingKey, endMarking]);
+  const overlay = enhancementReview ? null : marking && catalog && path && areaTool
+    ? <EditRegionSelector key={selectionKey} tool={areaTool} path={path} signature={catalog.source.signature} parentId={session.parent?.id}
+      stack={model.stackFileIds ?? []} regions={session.settings.regions ?? []} required={areaTool === 'declutter' || (areaTool === 'green-grass' && Boolean(markLawn))} onRefresh={session.refresh} onCancel={endMarking}
+      onDone={regions => {
+        const settings = { ...session.settings };
+        if (regions.length) settings.regions = regions; else delete settings.regions;
+        session.setSettings(settings); endMarking();
+      }} />
+    : review && catalog ? <EditReview key={review.id} session={session} job={review}
+    original={model.imageUrl || model.previewImageUrl || ''} filename={model.displayFilename}
+    close={() => setReviewId(null)} configure={openTab} onUpdated={() => model.onShootUpdate?.()} /> : <>
+    {parentVisible && <section className="ai-edit-review ai-parent-preview" aria-label="Source for the next edit">
+      {parentPreview.image ? <img src={parentPreview.image} alt={editLabels[session.parent!.tool] + ' source draft'} /> : <p role="status">{parentPreview.error || 'Loading source draft…'}</p>}
+    </section>}
+    {(showJob || markLawn) && job && <div className="ai-stage-progress" data-working={editWorking(job)}>
+      {editWorking(job) ? <span role="status"><Loader2 className="animate-spin" aria-hidden />{session.connectionError ? 'Reconnecting…' : jobLabel(job) + '…'}
+        {elapsedLabel && <small aria-live="off">{elapsedLabel}</small>}</span> :
+        job.has_preview ? <button type="button" onClick={() => showReview(job)}><Eye aria-hidden />View edited</button> :
+        markLawn ? <button type="button" onClick={() => {
+          session.select('green-grass'); setAiTab(true); setMobileOpen(false); setMarkingKey(keyForArea('green-grass'));
+        }}><Sparkles aria-hidden />Mark lawn to retry</button>
+        : <button type="button" onClick={openTab}><Sparkles aria-hidden />{jobLabel(job)} · View details</button>}
+    </div>}
+    {catalog && !aiTab && !showJob && !markLawn && <div className="ai-stage-suggestions" aria-label="Suggested photo edits">
+      <button type="button" className="ai-stage-scene" onClick={openTab}><House aria-hidden />{sceneLabel(catalog.scene)}</button>
+      {suggestions?.map(tool => <button type="button" key={tool} onClick={() => { session.select(tool); openTab(); }}><Sparkles aria-hidden />{editLabels[tool]}</button>)}
+    </div>}
+  </>;
+  return <>
+    <MediaViewerCanvas model={model} controlsInHeader={controlsInHeader} reviewing={enhancementReview || Boolean(review) || parentVisible || marking} stageOverlay={overlay} onVideoDurationChange={onVideoDurationChange} />
+    <MediaViewerInspector model={model} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} aiActive={tabAvailable && aiTab} setAiActive={value => { setAiTab(value); setMarkingKey(undefined); }}
+      aiPanel={tabAvailable && <EditSidebar session={session} onReview={showReview} marking={marking} onMark={() => { setMarkingKey(selectionKey); setMobileOpen(false); }}
+        onStarted={() => { setInitiated(true); setMobileOpen(false); }} />} />
+  </>;
+}

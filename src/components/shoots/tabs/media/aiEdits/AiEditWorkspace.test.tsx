@@ -1,0 +1,200 @@
+import '@testing-library/jest-dom/vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MediaFile } from '@/hooks/useShootFiles';
+import { editLabels, lightboxAiEdits, type EditCatalog, type EditJob } from '@/services/lightboxAiEdits';
+import { MediaViewer } from '../MediaViewer';
+
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 7 }, role: 'admin' }) }));
+vi.mock('@/services/api', () => ({ getApiHeaders: () => ({}), getImpersonatedUserId: () => null, apiClient: { get: vi.fn(async () => ({ data: { data: {} } })) } }));
+vi.mock('framer-motion', async original => ({ ...await original<typeof import('framer-motion')>(), useReducedMotion: () => true }));
+
+const source: MediaFile = { id: '13', filename: 'photo.CR3', shoot_id: 12, fileType: 'image/x-canon-cr3', media_type: 'raw', content_version: 2, width: 6000, height: 4000, web_path: '/web.jpg', web_url: '/web.jpg' };
+const base = { isOpen: true, onClose: vi.fn(), files: [source], currentIndex: 0, sourceTab: 'uploaded' as const,
+  stackFileIds: [12, 13, 14], onIndexChange: vi.fn(), getImageUrl: () => '/web.jpg', canInteractSingleMedia: true, isAdmin: true };
+const path = '/shoots/12/files/13/ai-edits';
+const ready: EditJob = { id: 6, shoot_file_id: 13, tool: 'sky-replacement', source_version: 2, source_signature: 'group', parent_id: null, settings: { sky: 'CLEAR' },
+  lineage: ['sky-replacement'], status: 'ready', width: 2048, height: 1365, current_version: 2, can_undo: false, has_preview: true, has_download: true, has_original: true, expires_at: '2027-01-01' };
+let catalog: EditCatalog;
+function show() { return render(<MediaViewer {...base} />); }
+async function openTab() { await userEvent.click(await screen.findByRole('tab', { name: 'AI edits' })); }
+async function openReview() {
+  await userEvent.click(await screen.findByRole('button', { name: 'View edited' }));
+  const image = await screen.findByAltText('Sky replacement preview'); fireEvent.load(image);
+  return screen.getByRole('region', { name: 'Review AI edit' });
+}
+beforeEach(() => {
+  catalog = { source: { kind: 'raw', version: 2, signature: 'group', width: 6000, height: 4000 }, destination: 'versions', jobs: [],
+    scene: { scene: 'exterior', status: 'ready', tools: ['sky-replacement', 'green-grass', 'twilight', 'golden-hour'], suggestions: ['sky-replacement', 'green-grass', 'twilight', 'golden-hour'] },
+    tools: (Object.entries(editLabels) as [keyof typeof editLabels, string][]).map(([id, label]) => ({ id, label, enabled: true, remaining: id === 'twilight' ? 0 : 3, limit: 3, resets_at: null })) };
+  vi.spyOn(lightboxAiEdits, 'catalog').mockImplementation(async () => structuredClone(catalog));
+  vi.spyOn(lightboxAiEdits, 'start').mockImplementation(async () => { const job: EditJob = { ...ready, status: 'queued', has_preview: false }; catalog.jobs = [job]; return job; });
+  vi.spyOn(lightboxAiEdits, 'image').mockResolvedValue(new Blob(['pixels']));
+  vi.spyOn(lightboxAiEdits, 'selectionSource').mockResolvedValue(new Blob(['neutral']));
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ data: [] }) })));
+  Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: vi.fn() });
+  Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn(() => 'blob:private-preview') });
+  Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe('Lightbox AI edits', () => {
+  it('shows only relevant tools and starts one prepared stack after explicit preview', async () => {
+    show();
+    const suggestions = await screen.findByLabelText('Suggested photo edits');
+    expect(within(suggestions).getAllByRole('button')).toHaveLength(3);
+    await userEvent.click(within(suggestions).getByText('Sky replacement'));
+    const panel = screen.getByRole('tabpanel');
+    expect(within(panel).queryByRole('button', { name: /Virtual staging/ })).toBeNull();
+    expect(within(panel).getByRole('button', { name: 'Green grass, 3 of 3 remaining' })).toBeVisible();
+    expect(within(panel).getByRole('button', { name: 'Sky replacement, 3 of 3 remaining' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.selectOptions(within(panel).getByLabelText('Sky'), 'HIGH_CLOUD');
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
+    const submit = within(panel).getByRole('button', { name: 'Preview edit' });
+    fireEvent.click(submit); fireEvent.click(submit);
+    await waitFor(() => expect(lightboxAiEdits.start).toHaveBeenCalledTimes(1));
+    expect(lightboxAiEdits.start).toHaveBeenCalledWith(path, expect.objectContaining({ tool: 'sky-replacement', settings: { sky: 'HIGH_CLOUD' }, source_version: 2, source_signature: 'group', idempotency_key: expect.any(String) }), [12, 13, 14]);
+    expect(await screen.findByText('Queued…')).toBeVisible();
+    catalog.jobs = [ready]; act(() => window.dispatchEvent(new Event('online')));
+    expect(await screen.findByRole('button', { name: 'View edited' })).toBeVisible();
+  });
+  it('disables an exhausted tool and never charges for scene correction', async () => {
+    show(); await openTab();
+    await userEvent.click(screen.getByRole('button', { name: 'Twilight, 0 of 3 remaining' }));
+    expect(screen.getByRole('button', { name: 'Preview edit' })).toBeDisabled();
+    const correction = vi.spyOn(lightboxAiEdits, 'correct').mockResolvedValue(catalog);
+    await userEvent.click(screen.getByRole('button', { name: /Change scene/ }));
+    await userEvent.selectOptions(screen.getByLabelText('Scene'), 'interior');
+    await userEvent.click(screen.getByLabelText('Empty room'));
+    await userEvent.click(screen.getByRole('button', { name: 'Update scene' }));
+    expect(correction).toHaveBeenCalledWith(path, 'interior', { emptyRoom: true }, undefined, base.stackFileIds, 'group');
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
+  });
+  it('reviews recovered pixels in the viewport and confirms reduced-size publication and version-guarded undo', async () => {
+    catalog.jobs = [ready]; catalog.destination = 'gallery'; catalog.source.kind = 'delivered';
+    const update = vi.spyOn(lightboxAiEdits, 'update').mockImplementation(async (_path, job, action) => {
+      const next = { ...job, status: 'published' as const, current_version: job.current_version + 1, can_undo: action === 'publish', undone_at: action === 'undo' ? 'today' : null };
+      catalog.jobs = [next]; return next;
+    });
+    show(); const review = await openReview();
+    expect(review.closest('.media-viewer-stage')).toBeTruthy();
+    const publish = within(review).getByRole('button', { name: 'Publish to gallery' });
+    expect(publish).toBeDisabled();
+    await userEvent.click(within(review).getByRole('button', { name: 'Compare original' }));
+    await waitFor(() => expect(lightboxAiEdits.image).toHaveBeenCalledWith(path, 6, 'original', expect.any(AbortSignal)));
+    await userEvent.click(within(review).getByRole('checkbox')); await userEvent.click(publish);
+    expect(update).toHaveBeenCalledWith(path, ready, 'publish', true);
+    await userEvent.click(await within(review).findByRole('button', { name: 'Undo publish' }));
+    expect(update).toHaveBeenLastCalledWith(path, expect.objectContaining({ current_version: 3 }), 'undo', false);
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
+  });
+  it('reuses a saved preview from the sidebar only while every source exposure matches', async () => {
+    catalog.jobs = [ready]; show(); await openTab();
+    await userEvent.click(screen.getByRole('button', { name: 'Sky replacement, 3 of 3 remaining' }));
+    const panel = screen.getByRole('tabpanel');
+    await userEvent.click(within(panel).getByRole('button', { name: 'View edited' }));
+    const review = await screen.findByRole('region', { name: 'Review AI edit' });
+    await userEvent.click(within(review).getByRole('button', { name: 'Close edit review' }));
+    catalog.source.signature = 'another-exposure-changed';
+    act(() => window.dispatchEvent(new Event('online')));
+    expect(await within(panel).findByRole('button', { name: 'Preview edit' })).toBeEnabled();
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
+  });
+  it('requires a second explicit Preview edit for variations and chained edits', async () => {
+    catalog.jobs = [ready]; show(); let review = await openReview();
+    await userEvent.click(within(review).getByRole('button', { name: 'Try another variation' }));
+    expect(screen.getByText(/Another variation uses one/)).toBeVisible();
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
+    review = await openReview();
+    await userEvent.click(within(review).getByRole('button', { name: 'Edit this result' }));
+    await waitFor(() => expect(lightboxAiEdits.catalog).toHaveBeenCalledWith(path, ready.id, base.stackFileIds, expect.any(AbortSignal)));
+    await userEvent.click(await screen.findByRole('button', { name: 'Golden hour, 3 of 3 remaining' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Preview edit' }));
+    expect(lightboxAiEdits.start).toHaveBeenCalledWith(path, expect.objectContaining({ tool: 'golden-hour', parent_id: ready.id }), base.stackFileIds);
+  });
+  it('reuses the submission key after a lost response and filters unauthorized media', async () => {
+    vi.mocked(lightboxAiEdits.start).mockRejectedValueOnce(new Error('Network error'));
+    const view = show(); await openTab();
+    await userEvent.click(screen.getByRole('button', { name: 'Golden hour, 3 of 3 remaining' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Preview edit' }));
+    await screen.findByRole('alert');
+    await userEvent.click(screen.getByRole('button', { name: 'Preview edit' }));
+    const calls = vi.mocked(lightboxAiEdits.start).mock.calls;
+    expect(calls[0][1].idempotency_key).toBe(calls[1][1].idempotency_key);
+    const requests = vi.mocked(lightboxAiEdits.catalog).mock.calls.length;
+    view.rerender(<MediaViewer {...base} files={[{ ...source, id: '14', uses_watermark: true }]} />);
+    expect(screen.queryByRole('tab', { name: 'AI edits' })).toBeNull();
+    expect(lightboxAiEdits.catalog).toHaveBeenCalledTimes(requests);
+  });
+  it('requires an area on the actual selection source for Declutter and sends normalized vertices', async () => {
+    catalog.scene = { scene: 'interior', status: 'ready', tools: ['declutter', 'virtual-staging'], suggestions: [] };
+    show(); await openTab();
+    await userEvent.click(screen.getByRole('button', { name: 'Declutter, 3 of 3 remaining' }));
+    const submit = screen.getByRole('button', { name: 'Preview edit' });
+    expect(submit).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Mark areas' }));
+    const editor = await screen.findByRole('region', { name: 'Select areas on the source photo' });
+    expect(editor.closest('.media-viewer-stage')).toBeTruthy();
+    expect(lightboxAiEdits.selectionSource).toHaveBeenCalledWith(path, 'group', base.stackFileIds, expect.any(AbortSignal));
+    const photo = await within(editor).findByAltText('Source photo for area selection');
+    Object.defineProperties(photo, { naturalWidth: { value: 1200 }, naturalHeight: { value: 800 } }); fireEvent.load(photo);
+    await userEvent.click(within(editor).getByText('Enter rectangle coordinates'));
+    for (const [label, value] of Object.entries({ Left: '20', Top: '10', Width: '30', Height: '40' })) {
+      await userEvent.type(within(editor).getByLabelText(label + ' %'), value);
+    }
+    await userEvent.click(within(editor).getByRole('button', { name: 'Add rectangle' }));
+    await userEvent.click(within(editor).getByRole('button', { name: 'Undo last area' }));
+    expect(within(editor).getByRole('button', { name: 'Done' })).toBeDisabled();
+    await userEvent.click(within(editor).getByRole('button', { name: 'Add rectangle' }));
+    await userEvent.click(within(editor).getByRole('button', { name: 'Done' }));
+    expect(screen.getByText('1 area marked')).toBeVisible();
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
+    await userEvent.click(submit);
+    expect(lightboxAiEdits.start).toHaveBeenCalledWith(path, expect.objectContaining({ tool: 'declutter', settings: { regions: [[[0.2, 0.1], [0.5, 0.1], [0.5, 0.5], [0.2, 0.5]]] } }), base.stackFileIds);
+  });
+  it('supports whole-room staging and discards a cancelled area selection', async () => {
+    catalog.scene = { scene: 'interior', status: 'ready', tools: ['virtual-staging', 'golden-hour'], suggestions: [] };
+    show(); await openTab();
+    expect(screen.getByRole('button', { name: 'Golden hour, 3 of 3 remaining' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Virtual staging, 3 of 3 remaining' }));
+    await userEvent.selectOptions(screen.getByLabelText('Room'), 'dining');
+    await userEvent.selectOptions(screen.getByLabelText('Furniture style'), 'coastal');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark areas' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel area selection' }));
+    expect(screen.getByText('Entire photo')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Preview edit' }));
+    expect(lightboxAiEdits.start).toHaveBeenCalledWith(path, expect.objectContaining({ tool: 'virtual-staging', settings: { room_type: 'dining', style: 'coastal' } }), base.stackFileIds);
+  });
+  it('starts automatic grass only when requested and offers marking if the boundary was uncertain', async () => {
+    show(); await openTab();
+    await userEvent.click(screen.getByRole('button', { name: 'Green grass, 3 of 3 remaining' }));
+    expect(screen.getByText('Automatic')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Mark lawn' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Preview edit' }));
+    expect(lightboxAiEdits.start).toHaveBeenCalledWith(path, expect.objectContaining({ tool: 'green-grass', settings: {} }), base.stackFileIds);
+    catalog.jobs = [{ ...ready, tool: 'green-grass', settings: {}, status: 'failed', needs_regions: true, has_preview: false }];
+    act(() => window.dispatchEvent(new Event('online')));
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark lawn to retry' }));
+    expect(await screen.findByText('Mark the existing lawn.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel area selection' }));
+    expect(screen.getByRole('button', { name: 'Preview edit' })).toBeDisabled();
+    expect(lightboxAiEdits.start).toHaveBeenCalledTimes(1);
+  });
+  it('retains previous recipes and other Golden hour scenes in history without reusing them as the current treatment', async () => {
+    const gold = catalog.tools.find(tool => tool.id === 'golden-hour')!;
+    gold.recipe_version = 'golden-v2';
+    catalog.scene.status = 'manual';
+    const existing: EditJob = { ...ready, tool: 'golden-hour', settings: {}, source_scene: 'exterior', recipe_version: 'golden-v1' };
+    catalog.jobs = [existing, { ...existing, id: 7, recipe_version: 'golden-v2', source_scene: 'interior' }];
+    show(); await openTab();
+    await userEvent.click(screen.getByRole('button', { name: 'Golden hour, 3 of 3 remaining' }));
+    expect(screen.getByRole('button', { name: 'Preview edit' })).toBeEnabled();
+    expect(screen.getByText('Recent edits')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'View edited' })).toBeNull();
+    catalog.jobs = [{ ...existing, id: 8, recipe_version: 'golden-v2' }, ...catalog.jobs];
+    act(() => window.dispatchEvent(new Event('online')));
+    expect(await within(screen.getByRole('tabpanel')).findByRole('button', { name: 'View edited' })).toBeVisible();
+  });
+});

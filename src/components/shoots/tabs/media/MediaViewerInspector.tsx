@@ -1,12 +1,15 @@
-import { useEffect, useId, useRef } from 'react';
-import { ArrowUp, ChevronDown, ChevronUp, Info, MessageCircle } from 'lucide-react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { ArrowUp, ChevronDown, ChevronUp, Info, MessageCircle, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { formatViewerDateTime, getRequestStatusClassName } from './mediaViewerTypes';
 import type { MediaViewerModel } from './MediaViewerActions';
 
-export function MediaViewerInspector({ model, mobileOpen, setMobileOpen }: { model: MediaViewerModel; mobileOpen: boolean; setMobileOpen: (open: boolean) => void }) {
+export function MediaViewerInspector({ model, mobileOpen, setMobileOpen, aiPanel, aiActive = false, setAiActive }: {
+  model: MediaViewerModel; mobileOpen: boolean; setMobileOpen: (open: boolean) => void;
+  aiPanel?: ReactNode; aiActive?: boolean; setAiActive?: (value: boolean) => void;
+}) {
   const { currentFile, fileComments, showFileDetails, setShowFileDetails, detailRows, relatedRequests, requestsLoading,
     canInteractSingleMedia, onAddComment, commentDraft, setCommentDraft, shoot } = model;
   const id = useId();
@@ -19,19 +22,33 @@ export function MediaViewerInspector({ model, mobileOpen, setMobileOpen }: { mod
   const closeInformation = () => { setMobileOpen(false); opener.current?.focus(); };
   const initials = (name: string) => name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
   const canComment = canInteractSingleMedia && Boolean(onAddComment);
+  const tab = aiActive ? 'ai' : showFileDetails ? 'details' : 'comments';
+  const select = (value: string) => { setAiActive?.(value === 'ai'); if (value !== 'ai') setShowFileDetails(value === 'details'); };
+  const tabs = aiPanel ? ['comments', 'details', 'ai'] : ['comments', 'details'];
   return <div className="media-viewer-information">
     <div className="media-viewer-mobile-information">
-      <button type="button" aria-label="Open image comments" aria-expanded={mobileOpen && !showFileDetails} aria-controls={`${id}-information`} onClick={event => { opener.current = event.currentTarget; setShowFileDetails(false); setMobileOpen(true); }}><MessageCircle aria-hidden />Comments <span>{Number(currentFile.comment_count ?? fileComments.length)}</span></button>
-      <button type="button" aria-label="Open image details" aria-expanded={mobileOpen && showFileDetails} aria-controls={`${id}-information`} onClick={event => { opener.current = event.currentTarget; setShowFileDetails(true); setMobileOpen(true); }}><Info aria-hidden />Details <ChevronUp aria-hidden /></button>
+      <button type="button" aria-label="Open image comments" aria-expanded={mobileOpen && tab === 'comments'} aria-controls={`${id}-information`} onClick={event => { opener.current = event.currentTarget; select('comments'); setMobileOpen(true); }}><MessageCircle aria-hidden />Comments <span>{Number(currentFile.comment_count ?? fileComments.length)}</span></button>
+      <button type="button" aria-label="Open image details" aria-expanded={mobileOpen && tab === 'details'} aria-controls={`${id}-information`} onClick={event => { opener.current = event.currentTarget; select('details'); setMobileOpen(true); }}><Info aria-hidden />Details <ChevronUp aria-hidden /></button>
+      {aiPanel && <button type="button" aria-label="Open AI edits" aria-expanded={mobileOpen && aiActive} aria-controls={`${id}-information`}
+        onClick={event => { opener.current = event.currentTarget; select('ai'); setMobileOpen(true); }}><Sparkles aria-hidden />AI edits</button>}
     </div>
     <aside ref={inspector} id={`${id}-information`} className="media-viewer-inspector" data-mobile-open={mobileOpen} aria-label="Image discussion and details">
     <div className="media-viewer-inspector-tabs" role="tablist" aria-label="Image information">
-      <button type="button" id={`${id}-comments`} role="tab" aria-selected={!showFileDetails} aria-controls={`${id}-panel`} tabIndex={!showFileDetails ? 0 : -1} onClick={() => setShowFileDetails(false)} onKeyDown={event => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); setShowFileDetails(true); (event.currentTarget.nextElementSibling as HTMLElement)?.focus(); } }}>
-        Comments <span>{Number(currentFile.comment_count ?? fileComments.length)}</span>
-      </button>
-      <button type="button" id={`${id}-details`} role="tab" aria-selected={showFileDetails} aria-controls={`${id}-panel`} tabIndex={showFileDetails ? 0 : -1} onClick={() => setShowFileDetails(true)} onKeyDown={event => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); setShowFileDetails(false); (event.currentTarget.previousElementSibling as HTMLElement)?.focus(); } }}>Details</button>
+      {tabs.map((value, index) => <button key={value} type="button" id={`${id}-${value}`} className={value === 'ai' ? 'ai-inspector-tab' : undefined}
+        role="tab" aria-selected={tab === value} aria-controls={`${id}-panel`} tabIndex={tab === value ? 0 : -1} onClick={() => select(value)}
+        onKeyDown={event => {
+          const offset = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+          if (!offset && !['Home', 'End'].includes(event.key)) return;
+          event.preventDefault(); event.stopPropagation();
+          const next = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[tabs.length - 1] : tabs[(index + offset + tabs.length) % tabs.length];
+          select(next); document.getElementById(`${id}-${next}`)?.focus();
+        }}>
+        {value === 'comments' ? <>Comments <span>{Number(currentFile.comment_count ?? fileComments.length)}</span></> :
+          value === 'details' ? 'Details' : <><Sparkles aria-hidden />AI edits</>}
+      </button>)}
       <button type="button" className="media-viewer-mobile-info-close" aria-label="Close image information" onClick={closeInformation}><ChevronDown aria-hidden /></button>
     </div>
+    {aiActive ? <div className="ai-edit-tabpanel" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-ai`}>{aiPanel}</div> :
     <div className="media-viewer-discussion" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${showFileDetails ? 'details' : 'comments'}`} tabIndex={0}>
       {showFileDetails ? <>
         <dl className="media-viewer-details">{detailRows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
@@ -50,15 +67,15 @@ export function MediaViewerInspector({ model, mobileOpen, setMobileOpen }: { mod
         <span className="media-viewer-avatar" aria-hidden>{initials(comment.author || 'Team note')}</span>
         <div className="media-viewer-note"><h3>{comment.author || 'Team note'}</h3><p>{comment.comment}</p><time>{formatViewerDateTime(comment.timestamp)}</time></div>
       </article>) : <div className="media-viewer-no-comments"><MessageCircle aria-hidden /><p>No comments yet</p><span>{canComment ? 'Start a conversation about this image.' : 'Comments for this image appear here.'}</span></div>}
-    </div>
-    {!showFileDetails && canComment && <form className="media-viewer-composer" onSubmit={event => { event.preventDefault(); if (!commentDraft.trim()) return; onAddComment?.(currentFile.id, commentDraft); setCommentDraft(''); }}>
+    </div>}
+    {!aiActive && !showFileDetails && canComment && <form className="media-viewer-composer" onSubmit={event => { event.preventDefault(); if (!commentDraft.trim()) return; onAddComment?.(currentFile.id, commentDraft); setCommentDraft(''); }}>
       <label htmlFor={`${id}-comment`}><MessageCircle aria-hidden />Add to the conversation</label>
       <div className="media-viewer-compose-box">
         <Textarea id={`${id}-comment`} value={commentDraft} onChange={event => setCommentDraft(event.target.value)} placeholder="Write a comment about this photo…" aria-label="Comment for this image" />
         <div><Button type="button" variant="ghost" size="sm" onClick={() => setCommentDraft('')} disabled={!commentDraft.trim()}>Clear</Button><Button type="submit" size="sm" disabled={!commentDraft.trim()}>Post <ArrowUp className="h-3.5 w-3.5" /></Button></div>
       </div>
     </form>}
-    <p className="media-viewer-inspector-foot"><MessageCircle aria-hidden />Notes stay with this image</p>
+    {!aiActive && <p className="media-viewer-inspector-foot"><MessageCircle aria-hidden />Notes stay with this image</p>}
     </aside>
   </div>;
 }

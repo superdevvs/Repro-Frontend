@@ -1,0 +1,20 @@
+import { editLabels, type EditJob, type EditScene } from '@/services/lightboxAiEdits';
+
+export function jobLabel(job: EditJob) {
+  if (job.undone_at) return 'Undone';
+  if (job.status === 'published') return 'Saved';
+  if (job.status === 'ready') return 'Draft ready';
+  if (job.status === 'reconciling') return 'Checking provider status';
+  if (job.status === 'publishing') return job.phase === 'undoing' ? 'Restoring gallery' : 'Saving edit';
+  if (job.status === 'processing') {
+    const phases: Record<string, string> = { merging: 'Merging exposures', preparing: 'Preparing photo', downloading: 'Saving result', rendering: 'Creating edit', finalizing: 'Saving result' };
+    return phases[job.phase ?? ''] ?? ('Creating ' + editLabels[job.tool].toLowerCase());
+  }
+  return job.status.charAt(0).toUpperCase() + job.status.slice(1);
+}
+
+export function sceneLabel(scene: EditScene) {
+  if (scene.scene === 'exterior') return 'Exterior';
+  if (scene.scene === 'interior') return 'Interior';
+  return ['queued', 'pending', 'processing', 'detecting', 'classifying'].includes(scene.status) ? 'Detecting scene…' : 'Choose scene';
+}

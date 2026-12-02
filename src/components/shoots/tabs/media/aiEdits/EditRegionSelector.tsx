@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { Check, CornerUpLeft, Scan, X } from 'lucide-react';
+import type { EditRegions, RegionPoint } from '@/services/lightboxAiEdits';
+import { useSelectionSource } from './useSelectionSource';
+
+type Props = {
+  tool: 'declutter' | 'virtual-staging' | 'green-grass'; path: string; signature?: string; parentId?: number; stack: number[];
+  regions: EditRegions; required: boolean; onDone: (regions: EditRegions) => void; onCancel: () => void; onRefresh: () => void;
+};
+const round = (n: number) => Math.round(Math.max(0, Math.min(1, n)) * 100000) / 100000;
+function location(event: PointerEvent<SVGSVGElement>): RegionPoint {
+  const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+  return [round((event.clientX - left) / width), round((event.clientY - top) / height)];
+}
+function hasArea(polygon: RegionPoint[]) {
+  let area = 0;
+  polygon.forEach(([x, y], i) => {
+    const [nextX, nextY] = polygon[(i + 1) % polygon.length];
+    area += x * nextY - nextX * y;
+  });
+  return Math.abs(area) > 0.000002;
+}
+function rectangle(a: RegionPoint, b: RegionPoint): RegionPoint[] {
+  return [a, [b[0], a[1]], b, [a[0], b[1]]];
+}
+
+export function EditRegionSelector({ tool, path, signature, parentId, stack, regions, required, onDone, onCancel, onRefresh }: Props) {
+  const [draft, setDraft] = useState(regions);
+  const [attempt, setAttempt] = useState(0);
+  const { photo, error, elapsed } = useSelectionSource(path, parentId, signature, stack, attempt);
+  const [aspect, setAspect] = useState(0);
+  const [imageError, setImageError] = useState(false);
+  const [mode, setMode] = useState<'outline' | 'rectangle'>('outline');
+  const [stroke, setStroke] = useState<RegionPoint[]>([]);
+  const [message, setMessage] = useState('');
+  const drawing = useRef<{ id: number; points: RegionPoint[] }>();
+  const heading = useRef<HTMLElement>(null);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  const remaining = 1024 - draft.reduce((sum, region) => sum + region.length, 0);
+  const atLimit = draft.length >= 20 || remaining < 3;
+  const ready = Boolean(photo && aspect && !imageError);
+  const issue = error || (imageError ? 'The selection photo could not be displayed.' : '');
+  const canSave = ready && !drawing.current && (!required || draft.length > 0);
+  function addRegion(points: RegionPoint[]) {
+    if (atLimit || points.length > remaining) { setMessage('Selection limit reached. Undo an area to make space.'); return; }
+    if (points.length < 3 || !hasArea(points)) { setMessage('Trace around an object or draw a wider rectangle.'); return; }
+    setDraft(current => [...current, points]); setMessage('');
+  }
+  function pointerDown(event: PointerEvent<SVGSVGElement>) {
+    if (!ready || atLimit || drawing.current || event.button !== 0) return;
+    event.preventDefault();
+    const points = [location(event)];
+    drawing.current = { id: event.pointerId, points }; setStroke(points);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function trace(event: PointerEvent<SVGSVGElement>) {
+    const current = drawing.current;
+    if (!current || current.id !== event.pointerId) return;
+    const point = location(event);
+    if (mode === 'rectangle') return rectangle(current.points[0], point);
+    const last = current.points[current.points.length - 1];
+    if (Math.hypot(point[0] - last[0], point[1] - last[1]) < 0.003) return current.points;
+    // Keep long freehand marks usable by resampling older points as the vertex budget fills.
+    const limit = Math.min(256, remaining);
+    let points = current.points;
+    if (points.length >= limit) points = points.filter((_, i) => i % 2 === 0);
+    current.points = [...points, point];
+    return current.points;
+  }
+  function cancelStroke() { drawing.current = undefined; setStroke([]); }
+  return <section className="ai-region-editor" aria-label="Select areas on the source photo" tabIndex={-1} ref={heading}>
+    <div className="ai-region-heading"><p>{tool === 'declutter' ? 'Mark loose objects to remove.' : tool === 'green-grass' ? 'Mark the existing lawn.' : 'Mark the area to furnish.'}</p>
+      <button type="button" aria-label="Cancel area selection" onClick={onCancel}><X aria-hidden /></button></div>
+    <div className="ai-region-canvas">
+      {photo && <div className="ai-region-photo" style={{ width: aspect ? 'min(100cqw, ' + (aspect * 100) + 'cqh)' : '100%', aspectRatio: aspect || undefined }}>
+        <img src={photo} alt="Source photo for area selection" onLoad={event => setAspect(event.currentTarget.naturalWidth / event.currentTarget.naturalHeight)} onError={() => setImageError(true)} />
+        {ready && <svg role="img" aria-label="Drag on the photo to mark an area" viewBox="0 0 1 1" preserveAspectRatio="none"
+          onPointerDown={pointerDown} onPointerMove={event => { const points = trace(event); if (points) setStroke(points); }}
+          onPointerUp={event => { const points = trace(event); if (points) { addRegion(points); cancelStroke(); } }}
+          onPointerCancel={cancelStroke} onLostPointerCapture={cancelStroke}>
+          {[...draft, ...(stroke.length ? [stroke] : [])].map((polygon, i) => <polygon key={i} points={polygon.map(point => point.join(',')).join(' ')} vectorEffect="non-scaling-stroke" />)}
+        </svg>}
+      </div>}
+      {!ready && <div className="ai-region-status" role="status">{issue || 'Preparing source photo…'} {!issue && elapsed >= 45 && <span aria-live="off">{Math.floor(elapsed / 60)}m {elapsed % 60}s elapsed</span>}
+        {issue && <button type="button" onClick={() => { setImageError(false); setAspect(0); onRefresh(); setAttempt(n => n + 1); }}>Try again</button>}</div>}
+    </div>
+    <div className="ai-region-controls">
+      <div role="group" aria-label="Drawing tool">
+        <button type="button" aria-pressed={mode === 'outline'} onClick={() => setMode('outline')}>Outline</button>
+        <button type="button" aria-pressed={mode === 'rectangle'} onClick={() => setMode('rectangle')}>Rectangle</button>
+      </div>
+      <span role="status">{message || (draft.length + (draft.length === 1 ? ' area' : ' areas'))}</span>
+      <button type="button" aria-label="Undo last area" disabled={!draft.length} onClick={() => { setDraft(current => current.slice(0, -1)); setMessage(''); }}><CornerUpLeft aria-hidden /></button>
+      <button type="button" disabled={!draft.length} onClick={() => { setDraft([]); setMessage(''); }}>Clear</button>
+      <button type="button" className="ai-primary" disabled={!canSave} onClick={() => onDone(draft)}><Check aria-hidden />Done</button>
+      <details><summary><Scan aria-hidden />Enter rectangle coordinates</summary>
+        <form onSubmit={event => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          const [x, y, width, height] = ['Left', 'Top', 'Width', 'Height'].map(key => Number(data.get(key)) / 100);
+          if (x + width > 1 || y + height > 1) { setMessage('Keep the rectangle inside the photo.'); return; }
+          addRegion(rectangle([round(x), round(y)], [round(x + width), round(y + height)]));
+        }}>
+          {['Left', 'Top', 'Width', 'Height'].map((name, i) => <label key={name}>{name} %<input name={name} type="number" min={i < 2 ? 0 : 0.01} max={100} step="any" required /></label>)}
+          <button type="submit" disabled={!ready || atLimit}>Add rectangle</button>
+        </form>
+      </details>
+    </div>
+  </section>;
+}

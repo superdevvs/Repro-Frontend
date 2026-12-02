@@ -6,8 +6,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { formatViewerFileSize } from './mediaViewerTypes';
 import { MediaViewerSlideshow } from './MediaViewerSlideshow';
 import { MediaViewerActions, type MediaViewerModel } from './MediaViewerActions';
-import { MediaViewerCanvas } from './MediaViewerCanvas';
-import { MediaViewerInspector } from './MediaViewerInspector';
+import { AiEditWorkspace } from './aiEdits/AiEditWorkspace';
+import { useAuth } from '@/components/auth/AuthProvider';
+import { getImpersonatedUserId } from '@/services/api';
 import { MediaViewerComposers } from './MediaViewerComposers';
 import { MediaViewerZoomControls } from './MediaViewerControls';
 import { MediaViewerEnhance } from './MediaViewerEnhance';
@@ -16,14 +17,20 @@ import './mediaViewerGlass.css';
 export function MediaViewerView({ model }: { model: MediaViewerModel }) {
   const { isOpen, onClose, currentFile, displayFilename, currentIndex, files, shoot, isClient, viewerMode, slideshowCurrentFile } = model;
   const [mobileInformationOpen, setMobileInformationOpen] = useState(false);
+  const cancelAreaSelection = useRef<(() => void) | null>(null);
   const enhanceButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
   const [reviewKey, setReviewKey] = useState<string | null>(null);
-  const fileKey = [shoot?.id ?? currentFile.shoot_id, currentFile.id, currentFile.content_version].join(':');
+  const { user, role } = useAuth();
+  const impersonated = getImpersonatedUserId();
+  const fileKey = [user?.id, role, impersonated, shoot?.id ?? currentFile.shoot_id, currentFile.id, currentFile.content_version].join(':');
+  const [aiReview, setAiReview] = useState<{ key: string; id: number } | null>(null);
+  const aiReviewId = aiReview?.key === fileKey ? aiReview.id : null;
+  const setAiReviewId = useCallback((id: number | null) => setAiReview(id ? { key: fileKey, id } : null), [fileKey]);
   const videoKey = fileKey + ':' + model.videoUrl;
   const [videoMetadata, setVideoMetadata] = useState<{ key: string; seconds: number }>();
   const reviewing = reviewKey === fileKey && viewerMode !== 'slideshow';
-  useEffect(() => { setReviewKey(null); }, [fileKey, viewerMode]);
+  useEffect(() => { setReviewKey(null); setAiReview(null); }, [fileKey, viewerMode]);
   const changeReview = useCallback((open: boolean) => {
     setReviewKey(open ? fileKey : null);
     returnFocus.current = !open;
@@ -38,11 +45,13 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
   return <>
     <Dialog open={isOpen} onOpenChange={next => { if (!next) onClose(); }}>
       <DialogContent className="media-viewer-dialog" style={{ zIndex: 100 }} onKeyDown={event => {
-        if (reviewing && ['+', '=', '-', '0'].includes(event.key)) event.stopPropagation();
+        if ((reviewing || aiReviewId || cancelAreaSelection.current) && ['+', '=', '-', '0'].includes(event.key)) event.stopPropagation();
       }} onEscapeKeyDown={event => {
         if (model.showRequestComposer || model.showRenameComposer) { event.preventDefault(); return; }
+        if (cancelAreaSelection.current) { event.preventDefault(); event.stopPropagation(); cancelAreaSelection.current(); return; }
         if (viewerMode === 'slideshow') { event.preventDefault(); event.stopPropagation(); model.exitSlideshow(); return; }
         if (mobileInformationOpen) { event.preventDefault(); event.stopPropagation(); setMobileInformationOpen(false); return; }
+        if (aiReviewId) { event.preventDefault(); event.stopPropagation(); setAiReviewId(null); return; }
         if (reviewing) { event.preventDefault(); event.stopPropagation(); changeReview(false); }
       }}>
         <DialogHeader className="sr-only"><DialogTitle>Media Viewer</DialogTitle><DialogDescription>View and discuss media files for this shoot</DialogDescription></DialogHeader>
@@ -53,7 +62,7 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
               <h2 title={displayFilename}>{displayFilename}</h2>
               <p className="media-viewer-metadata"><span>{currentIndex + 1} of {files.length}</span>{currentFile.width && currentFile.height && <span>{currentFile.width} × {currentFile.height}</span>}{!isClient && Boolean(currentFile.fileSize) && <span>{formatViewerFileSize(currentFile.fileSize)}</span>}</p>
             </div>
-            {controlsInHeader && model.isImg && <div className="media-viewer-header-viewing-controls" style={reviewing ? { visibility: 'hidden' } : undefined}><MediaViewerZoomControls model={model} inline /></div>}
+            {controlsInHeader && model.isImg && <div className="media-viewer-header-viewing-controls" style={reviewing || aiReviewId ? { visibility: 'hidden' } : undefined}><MediaViewerZoomControls model={model} inline /></div>}
             <div className="media-viewer-header-controls">
               <MediaViewerEnhance model={model} reviewing={reviewing} onReviewChange={changeReview} buttonRef={enhanceButton}
                 videoDuration={videoMetadata?.key === videoKey ? videoMetadata.seconds : undefined} />
@@ -63,9 +72,9 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
             </div>
           </header>
           <div className="media-viewer-workspace">
-            <MediaViewerCanvas model={model} controlsInHeader={controlsInHeader} reviewing={reviewing}
+            <AiEditWorkspace key={fileKey} model={model} authenticated={Boolean(user?.id && !impersonated)} canEditRaw={['admin', 'superadmin', 'super_admin', 'editing_manager'].includes(role)} controlsInHeader={controlsInHeader} enhancementReview={reviewing}
+              reviewId={aiReviewId} setReviewId={setAiReviewId} mobileOpen={mobileInformationOpen} setMobileOpen={setMobileInformationOpen} cancelAreaSelection={cancelAreaSelection}
               onVideoDurationChange={seconds => setVideoMetadata({ key: videoKey, seconds })} />
-            <MediaViewerInspector model={model} mobileOpen={mobileInformationOpen} setMobileOpen={setMobileInformationOpen} />
           </div>
           <footer className="media-viewer-keyboard-hint">{reviewing ? '← → to navigate · Esc to close review' : '← → to navigate · + − to zoom · Esc to close'}</footer>
         </div>}

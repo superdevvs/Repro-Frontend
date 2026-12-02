@@ -1,0 +1,127 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { normalizeApiError } from '@/services/apiError';
+import { currentRecipe, defaultSettings, editWorking, lightboxAiEdits, type EditCatalog, type EditJob, type EditSignal, type EditTool } from '@/services/lightboxAiEdits';
+
+export function useLightboxAiEdits(path: string | null, stackIds: number[] = []) {
+  const [catalog, setCatalog] = useState<EditCatalog | null>(null);
+  const [parent, setParent] = useState<EditJob>();
+  const [selection, setSelection] = useState<EditTool>();
+  const [settings, setSettings] = useState<EditJob['settings']>({});
+  const [variation, setVariation] = useState(false);
+  const [selectedJobId, setSelectedJobId] = useState<number>();
+  const [revision, setRevision] = useState(0);
+  const [error, setError] = useState('');
+  const [connectionError, setConnectionError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [forbidden, setForbidden] = useState(false);
+  const mounted = useRef(false);
+  const actionLock = useRef(false);
+  const request = useRef<AbortController>();
+  const intent = useRef<{ payload: string; key: string }>();
+  const sourceIdentity = useRef('');
+  const stackKey = stackIds.join(',');
+  const refresh = useCallback(() => setRevision(value => value + 1), []);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => {
+    if (!path) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    request.current = controller;
+    const read = async () => {
+      try {
+        const next = await lightboxAiEdits.catalog(path, parent?.id, stackKey ? stackKey.split(',').map(Number) : [], controller.signal);
+        if (controller.signal.aborted) return;
+        if (!next?.source || !Array.isArray(next.tools) || !next.scene) { setCatalog(null); return; }
+        const identity = JSON.stringify([parent?.id, next.source.version, next.source.signature, stackKey]);
+        if (sourceIdentity.current && sourceIdentity.current !== identity) {
+          setSettings(previous => {
+            if (!previous.regions) return previous;
+            const clean = { ...previous }; delete clean.regions; return clean;
+          });
+        }
+        sourceIdentity.current = identity;
+        setCatalog(next);
+        setForbidden(false);
+        setConnectionError('');
+        if (next.jobs.some(editWorking) || ['pending', 'queued', 'classifying', 'processing', 'detecting'].includes(next.scene.status)) timer = setTimeout(read, 4000);
+      } catch (cause) {
+        if (controller.signal.aborted) return;
+        const failure = normalizeApiError(cause);
+        if (parent && [404, 409, 410].includes(failure.status ?? 0)) {
+          setParent(undefined); setSelection(undefined); setError(failure.message); setCatalog(null); return;
+        }
+        if ([401, 403, 404, 410, 422].includes(failure.status ?? 0)) { setCatalog(null); setForbidden(true); return; }
+        setConnectionError(failure.message);
+        timer = setTimeout(read, 10000);
+      }
+    };
+    void read();
+    const wake = () => { if (!document.hidden && !actionLock.current) refresh(); };
+    window.addEventListener('online', wake);
+    window.addEventListener('focus', wake);
+    document.addEventListener('visibilitychange', wake);
+    return () => {
+      clearTimeout(timer); controller.abort();
+      window.removeEventListener('online', wake); window.removeEventListener('focus', wake);
+      document.removeEventListener('visibilitychange', wake);
+    };
+  }, [path, parent, revision, refresh, stackKey]);
+
+  const perform = async (action: () => Promise<void>) => {
+    if (!path || actionLock.current) return false;
+    actionLock.current = true;
+    request.current?.abort(); setBusy(true); setError('');
+    try { await action(); return true; }
+    catch (cause) { if (mounted.current) setError(normalizeApiError(cause).message); return false; }
+    finally { actionLock.current = false; if (mounted.current) { setBusy(false); refresh(); } }
+  };
+  const select = (tool: EditTool) => {
+    if (selection === tool) return;
+    setSelection(tool); setSettings(defaultSettings(tool)); setVariation(false); setError('');
+  };
+  const rememberJob = (job: EditJob) => {
+    if (!mounted.current) return;
+    setSelectedJobId(job.id);
+    setCatalog(previous => previous && ({ ...previous, jobs: [job, ...previous.jobs.filter(item => item.id !== job.id)] }));
+  };
+  const start = async () => {
+    if (!catalog || !selection || !path || (selection === 'declutter' && !settings.regions?.length)) return false;
+    const data = { tool: selection, settings, parent_id: parent?.id, source_version: catalog.source.version, source_signature: catalog.source.signature, variation };
+    const payload = JSON.stringify(data);
+    // A timeout can arrive after a paid submission. Retrying that intent must reuse its key.
+    if (intent.current?.payload !== payload) intent.current = { payload, key: crypto.randomUUID() };
+    const key = intent.current.key;
+    return perform(async () => {
+      const job = await lightboxAiEdits.start(path, { ...data, idempotency_key: key }, stackIds);
+      rememberJob(job);
+      if (mounted.current) { intent.current = undefined; setVariation(false); }
+    });
+  };
+  const changeParent = (next: EditJob | undefined) => {
+    sourceIdentity.current = '';
+    setParent(next); setCatalog(null); setSelection(undefined); setSettings({}); setSelectedJobId(undefined);
+    setVariation(false); setError(''); intent.current = undefined;
+  };
+  const prepareVariation = (job: EditJob) => {
+    const targetParent = job.parent_id ? catalog?.jobs.find(candidate => candidate.id === job.parent_id) ?? parent : undefined;
+    if (job.parent_id && targetParent?.id !== job.parent_id) return false;
+    if (targetParent?.id !== parent?.id) changeParent(targetParent);
+    setSelection(job.tool); setSettings(job.settings); setVariation(true); setError('');
+    return true;
+  };
+  const correct = (scene: 'interior' | 'exterior', signals: Partial<Record<EditSignal, boolean>>) => perform(async () => {
+    const next = await lightboxAiEdits.correct(path!, scene, signals, parent?.id, stackIds, catalog?.source.signature);
+    if (mounted.current) { if (next?.source) setCatalog(next); setSelection(undefined); }
+  });
+  const update = (job: EditJob, action: 'publish' | 'undo', confirmed?: boolean) => perform(async () => {
+    rememberJob(await lightboxAiEdits.update(path!, job, action, confirmed));
+  });
+  const jobs = catalog?.jobs ?? [];
+  const currentJobs = catalog ? jobs.filter(item => (item.parent_id ?? null) === (parent?.id ?? null)
+    && item.source_version === catalog.source.version && (!catalog.source.signature || catalog.source.signature === item.source_signature)
+    && currentRecipe(item, catalog.tools.find(tool => tool.id === item.tool), catalog.scene)) : [];
+  const job = jobs.find(item => item.id === selectedJobId) ?? currentJobs.find(editWorking) ?? currentJobs[0];
+  return { path, catalog, parent, changeParent, prepareVariation, selection, select, settings, setSettings, variation, start,
+    job, selectJob: setSelectedJobId, busy, error, connectionError, forbidden, refresh, correct, update };
+}
+export type LightboxAiSession = ReturnType<typeof useLightboxAiEdits>;

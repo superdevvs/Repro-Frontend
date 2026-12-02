@@ -1,0 +1,79 @@
+import { apiClient } from './api';
+
+export const editLabels = {
+  'green-grass': 'Green grass', 'virtual-staging': 'Virtual staging', twilight: 'Twilight',
+  'golden-hour': 'Golden hour', 'extend-vertically': 'Extend vertically',
+  'sky-replacement': 'Sky replacement', declutter: 'Declutter',
+} as const;
+
+export type EditTool = keyof typeof editLabels;
+export type RegionPoint = [number, number];
+export type EditRegions = RegionPoint[][];
+export type EditSettings = { room_type?: string; style?: string; sky?: string; ratio?: string; regions?: EditRegions };
+export function sameEditSettings(a: EditSettings, b: EditSettings) {
+  return (Object.keys({ ...a, ...b }) as (keyof EditSettings)[]).every(key => JSON.stringify(a[key]) === JSON.stringify(b[key]));
+}
+export type EditSignal = 'lawn' | 'sky' | 'daylight' | 'emptyRoom' | 'clutter' | 'portraitSuitable';
+export type EditScene = {
+  scene: 'interior' | 'exterior' | 'unknown'; status: string;
+  tools: EditTool[]; suggestions: EditTool[]; signals?: Partial<Record<EditSignal, boolean>>;
+};
+export type ToolAllowance = { id: EditTool; label: string; recipe_version?: string; enabled: boolean; remaining: number; limit: number; resets_at: string | null; reason?: string | null };
+export type EditJob = {
+  id: number; shoot_file_id: number; source_version: number; source_signature?: string; parent_id: number | null;
+  tool: EditTool; settings: EditSettings; lineage: EditTool[]; recipe_version?: string; source_scene?: EditScene['scene'] | null; needs_regions?: boolean;
+  status: 'queued' | 'processing' | 'reconciling' | 'ready' | 'publishing' | 'published' | 'failed' | 'expired';
+  phase?: string | null; width: number | null; height: number | null; expires_at?: string | null;
+  created_at?: string | null; published_at?: string | null; undone_at?: string | null; error?: string | null;
+  version_id?: string | null; can_undo: boolean; current_version: number; has_preview: boolean; has_download: boolean; has_original?: boolean;
+};
+export type EditCatalog = {
+  scene: EditScene; tools: ToolAllowance[]; jobs: EditJob[];
+  source: { kind: 'raw' | 'delivered'; version: number; signature?: string; width?: number; height?: number };
+  destination: 'gallery' | 'versions';
+};
+type StartEdit = { tool: EditTool; settings: EditSettings; parent_id?: number; source_version: number; source_signature?: string; idempotency_key: string; variation: boolean };
+type Envelope<T> = { data: T };
+
+export const lightboxAiEdits = {
+  async catalog(path: string, parentId: number | undefined, stack: number[], signal: AbortSignal) {
+    const query = new URLSearchParams(stack.map(id => ['stack_file_ids[]', String(id)]));
+    if (parentId) query.set('parent_id', String(parentId));
+    return (await apiClient.get<Envelope<EditCatalog>>(path, { params: query, signal, timeout: 15000 })).data.data;
+  },
+  async start(path: string, payload: StartEdit, stack: number[]) {
+    return (await apiClient.post<Envelope<EditJob>>(path, { ...payload, stack_file_ids: stack.length ? stack : undefined }, { timeout: 25000 })).data.data;
+  },
+  async correct(path: string, scene: 'interior' | 'exterior', signals: Partial<Record<EditSignal, boolean>>, parentId: number | undefined, stack: number[], signature?: string) {
+    return (await apiClient.post<Envelope<EditCatalog>>(path + '/scene', { scene, signals, source_signature: signature, parent_id: parentId, stack_file_ids: stack.length ? stack : undefined })).data.data;
+  },
+  async update(path: string, job: EditJob, action: 'publish' | 'undo', confirmSize = false) {
+    return (await apiClient.post<Envelope<EditJob>>(path + '/' + job.id + '/' + action, { expected_version: job.current_version, confirm_size: confirmSize })).data.data;
+  },
+  async image(path: string, id: number, kind: 'preview' | 'original' | 'download', signal?: AbortSignal) {
+    return (await apiClient.get<Blob>(path + '/' + id + '/' + kind, { signal, responseType: 'blob', timeout: 60000 })).data;
+  },
+  async selectionSource(path: string, signature: string | undefined, stack: number[], signal: AbortSignal): Promise<Blob | null> {
+    const params = new URLSearchParams(stack.map(id => ['stack_file_ids[]', String(id)]));
+    if (signature) params.set('source_signature', signature);
+    const response = await apiClient.get<Blob>(path + '/selection-source', { params, signal, responseType: 'blob', timeout: 30000 });
+    return response.status === 202 ? null : response.data;
+  },
+};
+
+export function defaultSettings(tool: EditTool): EditSettings {
+  if (tool === 'virtual-staging') return { room_type: 'living', style: 'modern' };
+  if (tool === 'extend-vertically') return { ratio: '4:5' };
+  if (tool === 'sky-replacement') return { sky: 'CLEAR' };
+  return {};
+}
+
+export function editWorking(job?: EditJob) {
+  return Boolean(job && ['queued', 'processing', 'reconciling', 'publishing'].includes(job.status));
+}
+
+export function currentRecipe(job: EditJob, tool: ToolAllowance | undefined, scene: EditScene) {
+  if (!tool || (tool.recipe_version && tool.recipe_version !== job.recipe_version)) return false;
+  if (job.tool !== 'golden-hour' || scene.scene === 'unknown') return true;
+  return job.source_scene ? job.source_scene === scene.scene : !tool.recipe_version && scene.status !== 'manual';
+}
