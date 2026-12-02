@@ -1,3 +1,5 @@
+import type { PublicTourPhotoRenditions } from '../publicTourData';
+import { PublicPhotoDisclosure } from './PublicPhotoDisclosure';
 import { useRef, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -5,6 +7,7 @@ import { preventTourImageDownloadGesture, showMissingTourImage } from './publicT
 
 interface PublicTourLightboxProps {
   photos: string[];
+  renditions?: PublicTourPhotoRenditions;
   address: string;
   index: number;
   open: boolean;
@@ -16,7 +19,7 @@ interface PublicTourLightboxProps {
 }
 
 /** Shared accessible photo viewer; each tour theme supplies only its presentation. */
-export function PublicTourLightbox({ photos, address, index, open, onOpenChange, onIndexChange, triggerRef, theme, className }: PublicTourLightboxProps) {
+export function PublicTourLightbox({ photos, renditions, address, index, open, onOpenChange, onIndexChange, triggerRef, theme, className }: PublicTourLightboxProps) {
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const count = photos.length;
   const selected = count ? Math.min(index, count - 1) : 0;
@@ -52,6 +55,7 @@ export function PublicTourLightbox({ photos, address, index, open, onOpenChange,
         <DialogDescription className="sr-only">Use the previous and next buttons, left and right arrow keys, or swipe to browse. Press Escape to close.</DialogDescription>
         <div className={`${theme}-lightbox-stage`} onPointerDown={startSwipe} onPointerUp={endSwipe} onPointerCancel={() => { swipeStart.current = null; }} style={{ touchAction: 'pan-y' }}>
           <img key={photos[selected]} className={`${theme}-lightbox-image`} src={photos[selected]} alt={`${address} — photo ${selected + 1} of ${count}`} draggable={false} onContextMenu={preventTourImageDownloadGesture} onDragStart={preventTourImageDownloadGesture} onError={showMissingTourImage} />
+          <PublicPhotoDisclosure photo={photos[selected]} renditions={renditions} />
         </div>
         <div className={`${theme}-lightbox-nav`}>
           <button type="button" className={`${theme}-lightbox-arrow ${theme}-prev`} disabled={count < 2} aria-label="Previous photo" onClick={() => move(-1)}><ArrowLeft aria-hidden="true" /></button>

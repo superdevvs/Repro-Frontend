@@ -65,6 +65,7 @@ export interface PublicTourEmbed {
 }
 
 export interface PublicTourPhotoRendition {
+  disclosure?: 'Virtually staged' | 'AI edited';
   thumbnail: string;
   grid: string;
   web: string;
@@ -157,6 +158,7 @@ export function normalizePublicPhotoRenditions(payload: unknown, photos: string[
       thumbnail: normalizePublicTourUrl(value.thumbnail_url) || normalizePublicTourUrl(value.grid_url) || url,
       grid: normalizePublicTourUrl(value.grid_url) || normalizePublicTourUrl(value.web_url) || url,
       web: normalizePublicTourUrl(value.web_url) || url,
+      ...(value.disclosure === 'Virtually staged' || value.disclosure === 'AI edited' ? { disclosure: value.disclosure } : {}),
     }]];
   }));
 }

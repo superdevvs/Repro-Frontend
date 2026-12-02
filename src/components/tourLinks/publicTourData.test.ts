@@ -62,6 +62,17 @@ describe('normalizePublicTourData', () => {
     expect(normalizePublicTourData({ photos: ['/web.jpg'] }, 'mls').photoRenditions).toEqual({});
   });
 
+  it('exposes the approved AI disclosure only on the corresponding published image', () => {
+    const result = normalizePublicTourData({ photos: ['/dining.jpg', '/raw.jpg'], photo_renditions: [
+      { url: '/dining.jpg', disclosure: 'Virtually staged' },
+      { url: '/raw.jpg', disclosure: 'private draft' },
+      { url: '/unpublished.jpg', disclosure: 'AI edited' },
+    ] }, 'branded');
+    expect(result.photoRenditions['http://localhost:3000/dining.jpg'].disclosure).toBe('Virtually staged');
+    expect(result.photoRenditions['http://localhost:3000/raw.jpg'].disclosure).toBeUndefined();
+    expect(result.photoRenditions['http://localhost:3000/unpublished.jpg']).toBeUndefined();
+  });
+
   it.each(['branded', 'mls', 'generic-mls'] as const)('prefers the published %s video over uploaded copies while retaining distinct explicit embeds', (variant) => {
     const video = 'https://vimeo.com/1234761777?share=copy';
     const result = normalizePublicTourData({ video_link: video, videos: ['https://media.test/4421-Bradley-Lane.mp4'], tour_links: { embeds: [

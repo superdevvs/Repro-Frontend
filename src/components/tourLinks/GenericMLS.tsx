@@ -1,3 +1,4 @@
+import { PublicPhotoDisclosure } from './shared/PublicPhotoDisclosure';
 import { withTourUnit } from '@/features/shoot-units/unitTourData';
 import { EmptyState } from '@/components/ui/empty-state';
 import { InlineSpinner } from '@/components/ui/inline-spinner';
@@ -305,6 +306,7 @@ export function GenericMLS() {
       <div className="p-2.5">
         <div className="rounded-2xl overflow-hidden relative" style={{ height: 'calc(100vh - 20px)', minHeight: '600px' }}>
           {photos.length > 0 ? (
+            <>
             <AnimatePresence mode="sync">
               <motion.img
                 key={heroIndex}
@@ -318,6 +320,8 @@ export function GenericMLS() {
                 transition={{ opacity: { duration: 1.2 }, scale: { duration: 8, ease: 'linear' } }}
               />
             </AnimatePresence>
+            <PublicPhotoDisclosure photo={photos[heroIndex % photos.length]} renditions={photoRenditions} />
+            </>
           ) : (
             <div className="absolute inset-0 bg-muted flex items-center justify-center">
               <EmptyState icon="photos" title={<>No Image Available</>} size="compact" />
@@ -412,6 +416,7 @@ export function GenericMLS() {
                 onClick={() => openLightbox(index)}
               >
                 <img src={publicTourImageSource(photo, 'grid', photoRenditions)} alt={`Photo ${index + 1}`} loading="lazy" decoding="async" className="w-full h-full object-cover aspect-square group-hover:scale-105 transition-transform duration-500" />
+                <PublicPhotoDisclosure photo={photo} renditions={photoRenditions} />
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300" />
               </motion.div>
             ))}
@@ -509,6 +514,7 @@ export function GenericMLS() {
               <ChevronLeft className="w-8 h-8" />
             </Button>
             <img src={photos[lightboxIndex]} alt={`Photo ${lightboxIndex + 1}`} className="max-w-full max-h-[90vh] object-contain" />
+            <PublicPhotoDisclosure photo={photos[lightboxIndex]} renditions={photoRenditions} />
             <Button variant="ghost" size="icon" className="absolute right-4 top-1/2 -translate-y-1/2 z-50 rounded-full bg-white/10 hover:bg-white/20 text-white h-12 w-12" onClick={() => navigateLightbox("next")}>
               <ChevronRight className="w-8 h-8" />
             </Button>

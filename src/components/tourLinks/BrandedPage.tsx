@@ -1,3 +1,4 @@
+import { PublicPhotoDisclosure } from './shared/PublicPhotoDisclosure';
 import { legacyTourQuery, parseLegacyTourPath } from './legacyTourPath';
 import { withTourUnit } from '@/features/shoot-units/unitTourData';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -376,6 +377,7 @@ export function BrandedPage({ legacyPath = false }: { legacyPath?: boolean } = {
       <div className="p-2.5">
         <div className={tourOnly ? 'rounded-2xl overflow-hidden relative bg-card pt-16 pb-5' : 'rounded-2xl overflow-hidden relative h-[calc(100vh-110px)] md:h-[calc(100vh-120px)] min-h-[500px] md:min-h-[500px]'}>
           {tourOnly ? <><div className="mx-auto max-w-6xl px-6 mb-5"><p className="text-[10px] uppercase tracking-[.2em] text-primary font-semibold">Property tour</p><h1 className="mt-2 text-2xl md:text-4xl font-bold tracking-tight">{shoot?.address || 'Explore the property'}</h1><p className="mt-2 text-sm text-muted-foreground">Open the linked provider tour to check its current availability.</p></div><Public3dTourViewer autoplay={tourSettings.autoplay} matterportUrl={matterportUrl} zillowUrl={zillow3dUrl} iguideInlineUrl={iguideUrl} iguideOpenUrl={iguideOpenUrl} className="mt-0" heading={iguideUrl ? 'iGuide property tour' : '3D property tour'} /></> : photos.length > 0 ? (
+            <>
             <AnimatePresence mode="sync">
               <motion.img
                 key={heroIndex}
@@ -389,6 +391,8 @@ export function BrandedPage({ legacyPath = false }: { legacyPath?: boolean } = {
                 transition={{ opacity: { duration: 1.2 }, scale: { duration: 8, ease: 'linear' } }}
               />
             </AnimatePresence>
+            <PublicPhotoDisclosure photo={photos[heroIndex % photos.length]} renditions={photoRenditions} />
+            </>
           ) : (
             <div className="absolute inset-0 bg-muted flex items-center justify-center">
               <EmptyState icon="photos" title={<>No Image Available</>} size="compact" />
@@ -589,6 +593,7 @@ export function BrandedPage({ legacyPath = false }: { legacyPath?: boolean } = {
                   decoding="async"
                   className="w-full h-full object-cover aspect-square group-hover:scale-105 transition-transform duration-500"
                 />
+                <PublicPhotoDisclosure photo={photo} renditions={photoRenditions} />
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300" />
               </motion.div>
             ))}
@@ -742,6 +747,7 @@ export function BrandedPage({ legacyPath = false }: { legacyPath?: boolean } = {
               <ChevronLeft className="w-8 h-8" />
             </Button>
             <img src={photos[lightboxIndex]} alt={`Photo ${lightboxIndex + 1}`} className="max-w-full max-h-[90vh] object-contain" />
+            <PublicPhotoDisclosure photo={photos[lightboxIndex]} renditions={photoRenditions} />
             <Button variant="ghost" size="icon" className="absolute right-4 top-1/2 -translate-y-1/2 z-50 rounded-full bg-white/10 hover:bg-white/20 text-white h-12 w-12" onClick={() => navigateLightbox("next")}>
               <ChevronRight className="w-8 h-8" />
             </Button>

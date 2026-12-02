@@ -1,3 +1,4 @@
+import { PublicPhotoDisclosure } from '../shared/PublicPhotoDisclosure';
 import { useState, type ReactNode } from 'react';
 import { ArrowUp, ArrowUpRight, Box, Film, House, Images, LayoutPanelLeft, Mail, MapPin, Menu, Printer, Share2, X } from 'lucide-react';
 import { TourContactNumbers } from '../TourContactNumbers';
@@ -59,6 +60,7 @@ function OfenMosaic({ model, renditions, onOpen }: { model: TemplateTourModel; r
         {order.map((index, position) => (
           <button key={`${photos[index]}-${index}`} type="button" className="ofen-tile" aria-label={`Open photo ${index + 1} of ${photos.length}`} onClick={(event) => onOpen(event, index)}>
             <img src={publicTourImageSource(photos[index], position === 0 ? 'web' : 'grid', renditions)} alt={position === 0 ? `${address} — main photo` : `${address} — photo ${index + 1}`} loading={position === 0 ? 'eager' : 'lazy'} fetchPriority={position === 0 ? 'high' : undefined} decoding="async" {...imageGuards} />
+            <PublicPhotoDisclosure photo={photos[index]} renditions={renditions} />
           </button>
         ))}
       </div>
@@ -185,6 +187,7 @@ export function OfenTour({ data }: { data: PublicTourData }) {
             {(allPhotos ? media.photos : media.photos.slice(0, GRID_PREVIEW)).map((photo, index) => (
               <li key={`${photo}-${index}`}><button type="button" className="ofen-tile" aria-label={`Open photo ${index + 1} of ${media.photos.length}`} onClick={(event) => viewer.show(event, index)}>
                 <img src={publicTourImageSource(photo, 'grid', renditions)} alt={`${address} — photo ${index + 1}`} loading="lazy" decoding="async" {...imageGuards} />
+                <PublicPhotoDisclosure photo={photo} renditions={renditions} />
               </button></li>
             ))}
           </ul>
@@ -231,7 +234,7 @@ export function OfenTour({ data }: { data: PublicTourData }) {
           </div>
         </div>
       </footer>
-      <PublicTourLightbox photos={media.photos} address={address} index={viewer.index} open={viewer.open} onOpenChange={viewer.setOpen} onIndexChange={viewer.setIndex} triggerRef={viewer.opener} theme="ofen" />
+      <PublicTourLightbox renditions={renditions} photos={media.photos} address={address} index={viewer.index} open={viewer.open} onOpenChange={viewer.setOpen} onIndexChange={viewer.setIndex} triggerRef={viewer.opener} theme="ofen" />
     </div>
   );
 }

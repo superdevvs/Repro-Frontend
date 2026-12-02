@@ -1,3 +1,4 @@
+import { PublicPhotoDisclosure } from '../shared/PublicPhotoDisclosure';
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { ArrowLeft, ArrowRight, Images, ImageOff } from 'lucide-react';
 import { PublicTourLightbox } from '../shared/PublicTourLightbox';
@@ -72,6 +73,7 @@ export function HomeifyGallery({ photos, photoRenditions, address, shootId, tour
       <div className="homeify-hero">
         <button type="button" className="homeify-hero-photo" onClick={openGallery} aria-label={`Open photo ${index + 1} of ${count}`}>
           <img key={photo} className="homeify-hero-image" src={publicTourImageSource(photo, 'web', photoRenditions)} alt={`${address} — photo ${index + 1}`} loading="eager" fetchPriority="high" decoding="async" draggable={false} onContextMenu={preventImageDownloadGesture} onDragStart={preventImageDownloadGesture} onError={showMissingImage} />
+          <PublicPhotoDisclosure photo={photo} renditions={photoRenditions} />
         </button>
         {count > 1 && <>
           <button type="button" className="homeify-gallery-arrow homeify-prev" aria-label="Previous property photo" onClick={() => move(-1)}><ArrowLeft aria-hidden="true" /></button>
@@ -89,7 +91,7 @@ export function HomeifyGallery({ photos, photoRenditions, address, shootId, tour
           ))}
         </div>
       )}
-      <PublicTourLightbox photos={photos} address={address} index={index} open={open} onOpenChange={setOpen} onIndexChange={setSelected} triggerRef={opener} theme="homeify" />
+      <PublicTourLightbox renditions={photoRenditions} photos={photos} address={address} index={index} open={open} onOpenChange={setOpen} onIndexChange={setSelected} triggerRef={opener} theme="homeify" />
     </section>
   );
 }

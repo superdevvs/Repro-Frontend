@@ -1,3 +1,4 @@
+import { PublicPhotoDisclosure } from './shared/PublicPhotoDisclosure';
 import { EmptyState } from '@/components/ui/empty-state';
 import { InlineSpinner } from '@/components/ui/inline-spinner';
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -522,14 +523,15 @@ export function NeoTour({ initialData }: { initialData?: unknown } = {}) {
       {/* Main Header Section */}
       <section ref={headerRef} id="header" className="relative min-h-screen overflow-hidden border-b border-blue-500/20">
         <div className="absolute inset-0">
-          {photos.length > 0 ? (
+          {photos.length > 0 ? (<>
             <img
               src={photos[0]}
               alt="Hero Property"
               loading="eager" fetchPriority="high" decoding="async"
               className="w-full h-full object-cover"
             />
-          ) : (
+            <PublicPhotoDisclosure photo={photos[0]} renditions={photoRenditions} />
+          </>) : (
             <div className="w-full h-full bg-slate-900 flex items-center justify-center">
               <EmptyState icon="photos" title={<>No Image Available</>} size="compact" />
             </div>
@@ -646,6 +648,7 @@ export function NeoTour({ initialData }: { initialData?: unknown } = {}) {
                     decoding="async"
                     className="w-full h-full object-cover aspect-square group-hover:scale-110 transition-transform duration-700"
                   />
+                  <PublicPhotoDisclosure photo={photo} renditions={photoRenditions} />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                   <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                     <span className="text-sm font-medium text-white">View Full</span>
@@ -839,6 +842,8 @@ export function NeoTour({ initialData }: { initialData?: unknown } = {}) {
               decoding="async"
               className="max-w-full max-h-[90vh] object-contain"
             />
+
+            <PublicPhotoDisclosure photo={photos[lightboxIndex]} renditions={photoRenditions} />
 
             <Button
               variant="ghost"

@@ -1,3 +1,4 @@
+import { PublicPhotoDisclosure } from '../shared/PublicPhotoDisclosure';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, ArrowUpRight, Expand, House, Menu, Play, Printer, Share2, X } from 'lucide-react';
 import { TourContactNumbers } from '../TourContactNumbers';
@@ -57,6 +58,7 @@ function MaisonMosaic({ model, renditions, onOpen }: { model: TemplateTourModel;
     <div className={`maison-container maison-mosaic${thumbs.length ? '' : ' is-single'}`} id="gallery">
       <button type="button" className="maison-mosaic-main" aria-label={`Open photo ${coverIndex + 1} of ${photos.length}`} onClick={(event) => onOpen(event, coverIndex)}>
         <img src={publicTourImageSource(cover, 'web', renditions)} alt={`${address} — main photo`} loading="eager" fetchPriority="high" decoding="async" {...imageGuards} />
+        <PublicPhotoDisclosure photo={cover} renditions={renditions} />
         <span className="maison-chip maison-chip-dark">{pad(coverIndex + 1)} / {pad(photos.length)}</span>
         {photos.length > 1 && <span className="maison-chip maison-chip-light"><Expand aria-hidden="true" />View all</span>}
       </button>
@@ -64,6 +66,7 @@ function MaisonMosaic({ model, renditions, onOpen }: { model: TemplateTourModel;
         {thumbs.map(({ photo, index }, position) => (
           <button key={`${photo}-${index}`} type="button" aria-label={`Open photo ${index + 1} of ${photos.length}`} onClick={(event) => onOpen(event, index)}>
             <img src={publicTourImageSource(photo, 'grid', renditions)} alt={`${address} — photo ${index + 1}`} loading="lazy" decoding="async" {...imageGuards} />
+            <PublicPhotoDisclosure photo={photo} renditions={renditions} />
             {position === thumbs.length - 1 && remaining > 0 && <span className="maison-mosaic-more">+{remaining} more</span>}
           </button>
         ))}
@@ -184,6 +187,7 @@ export function MaisonTour({ data }: { data: PublicTourData }) {
             {(allPhotos ? media.photos : media.photos.slice(0, GRID_PREVIEW)).map((photo, index) => (
               <button key={`${photo}-${index}`} type="button" aria-label={`Open photo ${index + 1} of ${media.photos.length}`} onClick={(event) => viewer.show(event, index)}>
                 <img src={publicTourImageSource(photo, 'grid', renditions)} alt={`${address} — photo ${index + 1}`} loading="lazy" decoding="async" {...imageGuards} />
+                <PublicPhotoDisclosure photo={photo} renditions={renditions} />
               </button>
             ))}
           </div>
@@ -228,6 +232,7 @@ export function MaisonTour({ data }: { data: PublicTourData }) {
 
         {hasContact && model.cover && <section className="maison-container maison-closing" aria-label="Arrange a viewing">
           <img src={publicTourImageSource(model.secondary || model.cover, 'web', renditions)} alt="" loading="lazy" {...imageGuards} />
+          <PublicPhotoDisclosure photo={model.secondary || model.cover} renditions={renditions} />
           <div>
             <h2>See it<br /><span className="maison-display-italic">in person.</span></h2>
             <p>Talk to {shoot.client_name || 'the listing agent'} about a private viewing of {address}.</p>
@@ -247,7 +252,7 @@ export function MaisonTour({ data }: { data: PublicTourData }) {
           </div>
         </div>
       </footer>
-      <PublicTourLightbox photos={media.photos} address={address} index={viewer.index} open={viewer.open} onOpenChange={viewer.setOpen} onIndexChange={viewer.setIndex} triggerRef={viewer.opener} theme="maison" />
+      <PublicTourLightbox renditions={renditions} photos={media.photos} address={address} index={viewer.index} open={viewer.open} onOpenChange={viewer.setOpen} onIndexChange={viewer.setIndex} triggerRef={viewer.opener} theme="maison" />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { PublicPhotoDisclosure } from '../shared/PublicPhotoDisclosure';
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { ArrowLeft, ArrowRight, ImageOff, Maximize2 } from 'lucide-react';
 import { trackMediaView } from '@/lib/tourTracking';
@@ -76,6 +77,7 @@ export function LandorGallery({ photos, photoRenditions, address, shootId, tourT
         {photos.map((photo, index) => (
           <button key={`${photo}-${index}`} type="button" className="landor-gallery-card" aria-label={`Open photo ${index + 1} of ${count}`} onClick={(event) => openPhoto(event, index)}>
             <img src={publicTourImageSource(photo, 'grid', photoRenditions)} alt={`${address} — photo ${index + 1}`} loading="lazy" decoding="async" draggable={false} onContextMenu={preventTourImageDownloadGesture} onDragStart={preventTourImageDownloadGesture} onError={showMissingTourImage} />
+            <PublicPhotoDisclosure photo={photo} renditions={photoRenditions} />
             <span className="landor-gallery-zoom" aria-hidden="true"><Maximize2 /></span>
           </button>
         ))}
@@ -96,12 +98,13 @@ export function LandorGallery({ photos, photoRenditions, address, shootId, tourT
           {photos.map((photo, index) => (
             <button key={`${photo}-${index}`} type="button" className="landor-masonry-card" aria-label={`Open photo ${index + 1} of ${count}`} onClick={(event) => openPhoto(event, index)}>
               <img src={publicTourImageSource(photo, 'grid', photoRenditions)} alt={`${address} — photo ${index + 1}`} loading="lazy" decoding="async" draggable={false} onContextMenu={preventTourImageDownloadGesture} onDragStart={preventTourImageDownloadGesture} onError={showMissingTourImage} />
+              <PublicPhotoDisclosure photo={photo} renditions={photoRenditions} />
               <span className="landor-gallery-zoom" aria-hidden="true"><Maximize2 /></span>
             </button>
           ))}
         </div>
       </section>
-      <PublicTourLightbox photos={photos} address={address} index={selected} open={open} onOpenChange={setOpen} onIndexChange={setSelected} triggerRef={opener} theme="landor" />
+      <PublicTourLightbox renditions={photoRenditions} photos={photos} address={address} index={selected} open={open} onOpenChange={setOpen} onIndexChange={setSelected} triggerRef={opener} theme="landor" />
     </section>
   );
 }
