@@ -1,9 +1,14 @@
 import { EmptyState } from '@/components/ui/empty-state';
 import { InlineSpinner } from '@/components/ui/inline-spinner';
-import { useEffect, useState } from 'react'
-import { Eye, Clock, XCircle, CheckCircle2, RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { isAxiosError } from 'axios'
+import { useIsMobile } from '@/hooks/use-mobile'
+import { Eye, List, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { ShootHistoryMlsQueueList } from './ShootHistoryMlsQueueList'
+import { MlsPublishResponse, MlsPublishStatus, type MlsQueueRecord } from './MlsQueueRecord'
 import {
   Dialog,
   DialogContent,
@@ -22,20 +27,18 @@ import {
   buildBrightMlsPublishPayloadWithFallback,
 } from '@/utils/brightMls'
 
-export const ShootHistoryMlsQueueView: React.FC = () => {
+export function ShootHistoryMlsQueueView({ toolbarHost }: { toolbarHost?: HTMLElement | null }) {
+  const isMobile = useIsMobile()
+  const [compact, setCompact] = useState(false)
   const { toast } = useToast()
-  const [queueItems, setQueueItems] = useState<any[]>([])
+  const [queueItems, setQueueItems] = useState<MlsQueueRecord[]>([])
   const [loading, setLoading] = useState(true)
-  const [selectedItem, setSelectedItem] = useState<any | null>(null)
+  const [selectedItem, setSelectedItem] = useState<MlsQueueRecord | null>(null)
   const [manifestDialogOpen, setManifestDialogOpen] = useState(false)
   const [retryingId, setRetryingId] = useState<number | null>(null)
   const [brightMlsRedirectUrl, setBrightMlsRedirectUrl] = useState<string | null>(null)
 
-  useEffect(() => {
-    loadQueue()
-  }, [])
-
-  const loadQueue = async () => {
+  const loadQueue = useCallback(async () => {
     setLoading(true)
     try {
       const response = await apiClient.get(API_ROUTES.integrations.brightMls.queue)
@@ -44,17 +47,21 @@ export const ShootHistoryMlsQueueView: React.FC = () => {
       } else {
         setQueueItems([])
       }
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: 'Error',
-        description: error.response?.data?.message || 'Failed to load MLS queue.',
+        description: (isAxiosError(error) && error.response?.data?.message) || 'Failed to load MLS queue.',
         variant: 'destructive',
       })
       setQueueItems([])
     } finally {
       setLoading(false)
     }
-  }
+  }, [toast])
+
+  useEffect(() => {
+    void loadQueue()
+  }, [loadQueue])
 
   const handleRetry = async (shootId: number) => {
     setRetryingId(shootId)
@@ -87,10 +94,10 @@ export const ShootHistoryMlsQueueView: React.FC = () => {
       } else {
         throw new Error(publishResponse.data.message || 'Failed to republish.')
       }
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: 'Error',
-        description: error.response?.data?.message || error.message || 'Failed to republish.',
+        description: (isAxiosError(error) && error.response?.data?.message) || (error instanceof Error && error.message) || 'Failed to republish.',
         variant: 'destructive',
       })
     } finally {
@@ -98,43 +105,32 @@ export const ShootHistoryMlsQueueView: React.FC = () => {
     }
   }
 
-  const getStatusBadge = (status: string | null | undefined) => {
-    if (!status) return <Badge variant="outline">Not Published</Badge>
-    switch (status) {
-      case 'published':
-        return (
-          <Badge variant="default" className="bg-green-500">
-            <CheckCircle2 className="mr-1 h-3 w-3" />
-            Published
-          </Badge>
-        )
-      case 'pending':
-        return (
-          <Badge variant="secondary">
-            <Clock className="mr-1 h-3 w-3" />
-            Pending
-          </Badge>
-        )
-      case 'error':
-        return (
-          <Badge variant="destructive">
-            <XCircle className="mr-1 h-3 w-3" />
-            Error
-          </Badge>
-        )
-      default:
-        return <Badge variant="outline">{status}</Badge>
-    }
-  }
-
-  const formatDate = (dateString: string | null) => {
-    if (!dateString) return 'Never'
-    return new Date(dateString).toLocaleString()
-  }
+  const mobileTools = (
+    <div className="flex shrink-0 items-center justify-end">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="icon" aria-label="List options">
+            <List className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuLabel>List options</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={compact ? 'compact' : 'standard'} onValueChange={value => setCompact(value === 'compact')}>
+            <DropdownMenuRadioItem value="standard">Standard list</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="compact">Compact list</DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Button type="button" variant="ghost" size="icon" aria-label="Refresh MLS queue" onClick={loadQueue} disabled={loading}>
+        {loading ? <InlineSpinner aria-hidden="true" className="size-4" /> : <RefreshCw className="size-4" />}
+      </Button>
+    </div>
+  )
 
   return (
     <div className="space-y-4">
-      <Card>
+      {isMobile && (toolbarHost ? createPortal(mobileTools, toolbarHost) : mobileTools)}
+      <Card className={isMobile ? 'rounded-none border-0 bg-transparent shadow-none' : undefined}>
         <CardContent className="p-0">
           {loading ? (
             <HorizontalLoader message="Loading shoots..." className="px-4" />
@@ -143,6 +139,8 @@ export const ShootHistoryMlsQueueView: React.FC = () => {
 
               <EmptyState icon="requests" title={<>No shoots with MLS IDs found.</>} size="compact" />
             </div>
+          ) : isMobile ? (
+            <ShootHistoryMlsQueueList items={queueItems} compact={compact} retryingId={retryingId} onRetry={handleRetry} />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse">
@@ -166,17 +164,18 @@ export const ShootHistoryMlsQueueView: React.FC = () => {
                       <td className="p-3">{item.mls_id || '—'}</td>
                       <td className="p-3">{item.client}</td>
                       <td className="p-3">{item.photographer}</td>
-                      <td className="p-3">{getStatusBadge(item.status)}</td>
+                      <td className="p-3"><MlsPublishStatus status={item.status} /></td>
                       <td className="p-3 text-sm text-muted-foreground">
-                        {formatDate(item.last_published)}
+                        {item.last_published ? new Date(item.last_published).toLocaleString() : 'Never'}
                       </td>
                       <td className="p-3">
                         <div className="flex items-center gap-2">
-                          {item.response && (
+                          {Boolean(item.response) && (
                             <>
                               <Button
                                 variant="ghost"
                                 size="sm"
+                                aria-label={`Publish details for shoot #${item.id}`}
                                 onClick={() => {
                                   setSelectedItem(item)
                                   setManifestDialogOpen(true)
@@ -207,12 +206,14 @@ export const ShootHistoryMlsQueueView: React.FC = () => {
         </CardContent>
       </Card>
 
-      <div className="flex justify-end">
-        <Button variant="outline" onClick={loadQueue} disabled={loading}>
-          {loading ? <InlineSpinner aria-hidden="true" className="mr-2 h-4 w-4" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-          Refresh
-        </Button>
-      </div>
+      {!isMobile && (
+        <div className="flex justify-end">
+          <Button variant="outline" onClick={loadQueue} disabled={loading}>
+            {loading ? <InlineSpinner aria-hidden="true" className="mr-2 h-4 w-4" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+            Refresh
+          </Button>
+        </div>
+      )}
 
       {manifestDialogOpen && selectedItem && (
         <Dialog open={manifestDialogOpen} onOpenChange={setManifestDialogOpen}>
@@ -224,28 +225,7 @@ export const ShootHistoryMlsQueueView: React.FC = () => {
               </DialogDescription>
             </DialogHeader>
             <div className="max-h-[500px] overflow-auto">
-              <div className="space-y-4">
-                {selectedItem.manifest_id && (
-                  <div>
-                    <p className="text-sm font-medium">Manifest ID</p>
-                    <p className="text-sm text-muted-foreground">
-                      {selectedItem.manifest_id}
-                    </p>
-                  </div>
-                )}
-                <div>
-                  <p className="text-sm font-medium mb-2">Response</p>
-                  <pre className="text-xs bg-muted p-4 rounded-md overflow-auto">
-                    {JSON.stringify(
-                      typeof selectedItem.response === 'string'
-                        ? JSON.parse(selectedItem.response)
-                        : selectedItem.response,
-                      null,
-                      2
-                    )}
-                  </pre>
-                </div>
-              </div>
+              <MlsPublishResponse item={selectedItem} />
             </div>
           </DialogContent>
         </Dialog>

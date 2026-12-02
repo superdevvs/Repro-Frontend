@@ -428,6 +428,7 @@ function ShootHistoryLinkedAccountsTab({
 }
 
 export function ShootHistoryView(props: ShootHistoryViewProps) {
+  const [mlsToolbarHost, setMlsToolbarHost] = React.useState<HTMLDivElement | null>(null)
   const {
     gridContainerRef,
     isSuperAdmin,
@@ -687,6 +688,9 @@ export function ShootHistoryView(props: ShootHistoryViewProps) {
           ) : (
             <div />
           )}
+          {activeTab === 'history' && historySubTab === 'mls-queue' && (
+            <div ref={setMlsToolbarHost} className="shrink-0 empty:hidden" />
+          )}
         </div>
         </div>
 
@@ -870,7 +874,7 @@ export function ShootHistoryView(props: ShootHistoryViewProps) {
               </TabsContent>
 
               <TabsContent value="mls-queue" className="w-full space-y-6">
-                <ShootHistoryMlsQueueView />
+                <ShootHistoryMlsQueueView toolbarHost={mlsToolbarHost} />
               </TabsContent>
             </Tabs>
           </TabsContent>
