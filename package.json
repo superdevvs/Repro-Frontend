@@ -8,6 +8,7 @@
     "npm": ">=9"
   },
   "scripts": {
+    "postinstall": "node scripts/patch-node-gyp-tar8.mjs",
     "dev": "vite",
     "build": "vite build",
     "build:dev": "vite build --mode development",
@@ -33,7 +34,7 @@
     "monitor:test": "npm run monitor:build && npm test -w @repro/server-monitor && python3 -m unittest discover -s packages/server-monitor/test -p \"*_test.py\"",
     "prebuild": "npm run build -w @repro/monitor-contracts",
     "pretypecheck": "npm run build -w @repro/monitor-contracts",
-    "desktop:check": "node --test packages/monitor-desktop/test/*.test.cjs && npm run build -w @repro/monitor-desktop && node --check packages/monitor-desktop/main.cjs && node --check packages/monitor-desktop/preload.cjs && npm run package -w @repro/monitor-desktop",
+    "desktop:check": "node --test packages/monitor-desktop/test/*.test.cjs scripts/patch-node-gyp-tar8.test.mjs && npm run build -w @repro/monitor-desktop && node --check packages/monitor-desktop/main.cjs && node --check packages/monitor-desktop/preload.cjs && npm run package -w @repro/monitor-desktop",
     "edit-helper:check": "npm run check -w @repro/edit-helper"
   },
   "dependencies": {
@@ -118,13 +119,20 @@
   },
   "overrides": {
     "@electron/universal": {
-      "minimatch@^9.0.3": "11.0.5"
+      "minimatch@^9.0.3": "11.0.10"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch@^10.2.2": "11.0.5"
+      "minimatch@^10.2.2": "11.0.10"
     },
     "app-builder-lib": {
-      "minimatch@^10.2.5": "11.0.5"
+      "minimatch@^10.2.5": "11.0.10",
+      "tar@^7.5.7": "8.0.5"
+    },
+    "node-gyp": {
+      "tar@^7.5.4": "8.0.5"
+    },
+    "engine.io-client": {
+      "ws@~8.21.0": "8.23.1"
     },
     "@telnyx/webrtc": {
       "uuid": "11.1.1"

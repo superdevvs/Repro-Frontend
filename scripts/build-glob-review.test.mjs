@@ -11,7 +11,7 @@ test('the affected build tools resolve patched minimatch with their existing API
   const require = createRequire(import.meta.url);
   for (const owner of ['@electron/universal', '@typescript-eslint/typescript-estree', 'app-builder-lib']) {
     const fromOwner = createRequire(require.resolve(owner));
-    assert.equal(fromOwner('minimatch/package.json').version, '11.0.5', owner);
+    assert.equal(fromOwner('minimatch/package.json').version, '11.0.10', owner);
     const { minimatch, Minimatch } = fromOwner('minimatch');
     assert.equal(minimatch('assets/.config.json', '*.json', { dot: true, matchBase: true }), true, owner);
     assert.equal(new Minimatch('assets/**', { dot: true }).match('assets/.config.json'), true, owner);
