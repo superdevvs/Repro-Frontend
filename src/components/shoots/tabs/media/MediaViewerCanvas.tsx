@@ -5,6 +5,7 @@ import { isRawFile } from '@/services/rawPreviewService';
 import VideoThumbnail from '../../VideoThumbnail';
 import { getMediaVideoPreviewUrl, getMediaVideoUrl } from './mediaPreviewUtils';
 import { MediaViewerPhoto } from './MediaViewerPhoto';
+import { MediaViewerImageStatus } from './MediaViewerImageStatus';
 import { canFillPhotoFrame } from './mediaViewerPresentation';
 import { MediaViewerZoomControls } from './MediaViewerControls';
 import { useViewerSwipe } from './useViewerSwipe';
@@ -49,9 +50,16 @@ export function MediaViewerCanvas({ model, controlsInHeader = false, reviewing =
     data-fill-landscape={(isImg && canFillPhotoFrame(aspect)) || undefined} aria-label="Media preview">
     <div className="media-viewer-stage-wrap">
       {currentFile.is_hidden && <span className="media-viewer-media-label" data-hidden="true">{currentFile.is_client_hidden ? 'Hidden from client' : 'Hidden image'}</span>}
-      <div ref={zoomStageRef} data-enhancement-review={reviewing} {...swipe} className={`media-viewer-stage ${!reviewing && zoom > 1 ? `${isPanningZoomStage ? 'cursor-grabbing' : 'cursor-grab'} touch-none overflow-auto` : 'overflow-hidden touch-pan-y'}`}
-        onPointerDown={reviewing ? undefined : model.handleZoomStagePointerDown} onPointerMove={reviewing ? undefined : model.handleZoomStagePointerMove} onPointerUp={model.handleZoomStagePointerUp} onPointerCancel={model.handleZoomStagePointerUp} onLostPointerCapture={() => model.stopZoomPan()}>
-        {!reviewing && (isImg ? <MediaViewerPhoto model={model} aspect={aspect} /> : isVid ? videoUrl ? <video key={`${currentFile.id}-${currentFile.content_version}-${videoUrl}`} src={videoUrl} controls playsInline preload="metadata" className={`${fitMediaClassName} bg-black`}
+      <div ref={model.viewerStageRef} data-enhancement-review={reviewing} {...swipe} className="media-viewer-stage overflow-hidden">
+        {isImg && <div ref={zoomStageRef} aria-hidden={reviewing || undefined}
+          className={`media-viewer-photo-scroller ${zoom > 1 ? `${isPanningZoomStage ? 'cursor-grabbing' : 'cursor-grab'} touch-none overflow-auto` : 'overflow-hidden touch-pan-y'}`}
+          onPointerDown={model.handleZoomStagePointerDown} onPointerMove={model.handleZoomStagePointerMove} onPointerUp={model.handleZoomStagePointerUp}
+          onPointerCancel={model.handleZoomStagePointerUp} onLostPointerCapture={event => {
+            if (event.target === event.currentTarget) model.handleZoomStagePointerUp(event);
+          }}>
+          <MediaViewerPhoto model={model} aspect={aspect} />
+        </div>}
+        {!reviewing && (isImg ? <MediaViewerImageStatus message={model.imageStatus} loading={model.imageLoading} /> : isVid ? videoUrl ? <video key={`${currentFile.id}-${currentFile.content_version}-${videoUrl}`} src={videoUrl} controls playsInline preload="metadata" className={`${fitMediaClassName} bg-black`}
           onDurationChange={event => onVideoDurationChange(event.currentTarget.duration)}
           onError={() => setVideoSourceIndex(current => Math.min(current + 1, videoUrlCandidates.length - 1))} /> : <div className="media-viewer-unavailable"><FileIcon /><p>Video preview is not available.</p></div> : <div className="media-viewer-unavailable"><FileIcon /><p>{displayFilename}</p></div>)}
         {stageOverlay}

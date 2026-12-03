@@ -9,6 +9,15 @@
   container-name: viewer-stage;
   border-radius: 0;
 }
+.media-viewer-photo-scroller {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: safe center;
+  justify-content: safe center;
+  overflow-anchor: none;
+}
+.media-viewer-photo-scroller[aria-hidden=true] { visibility: hidden; }
 .media-viewer-canvas[data-photo-canvas] .media-viewer-photo {
   width: min(calc(100cqw * var(--photo-zoom)), calc((100cqh - var(--viewer-rail-clearance)) * var(--photo-aspect) * var(--photo-zoom)));
   margin-block-end: var(--viewer-rail-clearance);
@@ -50,22 +59,15 @@
     grid-row: var(--viewer-stage-rows);
     min-width: 0;
   }
-  .media-viewer-canvas[data-photo-canvas]::before {
-    content: '';
-    z-index: 1;
-    grid-area: 2 / 1 / 4;
-    background: linear-gradient(to bottom, rgb(7 8 10 / 45%), rgb(7 8 10 / 81%) 55%, #08090bf2);
-    pointer-events: none;
-  }
-  /* Paint the fade inside the photo layer so floating actions retain their own colors. */
+  /* The same continuous fade sits behind controls in every photo view. */
   .media-viewer-canvas[data-photo-canvas] :is(.media-viewer-stage[data-enhancement-review=false], .media-enhance-review, .ai-edit-review)::after {
     content: '';
     position: absolute;
     z-index: 1;
     inset-inline: 0;
-    bottom: var(--viewer-rail-clearance);
-    height: var(--viewer-fade-height);
-    background: linear-gradient(to bottom, transparent, rgb(7 8 10 / 45%));
+    bottom: 0;
+    height: calc(var(--viewer-rail-clearance) + var(--viewer-fade-height));
+    background: linear-gradient(to bottom, rgb(7 8 10 / 0%), rgb(7 8 10 / 7%) 13%, rgb(7 8 10 / 37%) 38%, rgb(7 8 10 / 76%) 69%, rgb(7 8 10 / 95%));
     pointer-events: none;
   }
   .media-viewer-canvas[data-photo-canvas] .ai-review-toolbar { z-index: 2; }
@@ -96,7 +98,6 @@
     --viewer-fade-height: 0px;
     --viewer-stage-rows: 1;
   }
-  .media-viewer-workspace[data-mobile-ai-mode=mark] .media-viewer-canvas::before { display: none; }
 }
 
 @media (max-width: 600px), (max-width: 950px) and (max-height: 500px) {
@@ -106,5 +107,4 @@
     --viewer-stage-rows: 1;
     grid-template-rows: minmax(0, 1fr);
   }
-  .media-viewer-workspace[data-mobile-ai-mode] .media-viewer-canvas::before { display: none; }
 }

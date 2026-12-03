@@ -49,12 +49,16 @@ describe('Enhance in the media viewer', () => {
     render(<MediaViewer {...viewer} />);
     const dialog = screen.getByRole('dialog', { name: 'Media Viewer' });
     const stage = within(dialog).getByRole('region', { name: 'Media preview' }).querySelector('.media-viewer-stage');
+    const scroller = stage!.querySelector('.media-viewer-photo-scroller')!;
+    expect(scroller).toContainElement(stage!.querySelector('.media-viewer-photo'));
     const edit = await screen.findByRole('button', { name: /View edited.*9\/10/ });
     expect(stage).toContainElement(edit);
+    expect(scroller).not.toContainElement(edit);
     expect(screen.queryByRole('region', { name: 'Review enhancement' })).not.toBeInTheDocument();
     fireEvent.click(edit);
     const review = await within(dialog).findByRole('region', { name: 'Review enhancement' });
     expect(stage).toContainElement(review);
+    expect(scroller).not.toContainElement(review);
     expect(screen.getAllByRole('dialog', { hidden: true })).toEqual([dialog]);
     const enhanced = await within(review).findByAltText('Enhanced preview');
     const actions = within(review).getByRole('group', { name: 'Enhancement actions' });

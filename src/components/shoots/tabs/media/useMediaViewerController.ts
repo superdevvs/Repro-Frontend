@@ -4,7 +4,8 @@ import { useViewerImages } from './useViewerImages';
 import { getImpersonatedUserId } from '@/services/api';
 import { getMediaViewerDetailRows, getSlideshowMotionVariants } from './mediaViewerPresentation';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { readZoomAnchor, restoreZoomAnchor } from './mediaViewerZoomAnchor';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { API_BASE_URL } from '@/config/env';
@@ -123,12 +124,14 @@ export function useMediaViewerController({
   const [requestRefreshKey, setRequestRefreshKey] = useState(0);
   const [videoSourceIndex, setVideoSourceIndex] = useState(0);
   const zoomStageRef = useRef<HTMLDivElement | null>(null);
-  const previousZoomRef = useRef(1);
+  const viewerStageRef = useRef<HTMLDivElement | null>(null);
+  const zoomAnchorRef = useRef<ReturnType<typeof readZoomAnchor>>(null);
   const previousZoomContextRef = useRef('');
   const panStateRef = useRef({
     pointerId: null as number | null,
     startX: 0,
     startY: 0,
+    layoutScale: 1,
     scrollLeft: 0,
     scrollTop: 0,
   });
@@ -483,12 +486,12 @@ export function useMediaViewerController({
     }
   };
   const handleStageImageError = viewerImages.fail;
-  const handleZoomIn = () => {
-    setZoom(prev => Math.min(prev + 0.25, MAX_MEDIA_VIEWER_ZOOM));
-  };
-  const handleZoomOut = () => {
-    setZoom(prev => Math.max(prev - 0.25, 0.5));
-  };
+  const changeZoom = useCallback((step: number) => {
+    zoomAnchorRef.current = readZoomAnchor(zoomStageRef.current);
+    setZoom(prev => Math.min(MAX_MEDIA_VIEWER_ZOOM, Math.max(0.5, prev + step)));
+  }, []);
+  const handleZoomIn = () => changeZoom(0.25);
+  const handleZoomOut = () => changeZoom(-0.25);
   const handleResetZoom = () => {
     setZoom(1);
   };
@@ -503,7 +506,7 @@ export function useMediaViewerController({
   }, []);
   const handleZoomStagePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (!isPreviewableImage(currentFile) || zoom <= 1 || event.button !== 0) {
+      if (!isPreviewableImage(currentFile) || zoom <= 1 || event.button !== 0 || panStateRef.current.pointerId !== null) {
         return;
       }
       if (event.target instanceof HTMLElement && event.target.closest('button')) {
@@ -520,6 +523,7 @@ export function useMediaViewerController({
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
+        layoutScale: stage.offsetWidth ? stage.getBoundingClientRect().width / stage.offsetWidth || 1 : 1,
         scrollLeft: stage.scrollLeft,
         scrollTop: stage.scrollTop,
       };
@@ -540,8 +544,8 @@ export function useMediaViewerController({
       }
       const deltaX = event.clientX - panStateRef.current.startX;
       const deltaY = event.clientY - panStateRef.current.startY;
-      stage.scrollLeft = panStateRef.current.scrollLeft - deltaX;
-      stage.scrollTop = panStateRef.current.scrollTop - deltaY;
+      stage.scrollLeft = panStateRef.current.scrollLeft - deltaX / panStateRef.current.layoutScale;
+      stage.scrollTop = panStateRef.current.scrollTop - deltaY / panStateRef.current.layoutScale;
     },
     [],
   );
@@ -608,10 +612,10 @@ export function useMediaViewerController({
         onClose();
       } else if (e.key === '+' || e.key === '=') {
         e.preventDefault();
-        setZoom(prev => Math.min(prev + 0.25, MAX_MEDIA_VIEWER_ZOOM));
+        changeZoom(0.25);
       } else if (e.key === '-') {
         e.preventDefault();
-        setZoom(prev => Math.max(prev - 0.25, 0.5));
+        changeZoom(-0.25);
       } else if (e.key === '0') {
         e.preventDefault();
         setZoom(1);
@@ -620,6 +624,7 @@ export function useMediaViewerController({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    changeZoom,
     currentIndex,
     eligibleSlideshowFiles.length,
     exitSlideshow,
@@ -634,31 +639,21 @@ export function useMediaViewerController({
     showRequestComposer,
     viewerMode,
   ]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const stage = zoomStageRef.current;
     const zoomContextKey = `${currentFile?.id ?? ''}:${previewMode}`;
-    const zoomChangedFromFit = previousZoomRef.current <= 1 && zoom > 1;
-    const zoomContextChanged = previousZoomContextRef.current !== zoomContextKey;
-    previousZoomRef.current = zoom;
+    const anchor = previousZoomContextRef.current === zoomContextKey ? zoomAnchorRef.current : null;
+    zoomAnchorRef.current = null;
     previousZoomContextRef.current = zoomContextKey;
     if (!stage) {
       return;
     }
+    if (panStateRef.current.pointerId !== null) stopZoomPan();
     if (zoom <= 1) {
       stage.scrollTo({ left: 0, top: 0 });
-      stopZoomPan();
       return;
     }
-    if (!zoomChangedFromFit && !zoomContextChanged) {
-      return;
-    }
-    const animationFrame = window.requestAnimationFrame(() => {
-      stage.scrollTo({
-        left: Math.max((stage.scrollWidth - stage.clientWidth) / 2, 0),
-        top: Math.max((stage.scrollHeight - stage.clientHeight) / 2, 0),
-      });
-    });
-    return () => window.cancelAnimationFrame(animationFrame);
+    restoreZoomAnchor(stage, anchor);
   }, [currentFile?.id, previewMode, stopZoomPan, zoom]);
   // Rename hooks MUST stay above the early return below — calling useCallback
   // only when isOpen/currentFile are set violates Rules of Hooks and crashes lightbox open.
@@ -843,7 +838,7 @@ export function useMediaViewerController({
     videoSourceIndex,
     setVideoSourceIndex,
     zoomStageRef,
-    previousZoomRef,
+    viewerStageRef,
     previousZoomContextRef,
     panStateRef,
     isPanningZoomStage,

@@ -104,16 +104,16 @@ function EnhanceAction({ model, shootId, reviewing, onReviewChange, buttonRef, v
       <span className="media-enhance-caption"><strong>{label === 'Review enhancement' ? <>Review<span className="media-enhance-long-label"> enhancement</span></> : label}</strong><small>{count}</small>{durationLimit && <small>{durationLimit}</small>}</span>
       <span className="media-enhance-pro"><Star aria-hidden="true" fill="currentColor" />Pro</span>
     </button>;
-  const stage = model.zoomStageRef.current;
+  const stage = model.viewerStageRef.current;
   return <>
     {photoReady ? (!reviewing && stage && createPortal(<div className="media-enhance-photo-overlay">{action}</div>, stage)) : action}
     {photoWorking && stage && createPortal(<div className="media-enhance-photo-overlay media-enhance-working" data-reconnecting={Boolean(error)} role="status">
       <Sparkle aria-hidden="true" /> {progress}
     </div>, stage)}
-    {reviewing && state?.job && reviewable && model.zoomStageRef.current && createPortal(<MediaEnhancementReview path={path} state={state} filename={model.displayFilename}
+    {reviewing && state?.job && reviewable && stage && createPortal(<MediaEnhancementReview path={path} state={state} filename={model.displayFilename}
       original={(model.isVid ? model.videoUrl : model.imageUrl || model.previewImageUrl) || ''} busy={pendingAction} onApply={mutate}
       originalAspect={model.imageElement?.naturalHeight ? model.imageElement.naturalWidth / model.imageElement.naturalHeight : file.width && file.height ? file.width / file.height : undefined}
-      onClose={() => onReviewChange(false)} onVersions={() => { model.onClose(); openMediaVersions({ shootId, fileId: state.job?.shoot_file_id ?? file.id, name: model.displayFilename, mediaType: model.isVid ? 'video' : 'image' }); }} />, model.zoomStageRef.current)}
+      onClose={() => onReviewChange(false)} onVersions={() => { model.onClose(); openMediaVersions({ shootId, fileId: state.job?.shoot_file_id ?? file.id, name: model.displayFilename, mediaType: model.isVid ? 'video' : 'image' }); }} />, stage)}
     {upgradeOpen && <Dialog open onOpenChange={open => { if (!open) closeUpgrade(); }}>
       <DialogContent className="media-viewer-composer-dialog" onKeyDown={event => event.stopPropagation()} onEscapeKeyDown={event => event.stopPropagation()}>
         <DialogHeader><DialogTitle>Upgrade to Pro</DialogTitle><DialogDescription>You’ve used your {state?.limit} free {state?.kind === 'video' ? 'video enhancement' : 'photo enhancements'}. Continue enhancing with a Listing Studio Pro or Studio plan.</DialogDescription></DialogHeader>
