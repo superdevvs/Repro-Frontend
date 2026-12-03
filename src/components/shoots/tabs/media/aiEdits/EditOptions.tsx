@@ -4,7 +4,7 @@ import { useId } from 'react';
 const roomTypes = { living: 'Living room', bed: 'Bedroom', kitchen: 'Kitchen', dining: 'Dining room', home_office: 'Home office', outdoor: 'Outdoor', kids_room: 'Kids’ room' };
 type Option = ['room_type' | 'style' | 'sky' | 'ratio', string, Record<string, string>];
 const options: Partial<Record<EditTool, Option[]>> = {
-  'virtual-staging': [['room_type', 'Room', roomTypes], ['style', 'Furniture style', stagingFurnitureStyles]],
+  'virtual-staging': [['room_type', 'Room', roomTypes]],
   'sky-replacement': [['sky', 'Sky', { CLEAR: 'Clear blue', LOW_CLOUD: 'Low clouds', HIGH_CLOUD: 'High clouds' }]],
   'extend-vertically': [['ratio', 'Aspect ratio', { '4:5': '4:5 · Portrait', '9:16': '9:16 · Story' }]],
 };
@@ -15,6 +15,7 @@ export function EditOptions({ tool, settings, onChange }: { tool: ToolAllowance;
   const field = tool.id === 'sky-replacement' ? 'sky' : 'style';
   const staging = tool.id === 'virtual-staging';
   const controls = (options[tool.id] ?? []).filter(([key]) => !styles.length || key !== field);
+  if (staging && !styles.length) controls.push(['style', 'Furniture style', stagingFurnitureStyles]);
   const featured = styles.map(({ value, label }) => <option key={value} value={value}>{label}</option>);
   const selectedValue = settings[field] ?? styles[0]?.value;
   const description = styles.find(style => style.value === selectedValue)?.description;
