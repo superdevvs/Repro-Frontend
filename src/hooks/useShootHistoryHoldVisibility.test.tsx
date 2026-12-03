@@ -10,6 +10,34 @@ import { ShootHistoryDisplayControls } from '@/components/shoots/history/ShootHi
 beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
+it('uses Grid on Scheduled without replacing a saved Photos preference for image tabs', () => {
+  localStorage.setItem('shootHistory_viewMode', 'photos')
+  const wrapper = ({ children }: { children: React.ReactNode }) => <MemoryRouter>{children}</MemoryRouter>
+  const renderFilters = () => renderHook(() => useShootHistoryFilters({
+    role: 'salesRep', isEditor: false, canViewHistory: true,
+  }), { wrapper })
+  const { result, unmount } = renderFilters()
+
+  expect(result.current.activeTab).toBe('scheduled')
+  expect(result.current.viewMode).toBe('grid')
+  expect(localStorage.getItem('shootHistory_viewMode')).toBe('photos')
+  act(() => result.current.setActiveTab('delivered'))
+  expect(result.current.viewMode).toBe('photos')
+  act(() => result.current.setActiveTab('hold'))
+  expect(result.current.viewMode).toBe('photos')
+  act(() => result.current.setActiveTab('history'))
+  expect(result.current.historyFilters.viewAs).toBe('list')
+  act(() => result.current.setActiveTab('scheduled'))
+  expect(result.current.viewMode).toBe('grid')
+  act(() => result.current.setActiveTab('delivered'))
+  act(() => result.current.setViewMode('list'))
+  unmount()
+
+  const reloaded = renderFilters().result
+  act(() => reloaded.current.setActiveTab('delivered'))
+  expect(reloaded.current.viewMode).toBe('list')
+})
+
 describe('On-Hold visibility', () => {
   it.each(['saved', 'url'])('opens all holds in list view with a %s calendar preference', source => {
     if (source === 'saved') localStorage.setItem('shootHistory_viewMode', 'calendar')

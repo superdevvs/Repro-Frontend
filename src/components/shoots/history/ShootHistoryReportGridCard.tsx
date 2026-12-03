@@ -1,0 +1,141 @@
+import { Calendar as CalendarIcon, CheckCircle2, Trash2 } from 'lucide-react'
+
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useShootCardPhoto } from '@/hooks/useShootCardPhoto'
+import type { ShootHistoryRecord } from '@/types/shoots'
+import { getShootDisplayStatus } from '@/utils/activeShootWork'
+import { formatTimeForDisplay } from '@/utils/availabilityUtils'
+import { formatServiceCount, groupServiceItems } from '@/utils/groupServiceItems'
+import { selectShootCardHeroUrls, type ShootCardHeroSource } from '@/utils/shootCardHero'
+import { formatWorkflowStatus } from '@/utils/status'
+import { ShootHistoryPhotoCard } from './ShootHistoryPhotoCard'
+import { getShootHistoryPhotoLocation, ShootHistoryPhotoDetails } from './ShootHistoryPhotoDetails'
+import { formatCurrency, getShootStatusBadgeClass } from './shootHistoryUtils'
+
+type ShootHistoryRecordWithMedia = ShootHistoryRecord & ShootCardHeroSource & { hero_image?: string | null }
+
+type ShootHistoryReportGridCardProps = {
+  record: ShootHistoryRecord
+  showClientDetails: boolean
+  showQuote: boolean
+  showEditingNotes: boolean
+  onSelect: (record: ShootHistoryRecord) => void
+  onDelete?: (record: ShootHistoryRecord) => void
+  formatDate: (value?: string | null) => string
+  photoGrid?: boolean
+}
+
+const photoFallbackStatuses = new Set([
+  'requested', 'scheduled', 'booked', 'raw_upload_pending', 'awaiting_date', 'cancelled', 'canceled', 'declined',
+])
+
+export function ShootHistoryReportGridCard({
+  record, showClientDetails, showQuote, showEditingNotes, onSelect, onDelete, formatDate, photoGrid = true,
+}: ShootHistoryReportGridCardProps) {
+  const { hero_image, heroImage, previewImages, preview_images } = record as ShootHistoryRecordWithMedia
+  const status = (record.status ?? '').trim().toLowerCase()
+  const photoCandidates = photoGrid && !photoFallbackStatuses.has(status)
+    ? selectShootCardHeroUrls({ heroImage: heroImage || hero_image, previewImages, preview_images })
+    : []
+  const { image, onImageError } = useShootCardPhoto(photoCandidates)
+  const clientName = showClientDetails ? (record.client?.name ?? 'Unknown Client') : 'Shoot'
+  const fullAddress = record.address?.full || 'No address'
+  const dateLabel = formatDate(record.scheduledDate)
+  const deleteButton = onDelete && record.id ? (
+    <Button
+      size="sm"
+      variant="destructive"
+      className="h-7 w-7 p-0 bg-red-500 hover:bg-red-600"
+      onClick={(event) => {
+        event.stopPropagation()
+        onDelete(record)
+      }}
+      title="Delete"
+    >
+      <Trash2 className="h-3.5 w-3.5" />
+    </Button>
+  ) : null
+  const completed = record.completedDate ? (
+    <div className="flex items-center gap-2">
+      <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
+      <span>Completed: {formatDate(record.completedDate)}</span>
+    </div>
+  ) : null
+  const quote = showQuote && record.financials ? (
+    <div className="flex items-center justify-between pt-2 border-t">
+      <span className="text-muted-foreground">Total:</span>
+      <span className="font-semibold">{formatCurrency(record.financials.totalQuote)}</span>
+    </div>
+  ) : null
+
+  const standardCard = (
+    <Card className="overflow-hidden border hover:border-primary/40 transition-colors cursor-pointer" onClick={() => onSelect(record)}>
+      <CardHeader className="pb-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-1">
+            <CardTitle className="text-lg">{clientName}</CardTitle>
+            <CardDescription>{fullAddress}</CardDescription>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className={`capitalize ${getShootStatusBadgeClass(record.status)}`}>
+              {record.status}
+            </Badge>
+            {deleteButton}
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        <div className="flex items-center gap-2">
+          <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+          <span>{dateLabel}</span>
+        </div>
+        {completed}
+        {quote}
+      </CardContent>
+    </Card>
+  )
+
+  if (!image) return standardCard
+
+  const address = record.address?.street || fullAddress
+  const timeLabel = record.time && record.time !== 'TBD' ? formatTimeForDisplay(record.time) : undefined
+  const photographerName = record.photographer?.name
+  const statusLabel = formatWorkflowStatus(getShootDisplayStatus(record), 'Shoot')
+  const statusTone = statusLabel === 'Delivered' ? 'delivered' : statusLabel === 'On Hold' ? 'hold' : 'progress'
+  const services = groupServiceItems(record.services ?? [], name => name)
+    .map(group => formatServiceCount(group.label, group.count))
+  const editingNotes = showEditingNotes ? (record.notes?.editingNotes || record.notes?.editing) : undefined
+
+  return (
+    <ShootHistoryPhotoCard
+      shootId={record.id}
+      imageUrl={image}
+      address={address}
+      dateLabel={dateLabel}
+      timeLabel={timeLabel}
+      photographerName={photographerName}
+      statusLabel={statusLabel}
+      statusTone={statusTone}
+      notes={editingNotes}
+      fallback={standardCard}
+      onOpenShoot={() => onSelect(record)}
+      onImageError={onImageError}
+    >
+      <ShootHistoryPhotoDetails
+        shootId={record.id}
+        address={address}
+        location={record.address ? getShootHistoryPhotoLocation(record.address) : undefined}
+        dateLabel={dateLabel}
+        timeLabel={timeLabel}
+        services={services}
+        photographerName={photographerName}
+        client={showClientDetails ? clientName : undefined}
+        indicators={(completed || quote) && <div className="space-y-2 text-xs">{completed}{quote}</div>}
+      >
+        {deleteButton}
+      </ShootHistoryPhotoDetails>
+    </ShootHistoryPhotoCard>
+  )
+}

@@ -21,6 +21,12 @@ type UseShootHistoryFiltersArgs = {
   canViewHistory: boolean
 }
 
+const VIEW_PREFERENCE_KEY = 'shootHistory_viewMode'
+
+function parseViewMode(value: string | null): ShootHistoryDisplayMode | null {
+  return value === 'grid' || value === 'photos' || value === 'list' || value === 'map' || value === 'calendar' ? value : null
+}
+
 export const useShootHistoryFilters = ({
   role,
   isEditor,
@@ -67,23 +73,17 @@ export const useShootHistoryFilters = ({
   const [holdSubTab, setHoldSubTab] = useState<'all' | 'on_hold' | 'cancelled'>('all')
   const [historySubTab, setHistorySubTab] = useState<'all' | 'mls-queue'>('all')
   const [scheduledSubTab, setScheduledSubTab] = useState<'all' | 'requested' | 'scheduled'>('all')
-  const requestedView = searchParams.get('view')
-  const initialView = ['grid', 'list', 'map', 'calendar'].includes(requestedView ?? '')
-    ? requestedView as ShootHistoryDisplayMode
-    : null
+  const initialView = parseViewMode(searchParams.get('view'))
   const [preferredViewMode, setViewMode] = useState<ShootHistoryDisplayMode>(() => {
     if (initialView) return initialView
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('shootHistory_viewMode')
-      if (saved && ['grid', 'list', 'map', 'calendar'].includes(saved)) {
-        return saved as ShootHistoryDisplayMode
-      }
-    }
-    return 'list'
+    if (typeof window === 'undefined') return 'list'
+    return parseViewMode(localStorage.getItem(VIEW_PREFERENCE_KEY)) ?? 'list'
   })
   // Holds may have no date, or a date outside the visible calendar range.
-  // Keep the calendar preference for other tabs without hiding those holds.
-  const viewMode = activeTab === 'hold' && preferredViewMode === 'calendar' ? 'list' : preferredViewMode
+  // Scheduled hides heroes. Keep preferences available when switching tabs.
+  const viewMode = activeTab === 'scheduled' && preferredViewMode === 'photos'
+    ? 'grid'
+    : activeTab === 'hold' && preferredViewMode === 'calendar' ? 'list' : preferredViewMode
   const [pinnedTabs, setPinnedTabs] = useState<Set<AvailableTab>>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('shootHistory_pinnedTabs')
@@ -172,7 +172,7 @@ export const useShootHistoryFilters = ({
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      localStorage.setItem('shootHistory_viewMode', preferredViewMode)
+      localStorage.setItem(VIEW_PREFERENCE_KEY, preferredViewMode)
     }
   }, [preferredViewMode])
 
@@ -181,15 +181,6 @@ export const useShootHistoryFilters = ({
       localStorage.setItem('shootHistory_pinnedTabs', JSON.stringify(Array.from(pinnedTabs)))
     }
   }, [pinnedTabs])
-
-  useEffect(() => {
-    if (activeTab === 'scheduled' && viewMode !== 'list') {
-      const saved = localStorage.getItem('shootHistory_viewMode')
-      if (!saved || saved === 'list') {
-        setViewMode('list')
-      }
-    }
-  }, [activeTab, viewMode])
 
   useEffect(() => {
     if (activeTab !== 'scheduled') setScheduledSubTab('all')

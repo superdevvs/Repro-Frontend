@@ -29,9 +29,12 @@ import { ShootPaymentBadge } from '@/components/shoots/ShootPaymentBadge'
 import { HoverCopyValue } from '@/components/shoots/HoverCopyValue'
 import { getVisibleClientContact } from '@/utils/clientContactVisibility'
 import { isSalesRepRole } from '@/utils/shootManagementAccess'
+import { ShootHistoryPhotoCard } from './ShootHistoryPhotoCard'
+import { getShootHistoryPhotoLocation, ShootHistoryPhotoDetails } from './ShootHistoryPhotoDetails'
 import {
   getEditingNotes,
   formatCurrency,
+  isAwaitingFinalizeShoot,
   isFeaturedPendingShoot,
   isFeaturedShoot,
   resolveShootThumbnail,
@@ -161,6 +164,7 @@ export const CompletedAlbumCard = ({
   shouldHideClientDetails = false,
   viewerRole,
   compact = false,
+  photoGrid = false,
 }: {
   shoot: ShootData
   onSelect: (shoot: ShootData) => void
@@ -180,6 +184,7 @@ export const CompletedAlbumCard = ({
   shouldHideClientDetails?: boolean
   viewerRole?: string
   compact?: boolean
+  photoGrid?: boolean
 }) => {
   const { formatDate: formatDatePref } = useUserPreferences()
   // Route shoot-time display through the shared Time_Formatter so canonical
@@ -225,6 +230,100 @@ export const CompletedAlbumCard = ({
   const canSendToEditing = Boolean(onSendToEditing) && canSendShootToEditing(shoot, viewerRole)
   const isApprovedFeatured = isFeaturedShoot(shoot)
   const canApproveFeatured = Boolean(onApproveFeatured) && (isSuperAdmin || isAdmin) && isFeaturedPendingShoot(shoot)
+  const dateLabel = formatDisplayDateLocal(active ? getShootOperationalDate(shoot) : shoot.completedDate || shoot.scheduledDate, active || !shoot.completedDate)
+  const timeLabel = operationalTime && operationalTime !== 'TBD' ? formatTime(operationalTime) : null
+  const photographerName = !isEditor ? getShootPhotographerDisplayName(shoot) : null
+
+  if (photoGrid && heroImage) {
+    const awaitingFinalize = isAwaitingFinalizeShoot(shoot)
+    const gridPhotoCount = (isInProgress ? shoot.rawPhotoCount : shoot.editedPhotoCount) || photoCount
+    const canDownload = Boolean(onDownload) && viewerRole !== 'photographer'
+    const canDelete = (isAdmin || isSuperAdmin) && Boolean(onDelete)
+    const canPay = hasPendingPayment && Boolean(onPayNow)
+    const showInvoiceAction = !canSendToEditing && Boolean(onViewInvoice)
+    const adminQuote = (isAdmin || isSuperAdmin) && shoot.payment?.totalQuote
+    const hasActions = canSendToEditing || showInvoiceAction || canDownload || canDelete || canPay || canApproveFeatured || adminQuote
+
+    return (
+      <ShootHistoryPhotoCard
+        shootId={shoot.id}
+        imageUrl={heroImage}
+        onImageError={onImageError}
+        address={shoot.location.address}
+        dateLabel={dateLabel}
+        timeLabel={timeLabel}
+        photographerName={photographerName}
+        statusLabel={awaitingFinalize ? 'Awaiting Finalize' : statusLabel}
+        statusTone={statusLabel === 'Delivered' ? 'delivered' : awaitingFinalize ? 'ready' : 'progress'}
+        photoCount={gridPhotoCount}
+        payment={canShowPaymentStatus ? <ShootPaymentBadge shoot={shoot} size="sm" className="h-6 shrink-0 rounded-full leading-none" /> : null}
+        notes={canShowEditingNotes ? editingNotes : undefined}
+        onOpenShoot={() => onSelect(shoot)}
+      >
+        <ShootHistoryPhotoDetails
+          shootId={shoot.id}
+          address={shoot.location.address}
+          location={getShootHistoryPhotoLocation(shoot.location)}
+          dateLabel={dateLabel}
+          timeLabel={timeLabel}
+          services={getShootDetailsServiceNames(shoot)}
+          photographerName={photographerName}
+          client={visibleClient.canShowName ? (
+            <>
+              <HoverCopyValue value={visibleClient.name} label="client name" textClassName="truncate" />
+              <HoverCopyValue value={visibleClient.email} label="client email" textClassName="truncate font-normal text-muted-foreground" />
+              <HoverCopyValue value={visibleClient.phone} label="client phone" textClassName="truncate font-normal text-muted-foreground" />
+            </>
+          ) : null}
+          indicators={(
+            <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
+              <ShootActionRequestBadges shoot={shoot} />
+              {isApprovedFeatured && <Badge variant="outline"><Star className="mr-1 h-3 w-3" />Featured</Badge>}
+              {canApproveFeatured && <Badge variant="outline">Pending featured</Badge>}
+              {hasTour && <Badge variant="outline">Tour</Badge>}
+            </div>
+          )}
+        >
+          {hasActions ? (
+            <>
+              {canSendToEditing && (
+                <Button type="button" size="sm" variant="outline" onClick={() => onSendToEditing?.(shoot)}>
+                  <Send className="mr-1.5 h-3.5 w-3.5" />Send to Editing
+                </Button>
+              )}
+              {showInvoiceAction && (
+                <Button type="button" size="sm" variant="outline" onClick={() => onViewInvoice?.(shoot)}>
+                  <FileText className="mr-1.5 h-3.5 w-3.5" />Invoice
+                </Button>
+              )}
+              {canDownload && (
+                <Button type="button" size="sm" variant="outline" onClick={() => onDownload?.(shoot, 'full')} aria-label="Downloads" disabled={isDownloading} aria-busy={isDownloading}>
+                  {isDownloading ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5" /> : <Download aria-hidden="true" className="h-3.5 w-3.5" />}
+                  <span className="ml-1.5">Downloads</span>
+                </Button>
+              )}
+              {canDelete && (
+                <Button type="button" size="sm" variant="outline" className="text-destructive" onClick={() => onDelete?.(shoot)} aria-label="Delete shoot" title="Delete shoot">
+                  <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                </Button>
+              )}
+              {canPay && (
+                <Button type="button" size="sm" onClick={() => onPayNow?.(shoot)}>
+                  <CreditCard className="mr-1.5 h-3.5 w-3.5" />Pay now ${balanceDue.toFixed(2)}
+                </Button>
+              )}
+              {canApproveFeatured && (
+                <Button type="button" size="sm" variant="outline" onClick={() => onApproveFeatured?.(shoot)}>
+                  <Check className="mr-1.5 h-3.5 w-3.5" />Approve Featured
+                </Button>
+              )}
+              {adminQuote ? <span className="text-xs font-medium">{formatCurrency(adminQuote)}</span> : null}
+            </>
+          ) : null}
+        </ShootHistoryPhotoDetails>
+      </ShootHistoryPhotoCard>
+    )
+  }
 
   return (
     <Card
@@ -402,12 +501,12 @@ export const CompletedAlbumCard = ({
           <div className="flex flex-col items-start gap-1 text-xs text-muted-foreground flex-shrink-0 min-[1180px]:items-end min-[1180px]:text-sm">
             <div className="flex items-center gap-2">
               <CalendarIcon className="h-3.5 w-3.5 min-[1180px]:h-4 min-[1180px]:w-4" />
-              <span className="font-medium">{formatDisplayDateLocal(active ? getShootOperationalDate(shoot) : shoot.completedDate || shoot.scheduledDate, active || !shoot.completedDate)}</span>
+              <span className="font-medium">{dateLabel}</span>
             </div>
-            {operationalTime && operationalTime !== 'TBD' && (
+            {timeLabel && (
               <div className="flex items-center gap-2">
                 <Clock className="h-3.5 w-3.5 min-[1180px]:h-4 min-[1180px]:w-4" />
-                <span className="font-medium">{formatTime(operationalTime)}</span>
+                <span className="font-medium">{timeLabel}</span>
               </div>
             )}
             {shoot.payment?.totalQuote && (isSuperAdmin || isAdmin) && (
@@ -462,7 +561,7 @@ export const CompletedAlbumCard = ({
                 <Camera className="h-3.5 w-3.5" />
                 <span>Photographer</span>
               </div>
-              <p className="text-sm font-semibold truncate">{getShootPhotographerDisplayName(shoot)}</p>
+              <p className="text-sm font-semibold truncate">{photographerName}</p>
             </div>
           )}
         </div>

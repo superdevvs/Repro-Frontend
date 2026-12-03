@@ -26,6 +26,7 @@ import {
   DEFAULT_OPERATIONAL_FILTERS,
   type HistoryFiltersState,
   type AvailableTab,
+  type ShootHistoryDisplayMode,
 } from './shootHistoryUtils'
 
 afterEach(() => {
@@ -250,7 +251,7 @@ function ViewHarness({
   showPagination = false,
   paginationTotal = 1,
 }: {
-  tab: 'delivered' | 'history'
+  tab: 'delivered' | 'history' | 'scheduled'
   initialView?: 'grid' | 'list'
   isAdmin?: boolean
   showPagination?: boolean
@@ -261,7 +262,7 @@ function ViewHarness({
   const [shootSort, setShootSort] = useState<ShootHistorySort>('date_desc')
   const [pageSize, setPageSize] = useState<ShootHistoryPageSize>(DEFAULT_SHOOT_HISTORY_PAGE_SIZE)
   const [gridColumns, setGridColumns] = useState<3 | 4>(4)
-  const [viewMode, setViewMode] = useState<'grid' | 'list' | 'map' | 'calendar'>(
+  const [viewMode, setViewMode] = useState<ShootHistoryDisplayMode>(
     tab === 'history' ? 'map' : initialView,
   )
   const [historyFilters, setHistoryFilters] = useState<HistoryFiltersState>({
@@ -278,6 +279,7 @@ function ViewHarness({
     activeTab,
     setActiveTab,
     tabsConfig: [
+      ...(tab === 'scheduled' ? [{ value: 'scheduled' as const, label: 'Scheduled', icon: Calendar }] : []),
       { value: 'delivered', label: 'Delivery', icon: Calendar },
       { value: 'history', label: 'History', icon: Clock },
     ],
@@ -361,17 +363,23 @@ describe.each(['delivered', 'history'] as const)('Shoot History controls in %s',
     expect(toolbar.getByRole('button', { name: 'Grid layout' })).toBeInTheDocument()
   })
 
-  it('uses one button to alternate list and grid without changing the other tab view', async () => {
+  it('uses one button to cycle List, Grid, and Photos without changing the other tab view', async () => {
     const user = userEvent.setup()
     const { container } = render(<ViewHarness tab={tab} initialView="list" />)
     const toolbar = within(container.querySelector('[data-desktop-display-controls]') as HTMLElement)
     const active = screen.getByTestId(tab === 'history' ? 'history-view' : 'operational-view')
     expect(container.querySelectorAll('[data-desktop-display-controls] [data-shoot-view-toggle]')).toHaveLength(1)
-    expect(toolbar.getByRole('button', { name: 'Switch to grid view' })).toHaveTextContent('Grid')
-    await user.click(toolbar.getByRole('button', { name: 'Switch to grid view' }))
-    expect(toolbar.getByRole('button', { name: 'Switch to list view' })).toHaveTextContent('List')
+    const viewButton = toolbar.getByRole('button', { name: 'Switch to grid view' })
+    expect(viewButton).toHaveTextContent('Grid')
+    await user.click(viewButton)
     expect(active).toHaveTextContent('grid')
-    await user.click(toolbar.getByRole('button', { name: 'Switch to list view' }))
+    expect(toolbar.getByRole('button', { name: 'Switch to photos view' })).toBe(viewButton)
+    expect(viewButton).toHaveTextContent('Photos')
+    await user.click(viewButton)
+    expect(active).toHaveTextContent('photos')
+    expect(toolbar.getByRole('button', { name: 'Switch to list view' })).toBe(viewButton)
+    expect(viewButton).toHaveTextContent('List')
+    await user.click(viewButton)
     expect(active).toHaveTextContent('list')
     expect(screen.getByTestId(tab === 'history' ? 'operational-view' : 'history-view')).toHaveTextContent('map')
   })
@@ -380,7 +388,11 @@ describe.each(['delivered', 'history'] as const)('Shoot History controls in %s',
     const user = userEvent.setup()
     const { container } = render(<ViewHarness tab={tab} />)
     const toolbar = within(container.querySelector('[data-desktop-display-controls]') as HTMLElement)
-    act(() => toolbar.getByRole('button', { name: 'Switch to list view' }).focus())
+    const viewButton = toolbar.getByRole('button', { name: 'Switch to photos view' })
+    act(() => viewButton.focus())
+    await user.keyboard(key)
+    expect(screen.getByTestId(tab === 'history' ? 'history-view' : 'operational-view')).toHaveTextContent('photos')
+    expect(viewButton).toHaveFocus()
     await user.keyboard(key)
     expect(screen.getByTestId(tab === 'history' ? 'history-view' : 'operational-view')).toHaveTextContent('list')
     await user.keyboard(key)
@@ -396,6 +408,8 @@ describe.each(['delivered', 'history'] as const)('Shoot History controls in %s',
     await user.click(toolbar.getByRole('button', { name: 'Grid layout' }))
     await user.click(screen.getByRole('menuitemradio', { name: '3 columns' }))
     expect(container.querySelector('.shoot-history-tabs')).toHaveAttribute('data-grid-columns', '3')
+    await user.click(toolbar.getByRole('button', { name: 'Switch to photos view' }))
+    expect(toolbar.getByRole('button', { name: 'Grid layout' })).toBeInTheDocument()
     await user.click(toolbar.getByRole('button', { name: 'Switch to list view' }))
     await user.click(toolbar.getByRole('button', { name: 'Switch to grid view' }))
     expect(container.querySelector('.shoot-history-tabs')).toHaveAttribute('data-grid-columns', '3')
@@ -403,6 +417,19 @@ describe.each(['delivered', 'history'] as const)('Shoot History controls in %s',
     expect(screen.getByRole('menuitemradio', { name: 'Date: latest first' })).toBeChecked()
     expect(screen.queryByRole('menuitemradio', { name: 'Next upcoming' })).not.toBeInTheDocument()
   })
+})
+
+it('keeps Scheduled in the List and Grid cycle', async () => {
+  const user = userEvent.setup()
+  const { container } = render(<ViewHarness tab="scheduled" initialView="list" />)
+  const toolbar = within(container.querySelector('[data-desktop-display-controls]') as HTMLElement)
+  const viewButton = toolbar.getByRole('button', { name: 'Switch to grid view' })
+  await user.click(viewButton)
+  expect(screen.getByTestId('operational-view')).toHaveTextContent('grid')
+  expect(toolbar.queryByRole('button', { name: 'Switch to photos view' })).not.toBeInTheDocument()
+  expect(toolbar.getByRole('button', { name: 'Switch to list view' })).toBe(viewButton)
+  await user.click(viewButton)
+  expect(screen.getByTestId('operational-view')).toHaveTextContent('list')
 })
 
 describe('Shoot History ordered grid', () => {

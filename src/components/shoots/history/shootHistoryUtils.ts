@@ -23,7 +23,7 @@ export type ShootThumbnailPreference = 'thumb' | 'default'
 
 export type ActiveOperationalTab = 'scheduled' | 'completed' | 'delivered' | 'hold' | 'editing' | 'edited' | 'featured'
 export type AvailableTab = ActiveOperationalTab | 'history'
-export type ShootHistoryDisplayMode = 'grid' | 'list' | 'map' | 'calendar'
+export type ShootHistoryDisplayMode = 'grid' | 'photos' | 'list' | 'map' | 'calendar'
 
 export type OperationalFiltersState = {
   search: string

@@ -1,0 +1,206 @@
+import { Camera, StickyNote } from 'lucide-react'
+import { useCallback, useEffect, useId, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import './ShootHistoryPhotoCard.css'
+
+type StatusTone = 'delivered' | 'ready' | 'progress' | 'hold' | 'scheduled' | 'neutral'
+
+interface ShootHistoryPhotoCardProps {
+  shootId?: string | number
+  imageUrl: string
+  address: string
+  dateLabel?: string | null
+  timeLabel?: string | null
+  photographerName?: string | null
+  statusLabel: string
+  statusTone?: StatusTone
+  photoCount?: number | null
+  payment?: ReactNode
+  notes?: ReactNode
+  children: ReactNode
+  fallback?: ReactNode
+  className?: string
+  onImageError?: () => void
+  onOpenShoot?: () => void
+}
+
+export function ShootHistoryPhotoCard({
+  shootId,
+  imageUrl,
+  address,
+  dateLabel,
+  timeLabel,
+  photographerName,
+  statusLabel,
+  statusTone = 'neutral',
+  photoCount,
+  payment,
+  notes,
+  children,
+  fallback,
+  className,
+  onImageError,
+  onOpenShoot,
+}: ShootHistoryPhotoCardProps) {
+  const id = useId()
+  const cardRef = useRef<HTMLElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const pointerType = useRef('')
+  const [hovered, setHovered] = useState(false)
+  const [keyboardFocused, setKeyboardFocused] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  const [dismissed, setDismissed] = useState(false)
+  const [failedImage, setFailedImage] = useState<string | null>(null)
+  const [loadedImage, setLoadedImage] = useState<{ url: string; ratio: number } | null>(null)
+  const open = !dismissed && (hovered || keyboardFocused || pinned)
+
+  const setDetailsRef = useCallback((element: HTMLDivElement | null) => {
+    if (element) element.inert = !open
+  }, [open])
+
+  useEffect(() => {
+    if (!pinned) return
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (event.target instanceof Node && !cardRef.current?.contains(event.target)) {
+        setPinned(false)
+      }
+    }
+    document.addEventListener('pointerdown', closeOnOutsidePress)
+    return () => document.removeEventListener('pointerdown', closeOnOutsidePress)
+  }, [pinned])
+
+  const handlePhotoClick = (event: MouseEvent<HTMLButtonElement>) => {
+    if (onOpenShoot && event.detail > 0 && pointerType.current === 'mouse') {
+      onOpenShoot()
+      return
+    }
+    setPinned(!open)
+    setDismissed(open)
+  }
+
+  const handleFocus: HTMLAttributes<HTMLElement>['onFocus'] = (event) => {
+    if (event.target.matches(':focus-visible')) {
+      setKeyboardFocused(true)
+      setDismissed(false)
+    }
+  }
+
+  if (!imageUrl || failedImage === imageUrl) return <>{fallback}</>
+
+  const schedule = [dateLabel, timeLabel].filter(Boolean).join(' · ')
+  const detailsId = `${id}-details`
+  const detailsDescription = [`${id}-status`, payment ? `${id}-payment` : null, !open && (schedule || photographerName) ? `${id}-metadata` : null]
+    .filter(Boolean).join(' ')
+  const ratio = loadedImage?.url === imageUrl ? loadedImage.ratio : 4 / 3
+
+  return (
+    <article
+      ref={cardRef}
+      data-shoot-history-photo-card
+      data-shoot-id={shootId}
+      data-open={open}
+      className={cn('shoot-history-photo-card', className)}
+      onPointerLeave={(event) => {
+        if (event.pointerType === 'mouse') setHovered(false)
+      }}
+      onFocus={handleFocus}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setKeyboardFocused(false)
+          setPinned(false)
+        }
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && open) {
+          event.preventDefault()
+          event.stopPropagation()
+          triggerRef.current?.focus({ preventScroll: true })
+          setPinned(false)
+          setDismissed(true)
+        }
+      }}
+    >
+      <button
+        ref={triggerRef}
+        type="button"
+        className="shoot-history-photo-card__photo"
+        style={{ aspectRatio: ratio }}
+        aria-label={`Details for ${address}`}
+        aria-describedby={detailsDescription}
+        aria-expanded={open}
+        aria-controls={detailsId}
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse') {
+            setHovered(true)
+            setDismissed(false)
+          }
+        }}
+        onPointerDown={(event) => { pointerType.current = event.pointerType }}
+        onClick={handlePhotoClick}
+      >
+        <img
+          key={imageUrl}
+          src={imageUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onLoad={(event) => {
+            const { naturalWidth, naturalHeight } = event.currentTarget
+            if (naturalWidth && naturalHeight) {
+              setLoadedImage({ url: imageUrl, ratio: Math.min(8 / 5, Math.max(6 / 5, naturalWidth / naturalHeight)) })
+            }
+          }}
+          onError={() => {
+            setFailedImage(imageUrl)
+            onImageError?.()
+          }}
+        />
+        <span className="shoot-history-photo-card__overlay">
+          <span id={`${id}-status`} className="shoot-history-photo-card__badges">
+            <span className="shoot-history-photo-card__status" data-tone={statusTone}>{statusLabel}</span>
+            {photoCount != null && (
+              <span className="shoot-history-photo-card__count">
+                <span aria-hidden="true">{photoCount}</span>
+                <span className="sr-only">{photoCount === 1 ? '1 photo' : `${photoCount} photos`}</span>
+              </span>
+            )}
+          </span>
+          {!open && (
+            <>
+              <span className="shoot-history-photo-card__address">{address}</span>
+              {(schedule || photographerName) && (
+                <span id={`${id}-metadata`} className="shoot-history-photo-card__metadata">
+                  {schedule && <span>{schedule}</span>}
+                  {photographerName && (
+                    <span className="shoot-history-photo-card__photographer">
+                      <Camera aria-hidden="true" size={12} />
+                      <span className="sr-only">Photographer </span>{photographerName}
+                    </span>
+                  )}
+                </span>
+              )}
+            </>
+          )}
+        </span>
+      </button>
+      {payment && <div id={`${id}-payment`} className="shoot-history-photo-card__payment">{payment}</div>}
+      <div id={detailsId} ref={setDetailsRef} aria-hidden={!open} className="shoot-history-photo-card__details">
+        <div className="shoot-history-photo-card__details-content">
+          {children}
+          {onOpenShoot && (
+            <div className="shoot-history-photo-card__open-action">
+              <Button type="button" variant="outline" size="sm" onClick={onOpenShoot}>Open shoot</Button>
+            </div>
+          )}
+        </div>
+      </div>
+      {notes && (
+        <div className="shoot-history-photo-card__notes">
+          <span className="shoot-history-photo-card__notes-label"><StickyNote aria-hidden="true" />Editing notes</span>
+          {notes}
+        </div>
+      )}
+    </article>
+  )
+}

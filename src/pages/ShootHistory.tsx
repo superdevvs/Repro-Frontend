@@ -8,8 +8,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { StripePaymentDialog } from '@/components/payments/StripePaymentDialog'
 import { HostedPaymentReturnNotice } from '@/components/payments/HostedPaymentReturnNotice'
 import { useHostedPaymentReturn } from '@/hooks/useHostedPaymentReturn'
@@ -19,6 +17,7 @@ import { SharedShootCard } from '@/components/shoots/SharedShootCard'
 import { ShootHistoryModalHost } from '@/components/shoots/history/ShootHistoryModalHost'
 import { ShootHistoryLoadingPanel } from '@/components/shoots/history/ShootHistoryLoadingPanel'
 import { HistoryAggregateCard, HistoryRow } from '@/components/shoots/history/ShootHistoryHistoryRows'
+import { ShootHistoryReportGridCard } from '@/components/shoots/history/ShootHistoryReportGridCard'
 import { CompletedAlbumCard, CompletedShootListRow, HoldOnShootCard, ScheduledShootListRow } from '@/components/shoots/history/ShootHistoryOperationalRows'
 import { ShootHistoryView } from '@/components/shoots/history/ShootHistoryView'
 import { filterOperationalHistoryShoots } from '@/components/shoots/history/filterOperationalHistoryShoots'
@@ -36,8 +35,7 @@ import { hasSalesRepRole } from '@/utils/shootManagementAccess'
 import { canViewVideoEditorClientContext } from '@/utils/videoEditorClientContext'
 import { useUserPreferences } from '@/contexts/UserPreferencesContext'
 import { API_BASE_URL } from '@/config/env'
-import { Calendar as CalendarIcon, CheckCircle2, Trash2 } from 'lucide-react'
-import { DEFAULT_OPERATIONAL_FILTERS, HISTORY_ALLOWED_ROLES, MapMarker, formatCurrency, getShootStatusBadgeClass, resolveShootThumbnail } from '@/components/shoots/history/shootHistoryUtils'
+import { DEFAULT_OPERATIONAL_FILTERS, HISTORY_ALLOWED_ROLES, MapMarker, resolveShootThumbnail } from '@/components/shoots/history/shootHistoryUtils'
 import { ShootData, ShootHistoryRecord } from '@/types/shoots'
 import { toValidMapCoordinates } from '@/components/shoots/history/shootHistoryCoordinates'
 import { buildShootPath } from '@/utils/shootPath'
@@ -257,7 +255,7 @@ const ShootHistory: React.FC = () => {
     shootSort,
     operationalFilters,
     historyFilters,
-    viewMode,
+    viewMode: viewMode === 'photos' ? 'grid' : viewMode,
     calendarRange: calendar.range,
     holdSubTab,
     canViewAllShoots,
@@ -524,11 +522,12 @@ const ShootHistory: React.FC = () => {
       )
     }
 
-    if (viewMode === 'grid') {
+    if (viewMode === 'grid' || viewMode === 'photos') {
       return (
         <ShootHistoryGrid columns={masonryColumnCount}>
           {filteredOperationalData.map((shoot) => (
                 <CompletedAlbumCard
+                  photoGrid={viewMode === 'photos'}
                   compact={compactGrid}
                   key={shoot.id}
                   shoot={shoot}
@@ -608,11 +607,12 @@ const ShootHistory: React.FC = () => {
       )
     }
 
-    if (viewMode === 'grid') {
+    if (viewMode === 'grid' || viewMode === 'photos') {
       return (
         <ShootHistoryGrid columns={masonryColumnCount}>
           {filteredOperationalData.map((shoot) => (
                 <HoldOnShootCard
+                  photoGrid={viewMode === 'photos'}
                   compact={compactGrid}
                   key={shoot.id} 
                   shoot={shoot} 
@@ -679,11 +679,12 @@ const ShootHistory: React.FC = () => {
       )
     }
 
-    if (viewMode === 'grid') {
+    if (viewMode === 'grid' || viewMode === 'photos') {
       return (
         <ShootHistoryGrid columns={masonryColumnCount}>
           {filteredOperationalData.map((shoot) => (
                 <CompletedAlbumCard
+                  photoGrid={viewMode === 'photos'}
                   compact={compactGrid}
                   key={shoot.id}
                   shoot={shoot}
@@ -791,61 +792,21 @@ const ShootHistory: React.FC = () => {
     // Backend already paginates, so render the returned page as-is
     const paginatedRecords = historyRecords
 
-    if (historyFilters.viewAs === 'grid') {
+    if (historyFilters.viewAs === 'grid' || historyFilters.viewAs === 'photos') {
       return (
         <ShootHistoryGrid columns={masonryColumnCount}>
           {paginatedRecords.map((record) => (
-                <Card key={record.id} className="overflow-hidden border hover:border-primary/40 transition-colors cursor-pointer" onClick={() => handleHistoryRecordSelect(record)}>
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-1">
-                        <CardTitle className="text-lg">
-                          {shouldHideClientDetails && !canViewVideoEditorClientContext(record) ? 'Shoot' : (record.client?.name ?? 'Unknown Client')}
-                        </CardTitle>
-                        <CardDescription>
-                          {record.address?.full || 'No address'}
-                        </CardDescription>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className={`capitalize ${getShootStatusBadgeClass(record.status)}`}>
-                          {record.status}
-                        </Badge>
-                        {(isAdmin || isSuperAdmin) && record.id && (
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            className="h-7 w-7 p-0 bg-red-500 hover:bg-red-600"
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              handleDeleteHistoryRecord(record)
-                            }}
-                            title="Delete"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-2 text-sm">
-                    <div className="flex items-center gap-2">
-                      <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-                      <span>{formatDisplayDatePref(record.scheduledDate)}</span>
-                    </div>
-                    {record.completedDate && (
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
-                        <span>Completed: {formatDisplayDatePref(record.completedDate)}</span>
-                      </div>
-                    )}
-                    {isSuperAdmin && record.financials && (
-                      <div className="flex items-center justify-between pt-2 border-t">
-                        <span className="text-muted-foreground">Total:</span>
-                        <span className="font-semibold">{formatCurrency(record.financials.totalQuote)}</span>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
+            <ShootHistoryReportGridCard
+              key={record.id}
+              record={record}
+              photoGrid={historyFilters.viewAs === 'photos'}
+              showClientDetails={!shouldHideClientDetails || canViewVideoEditorClientContext(record)}
+              showQuote={isSuperAdmin}
+              showEditingNotes={isSuperAdmin || isAdmin || isEditingManager || isSalesRep || isEditor}
+              onSelect={handleHistoryRecordSelect}
+              onDelete={isAdmin || isSuperAdmin ? handleDeleteHistoryRecord : undefined}
+              formatDate={formatDisplayDatePref}
+            />
           ))}
         </ShootHistoryGrid>
       )

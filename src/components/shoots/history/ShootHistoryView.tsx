@@ -508,6 +508,7 @@ export function ShootHistoryView(props: ShootHistoryViewProps) {
   const displayControls = activeTab === 'history' && (historyFilters.groupBy === 'services' || historySubTab !== 'all') ? null : (
     <ShootHistoryDisplayControls
       allowCalendar={activeTab !== 'hold'}
+      allowPhotos={activeTab !== 'scheduled'}
       view={activeView} onViewChange={selectView}
       sort={shootSort} onSortChange={setShootSort} activeTab={activeTab}
       gridColumns={gridColumns} onGridColumnsChange={setGridColumns}

@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { API_BASE_URL } from '@/config/env'
 import { useTheme } from '@/hooks/useTheme'
 import { useToast } from '@/hooks/use-toast'
+import { useShootCardPhoto } from '@/hooks/useShootCardPhoto'
 import { useUserPreferences } from '@/contexts/UserPreferencesContext'
 import { formatTimeForDisplay } from '@/utils/availabilityUtils'
 import { getStateFullName } from '@/utils/stateUtils'
@@ -26,7 +27,10 @@ import { ShootPaymentBadge } from '@/components/shoots/ShootPaymentBadge'
 import { ShootActionRequestBadges } from '@/components/shoots/ShootActionRequests'
 import { HoverCopyValue } from '@/components/shoots/HoverCopyValue'
 import { getVisibleClientContact } from '@/utils/clientContactVisibility'
+import { selectShootCardHeroUrls } from '@/utils/shootCardHero'
 import { getEditingNotes, formatCurrency, getShootPlaceholderSrc, resolveShootThumbnail } from './shootHistoryUtils'
+import { ShootHistoryPhotoCard } from './ShootHistoryPhotoCard'
+import { getShootHistoryPhotoLocation, ShootHistoryPhotoDetails } from './ShootHistoryPhotoDetails'
 import { AlertCircle, Calendar as CalendarIcon, Camera, Check, CheckCircle2, Clock, CreditCard, DollarSign, Download, Edit, FileText, Image, Layers, PauseCircle, Send, Trash2, User, X, XCircle } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 import { ShootData } from '@/types/shoots'
@@ -60,10 +64,11 @@ const PaymentButton = ({ shoot, onViewInvoice }: { shoot: ShootData; onViewInvoi
         const launchMode = openCheckoutLink(response.data.checkoutUrl)
         toast(getCheckoutLaunchToastCopy(launchMode))
       }
-    } catch (error: any) {
+    } catch (error) {
+      const message = axios.isAxiosError<{ error?: string }>(error) ? error.response?.data?.error : undefined
       toast({
         title: 'Error',
-        description: error.response?.data?.error || 'Failed to create payment link',
+        description: message || 'Failed to create payment link',
         variant: 'destructive',
       })
     } finally {
@@ -157,6 +162,7 @@ export const HoldOnShootCard = ({
   shouldHideClientDetails = false,
   viewerRole,
   compact = false,
+  photoGrid = false,
 }: {
   shoot: ShootData
   onSelect: (shoot: ShootData) => void
@@ -173,6 +179,7 @@ export const HoldOnShootCard = ({
   shouldHideClientDetails?: boolean
   viewerRole?: string
   compact?: boolean
+  photoGrid?: boolean
 }) => {
   const { formatDate: formatDatePref } = useUserPreferences()
   // Route shoot-time display through the shared Time_Formatter so canonical
@@ -209,8 +216,87 @@ export const HoldOnShootCard = ({
   // Parent passes the same History gate (admin/superadmin/client/salesRep).
   const canShowPaymentStatus = Boolean(showPaymentStatus)
   const clientHasPendingPayment = isClient && paymentSummary.balance > 0.01 && paymentSummary.paymentStatus !== 'paid'
+  const canPayNow = clientHasPendingPayment && Boolean(onPayNow)
+  const canDelete = (isAdmin || isSuperAdmin) && Boolean(onDelete)
+  const services = getShootDetailsServiceNames(shoot)
+  const assignedPhotographer = getShootPhotographerDisplayName(shoot)
+  const photographerName = !isEditor && assignedPhotographer !== 'Unassigned' ? assignedPhotographer : null
+  const canShowPhoto = photoGrid && !isCancelledStatus && rawShootStatus !== 'requested'
+    && !['cancelled', 'canceled', 'requested', 'scheduled', 'awaiting_date'].includes(holdStatusKey)
+  const { image: heroImage, onImageError } = useShootCardPhoto(canShowPhoto ? [
+    resolveShootThumbnail(shoot, 'thumb'), ...selectShootCardHeroUrls(shoot),
+  ] : [])
+  const paymentBadge = canShowPaymentStatus ? (
+    <ShootPaymentBadge shoot={shoot} size="sm" className="h-6 shrink-0 rounded-full leading-none" />
+  ) : null
 
-  return (
+  const renderActions = (inPhotoDetails = false) => {
+    if (!canSendToEditing && !onViewInvoice && !canPayNow && !canDelete) return null
+
+    const secondaryActionClass = cn('h-8 gap-1.5', !inPhotoDetails && 'opacity-0 group-hover:opacity-100 transition-opacity')
+    return (
+      <>
+        {canSendToEditing && (
+          <Button
+            size="sm"
+            variant="outline"
+            className={cn(secondaryActionClass, 'border-purple-300 text-purple-700 hover:bg-purple-50')}
+            onClick={(e) => {
+              e.stopPropagation()
+              onSendToEditing?.(shoot)
+            }}
+            title="Send to Editing"
+          >
+            <Send className="h-3.5 w-3.5" />
+          </Button>
+        )}
+        {onViewInvoice && (
+          <Button
+            size="sm"
+            variant="outline"
+            className={secondaryActionClass}
+            onClick={(e) => {
+              e.stopPropagation()
+              onViewInvoice(shoot)
+            }}
+            title="View Invoice"
+          >
+            <FileText className="h-3.5 w-3.5" />
+          </Button>
+        )}
+        {canPayNow && (
+          <Button
+            size="sm"
+            className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+            onClick={(e) => {
+              e.stopPropagation()
+              onPayNow?.(shoot)
+            }}
+            title="Pay now"
+          >
+            <CreditCard className="h-3.5 w-3.5" />
+            <span className={inPhotoDetails ? undefined : 'hidden sm:inline'}>Pay ${paymentSummary.balance.toFixed(2)}</span>
+          </Button>
+        )}
+        {canDelete && (
+          <Button
+            size="sm"
+            variant="destructive"
+            className={cn(secondaryActionClass, 'bg-red-500 hover:bg-red-600')}
+            onClick={(e) => {
+              e.stopPropagation()
+              onDelete?.(shoot)
+            }}
+            aria-label="Delete Shoot"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        )}
+      </>
+    )
+  }
+
+  const standardCard = (
     <Card
       className={cn('cursor-pointer border border-border/70 hover:border-primary/50 hover:shadow-lg transition-all bg-card/50 backdrop-blur-sm group', compact && 'shoot-glass-card')}
       onClick={() => onSelect(shoot)}
@@ -225,9 +311,7 @@ export const HoldOnShootCard = ({
                 <HoldStatusIcon className="h-3.5 w-3.5 mr-1" />
                 {holdStatusLabel}
               </Badge>
-              {canShowPaymentStatus && (
-                <ShootPaymentBadge shoot={shoot} size="sm" className="h-6 shrink-0 rounded-full leading-none" />
-              )}
+              {paymentBadge}
             </div>
             <HoverCopyValue
               as="h3"
@@ -236,63 +320,7 @@ export const HoldOnShootCard = ({
               textClassName="font-bold text-lg leading-tight text-primary"
             />
           </div>
-          {canSendToEditing && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity border-purple-300 text-purple-700 hover:bg-purple-50"
-              onClick={(e) => {
-                e.stopPropagation()
-                onSendToEditing?.(shoot)
-              }}
-              title="Send to Editing"
-            >
-              <Send className="h-3.5 w-3.5" />
-            </Button>
-          )}
-          {/* Invoice button - Available for all roles */}
-          {onViewInvoice && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
-              onClick={(e) => {
-                e.stopPropagation()
-                onViewInvoice(shoot)
-              }}
-              title="View Invoice"
-            >
-              <FileText className="h-3.5 w-3.5" />
-            </Button>
-          )}
-          {clientHasPendingPayment && onPayNow && (
-            <Button
-              size="sm"
-              className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
-              onClick={(e) => {
-                e.stopPropagation()
-                onPayNow(shoot)
-              }}
-              title="Pay now"
-            >
-              <CreditCard className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Pay ${paymentSummary.balance.toFixed(2)}</span>
-            </Button>
-          )}
-          {/* Delete button - Only for admin/superadmin */}
-          {(isAdmin || isSuperAdmin) && onDelete && (
-            <Button
-              size="sm"
-              variant="destructive"
-              className="h-8 gap-1.5 bg-red-500 hover:bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"
-              onClick={(e) => {
-                e.stopPropagation()
-                onDelete(shoot)
-              }}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
-          )}
+          {renderActions()}
         </div>
 
         <div className="space-y-3 text-sm">
@@ -314,47 +342,36 @@ export const HoldOnShootCard = ({
                 <HoverCopyValue as="span" value={visibleClient.name} label="client name" />
               </div>
             )}
-            {!isEditor && getShootPhotographerDisplayName(shoot) !== 'Unassigned' && (
+            {photographerName && (
               <div className="flex items-center gap-2">
                 <Camera className="h-4 w-4 text-muted-foreground" />
-                <span>{getShootPhotographerDisplayName(shoot)}</span>
+                <span>{photographerName}</span>
               </div>
             )}
           </div>
 
           {/* Services - Prominent - Always show */}
-          {(() => {
-            const services = getShootDetailsServiceNames(shoot);
-            return (
-              <div className="space-y-2 pt-2 border-t border-border/50">
-                <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                  <Layers className="h-3.5 w-3.5" />
-                  <span>Services</span>
-                </div>
-                {services.length > 0 ? (
-                  <div className="flex flex-wrap gap-2">
-                    {services.map((service, idx) => {
-                      const serviceName = typeof service === 'string' 
-                        ? service 
-                        : (service as any)?.name || (service as any)?.label || String(service);
-                      if (!serviceName) return null;
-                      return (
-                        <Badge 
-                          key={idx} 
-                          variant="secondary" 
-                          className="bg-gray-100 text-gray-600 hover:bg-gray-200 border-gray-200 dark:bg-primary/10 dark:text-primary dark:hover:bg-primary/20 dark:border-primary/20 font-medium px-3 py-1 text-sm rounded-md border"
-                        >
-                          {serviceName}
-                        </Badge>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground/70 italic">No services assigned</p>
-                )}
+          <div className="space-y-2 pt-2 border-t border-border/50">
+            <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+              <Layers className="h-3.5 w-3.5" />
+              <span>Services</span>
+            </div>
+            {services.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {services.map((service, index) => (
+                  <Badge
+                    key={index}
+                    variant="secondary"
+                    className="bg-gray-100 text-gray-600 hover:bg-gray-200 border-gray-200 dark:bg-primary/10 dark:text-primary dark:hover:bg-primary/20 dark:border-primary/20 font-medium px-3 py-1 text-sm rounded-md border"
+                  >
+                    {service}
+                  </Badge>
+                ))}
               </div>
-            );
-          })()}
+            ) : (
+              <p className="text-xs text-muted-foreground/70 italic">No services assigned</p>
+            )}
+          </div>
 
         </div>
       </div>
@@ -367,5 +384,45 @@ export const HoldOnShootCard = ({
       )}
       </div>
     </Card>
+  )
+
+  if (!heroImage) return standardCard
+
+  const address = shoot.location.address || shoot.location.fullAddress
+  const photoCount = shoot.editedPhotoCount || shoot.media?.images?.length || shoot.rawPhotoCount
+
+  return (
+    <ShootHistoryPhotoCard
+      imageUrl={heroImage}
+      address={address}
+      dateLabel={displayDate}
+      timeLabel={displayTime}
+      photographerName={photographerName}
+      statusLabel={holdStatusLabel}
+      statusTone="hold"
+      photoCount={photoCount}
+      payment={paymentBadge}
+      notes={canShowEditingNotes ? editingNotes : undefined}
+      shootId={shoot.id}
+      onOpenShoot={() => onSelect(shoot)}
+      onImageError={onImageError}
+      fallback={standardCard}
+    >
+      <ShootHistoryPhotoDetails
+        shootId={shoot.id}
+        address={address}
+        location={getShootHistoryPhotoLocation(shoot.location)}
+        dateLabel={displayDate}
+        timeLabel={displayTime}
+        services={services}
+        photographerName={photographerName}
+        client={visibleClient.canShowName ? (
+          <HoverCopyValue as="span" value={visibleClient.name} label="client name" />
+        ) : undefined}
+        indicators={<ShootActionRequestBadges shoot={shoot} />}
+      >
+        {renderActions(true)}
+      </ShootHistoryPhotoDetails>
+    </ShootHistoryPhotoCard>
   )
 }

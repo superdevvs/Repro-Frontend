@@ -1,4 +1,4 @@
-import { ArrowUpDown, CalendarDays, Grid3X3, List } from 'lucide-react'
+import { ArrowUpDown, CalendarDays, Grid3X3, Images, List } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup,
@@ -19,6 +19,13 @@ type Props = {
   gridColumns: 3 | 4
   onGridColumnsChange: (columns: 3 | 4) => void
   allowCalendar?: boolean
+  allowPhotos?: boolean
+}
+
+const viewChoices = {
+  grid: { label: 'Grid', icon: Grid3X3 },
+  photos: { label: 'Photos', icon: Images },
+  list: { label: 'List', icon: List },
 }
 
 export function ShootHistoryDisplayControls({
@@ -30,8 +37,11 @@ export function ShootHistoryDisplayControls({
   gridColumns,
   onGridColumnsChange,
   allowCalendar = true,
+  allowPhotos = true,
 }: Props) {
-  const nextView = view === 'grid' ? 'list' : 'grid'
+  const isMasonryView = view === 'grid' || view === 'photos'
+  const nextView = view === 'grid' && allowPhotos ? 'photos' : isMasonryView ? 'list' : 'grid'
+  const { label: nextViewLabel, icon: NextViewIcon } = viewChoices[nextView]
   const viewLabel = `Switch to ${nextView} view`
   const sortOptions = getShootHistorySortOptions(activeTab)
   return (
@@ -51,7 +61,7 @@ export function ShootHistoryDisplayControls({
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      {view === 'grid' && <DropdownMenu>
+      {isMasonryView && <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon" aria-label="Grid layout" title="Grid layout">
             <Grid3X3 className="h-4 w-4" />
@@ -73,12 +83,12 @@ export function ShootHistoryDisplayControls({
         <CalendarDays className="h-4 w-4" />
       </Button>}
       <Button
-        variant={view === 'map' || view === 'calendar' ? 'ghost' : 'secondary'} size="sm" className="gap-2"
+        variant={view === 'map' || view === 'calendar' ? 'ghost' : 'secondary'} size="sm" className="w-[5.75rem] shrink-0 gap-2"
         aria-label={viewLabel} title={viewLabel} data-shoot-view-toggle={view}
         onClick={() => onViewChange(nextView)}
       >
-        {nextView === 'list' ? <List className="h-4 w-4" /> : <Grid3X3 className="h-4 w-4" />}
-        {nextView === 'list' ? 'List' : 'Grid'}
+        <NextViewIcon className="h-4 w-4" aria-hidden="true" />
+        {nextViewLabel}
       </Button>
     </>
   )
