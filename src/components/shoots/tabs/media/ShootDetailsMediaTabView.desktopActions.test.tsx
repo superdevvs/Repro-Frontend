@@ -291,6 +291,8 @@ describe('desktop media selection action placement', () => {
     expect(loader).not.toBeInTheDocument();
     const reveal = screen.getByTestId('walkthrough-reveal');
     expect(reveal).toHaveAttribute('aria-hidden', 'true');
+    expect(within(reveal).getByText('Arranging photos…')).toBeInTheDocument();
+    expect(reveal.parentElement).toHaveAttribute('data-revealing');
     expect(await screen.findByText('Order: 43, 18')).toBeVisible();
     expect(screen.getByText('Walkthrough files: 2')).toBeVisible();
     expect(fetchMock).toHaveBeenCalledOnce();
