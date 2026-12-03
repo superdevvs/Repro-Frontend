@@ -64,11 +64,6 @@
 .media-viewer-stage-wrap:has(.ai-region-editor) .media-viewer-arrow { visibility: hidden; }
 .ai-edit-note, .ai-edit-footer p, .ai-edit-loading { color: #b9b5c0; font-size: 12px; }
 .ai-edit-loading { padding: 16px; }
-.ai-edit-history { margin-top: 15px; border-top: 1px solid #ffffff15; font-size: 12px; }
-.ai-edit-history summary, .ai-edit-history button { display: flex; width: 100%; align-items: center; gap: 7px; min-height: 36px; cursor: pointer; text-align: left; }
-.ai-edit-history summary > span, .ai-edit-history button > svg { margin-left: auto; color: #bbb6c3; }
-.ai-edit-history svg { width: 14px; }
-.ai-edit-history small { display: block; color: #bdb8c5; }
 .ai-edit-footer { padding: 12px 15px; border-top: 1px solid #ffffff14; background: #131315; }
 .ai-edit-footer p { margin-bottom: 6px; }
 .ai-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; background: #d8b8f5; color: #21132e; font-weight: 650; }
@@ -150,7 +145,6 @@
   .ai-edit-options:has(> *) { border-top: 1px solid #ffffff12; padding-top: 8px; margin-top: 6px; }
   .ai-area-option small { font-size: 11px; }
   .ai-area-option button, .ai-edit-option select, .ai-scene-form :is(button,select), .ai-scene-form fieldset label,
-  .ai-edit-history :is(summary,button) { min-height: 44px; }
   .ai-edit-footer { padding: 8px 14px; background: #151418; }
   .ai-edit-footer .ai-primary { min-height: 44px; font-weight: 650; }
 

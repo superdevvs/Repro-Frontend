@@ -1378,6 +1378,7 @@ export function useShootDetailsMediaTab({
       <ShootDetailsMediaTabDialogs
         viewerSourceTab={viewerSourceTab}
         stackFileIds={viewerStacks?.get(viewerFiles[viewerIndex]?.id)}
+        stacksByFile={viewerStacks}
         viewerOpen={viewerOpen}
         setViewerOpen={setViewerOpen}
         viewerFiles={viewerFiles}

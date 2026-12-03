@@ -47,6 +47,7 @@ export function ShootDetailsMediaTabDialogs(props: any) {
       <MediaViewer
         sourceTab={props.viewerSourceTab}
         stackFileIds={props.stackFileIds}
+        stacksByFile={props.stacksByFile}
         isOpen={viewerOpen}
         onClose={() => setViewerOpen(false)}
         files={viewerFiles}

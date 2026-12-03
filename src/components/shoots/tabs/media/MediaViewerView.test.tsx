@@ -48,10 +48,10 @@ describe('Focus glass media viewer', () => {
     await user.click(screen.getByRole('button', { name: 'Close image information' }));
     expect(comments).toHaveAttribute('aria-expanded', 'false');
     expect(comments).toHaveFocus();
-    await user.click(screen.getByRole('button', { name: 'Open image details' }));
-    expect(screen.getByRole('tab', { name: 'Details' })).toHaveAttribute('aria-selected', 'true');
+    await user.click(screen.getByRole('button', { name: 'Open image info' }));
+    expect(screen.getByRole('tab', { name: 'Info' })).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{Escape}');
-    expect(screen.getByRole('button', { name: 'Open image details' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Open image info' })).toHaveAttribute('aria-expanded', 'false');
     expect(base.onClose).not.toHaveBeenCalled();
     await user.click(comments);
     expect(screen.getByRole('textbox', { name: 'Comment for this image' })).toHaveValue('Keep this draft');

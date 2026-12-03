@@ -1,12 +1,12 @@
-import { jobLabel } from './editLabels';
+import { EditHistory } from './EditHistory';
 import { useEffect, useRef } from 'react';
-import { Check, ChevronRight, CornerDownRight, History, Scan, Sparkles, X } from 'lucide-react';
+import { Check, CornerDownRight, Scan, Sparkles, X } from 'lucide-react';
 import { currentRecipe, editLabels, editWorking, sameEditSettings, type EditJob } from '@/services/lightboxAiEdits';
 import type { LightboxAiSession } from './useLightboxAiEdits';
 import { EditOptions } from './EditOptions';
 import { SceneSelector } from './SceneSelector';
 
-export function EditSidebar({ session, onStarted, onReview, onMark, marking }: { session: LightboxAiSession; onStarted: () => void; onReview: (job: EditJob) => void; onMark: () => void; marking: boolean }) {
+export function EditSidebar({ session, onStarted, onReview, onMark, marking, onSelectPhotos }: { session: LightboxAiSession; onStarted: () => void; onReview: (job: EditJob) => void; onMark: () => void; marking: boolean; onSelectPhotos?: () => void }) {
   const { catalog, selection, busy, error, connectionError, parent } = session;
   const catalogReady = Boolean(catalog);
   const presets = useRef<HTMLDivElement>(null);
@@ -39,13 +39,15 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking }: {
   const viewExisting = !session.variation && matching.find(job => job.has_preview && ['ready', 'published'].includes(job.status));
   const areaCount = session.settings.regions?.length ?? 0;
   const needsLawn = selection === 'green-grass' && matching.some(job => job.status === 'failed' && job.needs_regions);
-  const requiresArea = (selection === 'declutter' || needsLawn) && areaCount === 0;
+  const hasSelection = Boolean(areaCount || session.settings.auto_mask);
+  const requiresArea = (selection === 'declutter' || needsLawn) && !hasSelection;
   const canStart = Boolean(chosen?.enabled && chosen.remaining > 0 && !pending && !busy && !connectionError && !requiresArea && !marking);
   const note = chosen && (chosen.remaining === 0 ? (chosen.resets_at ? 'Allowance resets ' + new Date(chosen.resets_at).toLocaleDateString() + '.' : 'Free allowance used.')
     : !chosen.enabled ? chosen.reason || 'This edit is currently unavailable.' : null);
   return <div className="ai-edit-panel">
     <div className="ai-edit-scroll">
       <div className="ai-edit-context"><h3 className="ai-mobile-presets-title">Presets</h3><SceneSelector session={session} />
+        {onSelectPhotos && <button className="ai-mobile-select-photos" type="button" onClick={onSelectPhotos}>Select photos</button>}
         {parent && <button className="ai-parent-chip" type="button" onClick={() => session.changeParent(undefined)} title="Return to original photo">
           <CornerDownRight aria-hidden />{editLabels[parent.tool]}<X aria-hidden /></button>}
       </div>
@@ -53,7 +55,8 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking }: {
         {tools.map(tool => <button type="button" className="ai-edit-card" key={tool.id} aria-pressed={selection === tool.id}
           aria-label={tool.label + ', ' + tool.remaining + ' of ' + tool.limit + ' remaining'}
           data-unavailable={!tool.enabled || tool.remaining === 0} disabled={busy} onClick={() => session.select(tool.id)}>
-          <span className="ai-card-art"><img src={'/images/lightbox-edits/' + tool.id + '.webp'} alt="" width={142} height={97} />
+          <span className="ai-card-art"><img src={'/images/lightbox-edits/' + (tool.id === 'golden-hour'
+            ? 'golden-hour-' + (catalog.scene.scene === 'interior' ? 'interior' : 'exterior') : tool.id) + '.webp'} alt="" width={142} height={97} />
             <span className="ai-card-balance" aria-hidden>{tool.remaining}/{tool.limit}</span>
             {selection === tool.id && <span className="ai-card-check"><Check aria-hidden /></span>}
           </span><span className="ai-card-name">{tool.label}</span>
@@ -61,16 +64,14 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking }: {
       </div>
       {!tools.length && <p className="ai-edit-note">Choose the scene and visible features to see suitable edits.</p>}
       {chosen && <div className="ai-edit-options"><EditOptions tool={chosen.id} settings={session.settings} onChange={session.setSettings} />
-        {needsLawn && !areaCount && <p className="ai-edit-note">The lawn boundary was unclear. Mark the lawn to retry. Your preview credit was returned.</p>}
-        {(selection === 'declutter' || selection === 'virtual-staging' || selection === 'green-grass') && <div className="ai-area-option">
-          <span>{selection === 'declutter' ? 'Objects to remove' : selection === 'green-grass' ? 'Lawn area' : 'Staging area'}<small>{marking ? 'Selecting on photo…' : areaCount ? areaCount + (areaCount === 1 ? ' area marked' : ' areas marked') : selection === 'declutter' ? 'Mark at least one area' : selection === 'green-grass' ? 'Automatic' : 'Entire photo'}</small></span>
-          <button type="button" disabled={busy || marking || !chosen.enabled || chosen.remaining <= 0} onClick={onMark}><Scan aria-hidden />{marking ? 'Selecting…' : areaCount ? 'Change areas' : selection === 'green-grass' ? 'Mark lawn' : 'Mark areas'}</button>
+        {needsLawn && !hasSelection && <p className="ai-edit-note">The lawn boundary was unclear. Mark the lawn to retry. Your preview credit was returned.</p>}
+        {(selection === 'declutter' || selection === 'virtual-staging' || selection === 'green-grass' || selection === 'sky-replacement') && <div className="ai-area-option">
+          <span>{selection === 'declutter' ? 'Objects to remove' : selection === 'green-grass' ? 'Lawn area' : selection === 'sky-replacement' ? 'Sky area' : 'Staging area'}<small>{marking ? 'Selecting on photo…' : session.settings.auto_mask ? (areaCount ? 'Automatic + manual areas' : 'Automatically selected') : areaCount ? areaCount + (areaCount === 1 ? ' area marked' : ' areas marked') : selection === 'declutter' ? 'Mark at least one area' : selection === 'green-grass' || selection === 'sky-replacement' ? 'Automatic' : 'Entire photo'}</small></span>
+          <button type="button" disabled={busy || marking || !chosen.enabled || chosen.remaining <= 0} onClick={onMark}><Scan aria-hidden />{marking ? 'Selecting…' : hasSelection ? 'Change areas' : selection === 'green-grass' ? 'Mark lawn' : selection === 'sky-replacement' ? 'Mark sky' : 'Mark areas'}</button>
         </div>}
         {note && <p className="ai-edit-note">{note}</p>}</div>}
-      {catalog.jobs.length > 0 && <details className="ai-edit-history"><summary><History aria-hidden />Recent edits <span>{catalog.jobs.length}</span></summary>
-        {catalog.jobs.map(job => <button type="button" key={job.id} onClick={() => { session.selectJob(job.id); if (job.has_preview) onReview(job); }}>
-          <span>{editLabels[job.tool]}<small>{jobLabel(job)}{job.error ? ' · ' + job.error : ''}</small></span><ChevronRight aria-hidden /></button>)}
-      </details>}
+      {session.path && catalog.jobs.length > 0 && <EditHistory path={session.path} jobs={catalog.jobs}
+        choose={job => { session.selectJob(job.id); if (job.has_preview) onReview(job); }} />}
     </div>
     <div className="ai-edit-footer">
       {(error || connectionError) && <p role="alert">{error || 'Reconnecting to check your edits…'}</p>}

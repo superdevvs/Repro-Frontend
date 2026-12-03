@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { batchEditPlan, sharedSettings } from './batchEditPlan';
+import type { EditCatalog, EditJob, EditTool } from '@/services/lightboxAiEdits';
+
+function catalog(signature: string, tools: EditTool[] = ['green-grass'], remaining = 2): EditCatalog {
+  return {
+    source: { kind: 'delivered', version: 1, signature }, destination: 'gallery',
+    scene: { scene: 'exterior', status: 'ready', tools, suggestions: tools },
+    tools: [{ id: 'green-grass', label: 'Green grass', enabled: true, remaining, limit: 3, resets_at: null }],
+    jobs: [],
+  };
+}
+
+describe('Selected photo preview requests', () => {
+  it('applies a mask only to its source and discards an obsolete selection', () => {
+    const settings = sharedSettings({ style: 'coastal', auto_mask: 'first', regions: [[[0,0],[0,1],[1,1]]] });
+    expect(settings).toEqual({ style: 'coastal' });
+    const plan = batchEditPlan(['1','2'], { 1: { catalog: catalog('a') }, 2: { catalog: catalog('b') } }, 'green-grass', {}, {
+      1: { tool: 'green-grass', signature: 'a', settings: { auto_mask: 'first' } },
+      2: { tool: 'green-grass', signature: 'old', settings: { auto_mask: 'obsolete' } },
+    });
+    expect(plan.reason).toBe('');
+    expect(plan.photos.map(item => item.settings)).toEqual([{ auto_mask: 'first' }, {}]);
+  });
+
+  it('detects incompatible scenes, duplicate brackets, and insufficient allowance before submission', () => {
+    const reason = (second: EditCatalog) => batchEditPlan(['1','2'], { 1: { catalog: catalog('a') }, 2: { catalog: second } }, 'green-grass', {}, {}).reason;
+    expect(reason(catalog('b', ['golden-hour']))).toMatch(/unavailable/);
+    expect(reason(catalog('a'))).toMatch(/same exposure stack/);
+    expect(reason(catalog('b', ['green-grass'], 1))).toMatch(/2 new previews.*1 remaining/);
+  });
+
+  it('reuses a matching private edit when the last remaining use is needed for another photo', () => {
+    const first = catalog('a', ['green-grass'], 1);
+    first.jobs = [{ tool: 'green-grass', parent_id: null, status: 'ready', source_signature: 'a',
+      source_version: 1, has_preview: true, settings: {} } as EditJob];
+    const plan = batchEditPlan(['1','2'], { 1: { catalog: first }, 2: { catalog: catalog('b', ['green-grass'], 1) } }, 'green-grass', {}, {});
+    expect(plan).toMatchObject({ reason: '', remaining: 1, newPreviews: 1 });
+  });
+});

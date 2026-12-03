@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { lightboxAiEdits } from '@/services/lightboxAiEdits';
 import { normalizeApiError } from '@/services/apiError';
 
-export function useEditPreview(path: string, id: number | null, reload: number, kind: 'preview' | 'original' = 'preview') {
+export function useEditPreview(path: string, id: number | null, reload: number, kind: 'preview' | 'original' | 'thumbnail' = 'preview') {
   const [image, setImage] = useState('');
   const [error, setError] = useState('');
   useEffect(() => {

@@ -7,6 +7,7 @@ import { saveDownloadBlob } from '@/utils/shootDownloadTransfer';
 import type { LightboxAiSession } from './useLightboxAiEdits';
 
 import { useEditPreview } from './useEditPreview';
+import { EditComparison } from './EditComparison';
 import './editReviewMobile.css';
 
 export function EditReview({ session, job, original, filename, close, configure, onUpdated }: {
@@ -31,8 +32,8 @@ export function EditReview({ session, job, original, filename, close, configure,
   const originalAvailable = Boolean(job.has_original || job.parent_id || (job.source_version === source.version && original));
   const sourcePhoto = job.has_original || job.parent_id ? before.image : original;
   const showingBefore = compare && originalAvailable;
-  const displayed = showingBefore ? sourcePhoto : preview.image;
-  const issue = error || session.error || (showingBefore ? before.error : preview.error);
+  const comparing = showingBefore && sourcePhoto && preview.image;
+  const issue = error || session.error || preview.error || (showingBefore && before.error);
   const isGallery = catalog.destination === 'gallery';
   const sourceSize = source.width && source.height ? source.width + ' × ' + source.height : '';
   const size = job.width && job.height ? job.width + ' × ' + job.height : '';
@@ -53,24 +54,30 @@ export function EditReview({ session, job, original, filename, close, configure,
   };
   const download = async () => {
     setDownloading(true); setError('');
-    try { saveDownloadBlob(await lightboxAiEdits.image(session.path!, job.id, 'download'), filename.replace(/\.[^.]+$/, '') + '-' + job.tool + '.jpg'); }
+    try {
+      const blob = await lightboxAiEdits.image(session.path!, job.id, 'download');
+      const mime = blob.type.split(';')[0].toLowerCase();
+      const extension = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+      saveDownloadBlob(blob, filename.replace(/\.[^.]+$/, '') + '-' + job.tool + '.' + extension);
+    }
     catch (cause) { setError(normalizeApiError(cause).message); }
     finally { setDownloading(false); }
   };
   return <section ref={root} tabIndex={-1} className={compact ? 'ai-edit-review ai-review-compact' : 'ai-edit-review'} aria-label="Review AI edit">
-    {displayed && <img src={displayed} alt={showingBefore ? 'Before this edit' : editLabels[job.tool] + ' preview'}
-      onLoad={() => { if (!showingBefore) setDecoded(true); }} onError={() => setError('The photo could not be displayed.')} />}
-    {showingBefore && !compact && <span className="ai-review-before">Before this edit</span>}
+    {comparing ? <EditComparison original={sourcePhoto} edited={preview.image} label={editLabels[job.tool]}
+      width={job.width} height={job.height} onError={() => setError('The comparison images could not be displayed.')} />
+      : preview.image && <img src={preview.image} alt={editLabels[job.tool] + ' preview'}
+        onLoad={() => setDecoded(true)} onError={() => setError('The photo could not be displayed.')} />}
     {!compact && closeButton}
     <div className="ai-review-toolbar">
       <div className="ai-review-heading">
-        <div className="ai-review-description"><strong>{editLabels[job.tool]}</strong><span>{compact && showingBefore ? 'Before this edit' : [size, status].filter(Boolean).join(' · ')}</span></div>
+        <div className="ai-review-description"><strong>{editLabels[job.tool]}</strong><span>{compact && showingBefore ? 'Before and after' : [size, status].filter(Boolean).join(' · ')}</span></div>
         {compact && hasMore && <button type="button" className="ai-review-more" aria-label="More edit actions" aria-expanded={moreOpen}
           aria-controls={moreId} onClick={() => setMoreOpen(!moreOpen)}><Ellipsis aria-hidden /></button>}
         {compact && closeButton}
       </div>
       {issue && <p role="alert">{issue} <button type="button" onClick={() => { setError(''); setReload(n => n + 1); }}>Reload preview</button></p>}
-      {(!decoded || (showingBefore && !displayed)) && !issue && <p role="status"><Loader2 className="animate-spin" aria-hidden />{showingBefore ? 'Loading original…' : 'Loading preview…'}</p>}
+      {(!decoded || (showingBefore && !sourcePhoto)) && !issue && <p role="status"><Loader2 className="animate-spin" aria-hidden />{showingBefore ? 'Loading original…' : 'Loading preview…'}</p>}
       {job.status === 'ready' && requiresConsent && <label className="ai-size-warning"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
         <span>{unknownSize ? 'Publish with unverified dimensions.' : 'Use ' + size + ' output. The source is ' + sourceSize + '.'}</span></label>}
       <div className="ai-review-buttons">{originalAvailable && <button type="button" aria-label={compareLabel} aria-pressed={showingBefore} disabled={!decoded} onClick={() => { setError(''); setCompare(!compare); }}>

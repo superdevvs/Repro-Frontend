@@ -4,6 +4,7 @@ import type { MediaFile } from '@/hooks/useShootFiles';
 export interface MediaViewerProps {
   sourceTab?: 'uploaded' | 'edited';
   stackFileIds?: number[];
+  stacksByFile?: ReadonlyMap<string, number[]>;
   isOpen: boolean;
   onClose: () => void;
   files: MediaFile[];

@@ -40,6 +40,38 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('Lightbox AI edits', () => {
+  it('selects photos on the filmstrip, preserves each stack and retries the same private batch', async () => {
+    const other = { ...source, id: '19', filename: 'second.CR3' };
+    const video = { ...source, id: '20', filename: 'tour.mp4', fileType: 'video/mp4', media_type: 'video' };
+    vi.mocked(lightboxAiEdits.catalog).mockImplementation(async address => ({
+      ...structuredClone(catalog), source: { ...catalog.source, signature: address.includes('/19/') ? 'b'.repeat(64) : 'a'.repeat(64) },
+    }));
+    const submit = vi.spyOn(lightboxAiEdits, 'startBatch').mockRejectedValueOnce(new Error('Connection lost')).mockResolvedValue([
+      { file_id: 13, job_id: 41, status: 'queued' }, { file_id: 19, job_id: 42, status: 'queued' },
+    ]);
+    render(<MediaViewer {...base} files={[source, other, video]} stacksByFile={new Map([['13', [12, 13, 14]], ['19', [18, 19, 21]]])} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
+    const strip = within(screen.getByLabelText('Choose media'));
+    expect(strip.getByRole('button', { name: 'Select tour.mp4' })).toBeDisabled();
+    await userEvent.click(strip.getByRole('button', { name: 'Select photo.CR3' }));
+    expect(screen.getByRole('button', { name: 'Apply to all 0 images' })).toBeDisabled();
+    await userEvent.click(strip.getByRole('button', { name: 'Select photo.CR3' }));
+    await userEvent.click(strip.getByRole('button', { name: 'Select second.CR3' }));
+    expect(within(screen.getByRole('region', { name: 'Selected photos' })).getAllByRole('listitem')).toHaveLength(2);
+    const apply = screen.getByRole('button', { name: 'Apply to all 2 images' });
+    await waitFor(() => expect(apply).toBeEnabled());
+    fireEvent.click(apply); fireEvent.click(apply);
+    await screen.findByRole('alert');
+    expect(submit).toHaveBeenCalledTimes(1);
+    await userEvent.click(apply);
+    await screen.findByText('Private previews requested for 2 photos.');
+    expect(submit.mock.calls[1]).toEqual(submit.mock.calls[0]);
+    expect(submit.mock.calls[0][2]).toEqual([
+      expect.objectContaining({ file_id: 13, source_signature: 'a'.repeat(64), stack_file_ids: [12,13,14] }),
+      expect.objectContaining({ file_id: 19, source_signature: 'b'.repeat(64), stack_file_ids: [18,19,21] }),
+    ]);
+    expect(new Set(submit.mock.calls[0][2].map(photo => photo.idempotency_key)).size).toBe(2);
+  });
   it('shows only relevant tools and starts one prepared stack after explicit preview', async () => {
     show();
     const suggestions = await screen.findByLabelText('Suggested photo edits');
@@ -58,6 +90,35 @@ describe('Lightbox AI edits', () => {
     expect(await screen.findByText('Queued…')).toBeVisible();
     catalog.jobs = [ready]; act(() => window.dispatchEvent(new Event('online')));
     expect(await screen.findByRole('button', { name: 'View edited' })).toBeVisible();
+  });
+  it('shows recent edit thumbnails in batches and keeps pending entries free of preview reads', async () => {
+    catalog.jobs = Array.from({ length: 7 }, (_, index) => ({ ...ready, id: index + 1 }));
+    catalog.jobs[6] = { ...catalog.jobs[6], has_preview: false, status: 'queued' };
+    const release: Array<() => void> = [];
+    const images = vi.mocked(lightboxAiEdits.image).mockImplementation(async (_path, id, kind) => {
+      if (kind === 'thumbnail' && id > 4) await new Promise<void>(resolve => release.push(resolve));
+      return new Blob(['jpeg'], { type: 'image/jpeg' });
+    });
+    show(); await openTab();
+    const recent = within(screen.getByRole('region', { name: 'Recent edits' }));
+    expect(recent.getAllByRole('button', { name: /Sky replacement/ })).toHaveLength(4);
+    await waitFor(() => expect(images).toHaveBeenCalledTimes(4));
+    expect(images.mock.calls.every(args => args[2] === 'thumbnail')).toBe(true);
+    await userEvent.click(recent.getByRole('button', { name: 'View more' }));
+    expect(recent.getByRole('button', { name: 'Loading previews…' })).toBeDisabled();
+    expect(recent.getAllByRole('button', { name: /Sky replacement/ })).toHaveLength(7);
+    await act(async () => release.forEach(resolve => resolve()));
+    await waitFor(() => expect(recent.queryByRole('button', { name: 'Loading previews…' })).toBeNull());
+    expect(images.mock.calls.map(args => args[1])).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
+  });
+  it('orders AI edits, Comments and Info and follows that order with keyboard navigation', async () => {
+    show(); await openTab();
+    const tabs = within(screen.getByRole('tablist', { name: 'Image information' })).getAllByRole('tab');
+    expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['AI edits', 'Comments 0', 'Info']);
+    await userEvent.keyboard('{ArrowRight}'); expect(tabs[1]).toHaveFocus();
+    await userEvent.keyboard('{End}'); expect(tabs[2]).toHaveFocus();
+    await userEvent.keyboard('{Home}'); expect(tabs[0]).toHaveFocus();
   });
   it('disables an exhausted tool and never charges for scene correction', async () => {
     show(); await openTab();
@@ -83,6 +144,12 @@ describe('Lightbox AI edits', () => {
     expect(publish).toBeDisabled();
     await userEvent.click(within(review).getByRole('button', { name: 'Compare original' }));
     await waitFor(() => expect(lightboxAiEdits.image).toHaveBeenCalledWith(path, 6, 'original', expect.any(AbortSignal)));
+    const slider = await within(review).findByRole('slider', { name: 'Compare original and edited photo' });
+    expect(slider).toHaveFocus();
+    expect(within(review).getByAltText('Before this edit')).toBeVisible();
+    expect(within(review).getByAltText('Sky replacement preview')).toBeVisible();
+    fireEvent.change(slider, { target: { value: '28' } });
+    expect(slider).toHaveAttribute('aria-valuetext', '28% original, 72% edited');
     await userEvent.click(within(review).getByRole('checkbox')); await userEvent.click(publish);
     expect(update).toHaveBeenCalledWith(path, ready, 'publish', true);
     await userEvent.click(await within(review).findByRole('button', { name: 'Undo publish' }));

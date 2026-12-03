@@ -35,8 +35,8 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [])
         const identity = JSON.stringify([parent?.id, next.source.version, next.source.signature, stackKey]);
         if (sourceIdentity.current && sourceIdentity.current !== identity) {
           setSettings(previous => {
-            if (!previous.regions) return previous;
-            const clean = { ...previous }; delete clean.regions; return clean;
+            if (!previous.regions && !previous.auto_mask) return previous;
+            const clean = { ...previous }; delete clean.regions; delete clean.auto_mask; return clean;
           });
         }
         sourceIdentity.current = identity;
@@ -122,6 +122,6 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [])
     && currentRecipe(item, catalog.tools.find(tool => tool.id === item.tool), catalog.scene)) : [];
   const job = jobs.find(item => item.id === selectedJobId) ?? currentJobs.find(editWorking) ?? currentJobs[0];
   return { path, catalog, parent, changeParent, prepareVariation, selection, select, settings, setSettings, variation, start,
-    job, selectJob: setSelectedJobId, busy, error, connectionError, forbidden, refresh, correct, update };
+    job, rememberJob, selectJob: setSelectedJobId, busy, error, connectionError, forbidden, refresh, correct, update };
 }
 export type LightboxAiSession = ReturnType<typeof useLightboxAiEdits>;

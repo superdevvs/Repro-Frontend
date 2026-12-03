@@ -1,0 +1,49 @@
+import { currentRecipe, editWorking, sameEditSettings, type EditCatalog, type EditSettings, type EditTool } from '@/services/lightboxAiEdits';
+
+export type BatchSource = { catalog?: EditCatalog; error?: string };
+export type PhotoMark = { tool: EditTool; signature: string; settings: EditSettings };
+
+export function sharedSettings(settings: EditSettings): EditSettings {
+  const { room_type, style, sky, ratio } = settings;
+  return Object.fromEntries(Object.entries({ room_type, style, sky, ratio }).filter(([, value]) => value !== undefined));
+}
+
+export function batchEditPlan(ids: string[], sources: Record<string, BatchSource>, tool: EditTool | undefined,
+  settings: EditSettings, marks: Record<string, PhotoMark>) {
+  const signatures = new Set<string>();
+  let newPreviews = 0;
+  let remaining = Infinity;
+  let reason = '';
+  const photos = [];
+  for (const id of ids) {
+    const source = sources[id];
+    const catalog = source?.catalog;
+    if (!tool || !catalog?.source.signature) {
+      reason ||= source?.error || (tool ? 'Checking selected photos…' : 'Choose a preset.');
+      continue;
+    }
+    const signature = catalog.source.signature;
+    if (signatures.has(signature)) {
+      reason ||= 'Two selected photos belong to the same exposure stack. Select one frame from that stack.';
+      continue;
+    }
+    signatures.add(signature);
+    const mark = marks[id];
+    const options = { ...settings, ...(mark?.tool === tool && mark.signature === signature ? mark.settings : {}) };
+    const allowance = catalog.tools.find(entry => entry.id === tool);
+    const existing = catalog.jobs.some(job => job.tool === tool && !job.parent_id && job.source_version === catalog.source.version &&
+      job.source_signature === signature && currentRecipe(job, allowance, catalog.scene) &&
+      sameEditSettings(job.settings, options) && (editWorking(job) || job.has_preview));
+    if (!existing) {
+      if (!catalog.scene.tools.includes(tool)) reason ||= 'This preset is unavailable for one or more selected photos.';
+      else if (!allowance?.enabled && allowance?.remaining !== 0) reason ||= allowance?.reason || 'This preset is unavailable.';
+      else if (tool === 'declutter' && !options.regions?.length) reason ||= 'Mark the objects to remove on each selected photo.';
+      newPreviews++;
+    }
+    remaining = Math.min(remaining, allowance?.remaining ?? 0);
+    photos.push({ file_id: Number(id), source_signature: signature, source_version: catalog.source.version, settings: options });
+  }
+  if (newPreviews > remaining) reason ||= `This selection needs ${newPreviews} new previews. You have ${remaining} remaining.`;
+  if (!ids.length) reason = 'Select photos from All media.';
+  return { photos, newPreviews, remaining, reason };
+}

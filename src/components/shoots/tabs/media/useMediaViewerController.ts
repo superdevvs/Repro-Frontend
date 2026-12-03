@@ -42,6 +42,7 @@ import { markMenuOptions, type ReclassifyMediaType } from './shootMediaActionTyp
 export function useMediaViewerController({
   sourceTab,
   stackFileIds,
+  stacksByFile,
   isOpen,
   onClose,
   files,
@@ -761,6 +762,7 @@ export function useMediaViewerController({
     isOpen,
     sourceTab,
     stackFileIds,
+    stacksByFile,
     onClose,
     files,
     currentIndex,

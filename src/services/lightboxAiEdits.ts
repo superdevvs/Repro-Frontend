@@ -9,7 +9,8 @@ export const editLabels = {
 export type EditTool = keyof typeof editLabels;
 export type RegionPoint = [number, number];
 export type EditRegions = RegionPoint[][];
-export type EditSettings = { room_type?: string; style?: string; sky?: string; ratio?: string; regions?: EditRegions };
+export type AreaTool = 'green-grass' | 'sky-replacement';
+export type EditSettings = { room_type?: string; style?: string; sky?: string; ratio?: string; regions?: EditRegions; auto_mask?: string };
 export function sameEditSettings(a: EditSettings, b: EditSettings) {
   return (Object.keys({ ...a, ...b }) as (keyof EditSettings)[]).every(key => JSON.stringify(a[key]) === JSON.stringify(b[key]));
 }
@@ -34,8 +35,14 @@ export type EditCatalog = {
 };
 type StartEdit = { tool: EditTool; settings: EditSettings; parent_id?: number; source_version: number; source_signature?: string; idempotency_key: string; variation: boolean };
 type Envelope<T> = { data: T };
+export type BatchPhotoInput = { file_id: number; settings: EditSettings; source_signature: string; source_version: number; idempotency_key: string; stack_file_ids?: number[] };
+export type BatchPhotoReceipt = { file_id: number; job_id: number; status: EditJob['status'] };
 
 export const lightboxAiEdits = {
+  async startBatch(shootId: string | number, tool: EditTool, photos: BatchPhotoInput[]) {
+    return (await apiClient.post<Envelope<BatchPhotoReceipt[]>>('/shoots/' + encodeURIComponent(shootId) + '/ai-edits/batch',
+      { tool, photos }, { timeout: 45000 })).data.data;
+  },
   async catalog(path: string, parentId: number | undefined, stack: number[], signal: AbortSignal) {
     const query = new URLSearchParams(stack.map(id => ['stack_file_ids[]', String(id)]));
     if (parentId) query.set('parent_id', String(parentId));
@@ -50,7 +57,7 @@ export const lightboxAiEdits = {
   async update(path: string, job: EditJob, action: 'publish' | 'undo', confirmSize = false) {
     return (await apiClient.post<Envelope<EditJob>>(path + '/' + job.id + '/' + action, { expected_version: job.current_version, confirm_size: confirmSize })).data.data;
   },
-  async image(path: string, id: number, kind: 'preview' | 'original' | 'download', signal?: AbortSignal) {
+  async image(path: string, id: number, kind: 'preview' | 'original' | 'thumbnail' | 'download', signal?: AbortSignal) {
     return (await apiClient.get<Blob>(path + '/' + id + '/' + kind, { signal, responseType: 'blob', timeout: 60000 })).data;
   },
   async selectionSource(path: string, signature: string | undefined, stack: number[], signal: AbortSignal): Promise<Blob | null> {
@@ -58,6 +65,19 @@ export const lightboxAiEdits = {
     if (signature) params.set('source_signature', signature);
     const response = await apiClient.get<Blob>(path + '/selection-source', { params, signal, responseType: 'blob', timeout: 30000 });
     return response.status === 202 ? null : response.data;
+  },
+  async startMask(path: string, tool: AreaTool, signature: string, parentId: number | undefined, stack: number[], signal: AbortSignal) {
+    const result = await apiClient.post<Envelope<{ token: string }>>(path + '/selection-mask', {
+      tool, source_signature: signature, parent_id: parentId, stack_file_ids: stack.length ? stack : undefined,
+    }, { signal, timeout: 20000 });
+    return result.data.data.token;
+  },
+  async mask(path: string, tool: AreaTool, signature: string, parentId: number | undefined, stack: number[], token: string, signal: AbortSignal) {
+    const params = new URLSearchParams(stack.map(id => ['stack_file_ids[]', String(id)]));
+    params.set('tool', tool); params.set('source_signature', signature); params.set('mask_token', token);
+    if (parentId) params.set('parent_id', String(parentId));
+    const result = await apiClient.get<Blob>(path + '/selection-mask', { params, signal, responseType: 'blob', timeout: 20000 });
+    return result.status === 202 ? null : result.data;
   },
 };
 

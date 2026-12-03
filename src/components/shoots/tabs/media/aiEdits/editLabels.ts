@@ -7,6 +7,8 @@ export function jobLabel(job: EditJob) {
   if (job.status === 'reconciling') return 'Checking provider status';
   if (job.status === 'publishing') return job.phase === 'undoing' ? 'Restoring gallery' : 'Saving edit';
   if (job.status === 'processing') {
+    if (job.tool === 'extend-vertically' && ['processing', 'rendering'].includes(job.phase ?? 'processing')) return 'Extending vertically';
+    if (job.phase === 'checking-staging') return 'Checking furniture and room layout';
     const phases: Record<string, string> = { merging: 'Merging exposures', preparing: 'Preparing photo', downloading: 'Saving result', rendering: 'Creating edit', finalizing: 'Saving result' };
     return phases[job.phase ?? ''] ?? ('Creating ' + editLabels[job.tool].toLowerCase());
   }
