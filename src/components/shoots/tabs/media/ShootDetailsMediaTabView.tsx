@@ -22,6 +22,7 @@ import './shootDetailsMediaWorkspace.css';
 import { openMediaMark } from './mark/mediaMarkEvents';
 import { MediaSortControl } from './MediaSortControl';
 import { WalkthroughPhotoGrid } from './WalkthroughPhotoGrid';
+import { WalkthroughPhotoMotion } from './WalkthroughPhotoMotion';
 import { WalkthroughSortStatus } from './WalkthroughSortStatus';
 import { useWalkthroughOrder } from './useWalkthroughOrder';
 import { getWalkthroughPhotos } from './walkthroughPhotos';
@@ -152,6 +153,7 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
   const canStartWalkthrough = walkthroughAllowed && walkthroughIds.length > 1;
   const standaloneWalkthroughSort = canStartWalkthrough && (!isDesktop || isEditor);
   const orderPreview = walkthroughSession && 'order' in walkthroughSession ? walkthroughSession.order : undefined;
+  const showWalkthroughMotion = walkthroughSession?.phase === 'preparing' || Boolean(orderPreview);
   const onCloseWalkthrough = walkthroughSession?.phase === 'applied' ? walkthrough.cancel : undefined;
   const walkthroughBusy = walkthroughSession?.phase === 'applying';
   const walkthroughStartDisabled = isDragMode || sortSaveStatus === 'saving' || sortSaveStatus === 'error'
@@ -727,7 +729,8 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
                 ], editedMediaTab)}
 
                 {/* Sub-tab content */}
-                <TabsContent value={unassignedOnly ? 'unassigned' : editedMediaTab} className="shoot-media-pane m-0" style={{ flex: '1 1 0%', minHeight: 0, overflow: 'hidden' }}>
+                <TabsContent value={unassignedOnly ? 'unassigned' : editedMediaTab} className={showWalkthroughMotion ? 'shoot-media-pane relative m-0' : 'shoot-media-pane m-0'} style={{ flex: '1 1 0%', minHeight: 0, overflow: 'hidden' }}>
+                  {showWalkthroughMotion && <WalkthroughPhotoMotion previewReady={Boolean(orderPreview)} />}
                   {unassignedOnly && renderMediaGridPane(unassignedFiles, 'No unassigned files', 'Every saved file in this collection has a service assignment.')}
                   {!unassignedOnly && editedMediaTab === 'photos' && (orderPreview ? (
                     <WalkthroughPhotoGrid files={walkthroughPhotos} order={orderPreview}

@@ -286,13 +286,14 @@ describe('desktop media selection action placement', () => {
     const loader = screen.getByRole('progressbar', { name: 'Scene detection' });
     expect(loader).toBeVisible();
     expect(loader).not.toHaveAttribute('aria-valuenow');
-    expect(screen.queryByTestId('walkthrough-reveal')).not.toBeInTheDocument();
+    const reveal = screen.getByTestId('walkthrough-reveal');
+    expect(reveal).toHaveAttribute('data-phase', 'arranging');
+    expect(within(reveal).getByText('Detecting scenes…')).toBeInTheDocument();
     await act(async () => finishDetection(Response.json({ id: 'draft', status: 'ready', file_ids: [43, 18] })));
     expect(loader).not.toBeInTheDocument();
-    const reveal = screen.getByTestId('walkthrough-reveal');
+    expect(screen.getByTestId('walkthrough-reveal')).toBe(reveal);
     expect(reveal).toHaveAttribute('aria-hidden', 'true');
     expect(within(reveal).getByText('Arranging photos…')).toBeInTheDocument();
-    expect(reveal.parentElement).toHaveAttribute('data-revealing');
     expect(await screen.findByText('Order: 43, 18')).toBeVisible();
     expect(screen.getByText('Walkthrough files: 2')).toBeVisible();
     expect(fetchMock).toHaveBeenCalledOnce();

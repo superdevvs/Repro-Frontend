@@ -20,11 +20,6 @@
   to { transform: translateX(340%); }
 }
 
-.walkthrough-photo-viewport {
-  position: relative;
-  isolation: isolate;
-}
-
 .walkthrough-reveal {
   position: absolute;
   inset: 0;
@@ -35,19 +30,23 @@
   background: hsl(var(--background) / .7);
 }
 
-.walkthrough-photo-viewport[data-reveal-phase="revealing"] > .walkthrough-reveal {
-  animation: walkthrough-reveal 470ms ease-out both;
+.walkthrough-reveal[data-phase="arranging"] {
+  animation: walkthrough-cover-in 180ms ease-out both;
 }
 
-.walkthrough-photo-viewport[data-reveal-phase="done"] > .walkthrough-reveal {
+.walkthrough-reveal[data-phase="revealing"] {
+  animation: walkthrough-reveal 800ms ease-out both;
+}
+
+.walkthrough-reveal[data-phase="done"] {
   display: none;
 }
 
-@supports ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) {
+@supports ((backdrop-filter: blur(11px)) or (-webkit-backdrop-filter: blur(11px))) {
   .walkthrough-reveal {
-    background: hsl(var(--background) / .3);
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
+    background: hsl(var(--background) / .32);
+    -webkit-backdrop-filter: blur(11px);
+    backdrop-filter: blur(11px);
   }
 }
 
@@ -73,16 +72,30 @@
 
 /* Animate the real photo cards in the preview only. The individual translate
    property leaves each drag target's transform under dnd-kit's control. */
-.walkthrough-photo-viewport[data-revealing] :is(.shoot-media-grid, .shoot-media-list > .space-y-2) > :nth-child(-n+10) {
+.walkthrough-reveal[data-phase="revealing"] ~ .walkthrough-photo-viewport[data-editable] :is(.shoot-media-grid, .shoot-media-list > .space-y-2) > :nth-child(-n+10) {
   animation: walkthrough-photo-settle 380ms cubic-bezier(.2, .7, .2, 1) 50ms both;
 }
 
-.walkthrough-photo-viewport[data-revealing] :is(.shoot-media-grid, .shoot-media-list > .space-y-2) > :is(:nth-child(3n+2), :nth-child(3n)):nth-child(-n+10) {
+.walkthrough-reveal[data-phase="revealing"] ~ .walkthrough-photo-viewport[data-editable] :is(.shoot-media-grid, .shoot-media-list > .space-y-2) > :is(:nth-child(3n+2), :nth-child(3n)):nth-child(-n+10) {
   animation-delay: 95ms;
 }
 
+.walkthrough-reveal[data-phase="arranging"] .walkthrough-reveal__label > svg {
+  animation: walkthrough-sparkle 1.35s ease-in-out infinite;
+}
+
+@keyframes walkthrough-cover-in {
+  from { opacity: .45; }
+  to { opacity: 1; }
+}
+
+@keyframes walkthrough-sparkle {
+  0%, 100% { opacity: .63; scale: .94; }
+  50% { opacity: 1; scale: 1.12; }
+}
+
 @keyframes walkthrough-reveal {
-  0%, 24% { opacity: 1; }
+  0%, 12% { opacity: 1; }
   100% { opacity: 0; visibility: hidden; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
@@ -101,7 +114,7 @@
     display: none;
   }
 
-  .walkthrough-photo-viewport[data-revealing] :is(.shoot-media-grid, .shoot-media-list > .space-y-2) > :nth-child(-n+10) {
+  .walkthrough-reveal[data-phase="revealing"] ~ .walkthrough-photo-viewport[data-editable] :is(.shoot-media-grid, .shoot-media-list > .space-y-2) > :nth-child(-n+10) {
     animation: none;
   }
 }
