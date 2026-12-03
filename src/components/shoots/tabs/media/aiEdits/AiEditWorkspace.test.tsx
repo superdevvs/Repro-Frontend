@@ -40,6 +40,27 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('Lightbox AI edits', () => {
+  it('refreshes one shared balance on every preset badge and keeps unlimited previews available at zero', async () => {
+    const setBalance = (value: number | null) => {
+      catalog = { ...catalog, tools: catalog.tools.map(tool => ({ ...tool, unlimited: true, shared_remaining: value, remaining: value ?? 0 })) };
+    };
+    setBalance(999);
+    show(); await openTab();
+    const cards = within(screen.getByRole('group', { name: 'Photo edits' }));
+    const cardCount = catalog.scene.tools.length;
+    expect(cards.getAllByRole('button', { name: /Unlimited edits, 999 shared credits remaining/ })).toHaveLength(cardCount);
+    for (const value of [998, 0]) {
+      setBalance(value);
+      await act(async () => window.dispatchEvent(new Event('focus')));
+      await waitFor(() => expect(cards.getAllByRole('button', { name: new RegExp(value + ' shared credits remaining') })).toHaveLength(cardCount));
+    }
+    await userEvent.click(cards.getByRole('button', { name: /Golden hour, Unlimited edits/ }));
+    expect(screen.getByRole('button', { name: 'Preview edit' })).toBeEnabled();
+    setBalance(null);
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    await waitFor(() => expect(cards.getAllByRole('button', { name: /, Unlimited edits$/ })).toHaveLength(cardCount));
+    expect(cards.getByRole('button', { name: 'Golden hour, Unlimited edits' }).querySelector('.ai-card-balance svg')).toBeInTheDocument();
+  });
   it('selects photos on the filmstrip, preserves each stack and retries the same private batch', async () => {
     const other = { ...source, id: '19', filename: 'second.CR3' };
     const video = { ...source, id: '20', filename: 'tour.mp4', fileType: 'video/mp4', media_type: 'video' };

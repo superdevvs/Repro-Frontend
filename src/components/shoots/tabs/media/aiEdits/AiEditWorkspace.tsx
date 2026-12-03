@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { Eye, House, Loader2, Sparkles } from 'lucide-react';
-import { editWorking, editLabels, type EditJob, type EditTool } from '@/services/lightboxAiEdits';
+import { canStartEdit, editWorking, editLabels, type EditJob, type EditTool } from '@/services/lightboxAiEdits';
 import { aiEditPath } from './aiEditPath';
 import type { MediaViewerModel } from '../MediaViewerActions';
 import { MediaViewerCanvas } from '../MediaViewerCanvas';
@@ -43,6 +43,7 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
   useEffect(() => { if (sourceRevision) refresh(); }, [sourceRevision, refresh]);
   const [initiated, setInitiated] = useState(false);
   const [markingKey, setMarkingKey] = useState<string>();
+  const [detectItemsOnOpen, setDetectItemsOnOpen] = useState(false);
   const keyForArea = (tool?: EditTool) => JSON.stringify([tool, session.parent?.id, catalog?.source.signature, catalog?.source.version, model.stackFileIds]);
   const selectionKey = keyForArea(session.selection);
   const areaTool = session.selection === 'declutter' || session.selection === 'virtual-staging' || session.selection === 'green-grass' || session.selection === 'sky-replacement' ? session.selection : null;
@@ -89,11 +90,11 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
   }, [published, selectedJob?.status, onShootUpdate]);
   const job = generatingJob ?? selectedJob;
   const showJob = job && (!parentVisible || job.id !== session.parent?.id) && (editWorking(job) || ((initiated || aiTab) && (job.has_preview || job.status === 'failed')) || job.status === 'ready');
-  const suggestions = catalog?.scene.suggestions.filter(slug => catalog.scene.tools.includes(slug) && catalog.tools.some(tool => tool.id === slug && tool.enabled && tool.remaining > 0)).slice(0, 2);
+  const suggestions = catalog?.scene.suggestions.filter(slug => catalog.scene.tools.includes(slug) && catalog.tools.some(tool => tool.id === slug && canStartEdit(tool))).slice(0, 2);
   const markLawn = job?.tool === 'green-grass' && job.status === 'failed' && job.needs_regions && catalog?.scene.tools.includes('green-grass')
     && job.source_version === catalog.source.version && (!catalog.source.signature || job.source_signature === catalog.source.signature)
     && (job.parent_id ?? null) === (session.parent?.id ?? null)
-    && catalog.tools.some(tool => tool.id === 'green-grass' && tool.enabled && tool.remaining > 0);
+    && catalog.tools.some(tool => tool.id === 'green-grass' && canStartEdit(tool));
   const elapsed = job?.created_at ? Math.max(0, Math.floor((Date.now() - Date.parse(job.created_at)) / 1000)) : 0;
   const elapsedLabel = elapsed >= 60 ? Math.floor(elapsed / 60) + 'm ' + (elapsed % 60) + 's elapsed' : '';
   const endMarking = useCallback(() => { setMarkingKey(undefined); openTab(); }, [openTab]);
@@ -104,7 +105,7 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
     return () => { cancelAreaSelection.current = null; };
   }, [cancelAreaSelection, marking, markingKey, endMarking, batch]);
   const overlay = enhancementReview ? null : marking && catalog && path && areaTool
-    ? <EditRegionSelector key={selectionKey} tool={areaTool} path={path} signature={catalog.source.signature} parentId={session.parent?.id}
+    ? <EditRegionSelector key={selectionKey} tool={areaTool} path={path} signature={catalog.source.signature} parentId={session.parent?.id} detectItemsOnOpen={detectItemsOnOpen}
       stack={model.stackFileIds ?? []} regions={session.settings.regions ?? []} autoMask={session.settings.auto_mask} required={areaTool === 'declutter' || (areaTool === 'green-grass' && Boolean(markLawn))} onRefresh={session.refresh} onCancel={endMarking}
       onDone={(regions, autoMask) => {
         const settings = { ...session.settings };
@@ -148,7 +149,7 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
     <MediaViewerInspector model={model} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} stageOwnsFocus={isDrawing || Boolean(review)} mobileAiButton={mobileAiButton} aiActive={Boolean(tabAvailable || batch) && aiTab} setAiActive={value => { setAiTab(value); setMarkingKey(undefined); }}
       aiPanel={tabAvailable && (!batch || catalog) ? <EditSidebar session={batchSession ?? session} onReview={showReview} marking={isDrawing}
         canMark={batch?.canMark} batchFooter={batch?.footer}
-        onMark={batch?.mark ?? (() => { setMarkingKey(selectionKey); setMobileOpen(false); })}
+        onMark={batch?.mark ?? ((detectItems = false) => { setDetectItemsOnOpen(detectItems); setMarkingKey(selectionKey); setMobileOpen(false); })}
         onStarted={() => { setInitiated(true); setMobileOpen(false); }} /> : batch?.footer} />
   </div>;
 }

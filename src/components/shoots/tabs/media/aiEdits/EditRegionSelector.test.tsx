@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { lightboxAiEdits } from '@/services/lightboxAiEdits';
+import type { DetectedItem } from '@/services/lightboxAiEdits';
 import { EditRegionSelector } from './EditRegionSelector';
 
 const props = { tool: 'sky-replacement' as const, path: '/shoots/12/files/4/ai-edits', signature: 'a'.repeat(64),
@@ -51,4 +52,32 @@ it('reopens a saved grass selection with a read-only fetch and can clear it', as
   await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
   await userEvent.click(screen.getByRole('button', { name: 'Done' }));
   expect(done).toHaveBeenCalledWith([], undefined);
+});
+
+const bottle: DetectedItem = { label: 'Bottle', region: [[.15,.31],[.18,.31],[.18,.4],[.15,.4]] };
+const cable: DetectedItem = { label: 'Loose cable', region: [[.3,.67],[.46,.69],[.46,.7],[.3,.68]] };
+
+it('marks detected clutter for review and submits just the chosen objects', async () => {
+  const detect = vi.spyOn(lightboxAiEdits, 'declutterItems').mockResolvedValue({ token, status: 'ready', items: [bottle, cable] });
+  const done = vi.fn();
+  render(<EditRegionSelector {...props} tool="declutter" required detectItemsOnOpen onDone={done} />);
+  await loadPhoto();
+  const item = await screen.findByRole('button', { name: 'Bottle', pressed: true });
+  expect(detect).toHaveBeenCalledExactlyOnceWith(props.path, props.signature, undefined, [4], expect.any(AbortSignal), undefined);
+  expect(document.querySelectorAll('.ai-detected-polygon[data-selected=true]')).toHaveLength(2);
+  await userEvent.click(item);
+  expect(item).toHaveAttribute('aria-pressed', 'false');
+  await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(done).toHaveBeenCalledWith([cable.region], undefined);
+});
+
+it('keeps hand-marking available if no loose objects are found', async () => {
+  const detect = vi.spyOn(lightboxAiEdits, 'declutterItems').mockResolvedValue({ token, status: 'ready', items: [] });
+  render(<EditRegionSelector {...props} tool="declutter" required onDone={vi.fn()} />);
+  await loadPhoto();
+  expect(detect).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Auto-select items' }));
+  await screen.findByText(/No loose objects found/);
+  expect(screen.getByRole('button', { name: 'Rectangle' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Done' })).toBeDisabled();
 });

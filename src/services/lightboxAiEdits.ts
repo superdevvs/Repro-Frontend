@@ -9,6 +9,8 @@ export const editLabels = {
 export type EditTool = keyof typeof editLabels;
 export type RegionPoint = [number, number];
 export type EditRegions = RegionPoint[][];
+export type DetectedItem = { label: string; region: RegionPoint[] };
+type ItemDetection = { token: string; status: 'preparing' | 'ready'; items?: DetectedItem[] };
 export type AreaTool = 'green-grass' | 'sky-replacement';
 export type EditSettings = { room_type?: string; style?: string; sky?: string; ratio?: string; regions?: EditRegions; auto_mask?: string };
 export const stagingFurnitureStyles: Record<string, string> = { standard: 'Standard', modern: 'Modern', scandinavian: 'Scandinavian', industrial: 'Industrial', midcentury: 'Mid-century', luxury: 'Luxury', farmhouse: 'Farmhouse', coastal: 'Coastal' };
@@ -21,7 +23,21 @@ export type EditScene = {
   tools: EditTool[]; suggestions: EditTool[]; signals?: Partial<Record<EditSignal, boolean>>;
 };
 export type EditStyle = { value: string; label: string; description?: string };
-export type ToolAllowance = { quota_exhausted?: boolean; id: EditTool; label: string; recipe_version?: string; styles?: EditStyle[]; enabled: boolean; remaining: number; limit: number; resets_at: string | null; reason?: string | null };
+export type ToolAllowance = {
+  id: EditTool; label: string; recipe_version?: string; styles?: EditStyle[]; enabled: boolean;
+  remaining: number; limit: number; unlimited?: boolean; shared_remaining?: number | null; batch_limit?: number;
+  resets_at: string | null; quota_exhausted?: boolean; reason?: string | null;
+};
+
+export function canStartEdit(tool?: ToolAllowance) {
+  return Boolean(tool?.enabled && (tool.unlimited || tool.remaining > 0));
+}
+
+export function editAllowanceLabel(tool: ToolAllowance) {
+  const shared = tool.shared_remaining;
+  if (shared != null) return (tool.unlimited ? 'Unlimited edits, ' : '') + shared + ' shared credits remaining';
+  return tool.unlimited ? 'Unlimited edits' : tool.remaining + ' of ' + tool.limit + ' remaining';
+}
 export type EditJob = {
   id: number; shoot_file_id: number; source_version: number; source_signature?: string; parent_id: number | null;
   tool: EditTool; settings: EditSettings; lineage: EditTool[]; recipe_version?: string; source_scene?: EditScene['scene'] | null; needs_regions?: boolean;
@@ -77,6 +93,14 @@ export const lightboxAiEdits = {
       tool, source_signature: signature, parent_id: parentId, stack_file_ids: stack.length ? stack : undefined,
     }, { signal, timeout: 20000 });
     return result.data.data.token;
+  },
+  async declutterItems(path: string, signature: string, parentId: number | undefined, stack: number[], signal: AbortSignal, token?: string) {
+    const source = { tool: 'declutter', source_signature: signature, parent_id: parentId, stack_file_ids: stack.length ? stack : undefined };
+    const endpoint = path + '/selection-mask';
+    const result = token
+      ? await apiClient.get<Envelope<ItemDetection>>(endpoint, { params: { ...source, mask_token: token }, signal, timeout: 20000 })
+      : await apiClient.post<Envelope<ItemDetection>>(endpoint, source, { signal, timeout: 20000 });
+    return result.data.data;
   },
   async mask(path: string, tool: AreaTool, signature: string, parentId: number | undefined, stack: number[], token: string, signal: AbortSignal) {
     const params = new URLSearchParams(stack.map(id => ['stack_file_ids[]', String(id)]));

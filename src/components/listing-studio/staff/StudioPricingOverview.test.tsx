@@ -36,6 +36,17 @@ describe('staff Studio pricing overview', () => {
     expect(screen.queryByLabelText('Find an active client')).not.toBeInTheDocument();
     expect(listingStudioStaff.clients).not.toHaveBeenCalled();
   });
+  it.each(['salesRep', 'admin'])('keeps account grants private on a direct credit URL for %s', async role => {
+    view(role, '/listing-studio/manage?tab=credits');
+    expect(await screen.findByRole('heading', { name: 'Monthly client plans' })).toBeVisible();
+    expect(screen.queryByRole('tab', { name: 'Generation credits' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Find an account')).not.toBeInTheDocument();
+  });
+  it('opens generation credits directly for a primary superadmin', async () => {
+    view('super_admin', '/listing-studio/manage?tab=credits');
+    expect(screen.getByRole('tab', { name: 'Generation credits' })).toHaveAttribute('data-state', 'active');
+    expect(screen.getByLabelText('Find an account')).toBeVisible();
+  });
   it('gives primary admin read-only canonical pricing and its existing internal editor', async () => {
     view();
     expect(await screen.findByRole('heading', { name: 'Monthly client plans' })).toBeInTheDocument();

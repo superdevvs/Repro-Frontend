@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import type { AiChatRequest, AiChatSession, AiMessage } from '@/types/ai';
 import type { ShootModalTab, TabMode, ViewMode } from './chatWithReproAiModel';
 import { RobbieGuideDrawer } from '@/components/ai/RobbieGuideDrawer';
+import { RobbieStudioCreditLink } from '@/components/ai/RobbieStudioCreditLink';
 
 const LazyShootDetailsModal = lazy(() =>
   import('@/components/shoots/ShootDetailsModal').then((module) => ({
@@ -348,7 +349,7 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
                           <p className="text-muted-foreground text-sm md:text-base px-2 text-center">
                             {helpOnly ? 'Ask Robbie how to use your dashboard, solve common problems, or find the right next step.' : 'Use Robbie to book shoots, improve your listings, and get help with your dashboard.'}
                           </p>
-                          <Button variant="outline" className="mt-4 min-h-11 rounded-full px-5" aria-expanded={guidesOpen} aria-controls="robbie-guides" onClick={() => setGuidesOpen(!guidesOpen)}><BookOpen className="mr-2 h-4 w-4" />Help & guides</Button>
+                          <div className="mt-4 flex flex-wrap justify-center gap-2"><Button variant="outline" className="min-h-11 rounded-full px-5" aria-expanded={guidesOpen} aria-controls="robbie-guides" onClick={() => setGuidesOpen(!guidesOpen)}><BookOpen className="mr-2 h-4 w-4" />Help & guides</Button><RobbieStudioCreditLink /></div>
                         </div>
                       </motion.div>
   

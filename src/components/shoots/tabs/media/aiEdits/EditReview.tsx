@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeftRight, Download, Ellipsis, Loader2, X } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import { currentRecipe, editLabels, lightboxAiEdits, editStyleLabel, type EditJob } from '@/services/lightboxAiEdits';
+import { canStartEdit, currentRecipe, editLabels, lightboxAiEdits, editStyleLabel, type EditJob } from '@/services/lightboxAiEdits';
 import { normalizeApiError } from '@/services/apiError';
 import { saveDownloadBlob } from '@/utils/shootDownloadTransfer';
 import type { LightboxAiSession } from './useLightboxAiEdits';
@@ -47,7 +47,7 @@ export function EditReview({ session, job, original, filename, close, configure,
   const expired = job.status === 'expired';
   const saved = job.status === 'published';
   const date = job.expires_at && new Date(job.expires_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  const canGenerate = catalog.tools.some(tool => tool.enabled && tool.remaining > 0);
+  const canGenerate = catalog.tools.some(canStartEdit);
   const tool = catalog.tools.find(item => item.id === job.tool);
   const styleLabel = editStyleLabel(tool, job.settings);
   const offer = tool?.quota_exhausted && session.offer;
@@ -98,7 +98,7 @@ export function EditReview({ session, job, original, filename, close, configure,
         {job.can_undo && !job.undone_at && <button type="button" disabled={session.busy} onClick={() => void changed('undo')}>Undo publish</button>}
       </div>
       {hasMore && <div id={moreId} hidden={compact && !moreOpen} className="ai-review-secondary">
-        <button type="button" disabled={session.busy || (!offer && (!tool?.enabled || tool.remaining <= 0)) || !currentRecipe(job, tool, catalog.scene)}
+        <button type="button" disabled={session.busy || (!offer && !canStartEdit(tool)) || !currentRecipe(job, tool, catalog.scene)}
           onClick={() => { if (offer) { offer(job.tool, job.parent_id, job.settings); return; } if (session.prepareVariation(job)) configure(); else setError('Reopen the source draft to create another variation.'); }}>Try another variation</button>
         <button type="button" disabled={session.busy} onClick={() => { session.changeParent(job); configure(); }}>Edit this result</button>
       </div>}

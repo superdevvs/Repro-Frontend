@@ -28,6 +28,7 @@
 .ai-edit-card[data-unavailable=true] .ai-card-art img { opacity: .52; }
 .ai-card-name { padding-inline: 2px; font-size: 12px; line-height: 1.3; font-weight: 600; }
 .ai-card-balance { position: absolute; bottom: 6px; left: 6px; padding: 2px 5px; border: 1px solid #ffffff28; border-radius: 5px; color: #fff; background: #111018d9; font-size: 10px; font-variant-numeric: tabular-nums; line-height: 1.25; font-weight: 600; }
+.ai-card-balance:has(svg) { display: inline-flex; align-items: center; gap: 3px; }
 .ai-card-check { position: absolute; display: grid; place-items: center; top: 6px; right: 6px; width: 21px; height: 21px; color: #281738; background: #dfc3ff; border-radius: 50%; }
 .ai-card-check svg { width: 13px; height: 13px; stroke-width: 3; }
 .ai-edit-options:has(> *) { display: grid; gap: 8px; margin-top: 12px; }

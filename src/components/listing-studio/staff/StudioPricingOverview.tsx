@@ -7,12 +7,15 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { canManageStudioBilling, studioBillingRole } from '@/lib/studioBillingAccess';
 import { listingStudioService } from '@/services/listingStudioService';
 import { StudioClientPicker } from './StudioClientPicker';
+import { StudioGenerationCredits } from './StudioGenerationCredits';
 import { StudioPlanCards, StudioServicePricing } from './StudioPlanCatalog';
 
 export function StudioPricingOverview({ actorId, role, withinAiEditing = false }: { actorId: string; role: string; withinAiEditing?: boolean }) {
   const [params, setParams] = useSearchParams();
   const canManage = canManageStudioBilling(role);
-  const tab = canManage && params.get('tab') === 'clients' ? 'clients' : 'pricing';
+  const canGrant = studioBillingRole(role) === 'superadmin';
+  const requestedTab = params.get('tab');
+  const tab = requestedTab === 'credits' && canGrant ? 'credits' : requestedTab === 'clients' && canManage ? 'clients' : 'pricing';
   const changeTab = (value: string) => setParams(current => { const next = new URLSearchParams(current); next.set('tab', value); return next; });
   const legacyHref = (value: 'requests' | 'subscriptions') => { const next = new URLSearchParams(params); next.set('listingStudio', '1'); next.set('listingStudioTab', value); return '?' + next.toString(); };
   const internalStaff = ['admin', 'superadmin'].includes(studioBillingRole(role));
@@ -25,7 +28,11 @@ export function StudioPricingOverview({ actorId, role, withinAiEditing = false }
     </header>
     {internalStaff && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/30 px-4 py-3"><p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />Staff editing doesn’t use client credits.</p>{!withinAiEditing && <Button asChild variant="ghost" size="sm"><Link to="/ai-editing"><ImagePlus aria-hidden="true" className="mr-2 h-4 w-4" />Open editor<ArrowUpRight aria-hidden="true" className="ml-2 h-3.5 w-3.5" /></Link></Button>}</div>}
     <Tabs value={tab} onValueChange={changeTab}>
-      {canManage && <TabsList className="mb-5 h-11 rounded-xl bg-muted/60 p-1"><TabsTrigger value="pricing" className="rounded-lg px-5">Plans & pricing</TabsTrigger><TabsTrigger value="clients" className="rounded-lg px-5">Client accounts</TabsTrigger></TabsList>}
+      {canManage && <TabsList aria-label="Listing Studio management" className="mb-5 h-auto max-w-full flex-wrap justify-start rounded-xl bg-muted/60 p-1">
+        <TabsTrigger value="pricing" className="rounded-lg px-3 sm:px-5">Plans & pricing</TabsTrigger>
+        <TabsTrigger value="clients" className="rounded-lg px-3 sm:px-5">Client accounts</TabsTrigger>
+        {canGrant && <TabsTrigger value="credits" className="rounded-lg px-3 sm:px-5">Generation credits</TabsTrigger>}
+      </TabsList>}
       <TabsContent value="pricing" className="mt-0 space-y-7">
         {catalog.isPending ? <div role="status" aria-label="Loading Studio pricing" className="grid gap-4 md:grid-cols-3">{[0, 1, 2].map(item => <Skeleton key={item} className="h-72 rounded-2xl" />)}</div> : !pricing ? <div role="alert" className="space-y-3 rounded-2xl border bg-card p-6"><h2 className="text-base font-semibold">Pricing is temporarily unavailable</h2><p className="text-sm text-muted-foreground">Refresh to load the current client plans and photo prices.</p><Button variant="outline" onClick={() => void catalog.refetch()}><RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" />Try again</Button></div> : <>
           <section aria-labelledby="studio-monthly-plans" className="space-y-4"><div className="flex flex-wrap items-end justify-between gap-2"><div><h2 id="studio-monthly-plans" className="text-lg font-semibold tracking-tight">Monthly client plans</h2><p className="mt-1 text-sm text-muted-foreground">Editing credit for clients who create new listings regularly.</p></div><span className="text-xs text-muted-foreground">USD · billed monthly</span></div><StudioPlanCards plans={pricing.plans} /><p className="text-xs leading-5 text-muted-foreground">Unused editing credit expires at the end of each billing period. No rollover. Client approval is required for a new card payment.</p></section>
@@ -33,6 +40,7 @@ export function StudioPricingOverview({ actorId, role, withinAiEditing = false }
         </>}
       </TabsContent>
       {canManage && <TabsContent value="clients" className="mt-0"><StudioClientPicker actorId={actorId} embedded withinAiEditing={withinAiEditing} /></TabsContent>}
+      {canGrant && <TabsContent value="credits" className="mt-0"><StudioGenerationCredits actorId={actorId} /></TabsContent>}
     </Tabs>
   </div>;
 }

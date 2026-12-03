@@ -12,6 +12,15 @@ function catalog(signature: string, tools: EditTool[] = ['green-grass'], remaini
 }
 
 describe('Selected photo preview requests', () => {
+  it('honors unlimited edits at a zero shared balance and enforces the request size separately', () => {
+    const first = catalog('a', ['green-grass'], 0);
+    const second = catalog('b', ['green-grass'], 0);
+    for (const source of [first, second]) Object.assign(source.tools[0], { unlimited: true, shared_remaining: 0, batch_limit: 2 });
+    const plan = () => batchEditPlan(['1', '2'], { 1: { catalog: first }, 2: { catalog: second } }, 'green-grass', {}, {});
+    expect(plan()).toMatchObject({ newPreviews: 2, quotaShortfall: false, reason: '' });
+    first.tools[0].batch_limit = 1;
+    expect(plan().reason).toBe('Select up to 1 photos per batch.');
+  });
   it('applies a mask only to its source and discards an obsolete selection', () => {
     const settings = sharedSettings({ style: 'coastal', auto_mask: 'first', regions: [[[0,0],[0,1],[1,1]]] });
     expect(settings).toEqual({ style: 'coastal' });

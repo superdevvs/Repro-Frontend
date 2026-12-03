@@ -1,13 +1,16 @@
-import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import { Check, CornerUpLeft, Scan, X } from 'lucide-react';
-import type { EditRegions, RegionPoint } from '@/services/lightboxAiEdits';
+import type { DetectedItem, EditRegions, RegionPoint } from '@/services/lightboxAiEdits';
 import { useSelectionSource } from './useSelectionSource';
 import { useAutomaticArea } from './useAutomaticArea';
 import { useEditTask } from './useEditActivity';
+import { regionKey, useDeclutterItems } from './useDeclutterItems';
+import './declutterItems.css';
 
 type Props = {
   tool: 'declutter' | 'virtual-staging' | 'green-grass' | 'sky-replacement'; path: string; signature?: string; parentId?: number; stack: number[];
   regions: EditRegions; autoMask?: string; required: boolean; onDone: (regions: EditRegions, autoMask?: string) => void; onCancel: () => void; onRefresh: () => void;
+  detectItemsOnOpen?: boolean;
 };
 const round = (n: number) => Math.round(Math.max(0, Math.min(1, n)) * 100000) / 100000;
 function location(event: PointerEvent<SVGSVGElement>): RegionPoint {
@@ -26,14 +29,28 @@ function rectangle(a: RegionPoint, b: RegionPoint): RegionPoint[] {
   return [a, [b[0], a[1]], b, [a[0], b[1]]];
 }
 
-export function EditRegionSelector({ tool, path, signature, parentId, stack, regions, autoMask, required, onDone, onCancel, onRefresh }: Props) {
+export function EditRegionSelector({ tool, path, signature, parentId, stack, regions, autoMask, required, onDone, onCancel, onRefresh, detectItemsOnOpen }: Props) {
   const [draft, setDraft] = useState(regions);
   const semantic = tool === 'green-grass' || tool === 'sky-replacement' ? tool : undefined;
   const automatic = useAutomaticArea(path, semantic, signature, parentId, stack, autoMask);
   const maskId = useId();
   const [attempt, setAttempt] = useState(0);
   const { photo, error, elapsed } = useSelectionSource(path, parentId, signature, stack, attempt);
-  useEditTask(automatic.loading || (!photo && !error));
+  const addDetected = useCallback((items: DetectedItem[]) => {
+    setDraft(previous => {
+      const next = [...previous], keys = new Set(previous.map(regionKey));
+      let points = previous.reduce((sum, region) => sum + region.length, 0);
+      for (const item of items) {
+        const key = regionKey(item.region);
+        if (keys.has(key) || next.length >= 20 || points + item.region.length > 1024) continue;
+        keys.add(key); points += item.region.length; next.push(item.region);
+      }
+      return next;
+    });
+  }, []);
+  const clutter = tool === 'declutter';
+  const detected = useDeclutterItems(path, signature, parentId, stack, Boolean(clutter && signature && detectItemsOnOpen), addDetected);
+  useEditTask(automatic.loading || detected.running || (!photo && !error));
   const [aspect, setAspect] = useState(0);
   const [imageError, setImageError] = useState(false);
   const [mode, setMode] = useState<'outline' | 'rectangle'>('outline');
@@ -46,7 +63,7 @@ export function EditRegionSelector({ tool, path, signature, parentId, stack, reg
   const atLimit = draft.length >= 20 || remaining < 3;
   const ready = Boolean(photo && aspect && !imageError);
   const issue = error || (imageError ? 'The selection photo could not be displayed.' : '');
-  const canSave = ready && !drawing.current && !automatic.loading && (!automatic.error || draft.length > 0)
+  const canSave = ready && !drawing.current && !automatic.loading && !detected.running && (!automatic.error || draft.length > 0)
     && (!required || draft.length > 0 || Boolean(automatic.result));
   function addRegion(points: RegionPoint[]) {
     if (atLimit || points.length > remaining) { setMessage('Selection limit reached. Undo an area to make space.'); return; }
@@ -75,6 +92,14 @@ export function EditRegionSelector({ tool, path, signature, parentId, stack, reg
     return current.points;
   }
   function cancelStroke() { drawing.current = undefined; setStroke([]); }
+  const selected = new Set(draft.map(regionKey));
+  function toggleItem(item: DetectedItem) {
+    const key = regionKey(item.region);
+    if (selected.has(key)) setDraft(current => current.filter(region => regionKey(region) !== key));
+    else addRegion(item.region);
+  }
+  const detectionMessage = detected.running ? 'Finding loose objects…' : detected.error ||
+    (detected.items?.length === 0 ? 'No loose objects found. Mark any items you want removed.' : '');
   return <section className="ai-region-editor" aria-label="Select areas on the source photo" tabIndex={-1} ref={heading}>
     <div className="ai-region-heading"><p>{tool === 'declutter' ? 'Mark loose objects to remove.' : tool === 'green-grass' ? 'Mark the existing lawn.' : tool === 'sky-replacement' ? 'Mark the sky to replace.' : 'Mark the area to furnish.'}</p>
       <button type="button" aria-label="Cancel area selection" onClick={onCancel}><X aria-hidden /></button></div>
@@ -93,21 +118,33 @@ export function EditRegionSelector({ tool, path, signature, parentId, stack, reg
             </mask></defs>
             <rect width="1" height="1" fill="#c37bff" opacity=".55" mask={'url(#' + maskId + ')'} />
           </> : [...draft, ...(stroke.length ? [stroke] : [])].map((polygon, i) => <polygon key={i} points={polygon.map(point => point.join(',')).join(' ')} vectorEffect="non-scaling-stroke" />)}
+          {clutter && detected.items?.map((item, i) => <polygon key={i} className="ai-detected-polygon" data-selected={selected.has(regionKey(item.region))}
+            points={regionKey(item.region)} vectorEffect="non-scaling-stroke"
+            onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); toggleItem(item); }}>
+            <title>{item.label}</title>
+          </polygon>)}
         </svg>}
       </div>}
       {!ready && <div className="ai-region-status" role="status">{issue || 'Preparing source photo…'} {!issue && elapsed >= 45 && <span aria-live="off">{Math.floor(elapsed / 60)}m {elapsed % 60}s elapsed</span>}
         {issue && <button type="button" onClick={() => { setImageError(false); setAspect(0); onRefresh(); setAttempt(n => n + 1); }}>Try again</button>}</div>}
     </div>
     <div className="ai-region-controls">
+      {clutter && detected.items && detected.items.length > 0 && <div className="ai-detected-items" role="group" aria-label="Detected items to remove">
+        {detected.items.map((item, i) => <button key={i} type="button" aria-pressed={selected.has(regionKey(item.region))} onClick={() => toggleItem(item)}>
+          {selected.has(regionKey(item.region)) && <Check aria-hidden />}{item.label}
+        </button>)}
+      </div>}
+      {clutter && !detected.items && <button type="button" disabled={!ready || !signature || detected.running} onClick={detected.detect}>
+        <Scan aria-hidden />{detected.running ? 'Detecting…' : 'Auto-select items'}</button>}
       {semantic && <button type="button" disabled={!ready || !signature || automatic.loading || Boolean(automatic.result)} onClick={automatic.detect}>
         <Scan aria-hidden />{automatic.loading ? 'Detecting…' : 'Auto-select ' + (tool === 'green-grass' ? 'lawn' : 'sky')}</button>}
       <div role="group" aria-label="Drawing tool">
         <button type="button" aria-pressed={mode === 'outline'} onClick={() => setMode('outline')}>Outline</button>
         <button type="button" aria-pressed={mode === 'rectangle'} onClick={() => setMode('rectangle')}>Rectangle</button>
       </div>
-      <span role="status">{message || automatic.error || (automatic.result ? 'Automatic selection' + (draft.length ? ' + manual areas' : '') : draft.length + (draft.length === 1 ? ' area' : ' areas'))}</span>
+      <span role="status">{message || detectionMessage || automatic.error || (automatic.result ? 'Automatic selection' + (draft.length ? ' + manual areas' : '') : draft.length + (draft.length === 1 ? ' area' : ' areas'))}</span>
       <button type="button" aria-label="Undo last area" disabled={!draft.length} onClick={() => { setDraft(current => current.slice(0, -1)); setMessage(''); }}><CornerUpLeft aria-hidden /></button>
-      <button type="button" disabled={!draft.length && !automatic.result && !automatic.loading && !automatic.error} onClick={() => { automatic.clear(); setDraft([]); setMessage(''); }}>Clear</button>
+      <button type="button" disabled={!draft.length && !automatic.result && !automatic.loading && !automatic.error && !detected.running} onClick={() => { automatic.clear(); detected.cancel(); setDraft([]); setMessage(''); }}>Clear</button>
       <button type="button" className="ai-primary" disabled={!canSave} onClick={() => onDone(draft, automatic.result?.token)}><Check aria-hidden />Done</button>
       <details><summary><Scan aria-hidden />Enter rectangle coordinates</summary>
         <form onSubmit={event => {

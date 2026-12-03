@@ -23,4 +23,5 @@ export function isStudioManagedAccount(account: StudioAccount | undefined): acco
 
 export const STUDIO_FINANCIAL_QUERY_ROOTS = [
   'studio-client', 'studio-managed-client', 'studio-managed-clients', 'studio-payment-requests',
+  'studio-generation-credits',
 ] as const;

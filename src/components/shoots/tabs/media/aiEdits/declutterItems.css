@@ -1,0 +1,16 @@
+.ai-region-controls .ai-detected-items {
+  display: flex;
+  width: 100%;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px;
+  scrollbar-width: thin;
+}
+.ai-detected-items button { flex: none; }
+.ai-region-photo .ai-detected-polygon { cursor: pointer; fill: transparent; stroke: transparent; }
+.ai-region-photo .ai-detected-polygon[data-selected=false] {
+  stroke: #fff9;
+  stroke-dasharray: 4 4;
+  stroke-width: 1;
+}
+.ai-mark-actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }

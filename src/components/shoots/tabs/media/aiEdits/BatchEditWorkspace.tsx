@@ -14,7 +14,7 @@ import { useEditActivity, useEditTask } from './useEditActivity';
 export type BatchSeed = { fileId: string; catalog: EditCatalog; tool?: EditTool; settings: EditSettings };
 export type BatchView = {
   selection: FilmstripSelection; tool?: EditTool; settings: EditSettings; selectTool: (tool: EditTool) => void;
-  setSettings: (settings: EditSettings) => void; mark: () => void; canMark: boolean; drawing?: ReactNode;
+  setSettings: (settings: EditSettings) => void; mark: (detectItems?: boolean) => void; canMark: boolean; drawing?: ReactNode;
   footer: ReactNode; busy: boolean; currentJobId?: number; sourceRevision: number; onSource: (id: string, source: BatchSource) => void;
 };
 
@@ -37,6 +37,7 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
       settings: { ...(regions?.length ? { regions } : {}), ...(auto_mask ? { auto_mask } : {}) } } };
   });
   const [markId, setMarkId] = useState<string>();
+  const [detectItemsOnOpen, setDetectItemsOnOpen] = useState(false);
   const [receipts, setReceipts] = useState<BatchPhotoReceipt[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -113,7 +114,7 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
     {error && <p role="alert">{error}</p>}
     {receipts.length ? <><p role="status">Private previews requested for {receipts.length} {receipts.length === 1 ? 'photo' : 'photos'}.</p>
       <button className="ai-primary" type="button" onClick={onExit}>Done</button></> :
-      <><p role="status">{(tool && selected.size ? editLabels[tool] + ' · ' : '') + (plan.reason || plan.newPreviews + ' new ' + (plan.newPreviews === 1 ? 'preview' : 'previews') + ' · ' + plan.remaining + ' remaining')}</p>
+      <><p role="status">{(tool && selected.size ? editLabels[tool] + ' · ' : '') + (plan.reason || plan.newPreviews + ' new ' + (plan.newPreviews === 1 ? 'preview' : 'previews') + ' · ' + (Number.isFinite(plan.remaining) ? plan.remaining + ' remaining' : 'Unlimited edits'))}</p>
       {selectedFiles.some(file => sources[file.id]?.error) && <button type="button" onClick={() => setRevision(n => n + 1)}>Check photos again</button>}
       <button type="button" className="ai-primary" disabled={busy || Boolean(drawing) || (Boolean(plan.reason) && !showOptions)} onClick={() => showOptions ? offer(plan.remaining) : void apply()}>
         {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
@@ -132,8 +133,8 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
       currentJobId: receipts.find(item => String(item.file_id) === currentId)?.job_id,
       sourceRevision: revision,
       onSource: sourceChanged,
-      mark: () => { setMarkId(currentId); closePanel(); }, busy: busy || Boolean(receipts.length),
-      drawing: drawing && <EditRegionSelector key={currentId + tool} tool={areaTool!} path={pathFor(model.currentFile)!} signature={markCatalog!.source.signature}
+      mark: (detectItems = false) => { setDetectItemsOnOpen(detectItems); setMarkId(currentId); closePanel(); }, busy: busy || Boolean(receipts.length),
+      drawing: drawing && <EditRegionSelector key={JSON.stringify([currentId, tool, markCatalog!.source.signature])} tool={areaTool!} path={pathFor(model.currentFile)!} signature={markCatalog!.source.signature} detectItemsOnOpen={detectItemsOnOpen}
         stack={stackFor(currentId) ?? []} regions={saved.regions ?? []} autoMask={saved.auto_mask} required={tool === 'declutter'} onDone={saveMark}
         onCancel={closeMark} onRefresh={() => setRevision(n => n + 1)} />, footer,
     })}

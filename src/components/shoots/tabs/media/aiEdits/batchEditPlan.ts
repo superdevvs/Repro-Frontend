@@ -31,6 +31,9 @@ export function batchEditPlan(ids: string[], sources: Record<string, BatchSource
     const mark = marks[id];
     const options = { ...settings, ...(mark?.tool === tool && mark.signature === signature ? mark.settings : {}) };
     const allowance = catalog.tools.find(entry => entry.id === tool);
+    if (allowance?.batch_limit && ids.length > allowance.batch_limit) {
+      reason ||= 'Select up to ' + allowance.batch_limit + ' photos per batch.';
+    }
     const existing = catalog.jobs.some(job => job.tool === tool && !job.parent_id && job.source_version === catalog.source.version &&
       job.source_signature === signature && currentRecipe(job, allowance, catalog.scene) &&
       sameEditSettings(job.settings, options) && (editWorking(job) || job.has_preview));
@@ -40,7 +43,7 @@ export function batchEditPlan(ids: string[], sources: Record<string, BatchSource
       else if (tool === 'declutter' && !options.regions?.length) reason ||= 'Mark the objects to remove on each selected photo.';
       needsPreview.add(id);
     }
-    remaining = Math.min(remaining, allowance?.remaining ?? 0);
+    if (!allowance?.unlimited) remaining = Math.min(remaining, allowance?.remaining ?? 0);
     photos.push({ file_id: Number(id), source_signature: signature, source_version: catalog.source.version, settings: options });
   }
   const newPreviews = needsPreview.size;
