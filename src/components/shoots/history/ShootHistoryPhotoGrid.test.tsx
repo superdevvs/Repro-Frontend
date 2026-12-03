@@ -29,7 +29,13 @@ const shoot = {
   notes: { editingNotes },
 } as ShootData
 
-const photoName = `Details for ${shoot.location.address}`
+const photoName = `Open shoot for ${shoot.location.address}`
+const showDetails = `Show details for ${shoot.location.address}`
+const hideDetails = `Hide details for ${shoot.location.address}`
+
+const getDetails = () => document.getElementById(
+  screen.getByRole('button', { name: /^(Show|Hide) details for / }).getAttribute('aria-controls')!,
+)!
 
 describe('Shoot History photo grid', () => {
   it('keeps the photo details compact with notes and actions available', async () => {
@@ -44,12 +50,12 @@ describe('Shoot History photo grid', () => {
       />
     </UserPreferencesProvider>)
     const photo = screen.getByRole('button', { name: photoName })
-    const details = document.getElementById(photo.getAttribute('aria-controls')!)!
+    const details = getDetails()
 
     expect(photo.querySelector('img')).toHaveAttribute('src', exterior)
-    expect(photo).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: showDetails })).toHaveAttribute('aria-expanded', 'false')
     expect(details).toHaveAttribute('aria-hidden', 'true')
-    expect(photo.parentElement).toBe(details.parentElement)
+    expect(photo.closest('[data-shoot-history-photo-card]')).toContainElement(details)
     expect(photo.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const notes = screen.getByText(editingNotes)
     expect(notes).toBeVisible()
@@ -58,7 +64,7 @@ describe('Shoot History photo grid', () => {
     expect(photo).toHaveAccessibleDescription(/Paid.*\$389\.00/)
 
     await user.hover(photo)
-    expect(photo).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: hideDetails })).toHaveAttribute('aria-expanded', 'true')
     expect(details).toHaveAttribute('aria-hidden', 'false')
     const location = within(details).getByText((_text, element) =>
       /Bethesda, Maryland 20817.*#7153/.test(element?.textContent ?? ''), { selector: 'p' })
@@ -69,14 +75,15 @@ describe('Shoot History photo grid', () => {
     expect(within(details).getByText('Riley Stone').closest('dd')?.parentElement).toHaveClass('text-right')
     expect(within(details).queryByRole('button', { name: /^(Invoice|Downloads|Open shoot)$/i })).not.toBeInTheDocument()
     await user.unhover(photo)
-    expect(photo).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: showDetails })).toHaveAttribute('aria-expanded', 'false')
 
     await user.hover(photo)
     await user.click(within(details).getByRole('button', { name: 'Shoot actions' }))
     const menu = screen.getByRole('menu')
     expect(details).not.toContainElement(menu)
     await user.hover(menu)
-    expect(photo).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: hideDetails })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(menu).queryByRole('menuitem', { name: 'Open shoot' })).not.toBeInTheDocument()
     expect(within(menu).getByRole('menuitem', { name: 'Invoice' })).toBeVisible()
     expect(within(menu).getByRole('menuitem', { name: 'Copy client email' })).toBeVisible()
     expect(within(menu).getByRole('menuitem', { name: 'Copy client phone' })).toBeVisible()
@@ -85,41 +92,71 @@ describe('Shoot History photo grid', () => {
     expect(onViewInvoice).not.toHaveBeenCalled()
     expect(onSelect).not.toHaveBeenCalled()
 
+    await user.click(within(details).getByRole('button', { name: 'Copy address' }))
+    expect(onSelect).not.toHaveBeenCalled()
     await user.click(photo)
     expect(onSelect).toHaveBeenCalledExactlyOnceWith(shoot)
   })
 
-  it('supports keyboard navigation through the shoot action menu', async () => {
+  it('opens the shoot from a touch on the photo or the disclosed body', async () => {
     const user = userEvent.setup()
     const onSelect = vi.fn()
     render(<UserPreferencesProvider>
-      <CompletedAlbumCard shoot={shoot} photoGrid onSelect={onSelect} />
+      <div role="tabpanel" tabIndex={0}>
+        <CompletedAlbumCard shoot={shoot} photoGrid onSelect={onSelect} />
+      </div>
+    </UserPreferencesProvider>)
+    const photo = screen.getByRole('button', { name: photoName })
+    const details = getDetails()
+
+    await user.pointer({ keys: '[TouchA]', target: photo })
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(shoot)
+
+    await user.pointer({ keys: '[TouchA]', target: screen.getByRole('button', { name: showDetails }) })
+    expect(screen.getByRole('button', { name: hideDetails })).toHaveAttribute('aria-expanded', 'true')
+    expect(onSelect).toHaveBeenCalledTimes(1)
+    await user.pointer({ keys: '[TouchA]', target: within(details).getByText('Riley Stone') })
+    expect(onSelect).toHaveBeenCalledTimes(2)
+    expect(onSelect).toHaveBeenLastCalledWith(shoot)
+
+    await user.pointer({ keys: '[TouchA]', target: document.body })
+    expect(screen.getByRole('button', { name: showDetails })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('supports separate keyboard actions for opening, disclosure and the shoot action menu', async () => {
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+    render(<UserPreferencesProvider>
+      <CompletedAlbumCard shoot={shoot} photoGrid onSelect={onSelect} onDownload={vi.fn()} />
     </UserPreferencesProvider>)
     const photo = screen.getByRole('button', { name: photoName })
     await user.tab()
     expect(photo).toHaveFocus()
-    expect(photo).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard('{Enter}')
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(shoot)
+
+    await user.tab()
+    expect(screen.getByRole('button', { name: hideDetails })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: showDetails })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: hideDetails })).toHaveAttribute('aria-expanded', 'true')
+    expect(onSelect).toHaveBeenCalledTimes(1)
 
     const actions = screen.getByRole('button', { name: 'Shoot actions' })
     act(() => actions.focus())
     await user.keyboard('{Enter}')
-    let openShoot = screen.getByRole('menuitem', { name: 'Open shoot' })
-    expect(openShoot).toBeVisible()
-    expect(photo).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('menuitem', { name: 'Downloads' })).toBeVisible()
+    expect(screen.queryByRole('menuitem', { name: 'Open shoot' })).not.toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(actions).toHaveFocus()
-    expect(photo).toHaveAttribute('aria-expanded', 'true')
-
-    await user.keyboard('{Enter}')
-    openShoot = screen.getByRole('menuitem', { name: 'Open shoot' })
-    act(() => openShoot.focus())
-    await user.keyboard('{Enter}')
-    expect(onSelect).toHaveBeenCalledExactlyOnceWith(shoot)
+    expect(screen.getByRole('button', { name: hideDetails })).toHaveAttribute('aria-expanded', 'true')
 
     await user.keyboard('{Escape}')
-    expect(photo).toHaveAttribute('aria-expanded', 'false')
-    expect(photo).toHaveFocus()
+    const disclosure = screen.getByRole('button', { name: showDetails })
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false')
+    expect(disclosure).toHaveFocus()
   })
 
   it('does not expose editing notes or payment when their existing role gates disallow them', async () => {
@@ -130,13 +167,10 @@ describe('Shoot History photo grid', () => {
     const photo = screen.getByRole('button', { name: photoName })
     await user.hover(photo)
 
-    expect(photo).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: hideDetails })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.queryByText(editingNotes)).not.toBeInTheDocument()
     expect(screen.queryByText(/Paid.*\$389\.00/)).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Shoot actions' }))
-    const menu = screen.getByRole('menu')
-    expect(within(menu).getByRole('menuitem', { name: 'Open shoot' })).toBeVisible()
-    expect(within(menu).queryByRole('menuitem', { name: /^(Invoice|Downloads|Delete shoot)$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Shoot actions' })).not.toBeInTheDocument()
   })
 
   it('tries the alternate photo before returning to the existing service cover', () => {

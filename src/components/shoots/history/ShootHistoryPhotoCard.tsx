@@ -1,11 +1,13 @@
-import { Camera, MoreHorizontal, StickyNote } from 'lucide-react'
+import { Camera, ChevronDown, MoreHorizontal, StickyNote } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import './ShootHistoryPhotoCard.css'
 
 type StatusTone = 'delivered' | 'ready' | 'progress' | 'hold' | 'scheduled' | 'neutral'
+
+const interactiveDetails = 'button, a, input, select, textarea, label, summary, [role="button"], [role="link"], [role^="menu"], [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])'
 
 interface ShootHistoryPhotoCardProps {
   shootId?: string | number
@@ -49,8 +51,9 @@ export function ShootHistoryPhotoCard({
   const id = useId()
   const cardRef = useRef<HTMLElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const disclosureRef = useRef<HTMLButtonElement>(null)
   const menuContentRef = useRef<HTMLDivElement>(null)
-  const pointerType = useRef('')
+  const openedByDisclosure = useRef(false)
   const [hovered, setHovered] = useState(false)
   const [keyboardFocused, setKeyboardFocused] = useState(false)
   const [pinned, setPinned] = useState(false)
@@ -69,15 +72,17 @@ export function ShootHistoryPhotoCard({
   }, [open])
 
   useEffect(() => {
-    if (!pinned) return
+    if (!pinned && !keyboardFocused) return
     const closeOnOutsidePress = (event: PointerEvent) => {
       if (!isInsideCardOrMenu(event.target)) {
+        openedByDisclosure.current = false
+        setKeyboardFocused(false)
         setPinned(false)
       }
     }
     document.addEventListener('pointerdown', closeOnOutsidePress)
     return () => document.removeEventListener('pointerdown', closeOnOutsidePress)
-  }, [isInsideCardOrMenu, pinned])
+  }, [isInsideCardOrMenu, keyboardFocused, pinned])
 
   const handleMenuOpenChange = (nextOpen: boolean) => {
     // Keep the trigger mounted and focusable as Radix restores focus from the portaled menu.
@@ -85,17 +90,27 @@ export function ShootHistoryPhotoCard({
     setMenuOpen(nextOpen)
   }
 
-  const handlePhotoClick = (event: MouseEvent<HTMLButtonElement>) => {
-    if (onOpenShoot && event.detail > 0 && pointerType.current === 'mouse') {
-      onOpenShoot()
-      return
-    }
+  const toggleDetails = (fromDisclosure = false) => {
+    openedByDisclosure.current = !open && fromDisclosure
     setPinned(!open)
     setDismissed(open)
   }
 
+  const handleDetailsClick = (event: MouseEvent<HTMLDivElement>) => {
+    const { currentTarget, target } = event
+    if (!open || !onOpenShoot || event.defaultPrevented || !(target instanceof Element) || !currentTarget.contains(target)) return
+
+    const control = target.closest(interactiveDetails)
+    if (control && currentTarget.contains(control)) return
+
+    const selection = currentTarget.ownerDocument.getSelection()
+    if (selection && !selection.isCollapsed && selection.rangeCount && selection.getRangeAt(0).intersectsNode(currentTarget)) return
+
+    onOpenShoot()
+  }
+
   const handleFocus: HTMLAttributes<HTMLElement>['onFocus'] = (event) => {
-    if (event.target.matches(':focus-visible')) {
+    if (event.target !== disclosureRef.current && event.target.matches(':focus-visible')) {
       setKeyboardFocused(true)
       setDismissed(false)
     }
@@ -121,7 +136,10 @@ export function ShootHistoryPhotoCard({
       }}
       onFocus={handleFocus}
       onBlur={(event) => {
-        if (!isInsideCardOrMenu(event.relatedTarget)) {
+        const nextFocus = event.relatedTarget
+        // A tap on plain text can move focus from the chevron to the enclosing tab panel.
+        if (nextFocus && !nextFocus.contains(event.currentTarget) && !isInsideCardOrMenu(nextFocus)) {
+          openedByDisclosure.current = false
           setKeyboardFocused(false)
           setPinned(false)
         }
@@ -130,55 +148,76 @@ export function ShootHistoryPhotoCard({
         if (event.key === 'Escape' && open && !menuOpen && event.target instanceof Node && event.currentTarget.contains(event.target)) {
           event.preventDefault()
           event.stopPropagation()
-          triggerRef.current?.focus({ preventScroll: true })
+          const returnFocus = openedByDisclosure.current ? disclosureRef.current : triggerRef.current
+          returnFocus?.focus({ preventScroll: true })
+          openedByDisclosure.current = false
           setPinned(false)
           setDismissed(true)
         }
       }}
     >
-      <button
-        ref={triggerRef}
-        type="button"
+      <div
         className="shoot-history-photo-card__photo"
         style={{ aspectRatio: ratio }}
-        aria-label={`Details for ${address}`}
-        aria-describedby={detailsDescription}
-        aria-expanded={open}
-        aria-controls={detailsId}
         onPointerEnter={(event) => {
           if (event.pointerType === 'mouse') {
             setHovered(true)
             setDismissed(false)
           }
         }}
-        onPointerDown={(event) => { pointerType.current = event.pointerType }}
-        onClick={handlePhotoClick}
       >
-        <img
-          key={imageUrl}
-          src={imageUrl}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          onLoad={(event) => {
-            const { naturalWidth, naturalHeight } = event.currentTarget
-            if (naturalWidth && naturalHeight) {
-              setLoadedImage({ url: imageUrl, ratio: Math.min(8 / 5, Math.max(6 / 5, naturalWidth / naturalHeight)) })
-            }
-          }}
-          onError={() => {
-            setFailedImage(imageUrl)
-            onImageError?.()
-          }}
-        />
+        <button
+          ref={triggerRef}
+          type="button"
+          className="shoot-history-photo-card__photo-trigger"
+          aria-label={`${onOpenShoot ? 'Open shoot for' : 'Details for'} ${address}`}
+          aria-describedby={detailsDescription}
+          aria-expanded={onOpenShoot ? undefined : open}
+          aria-controls={onOpenShoot ? undefined : detailsId}
+          onClick={onOpenShoot ?? (() => toggleDetails())}
+        >
+          <img
+            key={imageUrl}
+            src={imageUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onLoad={(event) => {
+              const { naturalWidth, naturalHeight } = event.currentTarget
+              if (naturalWidth && naturalHeight) {
+                setLoadedImage({ url: imageUrl, ratio: Math.min(8 / 5, Math.max(6 / 5, naturalWidth / naturalHeight)) })
+              }
+            }}
+            onError={() => {
+              setFailedImage(imageUrl)
+              onImageError?.()
+            }}
+          />
+        </button>
         <span className="shoot-history-photo-card__overlay">
-          <span id={`${id}-status`} className="shoot-history-photo-card__badges">
-            <span className="shoot-history-photo-card__status" data-tone={statusTone}>{statusLabel}</span>
-            {photoCount != null && (
-              <span className="shoot-history-photo-card__count">
-                <span aria-hidden="true">{photoCount}</span>
-                <span className="sr-only">{photoCount === 1 ? '1 photo' : `${photoCount} photos`}</span>
-              </span>
+          <span className="shoot-history-photo-card__badges">
+            <span id={`${id}-status`} className="shoot-history-photo-card__status-group">
+              <span className="shoot-history-photo-card__status" data-tone={statusTone}>{statusLabel}</span>
+              {photoCount != null && (
+                <span className="shoot-history-photo-card__count">
+                  <span aria-hidden="true">{photoCount}</span>
+                  <span className="sr-only">{photoCount === 1 ? '1 photo' : `${photoCount} photos`}</span>
+                </span>
+              )}
+            </span>
+            {onOpenShoot && (
+              <Button
+                ref={disclosureRef}
+                type="button"
+                size="icon"
+                className="shoot-history-photo-card__disclosure h-7 w-7 rounded-full"
+                aria-label={`${open ? 'Hide' : 'Show'} details for ${address}`}
+                aria-expanded={open}
+                aria-controls={detailsId}
+                onClick={() => toggleDetails(true)}
+              >
+                <ChevronDown aria-hidden="true" className={cn(open && 'rotate-180')} />
+              </Button>
             )}
           </span>
           {!open && (
@@ -198,11 +237,11 @@ export function ShootHistoryPhotoCard({
             </>
           )}
         </span>
-      </button>
+      </div>
       {payment && <div id={`${id}-payment`} className="shoot-history-photo-card__payment">{payment}</div>}
       <div id={detailsId} ref={setDetailsRef} aria-hidden={!open} className="shoot-history-photo-card__details">
-        <div className="shoot-history-photo-card__details-content">
-          {(onOpenShoot || actions) && (
+        <div className={cn('shoot-history-photo-card__details-content', onOpenShoot && 'cursor-pointer')} onClick={handleDetailsClick}>
+          {actions && (
             <DropdownMenu modal={false} open={menuOpen} onOpenChange={handleMenuOpenChange}>
               <DropdownMenuTrigger asChild>
                 <Button type="button" variant="ghost" size="icon" className="shoot-history-photo-card__actions-trigger h-7 w-7" aria-label="Shoot actions">
@@ -210,7 +249,6 @@ export function ShootHistoryPhotoCard({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent ref={menuContentRef} align="end">
-                {onOpenShoot && <DropdownMenuItem onSelect={onOpenShoot}>Open shoot</DropdownMenuItem>}
                 {actions}
               </DropdownMenuContent>
             </DropdownMenu>

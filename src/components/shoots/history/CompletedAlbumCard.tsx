@@ -255,6 +255,8 @@ export const CompletedAlbumCard = ({
     const adminQuote = (isAdmin || isSuperAdmin) && shoot.payment?.totalQuote
     const email = visibleClient.canShowName ? visibleClient.email : null
     const phone = visibleClient.canShowName ? visibleClient.phone : null
+    const hasNonDeleteActions = canSendToEditing || showInvoiceAction || canDownload || canPay
+      || canApproveFeatured || Boolean(email || phone || adminQuote)
 
     return (
       <ShootHistoryPhotoCard
@@ -271,7 +273,7 @@ export const CompletedAlbumCard = ({
         payment={canShowPaymentStatus ? <ShootPaymentBadge shoot={shoot} size="sm" className="h-6 shrink-0 rounded-full leading-none" /> : null}
         notes={canShowEditingNotes ? editingNotes : undefined}
         onOpenShoot={() => onSelect(shoot)}
-        actions={(
+        actions={hasNonDeleteActions || canDelete ? (
           <>
             {canSendToEditing && (
               <DropdownMenuItem onSelect={() => onSendToEditing?.(shoot)}>
@@ -312,14 +314,14 @@ export const CompletedAlbumCard = ({
             {adminQuote ? <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Quoted total {formatCurrency(adminQuote)}</DropdownMenuLabel> : null}
             {canDelete && (
               <>
-                <DropdownMenuSeparator />
+                {hasNonDeleteActions && <DropdownMenuSeparator />}
                 <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => onDelete?.(shoot)}>
                   <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />Delete shoot
                 </DropdownMenuItem>
               </>
             )}
           </>
-        )}
+        ) : undefined}
       >
         <ShootHistoryPhotoDetails
           shootId={shoot.id}
