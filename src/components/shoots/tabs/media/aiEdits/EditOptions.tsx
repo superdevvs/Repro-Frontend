@@ -1,17 +1,43 @@
-import type { EditSettings, EditTool } from '@/services/lightboxAiEdits';
+import { stagingFurnitureStyles, type EditSettings, type EditTool, type ToolAllowance } from '@/services/lightboxAiEdits';
+import { useId } from 'react';
 
 const roomTypes = { living: 'Living room', bed: 'Bedroom', kitchen: 'Kitchen', dining: 'Dining room', home_office: 'Home office', outdoor: 'Outdoor', kids_room: 'Kids’ room' };
-const furnitureStyles = { standard: 'Standard', modern: 'Modern', scandinavian: 'Scandinavian', industrial: 'Industrial', midcentury: 'Mid-century', luxury: 'Luxury', farmhouse: 'Farmhouse', coastal: 'Coastal' };
-type Option = [Exclude<keyof EditSettings, 'regions'>, string, Record<string, string>];
+type Option = ['room_type' | 'style' | 'sky' | 'ratio', string, Record<string, string>];
 const options: Partial<Record<EditTool, Option[]>> = {
-  'virtual-staging': [['room_type', 'Room', roomTypes], ['style', 'Furniture style', furnitureStyles]],
+  'virtual-staging': [['room_type', 'Room', roomTypes], ['style', 'Furniture style', stagingFurnitureStyles]],
   'sky-replacement': [['sky', 'Sky', { CLEAR: 'Clear blue', LOW_CLOUD: 'Low clouds', HIGH_CLOUD: 'High clouds' }]],
   'extend-vertically': [['ratio', 'Aspect ratio', { '4:5': '4:5 · Portrait', '9:16': '9:16 · Story' }]],
 };
-export function EditOptions({ tool, settings, onChange }: { tool: EditTool; settings: EditSettings; onChange: (settings: EditSettings) => void }) {
-  return <>{options[tool]?.map(([key, label, choices]) => <label className="ai-edit-option" key={key}>{label}
-    <select value={settings[key] ?? ''} onChange={event => onChange({ ...settings, [key]: event.target.value })}>
-      {Object.entries(choices).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-    </select>
-  </label>)}</>;
+
+export function EditOptions({ tool, settings, onChange }: { tool: ToolAllowance; settings: EditSettings; onChange: (settings: EditSettings) => void }) {
+  const styles = tool.styles ?? [];
+  const descriptionId = useId();
+  const field = tool.id === 'sky-replacement' ? 'sky' : 'style';
+  const staging = tool.id === 'virtual-staging';
+  const controls = (options[tool.id] ?? []).filter(([key]) => !styles.length || key !== field);
+  const featured = styles.map(({ value, label }) => <option key={value} value={value}>{label}</option>);
+  const selectedValue = settings[field] ?? styles[0]?.value;
+  const description = styles.find(style => style.value === selectedValue)?.description;
+  const more = staging && Object.entries(stagingFurnitureStyles).filter(([value]) => !styles.some(style => style.value === value));
+  return <>
+    {controls.map(([key, label, choices]) => <label className="ai-edit-option" key={key}>{label}
+      <select value={settings[key] ?? ''} onChange={event => onChange({ ...settings, [key]: event.target.value })}>
+        {Object.entries(choices).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+      </select>
+    </label>)}
+    {styles.length > 0 && <label className="ai-edit-option">{staging ? 'Furniture style' : field === 'sky' ? 'Sky style' : 'Style'}
+      <select value={selectedValue} aria-describedby={description ? descriptionId : undefined} onChange={event => {
+        const next = { ...settings, [field]: event.target.value };
+        // Default grass and lighting edits predate explicit styles and store no override.
+        if (!staging && field === 'style' && next.style === styles[0].value) delete next.style;
+        onChange(next);
+      }}>
+        {more && more.length ? <>
+          <optgroup label="Featured styles">{featured}</optgroup>
+          <optgroup label="More styles">{more.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</optgroup>
+        </> : featured}
+      </select>
+    </label>}
+    {description && <p className="ai-edit-note" id={descriptionId}>{description}</p>}
+  </>;
 }

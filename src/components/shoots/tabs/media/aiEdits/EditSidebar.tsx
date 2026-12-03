@@ -66,14 +66,14 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking, bat
         </button>)}
       </div>
       {!tools.length && <p className="ai-edit-note">Choose the scene and visible features to see suitable edits.</p>}
-      {chosen && <div className="ai-edit-options"><EditOptions tool={chosen.id} settings={session.settings} onChange={session.setSettings} />
+      {chosen && <div className="ai-edit-options"><EditOptions tool={chosen} settings={session.settings} onChange={session.setSettings} />
         {needsLawn && !hasSelection && <p className="ai-edit-note">The lawn boundary was unclear. Mark the lawn to retry. Your preview credit was returned.</p>}
         {(selection === 'declutter' || selection === 'virtual-staging' || selection === 'green-grass' || selection === 'sky-replacement') && <div className="ai-area-option">
           <span>{selection === 'declutter' ? 'Objects to remove' : selection === 'green-grass' ? 'Lawn area' : selection === 'sky-replacement' ? 'Sky area' : 'Staging area'}<small>{marking ? 'Selecting on photo…' : session.settings.auto_mask ? (areaCount ? 'Automatic + manual areas' : 'Automatically selected') : areaCount ? areaCount + (areaCount === 1 ? ' area marked' : ' areas marked') : selection === 'declutter' ? 'Mark at least one area' : selection === 'green-grass' || selection === 'sky-replacement' ? 'Automatic' : 'Entire photo'}</small></span>
           <button type="button" disabled={!canMark || busy || marking || !chosen.enabled || chosen.remaining <= 0} onClick={onMark}><Scan aria-hidden />{marking ? 'Selecting…' : hasSelection ? 'Change areas' : selection === 'green-grass' ? 'Mark lawn' : selection === 'sky-replacement' ? 'Mark sky' : 'Mark areas'}</button>
         </div>}
         {note && <p className="ai-edit-note">{note}</p>}</div>}
-      {session.path && catalog.jobs.length > 0 && <EditHistory path={session.path} jobs={catalog.jobs}
+      {session.path && catalog.jobs.length > 0 && <EditHistory path={session.path} jobs={catalog.jobs} tools={catalog.tools}
         choose={job => { session.selectJob(job.id); if (job.has_preview) onReview(job); }} />}
     </div>
     {batchFooter ?? <div className="ai-edit-footer">

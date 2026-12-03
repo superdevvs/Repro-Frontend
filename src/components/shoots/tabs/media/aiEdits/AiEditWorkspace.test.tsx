@@ -101,6 +101,26 @@ describe('Lightbox AI edits', () => {
     expect(await screen.findByRole('button', { name: 'View edited' })).toBeVisible();
     expect(screen.getByRole('tab', { name: 'AI edits' })).not.toHaveAttribute('aria-busy', 'true');
   });
+  it('reuses a historical default draft and submits a different lighting style only on Preview edit', async () => {
+    const golden = catalog.tools.find(tool => tool.id === 'golden-hour')!;
+    golden.styles = [{ value: 'classic', label: 'Classic golden hour' }, { value: 'honey', label: 'Honey light' }];
+    catalog.jobs = [{ ...ready, tool: 'golden-hour', lineage: ['golden-hour'], settings: {} }];
+    show(); await openTab();
+    const panel = within(screen.getByRole('tabpanel'));
+    await userEvent.click(panel.getByRole('button', { name: 'Golden hour, 3 of 3 remaining' }));
+    const style = panel.getByRole('combobox', { name: 'Style' });
+    expect(panel.getByRole('button', { name: 'View edited' })).toBeEnabled();
+    await userEvent.selectOptions(style, 'honey');
+    expect(panel.getByRole('button', { name: 'Preview edit' })).toBeEnabled();
+    await userEvent.selectOptions(style, 'classic');
+    expect(panel.getByRole('button', { name: 'View edited' })).toBeEnabled();
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
+    await userEvent.selectOptions(style, 'honey');
+    await userEvent.click(panel.getByRole('button', { name: 'Preview edit' }));
+    expect(lightboxAiEdits.start).toHaveBeenCalledWith(path, expect.objectContaining({
+      tool: 'golden-hour', settings: { style: 'honey' },
+    }), [12, 13, 14]);
+  });
   it('shows recent edit thumbnails in batches and keeps pending entries free of preview reads', async () => {
     catalog.jobs = Array.from({ length: 7 }, (_, index) => ({ ...ready, id: index + 1 }));
     catalog.jobs[6] = { ...catalog.jobs[6], has_preview: false, status: 'queued' };

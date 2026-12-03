@@ -30,6 +30,30 @@ describe('Selected photo preview requests', () => {
     expect(reason(catalog('b', ['green-grass'], 1))).toMatch(/2 new previews.*1 remaining/);
   });
 
+  it('queues Extend for unclassified and failed detections while retaining per-photo eligibility', () => {
+    const sourceFor = (signature: string, status: string) => {
+      const source = catalog(signature, ['extend-vertically']);
+      source.tools[0].id = 'extend-vertically';
+      source.scene = { scene: 'unknown', status, signals: {}, tools: ['extend-vertically'], suggestions: [] };
+      return { catalog: source };
+    };
+    const sources = { 1: sourceFor('a', 'pending'), 2: sourceFor('b', 'failed') };
+    const plan = () => batchEditPlan(['1','2'], sources, 'extend-vertically', { ratio: '9:16' }, {});
+    expect(plan()).toMatchObject({ reason: '', newPreviews: 2, photos: [{ settings: { ratio: '9:16' } }, { settings: { ratio: '9:16' } }] });
+    sources[2].catalog.scene.tools = [];
+    expect(plan().reason).toMatch(/unavailable/);
+  });
+
+  it('keeps distinct styles separate when checking preview usage across a batch', () => {
+    const first = catalog('a');
+    first.jobs = [{ tool: 'green-grass', parent_id: null, status: 'ready', source_signature: 'a',
+      source_version: 1, has_preview: true, settings: {} } as EditJob];
+    const settings = sharedSettings({ style: 'spring', auto_mask: 'source-only' });
+    const plan = batchEditPlan(['1','2'], { 1: { catalog: first }, 2: { catalog: catalog('b') } }, 'green-grass', settings, {});
+    expect(plan.newPreviews).toBe(2);
+    expect(plan.photos.map(photo => photo.settings)).toEqual([{ style: 'spring' }, { style: 'spring' }]);
+  });
+
   it('reuses a matching private edit when the last remaining use is needed for another photo', () => {
     const first = catalog('a', ['green-grass'], 1);
     first.jobs = [{ tool: 'green-grass', parent_id: null, status: 'ready', source_signature: 'a',

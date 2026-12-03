@@ -39,6 +39,7 @@ export default function GenerationLimitDialog({ request, accountId, onClose }: {
     return () => controller.abort();
   }, [attempt]);
   const service = data?.catalog.services.find(item => item.id === studioServices[request.feature] && item.aiAvailable);
+  const standardStudioStyle = (request.feature === 'green-grass' || request.feature === 'twilight') && Boolean(request.settings?.style);
   const sources = request.sources ?? [];
   const source = sources[index];
   const canPayByCard = data?.catalog.checkoutAvailable && data.account.capabilities.canPayByCard;
@@ -67,7 +68,7 @@ export default function GenerationLimitDialog({ request, accountId, onClose }: {
           {!data && !error && <p role="status"><Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />Checking your options…</p>}
           {error && <p role="alert">{error} <button type="button" onClick={() => setAttempt(n => n + 1)}>Try again</button></p>}
           {canOrder && <>{sources.length > 1 && <label>Photo for this Studio order<select value={index} onChange={event => setIndex(Number(event.target.value))}>{sources.map((photo, i) => <option key={photo.fileId} value={i}>{photo.name}</option>)}</select></label>}
-            <button type="button" className="generation-limit-choice" onClick={() => setOrdering(true)}><Coins aria-hidden /><span><strong>Get this edit</strong><small>{studioMoney(service.aiPriceCents)} per photo in Listing Studio. {canUseCredit ? canPayByCard ? 'Use Studio credit or pay by card.' : 'Use available Studio credit.' : 'Pay once by card.'}</small></span><ArrowRight aria-hidden /></button></>}
+            <button type="button" className="generation-limit-choice" onClick={() => setOrdering(true)}><Coins aria-hidden /><span><strong>{standardStudioStyle ? 'Order standard edit' : 'Get this edit'}</strong><small>{studioMoney(service.aiPriceCents)} per photo in Listing Studio. {canUseCredit ? canPayByCard ? 'Use Studio credit or pay by card.' : 'Use available Studio credit.' : 'Pay once by card.'}</small></span><ArrowRight aria-hidden /></button></>}
           {canSubscribe && <a className="generation-limit-choice generation-limit-plan" href="/listing-studio?tab=billing&source=lightbox" onClick={() => { openedPlans.current = true; }} target="_blank" rel="noopener noreferrer"><Star aria-hidden /><span><strong>View plans</strong><small>Pro and Studio include more lightbox generations.</small></span><ArrowRight aria-hidden /></a>}
           {data && !canOrder && !canSubscribe && <p role="status">{data.account.notice || 'No purchase options are available for your account right now.'}</p>}
         </div>}

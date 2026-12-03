@@ -11,6 +11,7 @@ export type RegionPoint = [number, number];
 export type EditRegions = RegionPoint[][];
 export type AreaTool = 'green-grass' | 'sky-replacement';
 export type EditSettings = { room_type?: string; style?: string; sky?: string; ratio?: string; regions?: EditRegions; auto_mask?: string };
+export const stagingFurnitureStyles: Record<string, string> = { standard: 'Standard', modern: 'Modern', scandinavian: 'Scandinavian', industrial: 'Industrial', midcentury: 'Mid-century', luxury: 'Luxury', farmhouse: 'Farmhouse', coastal: 'Coastal' };
 export function sameEditSettings(a: EditSettings, b: EditSettings) {
   return (Object.keys({ ...a, ...b }) as (keyof EditSettings)[]).every(key => JSON.stringify(a[key]) === JSON.stringify(b[key]));
 }
@@ -19,7 +20,8 @@ export type EditScene = {
   scene: 'interior' | 'exterior' | 'unknown'; status: string;
   tools: EditTool[]; suggestions: EditTool[]; signals?: Partial<Record<EditSignal, boolean>>;
 };
-export type ToolAllowance = { quota_exhausted?: boolean; id: EditTool; label: string; recipe_version?: string; enabled: boolean; remaining: number; limit: number; resets_at: string | null; reason?: string | null };
+export type EditStyle = { value: string; label: string; description?: string };
+export type ToolAllowance = { quota_exhausted?: boolean; id: EditTool; label: string; recipe_version?: string; styles?: EditStyle[]; enabled: boolean; remaining: number; limit: number; resets_at: string | null; reason?: string | null };
 export type EditJob = {
   id: number; shoot_file_id: number; source_version: number; source_signature?: string; parent_id: number | null;
   tool: EditTool; settings: EditSettings; lineage: EditTool[]; recipe_version?: string; source_scene?: EditScene['scene'] | null; needs_regions?: boolean;
@@ -90,6 +92,12 @@ export function defaultSettings(tool: EditTool): EditSettings {
   if (tool === 'extend-vertically') return { ratio: '4:5' };
   if (tool === 'sky-replacement') return { sky: 'CLEAR' };
   return {};
+}
+
+export function editStyleLabel(tool: ToolAllowance | undefined, settings: EditSettings) {
+  const value = tool?.id === 'sky-replacement' ? settings.sky : settings.style;
+  if (!value) return tool?.styles?.[0]?.label;
+  return tool?.styles?.find(style => style.value === value)?.label ?? (tool?.id === 'virtual-staging' ? stagingFurnitureStyles[value] : undefined);
 }
 
 export function sceneWorking(scene?: EditScene) {

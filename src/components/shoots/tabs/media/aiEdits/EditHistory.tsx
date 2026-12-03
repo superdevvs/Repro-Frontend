@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Clock, ImageOff, Loader2 } from 'lucide-react';
-import { editLabels, editWorking, type EditJob } from '@/services/lightboxAiEdits';
+import { editLabels, editWorking, editStyleLabel, type EditJob, type ToolAllowance } from '@/services/lightboxAiEdits';
 import { jobLabel } from './editLabels';
 import { useEditPreview } from './useEditPreview';
 import './editHistory.css';
 
 const batchSize = 4;
 
-function HistoryCard({ path, job, choose, settled }: {
-  path: string; job: EditJob; choose: (job: EditJob) => void; settled: (id: number) => void;
+function HistoryCard({ path, job, styleLabel, choose, settled }: {
+  path: string; job: EditJob; styleLabel?: string; choose: (job: EditJob) => void; settled: (id: number) => void;
 }) {
   const { image, error } = useEditPreview(path, job.has_preview ? job.id : null, 0, 'thumbnail');
   useEffect(() => {
@@ -20,11 +20,11 @@ function HistoryCard({ path, job, choose, settled }: {
       {image ? <img src={image} alt="" width="128" height="80" /> : pending || (job.has_preview && !error)
         ? <Loader2 className="animate-spin" /> : job.status === 'failed' || error ? <ImageOff /> : <Clock />}
     </span>
-    <span className="ai-history-caption"><strong>{editLabels[job.tool]}</strong><small>{jobLabel(job)}</small></span>
+    <span className="ai-history-caption"><strong>{editLabels[job.tool]}</strong><small>{[styleLabel, jobLabel(job)].filter(Boolean).join(' · ')}</small></span>
   </button>;
 }
 
-export function EditHistory({ path, jobs, choose }: { path: string; jobs: EditJob[]; choose: (job: EditJob) => void }) {
+export function EditHistory({ path, jobs, tools, choose }: { path: string; jobs: EditJob[]; tools: ToolAllowance[]; choose: (job: EditJob) => void }) {
   const title = useId();
   const [limit, setLimit] = useState(batchSize);
   const [waiting, setWaiting] = useState<number[]>([]);
@@ -41,7 +41,8 @@ export function EditHistory({ path, jobs, choose }: { path: string; jobs: EditJo
   return <section className="ai-history" aria-labelledby={title}>
     <h4 id={title}>Recent edits</h4>
     <div className="ai-history-grid" aria-busy={loading}>{shown.map(job =>
-      <HistoryCard key={job.id} path={path} job={job} choose={choose} settled={settled} />)}</div>
+      <HistoryCard key={job.id} path={path} job={job} styleLabel={editStyleLabel(tools.find(tool => tool.id === job.tool), job.settings)}
+        choose={choose} settled={settled} />)}</div>
     {(limit < jobs.length || loading) && <button type="button" className="ai-history-more" disabled={loading} onClick={more}>
       {loading && <Loader2 className="animate-spin" aria-hidden />}{loading ? 'Loading previews…' : 'View more'}
     </button>}

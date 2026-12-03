@@ -5,8 +5,8 @@ import type { EditSignal } from '@/services/lightboxAiEdits';
 import type { LightboxAiSession } from './useLightboxAiEdits';
 
 const sceneSignals: Record<'exterior' | 'interior', [EditSignal, string][]> = {
-  exterior: [['lawn', 'Visible lawn'], ['sky', 'Visible sky'], ['daylight', 'Daylight'], ['portraitSuitable', 'Suitable for portrait crop']],
-  interior: [['emptyRoom', 'Empty room'], ['clutter', 'Visible clutter'], ['daylight', 'Daylight'], ['portraitSuitable', 'Suitable for portrait crop']],
+  exterior: [['lawn', 'Visible lawn'], ['sky', 'Visible sky'], ['daylight', 'Daylight']],
+  interior: [['emptyRoom', 'Empty room'], ['clutter', 'Visible clutter'], ['daylight', 'Daylight']],
 };
 export function SceneSelector({ session }: { session: LightboxAiSession }) {
   const scene = session.catalog!.scene;

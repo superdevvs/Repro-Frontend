@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeftRight, Download, Ellipsis, Loader2, X } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import { currentRecipe, editLabels, lightboxAiEdits, type EditJob } from '@/services/lightboxAiEdits';
+import { currentRecipe, editLabels, lightboxAiEdits, editStyleLabel, type EditJob } from '@/services/lightboxAiEdits';
 import { normalizeApiError } from '@/services/apiError';
 import { saveDownloadBlob } from '@/utils/shootDownloadTransfer';
 import type { LightboxAiSession } from './useLightboxAiEdits';
@@ -45,6 +45,7 @@ export function EditReview({ session, job, original, filename, close, configure,
   const date = job.expires_at && new Date(job.expires_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const canGenerate = catalog.tools.some(tool => tool.enabled && tool.remaining > 0);
   const tool = catalog.tools.find(item => item.id === job.tool);
+  const styleLabel = editStyleLabel(tool, job.settings);
   const offer = tool?.quota_exhausted && session.offer;
   const hasMore = !expired && (canGenerate || offer);
   const compareLabel = showingBefore ? 'View edited' : 'Compare original';
@@ -72,7 +73,7 @@ export function EditReview({ session, job, original, filename, close, configure,
     {!compact && closeButton}
     <div className="ai-review-toolbar">
       <div className="ai-review-heading">
-        <div className="ai-review-description"><strong>{editLabels[job.tool]}</strong><span>{compact && showingBefore ? 'Before and after' : [size, status].filter(Boolean).join(' · ')}</span></div>
+        <div className="ai-review-description"><strong>{editLabels[job.tool]}</strong><span>{compact && showingBefore ? 'Before and after' : [styleLabel, size, status].filter(Boolean).join(' · ')}</span></div>
         {compact && hasMore && <button type="button" className="ai-review-more" aria-label="More edit actions" aria-expanded={moreOpen}
           aria-controls={moreId} onClick={() => setMoreOpen(!moreOpen)}><Ellipsis aria-hidden /></button>}
         {compact && closeButton}
