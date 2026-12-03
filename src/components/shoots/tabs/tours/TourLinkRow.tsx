@@ -16,6 +16,7 @@ export type TourLinkAction = {
   label: string;
   icon: LucideIcon;
   onSelect: () => void;
+  focusAfterMenuClose?: () => HTMLElement | null;
   disabled?: boolean;
   /** Rendered as a destructive button / menu item (remove, delete). */
   destructive?: boolean;
@@ -28,6 +29,7 @@ type TourLinkRowProps = {
   placeholder?: string;
   actions: TourLinkAction[];
   className?: string;
+  menuTriggerRef?: React.Ref<HTMLButtonElement>;
 };
 
 /**
@@ -38,7 +40,8 @@ type TourLinkRowProps = {
  * `sm` up. On desktop, Open and Edit sit beside the field; remaining actions
  * stay in the menu. The caller supplies only actions permitted for the role.
  */
-export function TourLinkRow({ label, value, placeholder, actions, className }: TourLinkRowProps) {
+export function TourLinkRow({ label, value, placeholder, actions, className, menuTriggerRef }: TourLinkRowProps) {
+  const menuFocusTarget = React.useRef<TourLinkAction['focusAfterMenuClose']>(undefined);
   const copyAction = actions.find((action) => action.key === 'copy');
   const canCopy = Boolean(copyAction) && !copyAction?.disabled;
   const desktopActions = actions.filter(action => action.key === 'open' || action.key === 'edit');
@@ -100,15 +103,25 @@ export function TourLinkRow({ label, value, placeholder, actions, className }: T
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="shrink-0" aria-label={`${label} actions`}>
+          <Button ref={menuTriggerRef} variant="outline" size="sm" className="shrink-0" aria-label={`${label} actions`}>
             <MoreVertical className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
-          {actions.map(({ key, label: actionLabel, icon: Icon, onSelect, disabled, destructive }) => (
+        <DropdownMenuContent align="end" className="w-48" onCloseAutoFocus={event => {
+          const target = menuFocusTarget.current?.();
+          menuFocusTarget.current = undefined;
+          if (target) {
+            event.preventDefault();
+            target.focus();
+          }
+        }}>
+          {actions.map(({ key, label: actionLabel, icon: Icon, onSelect, focusAfterMenuClose, disabled, destructive }) => (
             <DropdownMenuItem
               key={key}
-              onSelect={onSelect}
+              onSelect={() => {
+                menuFocusTarget.current = focusAfterMenuClose;
+                onSelect();
+              }}
               disabled={disabled}
               className={cn(destructive && 'text-destructive focus:text-destructive',
                 (key === 'open' || key === 'edit') && 'lg:hidden')}

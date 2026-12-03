@@ -275,7 +275,7 @@ export function ShootDetailsTourTabView(props: any) {
                   const isEditing = editingVideoLinkKey === key;
                   const isMls = key === 'video_mls';
                   const destinationUrl = typeof tourLinks[key] === 'string' ? tourLinks[key].trim() : '';
-                  const readOnlyRow = (selection: MlsSelection | null) => {
+                  const readOnlyRow = (selection: MlsSelection | null, chooseAction?: TourLinkAction, menuTriggerRef?: React.Ref<HTMLButtonElement>) => {
                     const usesStoredChoice = Boolean(selection && selection.selection.mode !== 'automatic');
                     const hasUrl = usesStoredChoice ? selection?.selection.mode === 'file' && selection.has_mls_video : Boolean(destinationUrl);
                     return (
@@ -284,7 +284,8 @@ export function ShootDetailsTourTabView(props: any) {
                           label={label}
                           value={hasUrl ? getTourUrl(key) : ''}
                           placeholder={placeholder}
-                          actions={[...shareActions(key, hasUrl), ...manageActions(key, label)]}
+                          menuTriggerRef={menuTriggerRef}
+                          actions={[...(chooseAction ? [chooseAction] : []), ...shareActions(key, hasUrl), ...manageActions(key, label)]}
                         />
                         {(isAdmin || canEditVideoLinks) && destinationUrl && (
                           <p className="truncate text-xs text-muted-foreground">
@@ -305,7 +306,6 @@ export function ShootDetailsTourTabView(props: any) {
                       {canChooseFile ? <MlsVideoSelection
                         key={`${shootId}:${unitId ?? ''}`}
                         shootId={shootId} unitId={unitId}
-                        hasBrandedLink={Boolean((typeof tourLinks.video_branded === 'string' && tourLinks.video_branded.trim()) || videoEmbedUrl)}
                         hasManualMlsLink={Boolean(destinationUrl)}
                         onSaved={onShootUpdate}
                       >{readOnlyRow}</MlsVideoSelection> : <>
