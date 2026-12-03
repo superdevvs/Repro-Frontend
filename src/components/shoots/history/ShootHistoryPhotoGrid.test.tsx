@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -20,7 +20,7 @@ const shoot = {
   scheduledDate: '2026-12-01',
   time: '11:30:00',
   location: { address: '61 Laurel Ridge Drive', city: 'Bethesda', state: 'MD', zip: '20817' },
-  client: { name: 'Jamie Lee' },
+  client: { name: 'Jamie Lee', email: 'client@example.test', phone: '202-555-0100' },
   photographer: { name: 'Riley Stone' },
   services: ['HDR Photos', 'Drone photos'],
   heroImage: exterior,
@@ -32,14 +32,15 @@ const shoot = {
 const photoName = `Details for ${shoot.location.address}`
 
 describe('Shoot History photo grid', () => {
-  it('reveals real shoot details below the photo without losing the notes or actions', async () => {
+  it('keeps the photo details compact with notes and actions available', async () => {
     const user = userEvent.setup()
     const onSelect = vi.fn()
     const onDownload = vi.fn()
+    const onViewInvoice = vi.fn()
     render(<UserPreferencesProvider>
       <CompletedAlbumCard
         shoot={shoot} photoGrid viewerRole="admin" isAdmin showPaymentStatus
-        onSelect={onSelect} onDownload={onDownload} onViewInvoice={vi.fn()}
+        onSelect={onSelect} onDownload={onDownload} onViewInvoice={onViewInvoice}
       />
     </UserPreferencesProvider>)
     const photo = screen.getByRole('button', { name: photoName })
@@ -63,26 +64,68 @@ describe('Shoot History photo grid', () => {
       /Bethesda, Maryland 20817.*#7153/.test(element?.textContent ?? ''), { selector: 'p' })
     expect(location).toBeVisible()
     expect(notes).toBeVisible()
+    expect(within(details).queryByText('client@example.test')).not.toBeInTheDocument()
+    expect(within(details).queryByText('202-555-0100')).not.toBeInTheDocument()
+    expect(within(details).getByText('Riley Stone').closest('dd')?.parentElement).toHaveClass('text-right')
+    expect(within(details).queryByRole('button', { name: /^(Invoice|Downloads|Open shoot)$/i })).not.toBeInTheDocument()
     await user.unhover(photo)
     expect(photo).toHaveAttribute('aria-expanded', 'false')
 
+    await user.hover(photo)
+    await user.click(within(details).getByRole('button', { name: 'Shoot actions' }))
+    const menu = screen.getByRole('menu')
+    expect(details).not.toContainElement(menu)
+    await user.hover(menu)
+    expect(photo).toHaveAttribute('aria-expanded', 'true')
+    expect(within(menu).getByRole('menuitem', { name: 'Invoice' })).toBeVisible()
+    expect(within(menu).getByRole('menuitem', { name: 'Copy client email' })).toBeVisible()
+    expect(within(menu).getByRole('menuitem', { name: 'Copy client phone' })).toBeVisible()
+    await user.click(within(menu).getByRole('menuitem', { name: 'Downloads' }))
+    expect(onDownload).toHaveBeenCalledWith(shoot, 'full')
+    expect(onViewInvoice).not.toHaveBeenCalled()
+    expect(onSelect).not.toHaveBeenCalled()
+
+    await user.click(photo)
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(shoot)
+  })
+
+  it('supports keyboard navigation through the shoot action menu', async () => {
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+    render(<UserPreferencesProvider>
+      <CompletedAlbumCard shoot={shoot} photoGrid onSelect={onSelect} />
+    </UserPreferencesProvider>)
+    const photo = screen.getByRole('button', { name: photoName })
     await user.tab()
     expect(photo).toHaveFocus()
     expect(photo).toHaveAttribute('aria-expanded', 'true')
+
+    const actions = screen.getByRole('button', { name: 'Shoot actions' })
+    act(() => actions.focus())
+    await user.keyboard('{Enter}')
+    let openShoot = screen.getByRole('menuitem', { name: 'Open shoot' })
+    expect(openShoot).toBeVisible()
+    expect(photo).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(actions).toHaveFocus()
+    expect(photo).toHaveAttribute('aria-expanded', 'true')
+
+    await user.keyboard('{Enter}')
+    openShoot = screen.getByRole('menuitem', { name: 'Open shoot' })
+    act(() => openShoot.focus())
+    await user.keyboard('{Enter}')
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(shoot)
+
     await user.keyboard('{Escape}')
     expect(photo).toHaveAttribute('aria-expanded', 'false')
-
-    await user.click(photo)
-    expect(onSelect).toHaveBeenCalledWith(shoot)
-    await user.click(within(details).getByRole('button', { name: 'Downloads' }))
-    expect(onDownload).toHaveBeenCalledWith(shoot, 'full')
-    expect(onSelect).toHaveBeenCalledTimes(1)
+    expect(photo).toHaveFocus()
   })
 
   it('does not expose editing notes or payment when their existing role gates disallow them', async () => {
     const user = userEvent.setup()
     render(<UserPreferencesProvider>
-      <CompletedAlbumCard shoot={shoot} photoGrid viewerRole="photographer" onSelect={vi.fn()} />
+      <CompletedAlbumCard shoot={shoot} photoGrid viewerRole="photographer" onSelect={vi.fn()} onDownload={vi.fn()} onDelete={vi.fn()} />
     </UserPreferencesProvider>)
     const photo = screen.getByRole('button', { name: photoName })
     await user.hover(photo)
@@ -90,7 +133,10 @@ describe('Shoot History photo grid', () => {
     expect(photo).toHaveAttribute('aria-expanded', 'true')
     expect(screen.queryByText(editingNotes)).not.toBeInTheDocument()
     expect(screen.queryByText(/Paid.*\$389\.00/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Invoice' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Shoot actions' }))
+    const menu = screen.getByRole('menu')
+    expect(within(menu).getByRole('menuitem', { name: 'Open shoot' })).toBeVisible()
+    expect(within(menu).queryByRole('menuitem', { name: /^(Invoice|Downloads|Delete shoot)$/i })).not.toBeInTheDocument()
   })
 
   it('tries the alternate photo before returning to the existing service cover', () => {

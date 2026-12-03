@@ -230,10 +230,10 @@ export const HoldOnShootCard = ({
     <ShootPaymentBadge shoot={shoot} size="sm" className="h-6 shrink-0 rounded-full leading-none" />
   ) : null
 
-  const renderActions = (inPhotoDetails = false) => {
+  const renderActions = () => {
     if (!canSendToEditing && !onViewInvoice && !canPayNow && !canDelete) return null
 
-    const secondaryActionClass = cn('h-8 gap-1.5', !inPhotoDetails && 'opacity-0 group-hover:opacity-100 transition-opacity')
+    const secondaryActionClass = 'h-8 gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity'
     return (
       <>
         {canSendToEditing && (
@@ -275,7 +275,7 @@ export const HoldOnShootCard = ({
             title="Pay now"
           >
             <CreditCard className="h-3.5 w-3.5" />
-            <span className={inPhotoDetails ? undefined : 'hidden sm:inline'}>Pay ${paymentSummary.balance.toFixed(2)}</span>
+            <span className="hidden sm:inline">Pay ${paymentSummary.balance.toFixed(2)}</span>
           </Button>
         )}
         {canDelete && (
@@ -390,6 +390,30 @@ export const HoldOnShootCard = ({
 
   const address = shoot.location.address || shoot.location.fullAddress
   const photoCount = shoot.editedPhotoCount || shoot.media?.images?.length || shoot.rawPhotoCount
+  const photoActions = canSendToEditing || onViewInvoice || canPayNow || canDelete ? (
+    <>
+      {canSendToEditing && (
+        <DropdownMenuItem onSelect={() => onSendToEditing?.(shoot)}>
+          <Send className="mr-2 h-4 w-4" aria-hidden="true" /> Send to Editing
+        </DropdownMenuItem>
+      )}
+      {onViewInvoice && (
+        <DropdownMenuItem onSelect={() => onViewInvoice(shoot)}>
+          <FileText className="mr-2 h-4 w-4" aria-hidden="true" /> Invoice
+        </DropdownMenuItem>
+      )}
+      {canPayNow && (
+        <DropdownMenuItem onSelect={() => onPayNow?.(shoot)}>
+          <CreditCard className="mr-2 h-4 w-4" aria-hidden="true" /> Pay ${paymentSummary.balance.toFixed(2)}
+        </DropdownMenuItem>
+      )}
+      {canDelete && (
+        <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => onDelete?.(shoot)}>
+          <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" /> Delete Shoot
+        </DropdownMenuItem>
+      )}
+    </>
+  ) : undefined
 
   return (
     <ShootHistoryPhotoCard
@@ -403,6 +427,7 @@ export const HoldOnShootCard = ({
       photoCount={photoCount}
       payment={paymentBadge}
       notes={canShowEditingNotes ? editingNotes : undefined}
+      actions={photoActions}
       shootId={shoot.id}
       onOpenShoot={() => onSelect(shoot)}
       onImageError={onImageError}
@@ -420,9 +445,7 @@ export const HoldOnShootCard = ({
           <HoverCopyValue as="span" value={visibleClient.name} label="client name" />
         ) : undefined}
         indicators={<ShootActionRequestBadges shoot={shoot} />}
-      >
-        {renderActions(true)}
-      </ShootHistoryPhotoDetails>
+      />
     </ShootHistoryPhotoCard>
   )
 }

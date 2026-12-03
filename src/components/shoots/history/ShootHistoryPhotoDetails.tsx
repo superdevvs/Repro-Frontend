@@ -16,7 +16,6 @@ type ShootHistoryPhotoDetailsProps = {
   photographerName?: string | null
   client?: ReactNode
   indicators?: ReactNode
-  children?: ReactNode
 }
 
 export function getShootHistoryPhotoLocation({ city, state, zip }: Pick<ShootData['location'], 'city' | 'state' | 'zip'>) {
@@ -25,16 +24,16 @@ export function getShootHistoryPhotoLocation({ city, state, zip }: Pick<ShootDat
 }
 
 export function ShootHistoryPhotoDetails({
-  shootId, address, location, dateLabel, timeLabel, services, photographerName, client, indicators, children,
+  shootId, address, location, dateLabel, timeLabel, services, photographerName, client, indicators,
 }: ShootHistoryPhotoDetailsProps) {
   const entries = Array.from(new Set(services.filter(Boolean)))
   const dateAndTime = [dateLabel, timeLabel].filter(Boolean).join(' · ')
   const lastWordStart = location ? location.lastIndexOf(' ') + 1 : 0
 
   return (
-    <div className="space-y-2.5 px-[var(--shoot-photo-gutter)] py-3">
-      <div className="min-w-0 space-y-0.5">
-        <HoverCopyValue as="h3" label="address" value={address} textClassName="break-words text-lg font-semibold leading-tight tracking-tight" />
+    <div className="space-y-2 px-[var(--shoot-photo-gutter)] py-3">
+      <div className="min-w-0 space-y-0.5 pr-8">
+        <HoverCopyValue as="h3" label="address" value={address} textClassName="break-words text-[clamp(1rem,5.6cqw,1.375rem)] font-semibold leading-tight tracking-tight" />
         <p className="break-words text-xs text-muted-foreground">
           {location?.slice(0, lastWordStart)}
           <span className="inline-block whitespace-nowrap">
@@ -84,7 +83,6 @@ export function ShootHistoryPhotoDetails({
       )}
 
       {indicators}
-      {children && <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">{children}</div>}
     </div>
   )
 }

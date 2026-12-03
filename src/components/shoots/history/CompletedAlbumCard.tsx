@@ -11,6 +11,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
@@ -18,7 +20,7 @@ import { API_BASE_URL } from '@/config/env'
 import { useShootCardPhoto } from '@/hooks/useShootCardPhoto'
 import { selectShootCardHeroUrls } from '@/utils/shootCardHero'
 import { DeliverySpotlight } from '@/components/dashboard/v2/DeliverySpotlight'
-import { useToast } from '@/hooks/use-toast'
+import { toast, useToast } from '@/hooks/use-toast'
 import { useUserPreferences } from '@/contexts/UserPreferencesContext'
 import { formatTimeForDisplay } from '@/utils/availabilityUtils'
 import { getStateFullName } from '@/utils/stateUtils'
@@ -39,7 +41,7 @@ import {
   isFeaturedShoot,
   resolveShootThumbnail,
 } from './shootHistoryUtils'
-import { AlertCircle, Calendar as CalendarIcon, Camera, Check, CheckCircle2, Clock, CreditCard, DollarSign, Download, Edit, FileText, Image, Layers, PauseCircle, Send, Star, Trash2, User, X, XCircle } from 'lucide-react';
+import { AlertCircle, Calendar as CalendarIcon, Camera, Check, CheckCircle2, Clock, Copy, CreditCard, DollarSign, Download, Edit, FileText, Image, Layers, PauseCircle, Send, Star, Trash2, User, X, XCircle } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 import { ShootData } from '@/types/shoots'
 import { ShootActionRequestBadges } from '@/components/shoots/ShootActionRequests'
@@ -52,6 +54,15 @@ const getServiceLabel = (service: unknown): string => {
     if (typeof candidate.label === 'string' && candidate.label.trim()) return candidate.label
   }
   return String(service ?? '')
+}
+
+async function copyClientContact(value: string, label: 'email' | 'phone') {
+  try {
+    await navigator.clipboard.writeText(value)
+    toast({ title: `Client ${label} copied` })
+  } catch {
+    toast({ title: `Could not copy client ${label}`, variant: 'destructive' })
+  }
 }
 
 // Payment Button Component for Super Admin
@@ -242,7 +253,8 @@ export const CompletedAlbumCard = ({
     const canPay = hasPendingPayment && Boolean(onPayNow)
     const showInvoiceAction = !canSendToEditing && Boolean(onViewInvoice)
     const adminQuote = (isAdmin || isSuperAdmin) && shoot.payment?.totalQuote
-    const hasActions = canSendToEditing || showInvoiceAction || canDownload || canDelete || canPay || canApproveFeatured || adminQuote
+    const email = visibleClient.canShowName ? visibleClient.email : null
+    const phone = visibleClient.canShowName ? visibleClient.phone : null
 
     return (
       <ShootHistoryPhotoCard
@@ -259,6 +271,55 @@ export const CompletedAlbumCard = ({
         payment={canShowPaymentStatus ? <ShootPaymentBadge shoot={shoot} size="sm" className="h-6 shrink-0 rounded-full leading-none" /> : null}
         notes={canShowEditingNotes ? editingNotes : undefined}
         onOpenShoot={() => onSelect(shoot)}
+        actions={(
+          <>
+            {canSendToEditing && (
+              <DropdownMenuItem onSelect={() => onSendToEditing?.(shoot)}>
+                <Send aria-hidden="true" className="mr-2 h-4 w-4" />Send to Editing
+              </DropdownMenuItem>
+            )}
+            {showInvoiceAction && (
+              <DropdownMenuItem onSelect={() => onViewInvoice?.(shoot)}>
+                <FileText aria-hidden="true" className="mr-2 h-4 w-4" />Invoice
+              </DropdownMenuItem>
+            )}
+            {canDownload && (
+              <DropdownMenuItem disabled={isDownloading} onSelect={() => { void onDownload?.(shoot, 'full') }}>
+                {isDownloading ? <Loader2 aria-hidden="true" className="mr-2 h-4 w-4" /> : <Download aria-hidden="true" className="mr-2 h-4 w-4" />}
+                {isDownloading ? 'Preparing download…' : 'Downloads'}
+              </DropdownMenuItem>
+            )}
+            {canPay && (
+              <DropdownMenuItem onSelect={() => onPayNow?.(shoot)}>
+                <CreditCard aria-hidden="true" className="mr-2 h-4 w-4" />Pay now ${balanceDue.toFixed(2)}
+              </DropdownMenuItem>
+            )}
+            {canApproveFeatured && (
+              <DropdownMenuItem onSelect={() => onApproveFeatured?.(shoot)}>
+                <Check aria-hidden="true" className="mr-2 h-4 w-4" />Approve Featured
+              </DropdownMenuItem>
+            )}
+            {email && (
+              <DropdownMenuItem onSelect={() => { void copyClientContact(email, 'email') }}>
+                <Copy aria-hidden="true" className="mr-2 h-4 w-4" />Copy client email
+              </DropdownMenuItem>
+            )}
+            {phone && (
+              <DropdownMenuItem onSelect={() => { void copyClientContact(phone, 'phone') }}>
+                <Copy aria-hidden="true" className="mr-2 h-4 w-4" />Copy client phone
+              </DropdownMenuItem>
+            )}
+            {adminQuote ? <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Quoted total {formatCurrency(adminQuote)}</DropdownMenuLabel> : null}
+            {canDelete && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => onDelete?.(shoot)}>
+                  <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />Delete shoot
+                </DropdownMenuItem>
+              </>
+            )}
+          </>
+        )}
       >
         <ShootHistoryPhotoDetails
           shootId={shoot.id}
@@ -268,13 +329,7 @@ export const CompletedAlbumCard = ({
           timeLabel={timeLabel}
           services={getShootDetailsServiceNames(shoot)}
           photographerName={photographerName}
-          client={visibleClient.canShowName ? (
-            <>
-              <HoverCopyValue value={visibleClient.name} label="client name" textClassName="truncate" />
-              <HoverCopyValue value={visibleClient.email} label="client email" textClassName="truncate font-normal text-muted-foreground" />
-              <HoverCopyValue value={visibleClient.phone} label="client phone" textClassName="truncate font-normal text-muted-foreground" />
-            </>
-          ) : null}
+          client={visibleClient.canShowName && visibleClient.name ? <HoverCopyValue value={visibleClient.name} label="client name" textClassName="truncate" /> : null}
           indicators={(
             <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
               <ShootActionRequestBadges shoot={shoot} />
@@ -283,44 +338,7 @@ export const CompletedAlbumCard = ({
               {hasTour && <Badge variant="outline">Tour</Badge>}
             </div>
           )}
-        >
-          {hasActions ? (
-            <>
-              {canSendToEditing && (
-                <Button type="button" size="sm" variant="outline" onClick={() => onSendToEditing?.(shoot)}>
-                  <Send className="mr-1.5 h-3.5 w-3.5" />Send to Editing
-                </Button>
-              )}
-              {showInvoiceAction && (
-                <Button type="button" size="sm" variant="outline" onClick={() => onViewInvoice?.(shoot)}>
-                  <FileText className="mr-1.5 h-3.5 w-3.5" />Invoice
-                </Button>
-              )}
-              {canDownload && (
-                <Button type="button" size="sm" variant="outline" onClick={() => onDownload?.(shoot, 'full')} aria-label="Downloads" disabled={isDownloading} aria-busy={isDownloading}>
-                  {isDownloading ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5" /> : <Download aria-hidden="true" className="h-3.5 w-3.5" />}
-                  <span className="ml-1.5">Downloads</span>
-                </Button>
-              )}
-              {canDelete && (
-                <Button type="button" size="sm" variant="outline" className="text-destructive" onClick={() => onDelete?.(shoot)} aria-label="Delete shoot" title="Delete shoot">
-                  <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
-                </Button>
-              )}
-              {canPay && (
-                <Button type="button" size="sm" onClick={() => onPayNow?.(shoot)}>
-                  <CreditCard className="mr-1.5 h-3.5 w-3.5" />Pay now ${balanceDue.toFixed(2)}
-                </Button>
-              )}
-              {canApproveFeatured && (
-                <Button type="button" size="sm" variant="outline" onClick={() => onApproveFeatured?.(shoot)}>
-                  <Check className="mr-1.5 h-3.5 w-3.5" />Approve Featured
-                </Button>
-              )}
-              {adminQuote ? <span className="text-xs font-medium">{formatCurrency(adminQuote)}</span> : null}
-            </>
-          ) : null}
-        </ShootHistoryPhotoDetails>
+        />
       </ShootHistoryPhotoCard>
     )
   }

@@ -1,6 +1,7 @@
-import { Camera, StickyNote } from 'lucide-react'
+import { Camera, MoreHorizontal, StickyNote } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import './ShootHistoryPhotoCard.css'
 
@@ -18,6 +19,7 @@ interface ShootHistoryPhotoCardProps {
   photoCount?: number | null
   payment?: ReactNode
   notes?: ReactNode
+  actions?: ReactNode
   children: ReactNode
   fallback?: ReactNode
   className?: string
@@ -37,6 +39,7 @@ export function ShootHistoryPhotoCard({
   photoCount,
   payment,
   notes,
+  actions,
   children,
   fallback,
   className,
@@ -46,14 +49,20 @@ export function ShootHistoryPhotoCard({
   const id = useId()
   const cardRef = useRef<HTMLElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuContentRef = useRef<HTMLDivElement>(null)
   const pointerType = useRef('')
   const [hovered, setHovered] = useState(false)
   const [keyboardFocused, setKeyboardFocused] = useState(false)
   const [pinned, setPinned] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const [failedImage, setFailedImage] = useState<string | null>(null)
   const [loadedImage, setLoadedImage] = useState<{ url: string; ratio: number } | null>(null)
-  const open = !dismissed && (hovered || keyboardFocused || pinned)
+  const open = menuOpen || (!dismissed && (hovered || keyboardFocused || pinned))
+
+  const isInsideCardOrMenu = useCallback((target: EventTarget | null) => (
+    target instanceof Node && (cardRef.current?.contains(target) || menuContentRef.current?.contains(target))
+  ), [])
 
   const setDetailsRef = useCallback((element: HTMLDivElement | null) => {
     if (element) element.inert = !open
@@ -62,13 +71,19 @@ export function ShootHistoryPhotoCard({
   useEffect(() => {
     if (!pinned) return
     const closeOnOutsidePress = (event: PointerEvent) => {
-      if (event.target instanceof Node && !cardRef.current?.contains(event.target)) {
+      if (!isInsideCardOrMenu(event.target)) {
         setPinned(false)
       }
     }
     document.addEventListener('pointerdown', closeOnOutsidePress)
     return () => document.removeEventListener('pointerdown', closeOnOutsidePress)
-  }, [pinned])
+  }, [isInsideCardOrMenu, pinned])
+
+  const handleMenuOpenChange = (nextOpen: boolean) => {
+    // Keep the trigger mounted and focusable as Radix restores focus from the portaled menu.
+    if (nextOpen) setPinned(true)
+    setMenuOpen(nextOpen)
+  }
 
   const handlePhotoClick = (event: MouseEvent<HTMLButtonElement>) => {
     if (onOpenShoot && event.detail > 0 && pointerType.current === 'mouse') {
@@ -106,13 +121,13 @@ export function ShootHistoryPhotoCard({
       }}
       onFocus={handleFocus}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
+        if (!isInsideCardOrMenu(event.relatedTarget)) {
           setKeyboardFocused(false)
           setPinned(false)
         }
       }}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && open) {
+        if (event.key === 'Escape' && open && !menuOpen && event.target instanceof Node && event.currentTarget.contains(event.target)) {
           event.preventDefault()
           event.stopPropagation()
           triggerRef.current?.focus({ preventScroll: true })
@@ -187,12 +202,20 @@ export function ShootHistoryPhotoCard({
       {payment && <div id={`${id}-payment`} className="shoot-history-photo-card__payment">{payment}</div>}
       <div id={detailsId} ref={setDetailsRef} aria-hidden={!open} className="shoot-history-photo-card__details">
         <div className="shoot-history-photo-card__details-content">
-          {children}
-          {onOpenShoot && (
-            <div className="shoot-history-photo-card__open-action">
-              <Button type="button" variant="outline" size="sm" onClick={onOpenShoot}>Open shoot</Button>
-            </div>
+          {(onOpenShoot || actions) && (
+            <DropdownMenu modal={false} open={menuOpen} onOpenChange={handleMenuOpenChange}>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="ghost" size="icon" className="shoot-history-photo-card__actions-trigger h-7 w-7" aria-label="Shoot actions">
+                  <MoreHorizontal aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent ref={menuContentRef} align="end">
+                {onOpenShoot && <DropdownMenuItem onSelect={onOpenShoot}>Open shoot</DropdownMenuItem>}
+                {actions}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
+          {children}
         </div>
       </div>
       {notes && (

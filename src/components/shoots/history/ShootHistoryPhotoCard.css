@@ -164,14 +164,16 @@
 }
 
 .shoot-history-photo-card__details-content {
+  position: relative;
   overflow: hidden;
   min-height: 0;
 }
 
-.shoot-history-photo-card__open-action {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 var(--shoot-photo-gutter) 14px;
+.shoot-history-photo-card__actions-trigger {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 8px;
+  inset-inline-end: var(--shoot-photo-gutter);
 }
 
 .shoot-history-photo-card__notes {

@@ -3,6 +3,7 @@ import { Calendar as CalendarIcon, CheckCircle2, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { DropdownMenuItem, DropdownMenuLabel } from '@/components/ui/dropdown-menu'
 import { useShootCardPhoto } from '@/hooks/useShootCardPhoto'
 import type { ShootHistoryRecord } from '@/types/shoots'
 import { getShootDisplayStatus } from '@/utils/activeShootWork'
@@ -43,6 +44,7 @@ export function ShootHistoryReportGridCard({
   const clientName = showClientDetails ? (record.client?.name ?? 'Unknown Client') : 'Shoot'
   const fullAddress = record.address?.full || 'No address'
   const dateLabel = formatDate(record.scheduledDate)
+  const quoteLabel = showQuote && record.financials ? formatCurrency(record.financials.totalQuote) : null
   const deleteButton = onDelete && record.id ? (
     <Button
       size="sm"
@@ -63,10 +65,10 @@ export function ShootHistoryReportGridCard({
       <span>Completed: {formatDate(record.completedDate)}</span>
     </div>
   ) : null
-  const quote = showQuote && record.financials ? (
+  const quote = quoteLabel ? (
     <div className="flex items-center justify-between pt-2 border-t">
       <span className="text-muted-foreground">Total:</span>
-      <span className="font-semibold">{formatCurrency(record.financials.totalQuote)}</span>
+      <span className="font-semibold">{quoteLabel}</span>
     </div>
   ) : null
 
@@ -107,6 +109,16 @@ export function ShootHistoryReportGridCard({
   const services = groupServiceItems(record.services ?? [], name => name)
     .map(group => formatServiceCount(group.label, group.count))
   const editingNotes = showEditingNotes ? (record.notes?.editingNotes || record.notes?.editing) : undefined
+  const photoActions = quoteLabel || (onDelete && record.id) ? (
+    <>
+      {quoteLabel && <DropdownMenuLabel>Total: {quoteLabel}</DropdownMenuLabel>}
+      {onDelete && record.id ? (
+        <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => onDelete(record)}>
+          <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" /> Delete Shoot
+        </DropdownMenuItem>
+      ) : null}
+    </>
+  ) : undefined
 
   return (
     <ShootHistoryPhotoCard
@@ -119,6 +131,7 @@ export function ShootHistoryReportGridCard({
       statusLabel={statusLabel}
       statusTone={statusTone}
       notes={editingNotes}
+      actions={photoActions}
       fallback={standardCard}
       onOpenShoot={() => onSelect(record)}
       onImageError={onImageError}
@@ -132,10 +145,8 @@ export function ShootHistoryReportGridCard({
         services={services}
         photographerName={photographerName}
         client={showClientDetails ? clientName : undefined}
-        indicators={(completed || quote) && <div className="space-y-2 text-xs">{completed}{quote}</div>}
-      >
-        {deleteButton}
-      </ShootHistoryPhotoDetails>
+        indicators={record.completedDate ? <p className="text-[11px] text-muted-foreground">Completed {formatDate(record.completedDate)}</p> : undefined}
+      />
     </ShootHistoryPhotoCard>
   )
 }
