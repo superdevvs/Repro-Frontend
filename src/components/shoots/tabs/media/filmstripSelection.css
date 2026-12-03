@@ -1,0 +1,80 @@
+.media-viewer-filmstrip .media-viewer-filmstrip-title[data-selectable=true] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.media-viewer-selection-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 2px 9px;
+  border: 1px solid var(--viewer-line);
+  border-radius: 8px;
+  background: #ffffff06;
+  color: #e3dbee;
+  font-size: 12px;
+}
+.media-viewer-selection-mode svg { width: 15px; height: 15px; }
+
+.media-viewer-thumbnail-slot {
+  position: relative;
+  flex: none;
+  width: 74px;
+  height: 52px;
+}
+.media-viewer-thumbnails .media-viewer-thumbnail-open {
+  width: 100%;
+  height: 100%;
+}
+.media-viewer-thumbnails .media-viewer-thumbnail-check {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  opacity: 1;
+  cursor: pointer;
+}
+.media-viewer-thumbnails .media-viewer-thumbnail-check[aria-pressed] { outline: none; }
+.media-viewer-selection-indicator {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1px solid #fffd;
+  border-radius: 50%;
+  background: #17171cd9;
+  box-shadow: 0 1px 4px #0009;
+}
+.media-viewer-thumbnail-check[aria-pressed=true] .media-viewer-selection-indicator {
+  border-color: #e5cfff;
+  color: #26172f;
+  background: #dcbbf5;
+}
+.media-viewer-selection-indicator svg { width: 13px; height: 13px; stroke-width: 3; }
+.media-viewer-thumbnail-check:focus-visible .media-viewer-selection-indicator {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.media-viewer-thumbnail-check:disabled { cursor: default; }
+.media-viewer-filmstrip .media-viewer-thumbnail-open:focus-visible { outline-offset: -2px; }
+
+@media (max-width: 600px), (max-height: 600px) and (min-width: 601px) {
+  .media-viewer-thumbnail-slot { width: 58px; height: 44px; }
+}
+@media (pointer: coarse), (max-width: 600px), (max-width: 950px) and (max-height: 500px) {
+  .media-viewer-selection-mode { min-height: 44px; }
+  .media-viewer-filmstrip[data-selecting=true] .media-viewer-thumbnail-slot { width: 100px; height: 54px; }
+  .media-viewer-thumbnails .media-viewer-thumbnail-check { width: 44px; height: 44px; padding: 6px; }
+  .media-viewer-selection-indicator { width: 21px; height: 21px; }
+}

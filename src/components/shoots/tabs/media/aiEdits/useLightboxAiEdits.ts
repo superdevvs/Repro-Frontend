@@ -122,6 +122,6 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [])
     && currentRecipe(item, catalog.tools.find(tool => tool.id === item.tool), catalog.scene)) : [];
   const job = jobs.find(item => item.id === selectedJobId) ?? currentJobs.find(editWorking) ?? currentJobs[0];
   return { path, catalog, parent, changeParent, prepareVariation, selection, select, settings, setSettings, variation, start,
-    job, rememberJob, selectJob: setSelectedJobId, busy, error, connectionError, forbidden, refresh, correct, update };
+    job, selectJob: setSelectedJobId, busy, error, connectionError, forbidden, refresh, correct, update };
 }
 export type LightboxAiSession = ReturnType<typeof useLightboxAiEdits>;

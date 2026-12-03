@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { Eye, House, Loader2, Sparkles } from 'lucide-react';
 import { editWorking, editLabels, type EditJob, type EditTool } from '@/services/lightboxAiEdits';
-import { isRawFile } from '@/services/rawPreviewService';
+import { aiEditPath } from './aiEditPath';
 import type { MediaViewerModel } from '../MediaViewerActions';
 import { MediaViewerCanvas } from '../MediaViewerCanvas';
 import { MediaViewerInspector } from '../MediaViewerInspector';
-import { isOriginalRawPhoto } from '../rawPhotoStacks';
 import { EditSidebar } from './EditSidebar';
 import { EditReview } from './EditReview';
-import { BatchEditWorkspace } from './BatchEditWorkspace';
-import './batchEdits.css';
+import type { BatchSeed, BatchView } from './BatchEditWorkspace';
 import { EditRegionSelector } from './EditRegionSelector';
 import { jobLabel, sceneLabel } from './editLabels';
 import { useLightboxAiEdits } from './useLightboxAiEdits';
@@ -17,8 +15,7 @@ import { useEditPreview } from './useEditPreview';
 import './lightboxAiEdits.css';
 
 type Props = {
-  selecting: boolean; changeSelecting: (active: boolean) => void;
-  onBatchPhoto: (file: MediaViewerModel['currentFile'], jobId?: number) => void;
+  batch?: BatchView; onStartSelecting: (seed: BatchSeed) => void;
   model: MediaViewerModel; controlsInHeader: boolean; enhancementReview: boolean; authenticated: boolean; canEditRaw: boolean;
   reviewId: number | null; setReviewId: (id: number | null) => void;
   mobileOpen: boolean; setMobileOpen: (value: boolean) => void;
@@ -27,23 +24,20 @@ type Props = {
 };
 const isCompactViewer = () => window.matchMedia?.('(max-width: 600px), (max-width: 950px) and (max-height: 500px)').matches;
 
-function aiEditPath(model: MediaViewerModel, authenticated: boolean, canEditRaw: boolean, file = model.currentFile) {
-  const shootId = model.shoot?.id ?? file.shoot_id;
-  const type = file.media_type?.toLowerCase();
-  const current = file.id === model.currentFile.id;
-  if (!authenticated || !model.isOpen || !shootId || (current ? model.isVid : model.isVideoFile(file)) ||
-      (!(current ? model.isImg : model.isImageFile(file)) && !isRawFile(file.filename)) || file.is_hidden ||
-      file.is_client_hidden || file.uses_watermark || file.reference_only || file.can_interact === false || ['floorplan', 'iguide', 'reference', 'extra', 'additional'].includes(type ?? '')) return null;
-  const raw = canEditRaw && model.sourceTab !== 'edited' && isOriginalRawPhoto(file) && (model.sourceTab === 'uploaded' || type === 'raw' || isRawFile(file.filename));
-  const delivered = model.sourceTab !== 'uploaded' && (model.sourceTab === 'edited' || type === 'edited' || ['completed', 'verified', 'delivered'].includes(file.workflowStage?.toLowerCase() ?? ''));
-  return raw || delivered ? '/shoots/' + encodeURIComponent(shootId) + '/files/' + encodeURIComponent(file.id) + '/ai-edits' : null;
-}
 
-export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHeader, enhancementReview, reviewId, setReviewId, mobileOpen, setMobileOpen, cancelAreaSelection, onVideoDurationChange, selecting, changeSelecting, onBatchPhoto }: Props) {
+export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHeader, enhancementReview, reviewId, setReviewId, mobileOpen, setMobileOpen, cancelAreaSelection, onVideoDurationChange, batch, onStartSelecting }: Props) {
   const path = aiEditPath(model, authenticated, canEditRaw);
   const session = useLightboxAiEdits(path, model.stackFileIds);
   const { catalog, job } = session;
-  const [aiTab, setAiTab] = useState(false);
+  const selectedHere = batch?.selection.selected.has(model.currentFile.id);
+  const onBatchSource = batch?.onSource;
+  useEffect(() => {
+    if (selectedHere && catalog) onBatchSource?.(model.currentFile.id, { catalog });
+  }, [selectedHere, catalog, onBatchSource, model.currentFile.id]);
+  const [aiTab, setAiTab] = useState(Boolean(batch));
+  const batchJob = batch?.currentJobId;
+  const { refresh, selectJob } = session;
+  useEffect(() => { if (batchJob) { selectJob(batchJob); refresh(); } }, [batchJob, refresh, selectJob]);
   const [initiated, setInitiated] = useState(false);
   const [markingKey, setMarkingKey] = useState<string>();
   const keyForArea = (tool?: EditTool) => JSON.stringify([tool, session.parent?.id, catalog?.source.signature, catalog?.source.version, model.stackFileIds]);
@@ -100,10 +94,11 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
   const elapsedLabel = elapsed >= 60 ? Math.floor(elapsed / 60) + 'm ' + (elapsed % 60) + 's elapsed' : '';
   const endMarking = useCallback(() => { setMarkingKey(undefined); openTab(); }, [openTab]);
   useEffect(() => {
+    if (batch) return;
     cancelAreaSelection.current = marking ? endMarking : null;
     if (!marking && markingKey !== undefined) setMarkingKey(undefined);
     return () => { cancelAreaSelection.current = null; };
-  }, [cancelAreaSelection, marking, markingKey, endMarking]);
+  }, [cancelAreaSelection, marking, markingKey, endMarking, batch]);
   const overlay = enhancementReview ? null : marking && catalog && path && areaTool
     ? <EditRegionSelector key={selectionKey} tool={areaTool} path={path} signature={catalog.source.signature} parentId={session.parent?.id}
       stack={model.stackFileIds ?? []} regions={session.settings.regions ?? []} autoMask={session.settings.auto_mask} required={areaTool === 'declutter' || (areaTool === 'green-grass' && Boolean(markLawn))} onRefresh={session.refresh} onCancel={endMarking}
@@ -130,25 +125,23 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
     </div>}
     {catalog && !aiTab && !showJob && !markLawn && <div className="ai-stage-suggestions" aria-label="Suggested photo edits">
       <button type="button" className="ai-stage-scene" onClick={openTab}><House aria-hidden />{sceneLabel(catalog.scene)}</button>
-      {suggestions?.map(tool => <button type="button" key={tool} onClick={() => { session.select(tool); openTab(); }}><Sparkles aria-hidden />{editLabels[tool]}</button>)}
+      {suggestions?.map(tool => <button type="button" key={tool} onClick={() => { (batch?.selectTool ?? session.select)(tool); openTab(); }}><Sparkles aria-hidden />{editLabels[tool]}</button>)}
     </div>}
   </>;
-  const mobileMode = enhancementReview ? undefined : marking ? 'mark' : review ? 'review' : mobileOpen && aiTab && tabAvailable ? 'picker' : undefined;
-  const filePath = (file: MediaViewerModel['currentFile']) => aiEditPath(model, authenticated, canEditRaw, file);
-  if (selecting && catalog && tabAvailable) return <BatchEditWorkspace model={model} pathFor={filePath}
-    initialCatalog={catalog} initialTool={session.selection} initialSettings={session.settings}
-    onExit={() => { changeSelecting(false); session.refresh(); }} onPhoto={(file, result) => {
-      if (result && file.id === model.currentFile.id) session.rememberJob(result);
-      onBatchPhoto(file, result?.id);
-    }} cancelAreaSelection={cancelAreaSelection} />;
+  const isDrawing = marking || Boolean(batch?.drawing);
+  const mobileMode = enhancementReview ? undefined : isDrawing ? 'mark' : review ? 'review' : mobileOpen && aiTab && tabAvailable ? 'picker' : undefined;
+  const batchSession = batch && { ...session, selection: batch.tool, settings: batch.settings, setSettings: batch.setSettings,
+    select: batch.selectTool, busy: batch.busy || session.busy };
   return <div className="media-viewer-workspace" data-mobile-ai-mode={mobileMode}>
-    <MediaViewerCanvas model={model} controlsInHeader={controlsInHeader} reviewing={enhancementReview || Boolean(review) || parentVisible || marking} stageOverlay={overlay} onVideoDurationChange={onVideoDurationChange}
-      selection={catalog && tabAvailable && !parentVisible && !enhancementReview && !review && !marking && model.files.length > 1 ? {
-        active: false, selected: new Set(), eligible: file => Boolean(filePath(file)), toggle: () => {}, changeMode: () => changeSelecting(true),
-      } : undefined} />
-    <MediaViewerInspector model={model} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} stageOwnsFocus={marking || Boolean(review)} mobileAiButton={mobileAiButton} aiActive={tabAvailable && aiTab} setAiActive={value => { setAiTab(value); setMarkingKey(undefined); }}
-      aiPanel={tabAvailable && <EditSidebar session={session} onReview={showReview} marking={marking} onMark={() => { setMarkingKey(selectionKey); setMobileOpen(false); }}
-        onSelectPhotos={model.files.length > 1 && !session.parent && !review && !marking ? () => changeSelecting(true) : undefined}
-        onStarted={() => { setInitiated(true); setMobileOpen(false); }} />} />
+    <MediaViewerCanvas model={model} controlsInHeader={controlsInHeader} reviewing={enhancementReview || Boolean(review) || parentVisible || isDrawing} stageOverlay={batch?.drawing || overlay} onVideoDurationChange={onVideoDurationChange}
+      selection={batch?.selection ?? (catalog && tabAvailable && !parentVisible && !enhancementReview && !review && !marking && model.files.length > 1 ? {
+        active: false, selected: new Set(), eligible: file => Boolean(aiEditPath(model, authenticated, canEditRaw, file)), toggle: () => {},
+        changeMode: () => onStartSelecting({ fileId: model.currentFile.id, catalog, tool: session.selection, settings: session.settings }),
+      } : undefined)} />
+    <MediaViewerInspector model={model} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} stageOwnsFocus={isDrawing || Boolean(review)} mobileAiButton={mobileAiButton} aiActive={Boolean(tabAvailable || batch) && aiTab} setAiActive={value => { setAiTab(value); setMarkingKey(undefined); }}
+      aiPanel={tabAvailable && (!batch || catalog) ? <EditSidebar session={batchSession ?? session} onReview={showReview} marking={isDrawing}
+        canMark={batch?.canMark} batchFooter={batch?.footer}
+        onMark={batch?.mark ?? (() => { setMarkingKey(selectionKey); setMobileOpen(false); })}
+        onStarted={() => { setInitiated(true); setMobileOpen(false); }} /> : batch?.footer} />
   </div>;
 }

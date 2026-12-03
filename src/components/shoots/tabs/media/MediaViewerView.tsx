@@ -7,6 +7,8 @@ import { formatViewerFileSize } from './mediaViewerTypes';
 import { MediaViewerSlideshow } from './MediaViewerSlideshow';
 import { MediaViewerActions, type MediaViewerModel } from './MediaViewerActions';
 import { AiEditWorkspace } from './aiEdits/AiEditWorkspace';
+import { aiEditPath } from './aiEdits/aiEditPath';
+import { BatchEditWorkspace, type BatchSeed, type BatchView } from './aiEdits/BatchEditWorkspace';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { getImpersonatedUserId } from '@/services/api';
 import { MediaViewerComposers } from './MediaViewerComposers';
@@ -25,9 +27,15 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
   const impersonated = getImpersonatedUserId();
   const keyFor = (file: MediaViewerModel['currentFile']) => [user?.id, role, impersonated, shoot?.id ?? file.shoot_id, file.id, file.content_version].join(':');
   const fileKey = keyFor(currentFile);
-  const [batchKey, setBatchKey] = useState<string | null>(null);
-  const selecting = batchKey === fileKey;
-  const changeSelecting = (active: boolean) => { setBatchKey(active ? fileKey : null); setMobileInformationOpen(false); };
+  const scope = [user?.id, role, impersonated, shoot?.id ?? currentFile.shoot_id, model.sourceTab, viewerMode].join(':');
+  const [selectionSession, setSelectionSession] = useState<{ scope: string; seed: BatchSeed }>();
+  const batchSeed = isOpen && selectionSession?.scope === scope ? selectionSession.seed : undefined;
+  const closePanel = useCallback(() => setMobileInformationOpen(false), []);
+  const returnToPanel = useCallback(() => {
+    if (window.matchMedia?.('(max-width: 600px), (max-width: 950px) and (max-height: 500px)').matches) setMobileInformationOpen(true);
+  }, []);
+  const exitSelection = () => { setSelectionSession(undefined); closePanel(); };
+  useEffect(() => { setSelectionSession(undefined); }, [isOpen, scope]);
   const [aiReview, setAiReview] = useState<{ key: string; id: number } | null>(null);
   const aiReviewId = aiReview?.key === fileKey ? aiReview.id : null;
   const setAiReviewId = useCallback((id: number | null) => setAiReview(id ? { key: fileKey, id } : null), [fileKey]);
@@ -35,7 +43,7 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
   const [videoMetadata, setVideoMetadata] = useState<{ key: string; seconds: number }>();
   const reviewing = reviewKey === fileKey && viewerMode !== 'slideshow';
   useEffect(() => {
-    setReviewKey(null); setBatchKey(null);
+    setReviewKey(null);
     setAiReview(previous => isOpen && viewerMode !== 'slideshow' && previous?.key === fileKey ? previous : null);
   }, [fileKey, viewerMode, isOpen]);
   const changeReview = useCallback((open: boolean) => {
@@ -49,28 +57,34 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
     }
   }, [reviewing]);
   const controlsInHeader = useMediaQuery('(min-width: 1001px)');
+  const authenticated = Boolean(user?.id && !impersonated);
+  const canEditRaw = ['admin', 'superadmin', 'super_admin', 'editing_manager'].includes(role);
+  const viewer = (batch?: BatchView) => <AiEditWorkspace key={fileKey} model={model} authenticated={authenticated} canEditRaw={canEditRaw}
+    controlsInHeader={controlsInHeader} enhancementReview={reviewing} batch={batch}
+    onStartSelecting={seed => { setSelectionSession({ scope, seed }); closePanel(); }}
+    reviewId={aiReviewId} setReviewId={setAiReviewId} mobileOpen={mobileInformationOpen} setMobileOpen={setMobileInformationOpen}
+    cancelAreaSelection={cancelAreaSelection} onVideoDurationChange={seconds => setVideoMetadata({ key: videoKey, seconds })} />;
   return <>
     <Dialog open={isOpen} onOpenChange={next => { if (!next) onClose(); }}>
       <DialogContent className="media-viewer-dialog" style={{ zIndex: 100 }} onKeyDown={event => {
-        if (selecting && ['ArrowLeft', 'ArrowRight', '+', '=', '-', '0'].includes(event.key)) event.stopPropagation();
         if ((reviewing || aiReviewId || cancelAreaSelection.current) && ['+', '=', '-', '0'].includes(event.key)) event.stopPropagation();
         if (cancelAreaSelection.current && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) event.stopPropagation();
       }} onEscapeKeyDown={event => {
         if (model.showRequestComposer || model.showRenameComposer) { event.preventDefault(); return; }
         if (cancelAreaSelection.current) { event.preventDefault(); event.stopPropagation(); cancelAreaSelection.current(); return; }
-        if (selecting) { event.preventDefault(); event.stopPropagation(); changeSelecting(false); return; }
         if (viewerMode === 'slideshow') { event.preventDefault(); event.stopPropagation(); model.exitSlideshow(); return; }
         if (mobileInformationOpen) { event.preventDefault(); event.stopPropagation(); setMobileInformationOpen(false); return; }
         if (aiReviewId) { event.preventDefault(); event.stopPropagation(); setAiReviewId(null); return; }
-        if (reviewing) { event.preventDefault(); event.stopPropagation(); changeReview(false); }
+        if (reviewing) { event.preventDefault(); event.stopPropagation(); changeReview(false); return; }
+        if (batchSeed) { event.preventDefault(); event.stopPropagation(); exitSelection(); }
       }}>
         <DialogHeader className="sr-only"><DialogTitle>Media Viewer</DialogTitle><DialogDescription>View and discuss media files for this shoot</DialogDescription></DialogHeader>
-        {viewerMode === 'slideshow' && slideshowCurrentFile ? <MediaViewerSlideshow model={model} /> : <div className="media-viewer-shell" data-batch={selecting || undefined}>
+        {viewerMode === 'slideshow' && slideshowCurrentFile ? <MediaViewerSlideshow model={model} /> : <div className="media-viewer-shell">
           <header className="media-viewer-header">
             <div className="media-viewer-heading">
               <p className="media-viewer-breadcrumb">{shoot?.location?.address || 'Shoot media'}<span>›</span>{currentFile.media_type?.replace(/_/g, ' ') || 'All media'}</p>
-              <h2 title={selecting ? undefined : displayFilename}>{selecting ? 'Selected photos' : displayFilename}</h2>
-              {!selecting && <p className="media-viewer-metadata"><span>{currentIndex + 1} of {files.length}</span>{currentFile.width && currentFile.height && <span>{currentFile.width} × {currentFile.height}</span>}{!isClient && Boolean(currentFile.fileSize) && <span>{formatViewerFileSize(currentFile.fileSize)}</span>}</p>}
+              <h2 title={displayFilename}>{displayFilename}</h2>
+              <p className="media-viewer-metadata"><span>{currentIndex + 1} of {files.length}</span>{currentFile.width && currentFile.height && <span>{currentFile.width} × {currentFile.height}</span>}{!isClient && Boolean(currentFile.fileSize) && <span>{formatViewerFileSize(currentFile.fileSize)}</span>}</p>
             </div>
             {controlsInHeader && model.isImg && <div className="media-viewer-header-viewing-controls" style={reviewing || aiReviewId ? { visibility: 'hidden' } : undefined}><MediaViewerZoomControls model={model} inline /></div>}
             <div className="media-viewer-header-controls">
@@ -81,14 +95,10 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
               <Button variant="ghost" size="icon" className="media-viewer-icon-button" onClick={onClose} aria-label="Close media viewer"><X /></Button>
             </div>
           </header>
-          <AiEditWorkspace key={fileKey} model={model} authenticated={Boolean(user?.id && !impersonated)} canEditRaw={['admin', 'superadmin', 'super_admin', 'editing_manager'].includes(role)} controlsInHeader={controlsInHeader} enhancementReview={reviewing}
-            selecting={selecting} changeSelecting={changeSelecting} reviewId={aiReviewId} setReviewId={setAiReviewId} mobileOpen={mobileInformationOpen} setMobileOpen={setMobileInformationOpen} cancelAreaSelection={cancelAreaSelection}
-            onBatchPhoto={(file, jobId) => {
-              changeSelecting(false);
-              if (jobId) setAiReview({ key: keyFor(file), id: jobId });
-              model.onIndexChange(files.findIndex(candidate => candidate.id === file.id)); model.setZoom(1);
-            }}
-            onVideoDurationChange={seconds => setVideoMetadata({ key: videoKey, seconds })} />
+          {batchSeed ? <BatchEditWorkspace seed={batchSeed} model={model} pathFor={file => aiEditPath(model, authenticated, canEditRaw, file)}
+            cancelAreaSelection={cancelAreaSelection} closePanel={closePanel} returnToPanel={returnToPanel} onExit={exitSelection}>
+            {viewer}
+          </BatchEditWorkspace> : viewer()}
           <footer className="media-viewer-keyboard-hint">{reviewing ? '← → to navigate · Esc to close review' : '← → to navigate · + − to zoom · Esc to close'}</footer>
         </div>}
       </DialogContent>

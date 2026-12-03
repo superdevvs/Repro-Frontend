@@ -1,32 +1,37 @@
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { Images, Loader2, Sparkles } from 'lucide-react';
-import { defaultSettings, editLabels, lightboxAiEdits, type BatchPhotoReceipt, type EditCatalog, type EditJob, type EditRegions, type EditSettings, type EditTool } from '@/services/lightboxAiEdits';
+import { useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { Loader2, Sparkles } from 'lucide-react';
+import { defaultSettings, editLabels, lightboxAiEdits, type BatchPhotoReceipt, type EditCatalog, type EditRegions, type EditSettings, type EditTool } from '@/services/lightboxAiEdits';
 import { normalizeApiError } from '@/services/apiError';
 import type { MediaFile } from '@/hooks/useShootFiles';
 import type { MediaViewerModel } from '../MediaViewerActions';
-import { MediaViewerCanvas } from '../MediaViewerCanvas';
-import { EditOptions } from './EditOptions';
+import type { FilmstripSelection } from '../MediaViewerCanvas';
 import { EditRegionSelector } from './EditRegionSelector';
-import { BatchPhotoTile } from './BatchPhotoTile';
+import { BatchSourceObserver } from './BatchSourceObserver';
 import { batchEditPlan, sharedSettings, type BatchSource, type PhotoMark } from './batchEditPlan';
 
-type Props = {
-  model: MediaViewerModel; pathFor: (file: MediaFile) => string | null; initialCatalog: EditCatalog;
-  initialTool?: EditTool; initialSettings: EditSettings; onExit: () => void;
-  onPhoto: (file: MediaFile, job?: EditJob) => void;
-  cancelAreaSelection: MutableRefObject<(() => void) | null>;
+export type BatchSeed = { fileId: string; catalog: EditCatalog; tool?: EditTool; settings: EditSettings };
+export type BatchView = {
+  selection: FilmstripSelection; tool?: EditTool; settings: EditSettings; selectTool: (tool: EditTool) => void;
+  setSettings: (settings: EditSettings) => void; mark: () => void; canMark: boolean; drawing?: ReactNode;
+  footer: ReactNode; busy: boolean; currentJobId?: number; onSource: (id: string, source: BatchSource) => void;
 };
-export function BatchEditWorkspace({ model, pathFor, initialCatalog, initialTool, initialSettings, onExit, onPhoto, cancelAreaSelection }: Props) {
-  const firstId = model.currentFile.id;
-  const [ids, setIds] = useState<string[]>([firstId]);
-  const [sources, setSources] = useState<Record<string, BatchSource>>({ [firstId]: { catalog: initialCatalog } });
-  const initialPreset = initialTool ?? initialCatalog.scene.suggestions[0] ?? initialCatalog.scene.tools[0];
-  const [tool, setTool] = useState<EditTool | undefined>(initialPreset);
-  const [settings, setSettings] = useState<EditSettings>(() => initialPreset ? initialTool ? sharedSettings(initialSettings) : defaultSettings(initialPreset) : {});
+
+type Props = {
+  seed: BatchSeed; model: MediaViewerModel; pathFor: (file: MediaFile) => string | null;
+  onExit: () => void; children: (view: BatchView) => ReactNode;
+  cancelAreaSelection: MutableRefObject<(() => void) | null>; closePanel: () => void; returnToPanel: () => void;
+};
+
+export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, cancelAreaSelection, closePanel, returnToPanel }: Props) {
+  const firstPreset = seed.tool ?? seed.catalog.scene.suggestions[0] ?? seed.catalog.scene.tools[0];
+  const [ids, setIds] = useState<string[]>([]);
+  const [sources, setSources] = useState<Record<string, BatchSource>>({});
+  const [tool, setTool] = useState(firstPreset);
+  const [settings, setSettings] = useState<EditSettings>(() => seed.tool ? sharedSettings(seed.settings) : firstPreset ? defaultSettings(firstPreset) : {});
   const [marks, setMarks] = useState<Record<string, PhotoMark>>(() => {
-    const { regions, auto_mask } = initialSettings;
-    if (!initialTool || !initialCatalog.source.signature || (!regions?.length && !auto_mask)) return {};
-    return { [firstId]: { tool: initialTool, signature: initialCatalog.source.signature,
+    const { regions, auto_mask } = seed.settings;
+    if (!seed.tool || !seed.catalog.source.signature || (!regions?.length && !auto_mask)) return {};
+    return { [seed.fileId]: { tool: seed.tool, signature: seed.catalog.source.signature,
       settings: { ...(regions?.length ? { regions } : {}), ...(auto_mask ? { auto_mask } : {}) } } };
   });
   const [markId, setMarkId] = useState<string>();
@@ -34,36 +39,49 @@ export function BatchEditWorkspace({ model, pathFor, initialCatalog, initialTool
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
-  const intent = useRef<{ signature: string; keys: string[] }>();
+  const intent = useRef<{ payload: string; keys: string[] }>();
   const sending = useRef(false);
   const alive = useRef(true);
   const selectedFiles = model.files.filter(file => ids.includes(file.id) && pathFor(file));
   const selected = new Set(selectedFiles.map(file => file.id));
-  const stackFor = (id: string) => model.stacksByFile?.get(id) ?? (id === firstId ? model.stackFileIds : undefined);
+  const currentId = model.currentFile.id;
+  const stackFor = (id: string) => model.stacksByFile?.get(id) ?? (id === currentId ? model.stackFileIds : undefined);
   const sourceChanged = useCallback((id: string, source: BatchSource) => setSources(old => ({ ...old, [id]: source })), []);
-  const endMark = useCallback(() => setMarkId(undefined), []);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const closeMark = useCallback(() => { setMarkId(undefined); returnToPanel(); }, [returnToPanel]);
+  const markCatalog = sources[currentId]?.catalog;
+  const area = marks[currentId];
+  const saved = area && area.tool === tool && area.signature === markCatalog?.source.signature ? area.settings : {};
+  const areaTool = tool === 'declutter' || tool === 'virtual-staging' || tool === 'green-grass' || tool === 'sky-replacement' ? tool : undefined;
+  const drawing = markId === currentId && selected.has(currentId) && areaTool && markCatalog;
   useEffect(() => {
-    if (!markId) return;
-    cancelAreaSelection.current = endMark;
-    return () => { if (cancelAreaSelection.current === endMark) cancelAreaSelection.current = null; };
-  }, [markId, endMark, cancelAreaSelection]);
-  const toggled = (id: string) => {
+    if (!drawing) return;
+    cancelAreaSelection.current = closeMark;
+    return () => { if (cancelAreaSelection.current === closeMark) cancelAreaSelection.current = null; };
+  }, [drawing, closeMark, cancelAreaSelection]);
+  useEffect(() => { setMarkId(undefined); }, [currentId]);
+  const saveMark = (regions: EditRegions, autoMask?: string) => {
+    if (drawing && markCatalog?.source.signature) setMarks(previous => ({ ...previous, [currentId]: {
+      tool, signature: markCatalog.source.signature!, settings: { ...(regions.length ? { regions } : {}), ...(autoMask ? { auto_mask: autoMask } : {}) },
+    } }));
+    closeMark();
+  };
+  const toggle = (id: string) => {
     if (sending.current || receipts.length) return;
     setIds(previous => previous.includes(id) ? previous.filter(key => key !== id) : [...previous, id]);
     setError('');
   };
-  const options = Object.keys(editLabels).filter(id => id === tool || selectedFiles.some(file => sources[file.id]?.catalog?.scene.tools.includes(id as EditTool))) as EditTool[];
   const plan = batchEditPlan([...selected], sources, tool, settings, marks);
   const apply = async () => {
     if (sending.current || !tool || receipts.length || plan.reason) return;
-    const payload = JSON.stringify([tool, plan.photos]);
-    if (intent.current?.signature !== payload) intent.current = { signature: payload, keys: plan.photos.map(() => crypto.randomUUID()) };
-    const photos = plan.photos.map((photo, i) => ({ ...photo, stack_file_ids: stackFor(String(photo.file_id)), idempotency_key: intent.current!.keys[i] }));
+    const inputs = plan.photos.map(photo => ({ ...photo, stack_file_ids: stackFor(String(photo.file_id)) }));
+    const payload = JSON.stringify([tool, inputs]);
+    if (intent.current?.payload !== payload) intent.current = { payload, keys: inputs.map(() => crypto.randomUUID()) };
+    const photos = inputs.map((photo, i) => ({ ...photo, idempotency_key: intent.current!.keys[i] }));
     sending.current = true; setBusy(true); setError('');
     try {
-      const response = await lightboxAiEdits.startBatch(model.shoot?.id ?? model.currentFile.shoot_id!, tool, photos);
-      if (alive.current) setReceipts(response);
+      const result = await lightboxAiEdits.startBatch(model.shoot?.id ?? model.currentFile.shoot_id!, tool, photos);
+      if (alive.current) setReceipts(result);
     } catch (cause) {
       if (alive.current) { setError(normalizeApiError(cause).message); setRevision(n => n + 1); }
     } finally {
@@ -71,59 +89,32 @@ export function BatchEditWorkspace({ model, pathFor, initialCatalog, initialTool
       if (alive.current) setBusy(false);
     }
   };
-  const markFile = selectedFiles.find(file => file.id === markId);
-  const markCatalog = markId ? sources[markId]?.catalog : undefined;
-  const savedArea = markId && marks[markId]?.tool === tool && marks[markId]?.signature === markCatalog?.source.signature ? marks[markId].settings : undefined;
-  const saveMark = (regions: EditRegions, autoMask?: string) => {
-    if (markId && tool && markCatalog?.source.signature) setMarks(old => ({ ...old, [markId]: {
-      tool, signature: markCatalog.source.signature!, settings: { ...(regions.length ? { regions } : {}), ...(autoMask ? { auto_mask: autoMask } : {}) },
-    } }));
-    endMark();
-  };
-  const drawing = Boolean(markFile && markCatalog && tool && ['declutter', 'virtual-staging', 'green-grass', 'sky-replacement'].includes(tool));
-  const preview = <>
-    <section className="ai-batch-preview" aria-label="Selected photos" hidden={drawing}>
-      <div className="ai-batch-title"><Images aria-hidden /><h3>Selected photos</h3><span>{selected.size}</span></div>
-      {selected.size === 0 && <p>Select photos in the filmstrip below.</p>}
-      <ul>{selectedFiles.map(file => {
-        const mark = marks[file.id];
-        return <BatchPhotoTile key={file.id} file={file} path={pathFor(file)!} tool={tool}
-          image={model.getImageUrl(file, 'thumb')} stackKey={stackFor(file.id)?.join(',') ?? ''}
-          locked={busy} receipt={receipts.find(item => String(item.file_id) === file.id)} refreshKey={revision} onSource={sourceChanged}
-          marked={Boolean(mark?.tool === tool && mark?.signature === sources[file.id]?.catalog?.source.signature && Object.keys(mark.settings).length)}
-          remove={() => toggled(file.id)} mark={() => setMarkId(file.id)}
-          open={job => { onExit(); onPhoto(file, job); }} />;
-      })}</ul>
-    </section>
-    {drawing && markFile && markCatalog && <EditRegionSelector key={markFile.id + tool} tool={tool as 'declutter' | 'virtual-staging' | 'green-grass' | 'sky-replacement'}
-      path={pathFor(markFile)!} signature={markCatalog.source.signature} stack={stackFor(markFile.id) ?? []}
-      regions={savedArea?.regions ?? []} autoMask={savedArea?.auto_mask}
-      required={tool === 'declutter'} onDone={saveMark} onCancel={endMark} onRefresh={() => setRevision(n => n + 1)} />}
-  </>;
-  return <div className="media-viewer-workspace ai-batch-workspace" data-drawing={drawing || undefined}>
-    <MediaViewerCanvas model={model} controlsInHeader reviewing stageOverlay={preview} onVideoDurationChange={() => {}}
-      selection={{ active: true, selected, eligible: file => !receipts.length && Boolean(pathFor(file)), locked: busy || drawing, toggle: toggled, changeMode: onExit }} />
-    <aside className="ai-batch-panel" aria-label="Apply an edit to selected photos">
-      <div className="ai-batch-config">
-        <h3><Sparkles aria-hidden /> AI edits</h3>
-        <label className="ai-edit-option">Preset<select value={tool ?? ''} disabled={busy || Boolean(receipts.length) || drawing}
-          onChange={event => { const next = event.target.value as EditTool; setTool(next); setSettings(defaultSettings(next)); setError(''); }}>
-          {!tool && <option value="">Choose a preset</option>}
-          {options.map(id => <option key={id} value={id}>{editLabels[id]}</option>)}
-        </select></label>
-        {tool && <fieldset disabled={busy || Boolean(receipts.length) || drawing}><EditOptions tool={tool} settings={settings} onChange={setSettings} /></fieldset>}
-      </div>
-      <div className="ai-edit-footer">
-        {error && <p role="alert">{error}</p>}
-        {receipts.length ? <><p role="status">Private previews requested for {receipts.length} {receipts.length === 1 ? 'photo' : 'photos'}.</p>
-          <button type="button" className="ai-primary" onClick={onExit}>Back to photo</button></> :
-          <><p role="status">{plan.reason || `${plan.newPreviews} new ${plan.newPreviews === 1 ? 'preview' : 'previews'} · ${plan.remaining} remaining`}</p>
-            {selectedFiles.some(file => sources[file.id]?.error) && <button type="button" onClick={() => setRevision(n => n + 1)}>Check photos again</button>}
-            <button type="button" className="ai-primary" disabled={busy || drawing || Boolean(plan.reason)} onClick={() => void apply()}>
-              {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
-              {busy ? 'Applying…' : `Apply to all ${selected.size} ${selected.size === 1 ? 'image' : 'images'}`}
-            </button></>}
-      </div>
-    </aside>
+  const footer = <div className="ai-edit-footer">
+    {error && <p role="alert">{error}</p>}
+    {receipts.length ? <><p role="status">Private previews requested for {receipts.length} {receipts.length === 1 ? 'photo' : 'photos'}.</p>
+      <button className="ai-primary" type="button" onClick={onExit}>Done</button></> :
+      <><p role="status">{(tool && selected.size ? editLabels[tool] + ' · ' : '') + (plan.reason || plan.newPreviews + ' new ' + (plan.newPreviews === 1 ? 'preview' : 'previews') + ' · ' + plan.remaining + ' remaining')}</p>
+      {selectedFiles.some(file => sources[file.id]?.error) && <button type="button" onClick={() => setRevision(n => n + 1)}>Check photos again</button>}
+      <button type="button" className="ai-primary" disabled={busy || Boolean(drawing) || Boolean(plan.reason)} onClick={() => void apply()}>
+        {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
+        {busy ? 'Applying…' : 'Apply to all ' + selected.size + (selected.size === 1 ? ' image' : ' images')}
+      </button></>}
   </div>;
+  return <>
+    {selectedFiles.map(file => <BatchSourceObserver key={file.id} id={file.id} version={file.content_version} path={pathFor(file)!}
+      stack={stackFor(file.id)?.join(',') ?? ''} revision={revision} onSource={sourceChanged} />)}
+    {children({
+      selection: { active: true, selected, eligible: file => Boolean(pathFor(file)), toggle, locked: busy || Boolean(drawing), checksLocked: Boolean(receipts.length), changeMode: onExit },
+      tool, settings: { ...settings, ...saved }, selectTool: next => {
+        if (next !== tool) { setTool(next); setSettings(defaultSettings(next)); setError(''); }
+      }, setSettings: next => setSettings(sharedSettings(next)),
+      canMark: selected.has(currentId) && Boolean(markCatalog?.scene.tools.includes(tool)),
+      currentJobId: receipts.find(item => String(item.file_id) === currentId)?.job_id,
+      onSource: sourceChanged,
+      mark: () => { setMarkId(currentId); closePanel(); }, busy: busy || Boolean(receipts.length),
+      drawing: drawing && <EditRegionSelector key={currentId + tool} tool={areaTool!} path={pathFor(model.currentFile)!} signature={markCatalog!.source.signature}
+        stack={stackFor(currentId) ?? []} regions={saved.regions ?? []} autoMask={saved.auto_mask} required={tool === 'declutter'} onDone={saveMark}
+        onCancel={closeMark} onRefresh={() => setRevision(n => n + 1)} />, footer,
+    })}
+  </>;
 }

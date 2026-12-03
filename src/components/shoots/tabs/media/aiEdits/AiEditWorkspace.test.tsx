@@ -49,15 +49,23 @@ describe('Lightbox AI edits', () => {
     const submit = vi.spyOn(lightboxAiEdits, 'startBatch').mockRejectedValueOnce(new Error('Connection lost')).mockResolvedValue([
       { file_id: 13, job_id: 41, status: 'queued' }, { file_id: 19, job_id: 42, status: 'queued' },
     ]);
-    render(<MediaViewer {...base} files={[source, other, video]} stacksByFile={new Map([['13', [12, 13, 14]], ['19', [18, 19, 21]]])} />);
+    const props = { ...base, files: [source, other, video], stacksByFile: new Map([['13', [12, 13, 14]], ['19', [18, 19, 21]]]) };
+    const { rerender } = render(<MediaViewer {...props} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
     const strip = within(screen.getByLabelText('Choose media'));
-    expect(strip.getByRole('button', { name: 'Select tour.mp4' })).toBeDisabled();
-    await userEvent.click(strip.getByRole('button', { name: 'Select photo.CR3' }));
+    expect(strip.queryByRole('button', { name: 'Select tour.mp4' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Apply to all 0 images' })).toBeDisabled();
     await userEvent.click(strip.getByRole('button', { name: 'Select photo.CR3' }));
     await userEvent.click(strip.getByRole('button', { name: 'Select second.CR3' }));
-    expect(within(screen.getByRole('region', { name: 'Selected photos' })).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.queryByRole('region', { name: 'Selected photos' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'photo.CR3' })).toBeVisible();
+    await userEvent.click(strip.getByRole('button', { name: 'View second.CR3' }));
+    expect(base.onIndexChange).toHaveBeenCalledWith(1);
+    rerender(<MediaViewer {...props} currentIndex={1} stackFileIds={[18, 19, 21]} />);
+    expect(screen.getByRole('heading', { name: 'second.CR3' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Select photo.CR3' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Select second.CR3' })).toHaveAttribute('aria-pressed', 'true');
+    await screen.findByRole('group', { name: 'Photo edits' });
     const apply = screen.getByRole('button', { name: 'Apply to all 2 images' });
     await waitFor(() => expect(apply).toBeEnabled());
     fireEvent.click(apply); fireEvent.click(apply);
