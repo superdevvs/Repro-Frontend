@@ -1,3 +1,4 @@
+import { formatAreaRate, hasAreaPricing, hasValidPricingArea } from '@/utils/servicePricing';
 import { ServiceChangeIntentControl } from './ServiceChangeIntentControl';
 import React from 'react';
 import { ShootPropertyAccessFields } from './ShootPropertyAccessFields';
@@ -623,6 +624,7 @@ export function createShootEditModalPanels(model: ReturnType<typeof useShootEdit
                 const price = getServicePrice(service) * (service.quantity ?? 1);
                 const isVariablePricing =
                   service.pricing_type === 'variable' && service.sqft_ranges?.length;
+                const awaitingArea = hasAreaPricing(service) && !hasValidPricingArea(propertySqft) && service.booked_price === undefined;
                 const showVariablePlaceholder = isVariablePricing && !propertySqft && service.booked_price === undefined;
 
                 return (
@@ -637,7 +639,7 @@ export function createShootEditModalPanels(model: ReturnType<typeof useShootEdit
                         isVariablePricing && propertySqft ? 'text-emerald-600' : 'text-muted-foreground',
                       )}
                     >
-                      {showVariablePlaceholder ? 'Varies' : `$${price.toFixed(0)}`}
+                      {awaitingArea ? formatAreaRate(service) : showVariablePlaceholder ? 'Varies' : `$${price.toFixed(hasAreaPricing(service) ? 2 : 0)}`}
                     </span>
                   </div>
                 );
@@ -703,7 +705,7 @@ export function createShootEditModalPanels(model: ReturnType<typeof useShootEdit
             </div>
             {hasVariablePricingWithoutSqft && (
               <p className="text-[10px] text-muted-foreground">
-                Sqft required for accurate variable pricing.
+                Enter the property area in square feet to calculate the total.
               </p>
             )}
           </div>

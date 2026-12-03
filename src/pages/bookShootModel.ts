@@ -1,3 +1,4 @@
+import { calculateServicePrice, hasAreaPricing, hasValidPricingArea, type AreaPricingFields } from '@/utils/servicePricing';
 import { photographerAssignmentIssue } from '@/utils/photographerAssignment';
 import type { PricingBreakdown } from '@/utils/pricing';
 import { normalizeBookingQuantity } from '@/utils/bookedServiceQuantity';
@@ -11,7 +12,7 @@ export type SqftRange = {
   photographer_pay: number | null;
 };
 
-export type ServicePackage = {
+export type ServicePackage = AreaPricingFields & {
   id: string;
   name: string;
   price: number;
@@ -23,6 +24,8 @@ export type ServicePackage = {
   financial_only?: boolean;
   allows_photographer_assignment?: boolean;
   photographer_pay?: number | null;
+  photographer_pay_type?: 'fixed' | 'percent';
+  photographer_pay_percent?: number | null;
   exclude_from_sales_commission?: boolean;
   quantity?: number;
   /** Stored unit price when editing a booked line. */
@@ -181,7 +184,8 @@ export const getBookingSubmissionPreflightIssue = (input: {
   zip?: string | null;
   date?: Date | string | null;
   time?: string | null;
-  selectedServices: Array<Pick<ServicePackage, 'id' | 'name' | 'photographer_required'>>;
+  sqft?: number | null;
+  selectedServices: Array<Pick<ServicePackage, 'id' | 'name' | 'photographer_required' | 'area_unit' | 'area_rate' | 'booked_price' | 'total_price'>>;
   photographer?: string | null;
   servicePhotographers?: Record<string, string> | null;
   serviceSchedules?: ServiceScheduleMap;
@@ -197,6 +201,11 @@ export const getBookingSubmissionPreflightIssue = (input: {
     };
   }
   if (Object.keys(schedulingErrors).length) return { title: 'Review service schedules', description: Object.values(schedulingErrors)[0], errors: schedulingErrors };
+
+  if (!input.isCompReshootMode && !hasValidPricingArea(input.sqft) && input.selectedServices.some(service =>
+    service.booked_price == null && service.total_price == null && hasAreaPricing(service))) {
+    return { title: 'Property size required', description: 'Enter a whole number from 1 to 10,000,000 square feet to price the selected services.' };
+  }
 
   const clientValid = input.isClientAccount || Boolean(input.client);
   const requiresServices = input.isCompReshootMode || input.isClientAccount || !input.canCreateNoProductShoot;
@@ -220,6 +229,7 @@ export const getBookingSubmissionPreflightIssue = (input: {
 
 export const resolveSelectedServicePrice = (service: ServicePackage, sqft?: number | null) => {
   if (service.booked_price !== undefined) return service.booked_price;
+  if (hasAreaPricing(service)) return calculateServicePrice(service, sqft);
   let price = Number(service.price ?? 0);
 
   if (service.pricing_type === 'variable' && sqft && service.sqft_ranges?.length) {

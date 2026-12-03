@@ -29,7 +29,7 @@ import type { ClientPropertyFormController, PackageOption } from './useClientPro
 import { ClientPropertyFormActions } from './ClientPropertyFormActions';
 import { MobileClientPicker } from './MobileClientPicker';
 import { normalizeBookingQuantity } from '@/utils/bookedServiceQuantity';
-import { formatPrice } from '@/utils/servicePricing';
+import { formatAreaRate, formatPrice, hasAreaPricing, hasValidPricingArea } from '@/utils/servicePricing';
 import { StandingEditorNotesBookingBanner } from './StandingEditorNotesBookingBanner';
 export const ClientPropertyFormView = ({ controller }: { controller: ClientPropertyFormController }) => {
   const {
@@ -752,7 +752,8 @@ export const ClientPropertyFormView = ({ controller }: { controller: ClientPrope
                 {selectedServices.map(service => (
                   <div key={service.id} className="flex min-w-0 items-center gap-2 rounded-lg border bg-muted/30 pl-3 text-sm">
                     <span className="min-w-0 flex-1 break-words">{service.name}{normalizeBookingQuantity(service.quantity) > 1 ? ` × ${normalizeBookingQuantity(service.quantity)}` : ''}</span>
-                    {!isCompReshootMode && <span className="shrink-0 font-semibold">{formatPrice(Number(service.booked_price ?? service.price ?? 0) * normalizeBookingQuantity(service.quantity))}</span>}
+                    {!isCompReshootMode && <span className="shrink-0 font-semibold">{service.booked_price == null && hasAreaPricing(service) && !hasValidPricingArea(effectiveSqft)
+                      ? formatAreaRate(service) : formatPrice(Number(service.booked_price ?? service.price ?? 0) * normalizeBookingQuantity(service.quantity))}</span>}
                     {isCompReshootMode && (
                       <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
                         Client $0

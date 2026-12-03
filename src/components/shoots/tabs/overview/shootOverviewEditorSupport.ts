@@ -1,3 +1,4 @@
+import { hasAreaPricing } from '@/utils/servicePricing';
 import { usePhotographerRoster } from '../../usePhotographerRoster';
 import { enrichPickerPhotographer, usePhotographerPickerAvailability } from '../../usePhotographerPickerAvailability';
 import { loadSchedulingPhotographers } from '@/services/schedulingPhotographers';
@@ -290,6 +291,8 @@ export const normalizeOverviewServiceOption = (value: unknown): ServiceOption | 
     name: service.name,
     price: optionalNumber(service.price) ?? 0,
     pricing_type: service.pricing_type === 'variable' ? 'variable' : 'fixed',
+    area_unit: service.area_unit === 'sqft' || service.area_unit === 'sqm' ? service.area_unit : null,
+    area_rate: optionalNumber(service.area_rate),
     allow_multiple: Boolean(service.allow_multiple),
     sqft_ranges: ranges,
     category,
@@ -499,7 +502,8 @@ export function useOverviewLookupData(
             : Number(service.price);
           const shouldUsePrice = Number.isFinite(parsedPrice)
             && (
-              (normalizedBasePrice === 0 && parsedPrice > 0)
+              (serviceRecord && hasAreaPricing(serviceRecord))
+              || (normalizedBasePrice === 0 && parsedPrice > 0)
               || (normalizedBasePrice > 0 && Math.abs(parsedPrice - normalizedBasePrice) > 0.01)
             );
           if (shouldUsePrice) nextPrices[serviceId] = String(parsedPrice);

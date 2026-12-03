@@ -27,15 +27,16 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
-import { formatPrice, getServicePricingForSqft } from '@/utils/servicePricing';
-import type { ServiceWithPricing, SqftRange } from '@/utils/servicePricing';
+import { formatAreaRate, formatPrice, getServicePricingForSqft, hasAreaPricing, hasValidPricingArea } from '@/utils/servicePricing';
+import type { AreaPricingFields, ServiceWithPricing, SqftRange } from '@/utils/servicePricing';
 import { normalizeBookingQuantity } from '@/utils/bookedServiceQuantity';
 
-export type ServiceSelectionOption = {
+export type ServiceSelectionOption = AreaPricingFields & {
   id: string;
   name: string;
   description?: string | null;
   price?: number | string | null;
+  booked_price?: number;
   category?: { id?: string | number; name?: string | null } | string | null;
   pricing_type?: 'fixed' | 'variable';
   sqft_ranges?: unknown[];
@@ -66,6 +67,7 @@ type ServiceSelectionDialogProps = {
   title?: string;
   description?: string;
   contextualControls?: React.ReactNode;
+  getAreaQuote?: (service: ServiceSelectionOption) => number | null;
   renderServicePrice?: (service: ServiceSelectionOption, defaultLabel: string) => React.ReactNode;
   selectionSummary?: React.ReactNode;
   compact?: boolean;
@@ -136,6 +138,7 @@ export function ServiceSelectionDialog({
   title = 'Choose your services',
   description = 'Select services and review your total.',
   contextualControls,
+  getAreaQuote,
   renderServicePrice,
   selectionSummary,
   compact = false,
@@ -210,12 +213,17 @@ export function ServiceSelectionDialog({
   const selectedServicesTotal = React.useMemo(
     () =>
       selectedServices.reduce((total, service) => {
-        const numericPrice = Number(service.price ?? 0);
+        const numericPrice = Number(hasAreaPricing(service) && getAreaQuote ? getAreaQuote(service) : service.price ?? 0);
         return total + (Number.isFinite(numericPrice) ? numericPrice * selectedQuantity(service) : 0);
       }, 0),
-    [selectedServices],
+    [selectedServices, getAreaQuote],
   );
 
+  const priceNeedsArea = selectedServices.some(service => {
+    if (!hasAreaPricing(service)) return false;
+    if (getAreaQuote) return getAreaQuote(service) === null;
+    return service.booked_price == null && !hasValidPricingArea(effectiveSqft);
+  });
   const selectedItemCount = selectedServices.reduce((count, service) => count + selectedQuantity(service), 0);
 
   const selectedCountByCategory = React.useMemo(() => {
@@ -235,7 +243,9 @@ export function ServiceSelectionDialog({
   const addService = (service: ServiceSelectionOption) => {
     let adjustedService = { ...service, id: String(service.id), quantity: 1 };
     const sqftRanges = getServiceSqftRanges(service);
-    if (service.pricing_type === 'variable' && effectiveSqft && sqftRanges.length) {
+    if (hasAreaPricing(service) && getAreaQuote) {
+      adjustedService.price = getAreaQuote(service) ?? 0;
+    } else if (hasAreaPricing(service) || (service.pricing_type === 'variable' && effectiveSqft && sqftRanges.length)) {
       const pricingInfo = getServicePricingForSqft({ ...service, sqft_ranges: sqftRanges } as ServiceWithPricing, effectiveSqft);
       adjustedService = { ...adjustedService, price: pricingInfo.price };
     }
@@ -270,7 +280,7 @@ export function ServiceSelectionDialog({
 
 
   const selectedNames = selectedServices.map(service => `${selectedQuantity(service) > 1 ? `${selectedQuantity(service)} × ` : ''}${service.name}`).join(' · ');
-  const headerContext = effectiveSqft ? <span className="shrink-0 rounded-lg bg-[var(--picker-subtle)] px-2 py-2 text-xs text-[var(--picker-muted)]">{effectiveSqft.toLocaleString()} sq ft</span> : null;
+  const headerContext = effectiveSqft && !getAreaQuote ? <span className="shrink-0 rounded-lg bg-[var(--picker-subtle)] px-2 py-2 text-xs text-[var(--picker-muted)]">{effectiveSqft.toLocaleString()} sq ft</span> : null;
   const body = (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden sm:flex-row">
       <aside className="shrink-0 border-b border-[var(--picker-border)] bg-[var(--picker-subtle)] p-3 sm:w-[220px] sm:overflow-y-auto sm:border-b-0 sm:p-6">
@@ -309,14 +319,20 @@ export function ServiceSelectionDialog({
             {panelServices.map(service => {
               const selected = selectedServices.find(item => String(item.id) === String(service.id));
               const ranges = getServiceSqftRanges(service);
-              const pricing = service.pricing_type === 'variable' && effectiveSqft && ranges.length
+              const areaPricing = hasAreaPricing(service);
+              const areaQuote = areaPricing && getAreaQuote ? getAreaQuote(service) : undefined;
+              const needsArea = areaQuote === null || (areaQuote === undefined && areaPricing && !hasValidPricingArea(effectiveSqft) && selected?.booked_price == null);
+              const pricing = areaPricing || (service.pricing_type === 'variable' && effectiveSqft && ranges.length)
                 ? getServicePricingForSqft({ ...service, sqft_ranges: ranges } as ServiceWithPricing, effectiveSqft) : null;
-              const unitPrice = Number(selected?.price ?? pricing?.price ?? service.price ?? 0);
+              const unitPrice = Number(areaQuote ?? selected?.price ?? pricing?.price ?? service.price ?? 0);
               const quantity = selected ? selectedQuantity(selected) : 0;
               const multiple = !!service.allow_multiple && selectionMode !== 'single';
-              const displayPrice = formatPrice(unitPrice * (selected ? quantity : 1));
+              const displayPrice = needsArea ? formatAreaRate(service) : formatPrice(unitPrice * (selected ? quantity : 1));
               const tier = pricing?.matchedRange;
-              const priceContext = hidePrices ? null : compact ? 'Original shoot service' : multiple ? `${formatPrice(unitPrice)} per item`
+              const priceContext = hidePrices ? null : compact ? 'Original shoot service'
+                : needsArea ? getAreaQuote ? 'Link a source item with square footage' : 'Enter whole square feet to calculate the price'
+                : getAreaQuote && areaPricing ? 'Mapped source item'
+                : areaPricing && selected?.booked_price == null ? formatAreaRate(service) : multiple ? `${formatPrice(unitPrice)} per item`
                 : tier ? `${tier.sqft_from.toLocaleString()}–${tier.sqft_to.toLocaleString()} sq ft tier`
                 : service.pricing_type === 'variable' && !effectiveSqft ? 'Add square footage for accurate pricing' : 'Flat price';
               return <ServicePickerCard key={service.id} name={service.name} description={service.description} category={getServiceCategoryName(service)}
@@ -337,7 +353,8 @@ export function ServiceSelectionDialog({
       <p className="mt-1 truncate text-xs text-[var(--picker-muted)]" title={selectedNames}>{selectedNames || 'Choose a service to get started'}</p>
       {!allowEmptySelection && selectedServices.length <= 1 && <p className="mt-1 text-xs text-[var(--picker-muted)]">At least one service is required for your role.</p>}
     </div>
-    {!selectionSummary && !hidePrices && <span className="shrink-0 text-lg font-semibold tabular-nums sm:text-[22px]">{formatPrice(selectedServicesTotal)}</span>}
+    {!selectionSummary && !hidePrices && <span className="shrink-0 text-lg font-semibold tabular-nums sm:text-[22px]">{priceNeedsArea
+        ? (getAreaQuote ? 'Source item required' : 'Property size required') : formatPrice(selectedServicesTotal)}</span>}
     <Button type="button" className="service-picker-done shrink-0 px-4 sm:px-6" disabled={!allowEmptySelection && !selectedServices.length} onClick={() => onOpenChange(false)}>
       <span className="sm:hidden">Done</span><span className="hidden sm:inline">Done selecting</span><ArrowRight className="ml-2 hidden h-4 w-4 sm:block" />
     </Button>

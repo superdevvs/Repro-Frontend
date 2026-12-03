@@ -20,7 +20,7 @@ export function useMultiUnitBooking({ draft, setDraft, catalog, legacyServices, 
   const summaryServices = React.useMemo(() => summarizeUnitServices(draft, catalog), [draft, catalog]);
   const activeServices = React.useMemo(() => activeUnit ? catalog.flatMap(service => {
     const line = draft.lines.find(item => item.unit_client_key === activeUnit.client_key && item.service_id === service.id);
-    return line ? [{ ...service, price: linePrice(line, activeUnit, catalog), quantity: normalizeBookingQuantity(line.quantity) }] : [];
+    return line ? [{ ...service, price: linePrice(line, activeUnit, catalog), booked_price: line.price, quantity: normalizeBookingQuantity(line.quantity) }] : [];
   }) : [], [catalog, draft.lines, activeUnit]);
   const scheduleDraft = React.useMemo(() => ({ ...draft, defaults: Object.fromEntries(catalog.map(service => [service.id, { date: serviceSchedules[service.id]?.date, time: serviceSchedules[service.id]?.time, duration_minutes: serviceSchedules[service.id]?.duration_minutes, photographer_id: servicePhotographers[service.id] }])) }), [draft, catalog, serviceSchedules, servicePhotographers]);
   const schedule = React.useMemo(() => resolveUnitSchedule(scheduleDraft, catalog, { date: date ? toDateInputValue(date) : '', time, photographer_id: photographer }), [scheduleDraft, catalog, date, time, photographer]);

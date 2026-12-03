@@ -8,7 +8,8 @@ import { getUnitVisitDefaults, projectShootForUnit } from '@/features/shoot-unit
 import { buildShootScheduleTimestamp } from '@/utils/shootScheduleSubmission';
 import { buildUnitScopedUpdate } from '@/features/shoot-units/unitMutations';
 import { isFinancialOnlyService, serviceAllowsPhotographerAssignment } from '@/utils/photographerAssignment';
-import { type SqftRange } from '@/utils/servicePricing';
+import { normalizePropertyDetails } from '@/utils/shootTourData';
+import { hasAreaPricing, hasValidPricingArea, type AreaPricingFields, type SqftRange } from '@/utils/servicePricing';
 import { getBookedServiceQuantities, normalizeBookingQuantity } from '@/utils/bookedServiceQuantity';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
@@ -43,7 +44,7 @@ import {
 } from './addServiceInvoiceAdjustments';
 import { ShootServiceMutationError, submitShootServiceMutation } from '@/utils/shootServiceMutation';
 
-interface Service {
+interface Service extends AreaPricingFields {
   id: number;
   name: string;
   price: number;
@@ -75,6 +76,11 @@ export function AddServiceDialog({ shoot, onShootUpdate }: AddServiceDialogProps
   const [scheduleTime, setScheduleTime] = useState<string>('10:00');
   const { toast } = useToast();
   const unitVisit = unitScope.isMultiUnit ? getUnitVisitDefaults(shoot, unitScope.activeUnitId) : null;
+
+  const selectedService = services.find(service => String(service.id) === selectedServiceId);
+  const areaPriced = selectedService && hasAreaPricing(selectedService);
+  const effectiveSqft = unitScope.isMultiUnit ? unitScope.unit?.sqft : Number(normalizePropertyDetails(shoot).sqft) || null;
+  const needsArea = areaPriced && !hasValidPricingArea(effectiveSqft);
 
   const shootScheduledAt =
     (shoot as ShootData & { scheduled_at?: string }).scheduled_at ||
@@ -133,7 +139,6 @@ export function AddServiceDialog({ shoot, onShootUpdate }: AddServiceDialogProps
 
   const adaptUnitPayload = (input: Record<string, unknown>) => unitScope.isMultiUnit && unitScope.activeUnitId ? buildUnitScopedUpdate(shoot, unitScope.activeUnitId, input) : input;
   const buildServicePayload = () => {
-      const selectedService = services.find(service => String(service.id) === selectedServiceId);
       const feeOnly = isFinancialOnlyService(selectedService);
       const recipient = unitVisit?.photographerId ?? scopedShoot.photographer?.id;
       const existingServiceEntries = getExistingServiceEntries();
@@ -175,7 +180,7 @@ export function AddServiceDialog({ shoot, onShootUpdate }: AddServiceDialogProps
         scheduled_at: feeOnly ? null : buildScheduledAtIso(scheduleDate, scheduleTime),
         ...(recipient && serviceAllowsPhotographerAssignment(selectedService) ? { photographer_id: Number(recipient) } : {}),
       };
-      if (customPrice.trim() !== '') {
+      if (!areaPriced && customPrice.trim() !== '') {
         newService.price = parseFloat(customPrice);
       }
 
@@ -297,10 +302,10 @@ export function AddServiceDialog({ shoot, onShootUpdate }: AddServiceDialogProps
               <ServicePickerField id="service" label="Choose a service to add" value={selectedServiceId}
                 onValueChange={value => { setSelectedServiceId(value); setQuantity(1); }}
                 options={availableServices.map(service => ({ ...service, id: String(service.id) }))}
-                effectiveSqft={unitScope.unit?.sqft ?? (Number(shoot.propertyDetails?.sqft) || null)} />
+                effectiveSqft={effectiveSqft} />
             </div>
 
-            {services.find(service => String(service.id) === selectedServiceId)?.allow_multiple && (
+            {selectedService?.allow_multiple && (
               <div className="flex items-center justify-between gap-3">
                 <Label>Quantity</Label>
                 <div className="flex items-center gap-3">
@@ -311,7 +316,8 @@ export function AddServiceDialog({ shoot, onShootUpdate }: AddServiceDialogProps
               </div>
             )}
 
-            <div className="space-y-2">
+            {needsArea && <p className="text-sm text-muted-foreground">Enter the square footage in the property details before adding this service.</p>}
+            {!areaPriced && <div className="space-y-2">
               <Label htmlFor="price">Custom Price per item (Optional)</Label>
               <Input
                 id="price"
@@ -321,7 +327,7 @@ export function AddServiceDialog({ shoot, onShootUpdate }: AddServiceDialogProps
                 value={customPrice}
                 onChange={(e) => setCustomPrice(e.target.value)}
               />
-            </div>
+            </div>}
             <div className="space-y-2">
               <Label htmlFor="photographerPay">Photographer's Pay per item (Optional)</Label>
               <Input
@@ -368,7 +374,7 @@ export function AddServiceDialog({ shoot, onShootUpdate }: AddServiceDialogProps
             <Button variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleAddService} disabled={loading || !selectedServiceId || travel.blocked}>
+            <Button onClick={handleAddService} disabled={loading || !selectedServiceId || needsArea || travel.blocked}>
               {loading ? 'Adding...' : 'Add Service'}
             </Button>
           </DialogFooter>

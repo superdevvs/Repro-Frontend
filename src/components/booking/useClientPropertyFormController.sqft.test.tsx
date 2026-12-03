@@ -55,6 +55,23 @@ describe('booking square footage consistency', () => {
     }));
   });
 
+  it('recalculates a commercial rate after a size correction and rejects fractional square feet', async () => {
+    const input = props();
+    const commercial: PackageOption = { ...service, pricing_type: 'fixed', sqft_ranges: [], price: 0,
+      area_unit: 'sqft', area_rate: '0.6500' };
+    input.selectedServices = [commercial];
+    input.packages = [commercial];
+    const { result } = renderHook(() => useClientPropertyFormController(input));
+    act(() => result.current.form.setValue('sqft', 2000));
+    await waitFor(() => expect(input.onSelectedServicesChange).toHaveBeenLastCalledWith([expect.objectContaining({ price: 1300 })]));
+    act(() => {
+      result.current.form.setValue('sqft', 100.5);
+      result.current.handleSubmit(result.current.form.getValues());
+    });
+    expect(input.onComplete).not.toHaveBeenCalled();
+    expect(result.current.form.getFieldState('sqft').error?.message).toMatch(/whole number/);
+  });
+
   it('does not use stale provider footage after the manual field is cleared', async () => {
     const input = props();
     const { result } = renderHook(() => useClientPropertyFormController(input));

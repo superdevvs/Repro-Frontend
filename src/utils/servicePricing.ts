@@ -2,6 +2,28 @@
  * Service pricing utilities for sqft-based variable pricing
  */
 
+import { roundCurrency } from './pricing';
+
+export type AreaPricingFields = {
+  area_unit?: 'sqft' | 'sqm' | null;
+  area_rate?: number | string | null;
+};
+
+export function hasAreaPricing(service: AreaPricingFields): boolean {
+  return (service.area_unit === 'sqft' || service.area_unit === 'sqm') && Number.isFinite(Number(service.area_rate)) && Number(service.area_rate) > 0;
+}
+
+export function hasValidPricingArea(sqft: number | null | undefined): sqft is number {
+  return Number.isSafeInteger(sqft) && Number(sqft) > 0 && Number(sqft) <= 10_000_000;
+}
+
+export function formatAreaRate(service: AreaPricingFields): string {
+  const rate = Number(service.area_rate).toLocaleString('en-US', {
+    style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4,
+  });
+  return `${rate}/${service.area_unit === 'sqm' ? 'm²' : 'ft²'}`;
+}
+
 export type PhotographerPayType = 'fixed' | 'percent';
 
 type PaySource = {
@@ -20,7 +42,7 @@ export type SqftRange = PaySource & {
   photo_count?: number | null;
 };
 
-export type ServiceWithPricing = PaySource & {
+export type ServiceWithPricing = PaySource & AreaPricingFields & {
   id: string | number;
   name: string;
   price: number | string;
@@ -53,6 +75,17 @@ export function findSqftRange(sqftRanges: SqftRange[], sqft: number): SqftRange 
  * Returns the sqft-based price for variable pricing, or the base price for fixed pricing
  */
 export function calculateServicePrice(service: ServiceWithPricing, sqft: number | null | undefined): number {
+  if (hasAreaPricing(service)) {
+    if (!hasValidPricingArea(sqft)) return 0;
+    // Rates have four decimal places. Keep the exact ft²-to-m² conversion
+    // (0.09290304) in integer arithmetic, then round the charge to cents once.
+    const metric = service.area_unit === 'sqm';
+    const rateTenThousandths = BigInt(Math.round(Number(service.area_rate) * 10_000));
+    const numerator = BigInt(sqft) * rateTenThousandths * (metric ? 9_290_304n : 1n);
+    const denominator = metric ? 10_000_000_000n : 100n;
+    return Number((numerator + denominator / 2n) / denominator) / 100;
+  }
+
   const basePrice = typeof service.price === 'string' ? parseFloat(service.price) : service.price;
   const sqftRanges = getSqftRanges(service);
 
@@ -88,6 +121,12 @@ const resolvePayFrom = (source: PaySource, price: number): number | null => {
  * Calculate the photographer pay for a service based on square footage
  */
 export function calculatePhotographerPay(service: ServiceWithPricing, sqft: number | null | undefined): number | null {
+  if (hasAreaPricing(service) && service.photographer_pay_type === 'percent') {
+    const percent = toFiniteNumber(service.photographer_pay_percent);
+    if (percent == null || !hasValidPricingArea(sqft)) return null;
+    return roundCurrency(calculateServicePrice(service, sqft) * (percent / 100));
+  }
+
   const basePrice = toFiniteNumber(service.price) ?? 0;
   const sqftRanges = getSqftRanges(service);
 
@@ -168,6 +207,7 @@ export function formatPrice(price: number): string {
  * Shows the sqft-based price if applicable, otherwise the base price
  */
 export function getServicePriceDisplay(service: ServiceWithPricing, sqft: number | null | undefined): string {
+  if (hasAreaPricing(service) && !hasValidPricingArea(sqft)) return formatAreaRate(service);
   const price = calculateServicePrice(service, sqft);
   return formatPrice(price);
 }

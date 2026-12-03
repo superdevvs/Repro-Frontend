@@ -89,6 +89,8 @@ export function useComplimentaryServiceMode({
         price: catalogService?.price ?? (Number.isFinite(bookedPrice) ? bookedPrice : 0),
         category: category ?? null,
         pricing_type: catalogService?.pricing_type,
+        area_unit: catalogService?.area_unit,
+        area_rate: catalogService?.area_rate,
         sqft_ranges: catalogService?.sqft_ranges,
         photographer_pay: source.photographer_pay == null ? null : Number(source.photographer_pay),
         defaultPhotographerId: defaultPhotographerId || undefined,

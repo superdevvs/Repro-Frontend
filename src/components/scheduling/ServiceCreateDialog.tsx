@@ -4,7 +4,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MultiSelectChecklist } from '@/components/ui/multi-select-checklist';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ServicePricingFields } from './ServicePricingFields';
+import type { AreaPricingFields } from '@/utils/servicePricing';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { CategorySelect } from '@/components/settings/CategorySelect';
@@ -28,7 +29,7 @@ export interface SqftRange {
   photo_count?: number | null;
 }
 
-export interface ServiceDraft {
+export interface ServiceDraft extends AreaPricingFields {
   name: string;
   description: string;
   price: string;
@@ -82,7 +83,7 @@ export function ServiceCreateDialog({
   const isPercentPay = newService.photographer_pay_type === 'percent';
   const percent = parseFloat(newService.photographer_pay_percent);
   const price = parseFloat(newService.price);
-  const percentPayPreview = isPercentPay && Number.isFinite(percent)
+  const percentPayPreview = isPercentPay && !newService.area_unit && Number.isFinite(percent)
     && Number.isFinite(price) && price > 0
     ? `${percent}% of $${price.toFixed(2)} = $${((price * percent) / 100).toFixed(2)}`
     : '';
@@ -209,51 +210,8 @@ export function ServiceCreateDialog({
           </div>
 
           <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Pricing</Label>
-              <Select
-                value={newService.pricing_type}
-                onValueChange={(value: 'fixed' | 'variable') =>
-                  setNewService(prev => ({ ...prev, pricing_type: value }))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select pricing type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="fixed">Fixed Price</SelectItem>
-                  <SelectItem value="variable">Variable (SQFT)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {newService.pricing_type !== 'variable' && (
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="price">Price ($)</Label>
-                  <Input
-                    id="price"
-                    name="price"
-                    type="number"
-                    step="0.01"
-                    value={newService.price}
-                    onChange={handleInputChange}
-                    placeholder="0.00"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="delivery_time">Delivery Time (hours)</Label>
-                  <Input
-                    id="delivery_time"
-                    name="delivery_time"
-                    type="number"
-                    value={newService.delivery_time}
-                    onChange={handleInputChange}
-                    placeholder="24"
-                  />
-                </div>
-              </div>
-            )}
+            <ServicePricingFields service={newService}
+              onChange={patch => setNewService(prev => ({ ...prev, ...patch }))} />
 
             <div className="space-y-2">
               <ServiceDurationPicker serviceName={newService.name || 'new service'}

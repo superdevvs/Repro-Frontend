@@ -17,7 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 import { apiClient } from '@/services/api';
 import API_ROUTES from '@/lib/api';
 import type { ServiceWithPricing, SqftRange } from '@/utils/servicePricing';
-import { getServicePricingForSqft } from '@/utils/servicePricing';
+import { calculateServicePrice, hasAreaPricing, hasValidPricingArea } from '@/utils/servicePricing';
 import type { EmailHealth } from '@/types/auth';
 import type { ServiceSelectionOption } from '@/components/booking/ServiceSelectionDialog';
 
@@ -638,9 +638,8 @@ export const useClientPropertyFormController = ({
 
     const updatedServices = selectedServices.map(service => {
       const sqftRanges = getServiceSqftRanges(service);
-      if (service.booked_price === undefined && service.pricing_type === 'variable' && sqftRanges.length) {
-        const pricingInfo = getServicePricingForSqft({ ...service, sqft_ranges: sqftRanges } as ServiceWithPricing, effectiveSqft);
-        return { ...service, price: pricingInfo.price };
+      if (service.booked_price === undefined && (hasAreaPricing(service) || (service.pricing_type === 'variable' && sqftRanges.length))) {
+        return { ...service, price: calculateServicePrice({ ...service, sqft_ranges: sqftRanges } as ServiceWithPricing, effectiveSqft) };
       }
       return service;
     });
@@ -692,6 +691,12 @@ export const useClientPropertyFormController = ({
   }, [buildPropertyDraftData, form, onPropertyDraftChange]);
 
   const handleSubmit = (data: FormValues) => {
+    if (!units?.enabled && !hasValidPricingArea(data.sqft) && selectedServices.some(service => service.booked_price == null && hasAreaPricing(service))) {
+      const message = 'Enter a whole number from 1 to 10,000,000 square feet to price the selected services.';
+      form.setError('sqft', { type: 'validate', message });
+      toast({ title: 'Property size required', description: message, variant: 'destructive' });
+      return;
+    }
     setSubmitAttemptNotice(null);
 
     if (slide !== 'property' && !presenceOption && !units?.enabled) {

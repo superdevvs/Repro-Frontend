@@ -97,7 +97,7 @@ export const useBookShootWorkflow = ({
   const [propertySqft, setPropertySqft] = useState<number | null>(null);
   const handleSelectedServicesChange = React.useCallback((services: ServicePackage[]) => {
     const synced = syncPhotographerRequiredFromCatalog(services, packages);
-    setSelectedServices(editShootId ? synced : syncDraftServiceDurations(synced, packages));
+    setSelectedServices(editShootId ? synced : syncDraftServiceDurations(synced, packages, propertySqft));
     setServicePhotographers(prev => {
       const currentServiceIds = new Set(services.map(s => s.id));
       const next: Record<string, string> = {};
@@ -118,17 +118,17 @@ export const useBookShootWorkflow = ({
       }
       return next;
     });
-  }, [editShootId, packages]);
+  }, [editShootId, packages, propertySqft]);
   React.useEffect(() => {
     if (packages.length === 0 || selectedServices.length === 0) {
       return;
     }
     const assigned = syncPhotographerRequiredFromCatalog(selectedServices, packages);
-    const synced = editShootId ? assigned : syncDraftServiceDurations(assigned, packages);
+    const synced = editShootId ? assigned : syncDraftServiceDurations(assigned, packages, propertySqft);
     if (synced.some((service, index) => service !== selectedServices[index])) {
       setSelectedServices(synced);
     }
-  }, [editShootId, packages, selectedServices]);
+  }, [editShootId, packages, propertySqft, selectedServices]);
   const handleShootTypeChange = (nextType: InternalShootType) => {
     setShootType(nextType);
     if (nextType !== 'standard') {
@@ -526,6 +526,8 @@ export const useBookShootWorkflow = ({
             name: String(pkg.name ?? ''),
             description: String(pkg.description ?? ''),
             price: Number(pkg.price ?? 0),
+            area_unit: pkg.area_unit === 'sqm' || pkg.area_unit === 'sqft' ? pkg.area_unit : null,
+            area_rate: pkg.area_rate == null ? null : Number(pkg.area_rate),
             delivery_time: pkg.delivery_time == null ? null : Number(pkg.delivery_time),
             shoot_duration_minutes: pkg.shoot_duration_minutes == null ? null : Number(pkg.shoot_duration_minutes),
             duration_minutes: pkg.duration_minutes == null ? null : Number(pkg.duration_minutes),
@@ -541,6 +543,8 @@ export const useBookShootWorkflow = ({
             }),
             financial_only: pkg.financial_only === true || pkg.financial_only === 1 || pkg.financial_only === '1',
             allows_photographer_assignment: pkg.allows_photographer_assignment === true,
+            photographer_pay_type: pkg.photographer_pay_type === 'percent' ? 'percent' : 'fixed',
+            photographer_pay_percent: pkg.photographer_pay_percent == null ? null : Number(pkg.photographer_pay_percent),
             photographer_pay: pkg.photographer_pay === null || pkg.photographer_pay === undefined
               ? null
               : Number(pkg.photographer_pay),

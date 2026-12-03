@@ -1,3 +1,4 @@
+import type { AreaPricingFields } from '@/utils/servicePricing';
 import type { ActiveShootWorkFields } from '@/utils/activeShootWork';
 import type { TravelAvailabilityMetadata } from '@/features/travel/availabilityMetadata';
 import { loadSchedulingPhotographers } from '@/services/schedulingPhotographers';
@@ -17,7 +18,7 @@ export interface SqftRange {
   photographer_pay?: number | null;
 }
 
-export interface Service extends DurationMetadata {
+export interface Service extends DurationMetadata, AreaPricingFields {
   id: number | string;
   name: string;
   duration_minutes?: number | null;
@@ -158,7 +159,7 @@ export type ServiceApiRange = {
   photographer_pay?: number | string | null;
 };
 
-export type ServiceApiRecord = DurationMetadata & {
+export type ServiceApiRecord = DurationMetadata & AreaPricingFields & {
   duration_minutes?: number | null;
   shoot_duration_minutes?: number | null;
   id?: string | number;

@@ -28,6 +28,13 @@ describe('calculatePhotographerPay', () => {
     ).toBe(90);
   });
 
+  it('applies percentage pay to the area charge, including a half-cent, once size is known', () => {
+    const commercial = { id: 1, name: 'Commercial', price: 0, area_rate: '0.6700', area_unit: 'sqft' as const,
+      photographer_pay_type: 'percent', photographer_pay_percent: 15 };
+    expect(calculatePhotographerPay(commercial, 10)).toBe(1.01);
+    expect(calculatePhotographerPay(commercial, null)).toBeNull();
+  });
+
   it('ignores a stale percent when the catalog is fixed', () => {
     expect(
       calculatePhotographerPay(

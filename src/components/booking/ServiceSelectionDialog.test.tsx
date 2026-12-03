@@ -149,6 +149,24 @@ describe('ServiceSelectionDialog quantities', () => {
     expect(screen.getByLabelText('Photography quantity')).toHaveTextContent('0');
   });
 
+  it('shows the commercial rate and the computed charge before adding a package', () => {
+    const metric: ServiceSelectionOption = { ...multipleService, price: 0, area_unit: 'sqm', area_rate: '7.2500' };
+    render(<QuantityPicker effectiveSqft={1000} catalog={[metric]} />);
+    expect(screen.getByText('$7.25/m²')).toBeInTheDocument();
+    expect(screen.getByText('$673.55')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Increase Photography quantity' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Increase Photography quantity' }));
+    expect(screen.getAllByText('$1,347.10')).toHaveLength(2);
+  });
+
+  it('shows the rate instead of a zero-dollar charge when footage is missing', () => {
+    render(<QuantityPicker catalog={[{ ...service, price: 0, area_unit: 'sqft', area_rate: '0.6525' }]} />);
+    expect(screen.getByText('$0.6525/ft²')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Photography' }));
+    expect(screen.getByText('Property size required')).toBeInTheDocument();
+    expect(screen.queryByText('$0.00')).not.toBeInTheDocument();
+  });
+
   it('multiplies the selected square-footage tier price by quantity', () => {
     render(<QuantityPicker effectiveSqft={2000} catalog={[{
       ...multipleService,

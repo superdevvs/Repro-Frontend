@@ -60,11 +60,14 @@ export function CompReshootServiceMapping({
                         value={source.shootServiceId}
                         disabled={sourceItemsUsedElsewhere.has(source.shootServiceId)}
                       >
-                        {source.name}{source.photographerName ? ` — ${source.photographerName}` : ''}
+                        {source.name}{source.sqft ? ` · ${source.sqft.toLocaleString()} ft²` : ''}{source.photographerName ? ` — ${source.photographerName}` : ''}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {mapping?.sourceShootServiceId && controller.getNominalUnitPrice(service) === null && (
+                  <p className="text-xs text-amber-700">The linked source item needs square footage to price this package.</p>
+                )}
                 {mapping?.responsibility === 'photographer' && controller.getMappedSourceService(service.id)?.photographerName && (
                   <p className="truncate text-[11px] text-muted-foreground">
                     Source photographer: {controller.getMappedSourceService(service.id)?.photographerName}

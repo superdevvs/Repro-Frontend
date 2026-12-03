@@ -56,3 +56,29 @@ it('requires another review when an approved quote changes', async () => {
   expect(screen.queryByRole('button', { name: 'Save and send' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Ask for approval' })).toBeEnabled();
 });
+
+
+it('requires square feet before saving a commercial quote and displays the calculated price', async () => {
+  const defaultGet = api.get.getMockImplementation()!;
+  api.get.mockImplementation(async (url: string, params: { sqft?: string } = {}) => url === '/quotes/catalog'
+    ? { data: [{ id: 9, name: 'Commercial photos', price: params.sqft ? Number(params.sqft) * 0.65 : null, area_rate: '0.6500', area_unit: 'sqft' }] }
+    : defaultGet(url, params));
+  open('/crm/contacts/7/quotes/new');
+  await screen.findByRole('option', { name: 'Commercial photos · $0.65/ft²' });
+  fireEvent.change(screen.getByLabelText('Add from the price list'), { target: { value: '9' } });
+  fireEvent.click(screen.getByRole('button', { name: /^Add$/ }));
+  expect(screen.getByText('Area required')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Save and send' })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Square feet'), { target: { value: '2000' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save and send' })).toBeEnabled());
+  expect(screen.getAllByText('$1,300.00').length).toBeGreaterThan(1);
+  fireEvent.change(screen.getByLabelText('Square feet'), { target: { value: '' } });
+  expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+  expect(screen.getByText('Area required')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Square feet'), { target: { value: '1000' } });
+  await waitFor(() => expect(screen.getAllByText('$650.00').length).toBeGreaterThan(1));
+  fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/contacts/7/quotes', expect.objectContaining({
+    sqft: 1000, items: [expect.objectContaining({ service_id: 9, quantity: 1, unit_price: undefined })],
+  })));
+});

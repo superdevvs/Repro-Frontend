@@ -224,7 +224,7 @@ export function OverviewServicesTableSection(
     const price = savedPrice !== undefined && savedPrice !== ''
       ? Number(savedPrice)
       : getServicePricingForSqft({ ...service, price: service.price ?? 0 }, effectiveSqft).price;
-    return { ...service, price, quantity: complimentary?.enabled ? 1 : normalizeBookingQuantity(props.serviceQuantities?.[String(service.id)]) };
+    return { ...service, price, booked_price: savedPrice !== undefined && savedPrice !== '' ? price : undefined, quantity: complimentary?.enabled ? 1 : normalizeBookingQuantity(props.serviceQuantities?.[String(service.id)]) };
   });
   const canRemoveAllServices = Boolean(
     props.shoot.canRemoveAllServices ?? props.shoot.can_remove_all_services,

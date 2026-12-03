@@ -1,10 +1,11 @@
 import type { TravelAvailabilityMetadata } from '@/features/travel/availabilityMetadata';
+import type { AreaPricingFields } from '@/utils/servicePricing';
 import type { ServiceDurationSource } from '@/utils/shootDuration';
 import type { BookingAvailabilitySlot } from '@/types/availability';
 
 export type PresenceOption = 'self' | 'other' | 'lockbox' | '';
 
-export type ServiceOption = ServiceDurationSource & {
+export type ServiceOption = ServiceDurationSource & AreaPricingFields & {
   duration_minutes?: number | null;
   shoot_duration_minutes?: number | null;
   id: string;

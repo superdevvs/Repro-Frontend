@@ -42,6 +42,7 @@ import { buildShootScheduleTimestamp } from '@/utils/shootScheduleSubmission';
 import { buildBookShootServiceSchedule } from './bookShootServiceSchedule';
 import { resolveBookingTimezone } from './bookShootTimezone';
 import { submitNewShootWithEligibility } from './bookShootEligibility';
+import { normalizeBookingQuantity } from '@/utils/bookedServiceQuantity';
 import { createComplimentaryReshoot } from '@/features/complimentary-reshoots/api';
 import { useCompReshootBooking } from '@/features/complimentary-reshoots/useCompReshootBooking';
 import { isComplimentaryReshootEnabled } from '@/features/complimentary-reshoots/featureFlag';
@@ -186,25 +187,29 @@ export const useBookShootController = () => {
     return clients.find((clientRecord) => clientRecord.id === client);
   }, [client, clients, isClientAccount, user]);
   const selectedServiceSqft = propertySqft ?? propertyDetails?.sqft ?? propertyDetails?.livingArea ?? null;
+  const { getNominalUnitPrice } = compReshoot;
+  const selectedSubtotal = React.useCallback((service: ServicePackage) => isCompReshootMode
+    ? (getNominalUnitPrice(service) ?? 0) * normalizeBookingQuantity(service.quantity)
+    : resolveSelectedServiceSubtotal(service, selectedServiceSqft), [getNominalUnitPrice, isCompReshootMode, selectedServiceSqft]);
   const serviceSubtotal = React.useMemo(() => {
     if (!selectedServices.length) {
       return 0;
     }
     return Math.round(
-      selectedServices.reduce((sum, service) => sum + resolveSelectedServiceSubtotal(service, selectedServiceSqft), 0) * 100
+      selectedServices.reduce((sum, service) => sum + selectedSubtotal(service), 0) * 100
     ) / 100;
-  }, [selectedServiceSqft, selectedServices]);
+  }, [selectedSubtotal, selectedServices]);
   const pricingBreakdown = React.useMemo(
     () =>
       calculatePricingBreakdown({
         serviceSubtotal,
         discountEligibleSubtotal: selectedServices.filter(isDiscountEligibleService)
-          .reduce((sum, service) => sum + resolveSelectedServiceSubtotal(service, selectedServiceSqft), 0),
+          .reduce((sum, service) => sum + selectedSubtotal(service), 0),
         discountType: selectedClientData?.clientDiscountType ?? selectedClientData?.client_discount_type ?? null,
         discountValue: selectedClientData?.clientDiscountValue ?? selectedClientData?.client_discount_value ?? null,
         taxRate: getTaxRateForState(state),
       }),
-    [selectedClientData, selectedServices, selectedServiceSqft, serviceSubtotal, state]
+    [selectedClientData, selectedServices, selectedSubtotal, serviceSubtotal, state]
   );
   const parsedAdjustedTotal = React.useMemo(
     () => (canAdjustBookingAmount ? parseCurrencyInput(adjustedTotalInput) : null),
@@ -355,7 +360,7 @@ export const useBookShootController = () => {
       setIsSubmitting(true);
       const preflightIssue = getBookingSubmissionPreflightIssue({
         isClientAccount, client, address, city, state, zip, date: unitBooking.enabled ? bookingDate : date, time: unitBooking.enabled ? bookingTime : time, selectedServices: unitBooking.enabled ? selectedServices.map(service => ({ ...service, photographer_required: false })) : selectedServices,
-        photographer, servicePhotographers, serviceSchedules: unitBooking.enabled ? undefined : serviceSchedules, isCompReshootMode, canCreateNoProductShoot,
+        sqft: selectedServiceSqft, photographer, servicePhotographers, serviceSchedules: unitBooking.enabled ? undefined : serviceSchedules, isCompReshootMode, canCreateNoProductShoot,
       });
       if (preflightIssue) {
         const { errors, ...notice } = preflightIssue;
@@ -468,7 +473,7 @@ export const useBookShootController = () => {
         const compMapping = isCompReshootMode ? compReshoot.serviceMappings[service.id] : undefined;
         const mappedSourceService = isCompReshootMode ? compReshoot.getMappedSourceService(service.id) : undefined;
         const serviceCompensation = isCompReshootMode ? compReshoot.getServiceCompensation(service) : undefined;
-        const nominalPrice = resolveSelectedServicePrice(service, sqft);
+        const nominalPrice = isCompReshootMode ? getNominalUnitPrice(service) ?? 0 : resolveSelectedServicePrice(service, sqft);
         const servicePayload: Record<string, unknown> = {
           id: service.id,
           quantity: service.quantity ?? 1,
@@ -931,7 +936,7 @@ export const useBookShootController = () => {
     updateClientCompanyNotes, user, zip, isCompReshootMode,
     compReshoot.reasonIsComplete, compReshoot.mappingIsComplete, toast,
   ]);
-  const getSummaryInfo = () => bookingSummaryInfo({ selectedServices, selectedClientData, fallbackClient: isClientAccount ? user?.name || '' : '', pricing: displayPricingBreakdown, address, city, state, zip, date: date ? formatDate(date) : '', time });
+  const getSummaryInfo = () => bookingSummaryInfo({ selectedServices, sqft: selectedServiceSqft, selectedClientData, fallbackClient: isClientAccount ? user?.name || '' : '', pricing: displayPricingBreakdown, address, city, state, zip, date: date ? formatDate(date) : '', time });
   const { temperature, condition } = useWeatherData({ date, time, city, state, zip, address });
   const parsedTemperature =
     temperature !== undefined && temperature !== null && !Number.isNaN(Number(temperature))

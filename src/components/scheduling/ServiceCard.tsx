@@ -8,7 +8,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ServicePricingFields } from './ServicePricingFields';
+import { areaRateError, catalogPricePayload, type CatalogPricing } from './catalogPricing';
+import { formatAreaRate } from '@/utils/servicePricing';
 import { useToast } from '@/hooks/use-toast';
 import { Edit, Trash2, CheckCircle2, XCircle, Plus, HelpCircle } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -35,14 +37,11 @@ type SqftRange = {
 };
 
 type ServiceProps = {
-  service: ServiceDurationSource & {
+  service: ServiceDurationSource & CatalogPricing & {
     id: string;
     name: string;
     description?: string;
-    price: string;
-    pricing_type?: 'fixed' | 'variable';
     allow_multiple?: boolean;
-    delivery_time?: string;
     shoot_duration_minutes?: number | null;
     photographer_required?: boolean;
     photographer_pay?: string | number;
@@ -79,7 +78,7 @@ export function ServiceCard({ service, availableServiceGroups, onUpdate }: Servi
   const isPercentPay = editedService.photographer_pay_type === 'percent';
   /** Preview the resolved amount so the admin sees the result before saving. */
   const percentPayPreview = (() => {
-    if (!isPercentPay) return '';
+    if (!isPercentPay || editedService.area_unit) return '';
     const percent = parseFloat(String(editedService.photographer_pay_percent));
     const price = parseFloat(String(editedService.price));
     if (!Number.isFinite(percent) || !Number.isFinite(price) || price <= 0) return '';
@@ -146,6 +145,8 @@ export function ServiceCard({ service, availableServiceGroups, onUpdate }: Servi
   const handleSaveService = async () => {
     const error = inclusionError(editedService.included_components);
     if (error) { toast({ title: 'Check included services', description: error, variant: 'destructive' }); return; }
+    const rateError = areaRateError(editedService);
+    if (rateError) { toast({ title: 'Check area rate', description: rateError, variant: 'destructive' }); return; }
     setIsSubmitting(true);
   
     const token = localStorage.getItem('authToken');
@@ -163,8 +164,7 @@ export function ServiceCard({ service, availableServiceGroups, onUpdate }: Servi
     const payload = {
       name: editedService.name?.trim(),
       description: editedService.description?.trim(),
-      price: parseFloat(editedService.price),
-      pricing_type: editedService.pricing_type || 'fixed',
+      ...catalogPricePayload(editedService),
       allow_multiple: editedService.allow_multiple || false,
       delivery_time: parseInt(String(editedService.delivery_time), 10),
       shoot_duration_minutes: resolveServiceShootDuration(editedService),
@@ -331,7 +331,7 @@ export function ServiceCard({ service, availableServiceGroups, onUpdate }: Servi
           <div className="space-y-2">
             <div className="flex justify-between">
               <span className="text-sm font-medium">Price:</span>
-              <span className="font-semibold">{formattedPrice}</span>
+              <span className="font-semibold">{service.area_unit ? formatAreaRate(service) : formattedPrice}</span>
             </div>
             
             {service.delivery_time !== undefined && (
@@ -365,7 +365,7 @@ export function ServiceCard({ service, availableServiceGroups, onUpdate }: Servi
                 {service.photographer_pay_type === 'percent' ? (
                   <span>
                     {Number(service.photographer_pay_percent).toFixed(2)}%
-                    {Number(service.price) > 0 && (
+                    {!service.area_unit && Number(service.price) > 0 && (
                       <span className="text-muted-foreground">
                         {' '}
                         (${((Number(service.price) * Number(service.photographer_pay_percent)) / 100).toFixed(2)})
@@ -493,48 +493,8 @@ export function ServiceCard({ service, availableServiceGroups, onUpdate }: Servi
             </div>
 
             <div className="space-y-4">
-              <div className="space-y-2">
-                <Label>Pricing</Label>
-                <Select
-                  value={editedService.pricing_type || 'fixed'}
-                  onValueChange={(value: 'fixed' | 'variable') =>
-                    setEditedService({ ...editedService, pricing_type: value })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select pricing type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="fixed">Fixed Price</SelectItem>
-                    <SelectItem value="variable">Variable (SQFT)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {editedService.pricing_type !== 'variable' && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="price">Price ($)</Label>
-                    <Input
-                      id="price"
-                      name="price"
-                      type="number"
-                      value={editedService.price}
-                      onChange={handleInputChange}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="delivery_time">Delivery Time (hours)</Label>
-                    <Input
-                      id="delivery_time"
-                      name="delivery_time"
-                      type="number"
-                      value={editedService.delivery_time}
-                      onChange={handleInputChange}
-                    />
-                  </div>
-                </div>
-              )}
+              <ServicePricingFields service={editedService}
+                onChange={patch => setEditedService(prev => ({ ...prev, ...patch }))} />
 
               <div className="space-y-2">
                 <ServiceDurationPicker serviceName={editedService.name} durationSource={editedService}

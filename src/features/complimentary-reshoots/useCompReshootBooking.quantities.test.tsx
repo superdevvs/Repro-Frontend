@@ -52,6 +52,31 @@ describe('complimentary return-visit quantity compensation', () => {
     expect(result.current.getServiceCompensation(service)).toEqual({ mode: 'custom', amount: 110 });
   });
 
+  it('uses the mapped unit area for a replacement and the source snapshot for the same commercial package', async () => {
+    const commercial: ServicePackage = { ...service, area_unit: 'sqft', area_rate: 0.65, price: 0,
+      quantity: 2, photographer_pay_type: 'percent', photographer_pay_percent: 20 };
+    vi.mocked(getComplimentaryReshootTemplate).mockResolvedValue(normalizeCompReshootTemplate({
+      source: { id: 42 }, client: { id: 8 }, property: { property_details: { sqft: 10000 } },
+      source_service_items: [
+        { id: 501, service_id: 11, sqft: 500, quantity: 1, nominal_total: 200 },
+        { id: 502, service_id: 11, sqft: null, quantity: 1, nominal_total: 200 },
+        { id: 503, service_id: 10, sqft: 1000, quantity: 2, nominal_total: 700 },
+      ],
+    }));
+    const props = { ...options([commercial], true), propertySqft: 10000 };
+    const { result } = renderHook(() => useCompReshootBooking(props));
+    await waitFor(() => expect(result.current.getMappedSourceService('10')?.sqft).toBe(1000));
+    expect(result.current.getNominalUnitPrice(commercial)).toBe(350);
+    act(() => result.current.updateServiceMapping('10', { sourceShootServiceId: '501', responsibility: 'photographer' }));
+    expect(result.current.getNominalUnitPrice(commercial)).toBe(325);
+    expect(result.current.getStandardPay(commercial)).toBe(130);
+    expect(result.current.repStandardCompensation).toBe(97.5);
+    act(() => result.current.updateServiceMapping('10', { sourceShootServiceId: '502' }));
+    expect(result.current.getNominalUnitPrice(commercial)).toBeNull();
+    expect(result.current.getStandardPay(commercial)).toBe(0);
+    expect(result.current.mappingIsComplete).toBe(false);
+  });
+
   it('divides source line total before applying requested quantity when the catalog pay is unset', async () => {
     vi.mocked(getComplimentaryReshootTemplate).mockResolvedValue(normalizeCompReshootTemplate({
       source: { id: 42 }, client: { id: 8 },

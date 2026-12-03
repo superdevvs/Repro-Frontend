@@ -17,20 +17,18 @@ import { useServiceGroups } from '@/hooks/useServiceGroups';
 import API_ROUTES from '@/lib/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { ServiceCreateDialog } from './ServiceCreateDialog';
+import { areaRateError, catalogPricePayload, type CatalogPricing } from './catalogPricing';
 import { serviceMatchesSearch } from './catalogSearch';
 import { inclusionCapabilities, inclusionError, normalizeInclusions, type ServiceInclusion } from './serviceInclusions';
 import { serviceUsesPhotoCounts } from './servicePhotoCounts';
 import type { PhotographerPayType, ServiceDraft, SqftRange } from './ServiceCreateDialog';
 import { resolveServiceShootDuration, type ServiceDurationSource } from '@/utils/shootDuration';
 
-type Service = ServiceDurationSource & {
+type Service = ServiceDurationSource & CatalogPricing & {
   id: string;
   name: string;
   description?: string;
-  price: string;
-  pricing_type?: 'fixed' | 'variable';
   allow_multiple?: boolean;
-  delivery_time?: string;
   shoot_duration_minutes?: number;
   photographer_required?: boolean;
   photographer_pay?: string | number;
@@ -134,6 +132,8 @@ const normalizeService = (value: unknown): Service | null => {
     name: item.name,
     description: typeof item.description === 'string' ? item.description : '',
     price: String(item.price ?? '0'),
+    area_unit: item.area_unit === 'sqft' || item.area_unit === 'sqm' ? item.area_unit : null,
+    area_rate: toNumber(item.area_rate),
     pricing_type: item.pricing_type === 'variable' ? 'variable' : 'fixed',
     allow_multiple: Boolean(item.allow_multiple),
     shoot_duration_minutes: resolveServiceShootDuration({ shoot_duration_minutes: toNumber(item.shoot_duration_minutes), photographer_required: item.photographer_required !== false,
@@ -329,6 +329,8 @@ export const ServicesTab = forwardRef<ServicesTabHandle, { serviceQuery: string;
   const handleSaveService = async () => {
     const error = inclusionError(newService.included_components);
     if (error) { toast({ title: 'Check included services', description: error, variant: 'destructive' }); return; }
+    const rateError = areaRateError(newService);
+    if (rateError) { toast({ title: 'Check area rate', description: rateError, variant: 'destructive' }); return; }
     const token = localStorage.getItem('authToken');
     if (!token) {
       toast({
@@ -348,14 +350,12 @@ export const ServicesTab = forwardRef<ServicesTabHandle, { serviceQuery: string;
       return;
     }
 
-    const parsedPrice = parseFloat(newService.price);
     const parsedDeliveryTime = parseInt(newService.delivery_time, 10);
 
     const payload = {
       name: newService.name.trim(),
       description: newService.description?.trim() || undefined,
-      price: Number.isFinite(parsedPrice) ? parsedPrice : 0,
-      pricing_type: newService.pricing_type || 'fixed',
+      ...catalogPricePayload(newService),
       allow_multiple: newService.allow_multiple || false,
       delivery_time: Number.isFinite(parsedDeliveryTime) ? parsedDeliveryTime : 0,
       shoot_duration_minutes: resolveServiceShootDuration(newService),
@@ -414,6 +414,7 @@ export const ServicesTab = forwardRef<ServicesTabHandle, { serviceQuery: string;
       });
       setIsAddDialogOpen(false);
       setNewSqftRanges([]);
+      queryClient.invalidateQueries({ queryKey: ['services'] });
       queryClient.invalidateQueries({ queryKey: ['service-groups'] });
       void fetchServices();
     } catch (error: unknown) {

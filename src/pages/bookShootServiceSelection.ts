@@ -1,6 +1,7 @@
 import { getBookedServiceQuantities, normalizeBookingQuantity } from '@/utils/bookedServiceQuantity';
 import { isInvoiceAdjustmentServiceItem } from '@/utils/shootServiceItems';
-import { asRecord, type ServicePackage } from './bookShootModel';
+import { asRecord, resolveSelectedServicePrice, type ServicePackage } from './bookShootModel';
+import { hasAreaPricing } from '@/utils/servicePricing';
 import { resolveShootDuration } from '@/utils/shootDuration';
 
 export function restoreCachedServiceQuantities(services: ServicePackage[], quantityVersion: unknown): ServicePackage[] {
@@ -15,13 +16,24 @@ export function withoutDraftDurationOverride<T extends { duration_minutes?: numb
   return next;
 }
 
-/** Refresh new-draft timing without changing prices, quantities, or explicit snapshots. */
-export function syncDraftServiceDurations(services: ServicePackage[], catalog: ServicePackage[]): ServicePackage[] {
+/** Refresh draft timing and area rates when the current catalog loads. */
+export function syncDraftServiceDurations(services: ServicePackage[], catalog: ServicePackage[], sqft?: number | null): ServicePackage[] {
   const byId = new Map(catalog.map(service => [service.id, service]));
   return services.map(service => {
     const current = byId.get(service.id);
     if (!current) return service;
+    const refreshAreaPricing = service.booked_price == null && (hasAreaPricing(service) || hasAreaPricing(current));
     const timing = {
+      ...(refreshAreaPricing ? {
+        area_rate: current.area_rate,
+        area_unit: current.area_unit,
+        price: resolveSelectedServicePrice(current, sqft),
+        pricing_type: current.pricing_type,
+        sqft_ranges: current.sqft_ranges,
+        photographer_pay_type: current.photographer_pay_type,
+        photographer_pay_percent: current.photographer_pay_percent,
+        photographer_pay: current.photographer_pay,
+      } : {}),
       financial_only: current.financial_only,
       allows_photographer_assignment: current.allows_photographer_assignment,
       shoot_duration_minutes: current.shoot_duration_minutes,

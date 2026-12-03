@@ -7,6 +7,19 @@ const catalog: ServicePackage[] = [{ id: '7', name: '10 Photos', description: ''
   allow_multiple: true, pricing_type: 'variable', sqft_ranges: [{ sqft_from: 1, sqft_to: 2000, price: 125, duration: 60, photographer_pay: 40 }] }];
 
 describe('booking quantity and price snapshots', () => {
+  it('prices each commercial package from the area and keeps its booked charge after rate changes', () => {
+    const service: ServicePackage = { ...catalog[0], pricing_type: 'fixed', price: 0, area_rate: '0.6500', area_unit: 'sqft' };
+    expect(resolveSelectedServiceSubtotal({ ...service, quantity: 1 }, 1000)).toBe(650);
+    expect(resolveSelectedServiceSubtotal({ ...service, area_unit: 'sqm', quantity: 2 }, 1000)).toBe(120.78);
+    expect(resolveSelectedServiceSubtotal({ ...service, area_unit: 'sqm', area_rate: '0.0001', quantity: 1 }, 10_000_000)).toBe(92.90);
+    expect(resolveSelectedServiceSubtotal({ ...service, area_rate: '0.1005', quantity: 3 }, 10)).toBeCloseTo(3.03, 8);
+    const [booked] = hydrateBookedServiceSelection([service], { service_items: [{ service_id: 7, price: 487.50, quantity: 1 }] });
+    expect(resolveSelectedServiceSubtotal(booked, 2000)).toBe(487.50);
+    const [draft] = syncDraftServiceDurations([{ ...service, price: 650, quantity: 1 }], [{ ...service, area_rate: 0.75 }], 2000);
+    expect(draft.price).toBe(1500);
+    expect(draft.area_rate).toBe(0.75);
+  });
+
   it('refreshes duration tiers without replacing cached tier pricing or changing booked snapshots', () => {
     const cached = { ...catalog[0], shoot_duration_minutes: 60, quantity: 3 };
     const current = { ...catalog[0], price: 200, shoot_duration_minutes: 15,

@@ -93,6 +93,7 @@ export function CompReshootServicesStep({
         onSelectedServicesChange={(next) => onSelectedServicesChange(next as ServicePackage[])}
         servicesLoading={servicesLoading}
         effectiveSqft={sqft}
+        getAreaQuote={service => controller.getNominalUnitPrice(service as ServicePackage)}
         title="Services needing correction"
         description="Select only the work required for this complimentary return visit. Catalog prices are retained as internal nominal value; the client total remains $0."
       />

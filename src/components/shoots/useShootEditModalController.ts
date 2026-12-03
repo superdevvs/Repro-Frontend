@@ -1,3 +1,4 @@
+import { calculateServicePrice, hasAreaPricing, hasValidPricingArea } from '@/utils/servicePricing';
 import { canChooseServiceChangeIntent, type ServiceChangeIntent } from '@/utils/activeShootWork';
 import { usePhotographerRoster } from './usePhotographerRoster';
 import { enrichPickerPhotographer, usePhotographerPickerAvailability } from './usePhotographerPickerAvailability';
@@ -169,6 +170,8 @@ export function useShootEditModalController({
           booking_duration_max_minutes: s.booking_duration_max_minutes,
           price: Number(s.price || 0),
           pricing_type: s.pricing_type || 'fixed',
+          area_unit: s.area_unit,
+          area_rate: s.area_rate,
           photographer_required: s.photographer_required !== false && s.photographer_required !== 0 && s.photographer_required !== '0',
           requires_editing: s.requires_editing !== false && s.requires_editing !== 0 && s.requires_editing !== '0',
           upload_intake_type: s.upload_intake_type,
@@ -314,6 +317,9 @@ export function useShootEditModalController({
   const getServicePrice = React.useCallback((service: Service): number => {
     const bookedPrice = bookedServiceUnitPrices[String(service.id)];
     if (bookedPrice !== undefined) return bookedPrice;
+    if (hasAreaPricing(service)) {
+      return calculateServicePrice({ id: service.id, name: service.name, price: 0, area_unit: service.area_unit, area_rate: service.area_rate }, propertySqft);
+    }
     if (service.pricing_type === 'variable' && propertySqft && service.sqft_ranges?.length) {
       const matchingRange = service.sqft_ranges.find(
         range => propertySqft >= range.sqft_from && propertySqft <= range.sqft_to
@@ -328,7 +334,9 @@ export function useShootEditModalController({
     if (!selectedServiceIds.size) return false;
     return Array.from(selectedServiceIds).some((id) => {
       const service = availableServices.find((s) => s.id?.toString() === id);
-      return Boolean(service?.pricing_type === 'variable' && service.sqft_ranges?.length && !propertySqft && bookedServiceUnitPrices[id] === undefined);
+      if (!service || bookedServiceUnitPrices[id] !== undefined) return false;
+      if (hasAreaPricing(service)) return !hasValidPricingArea(propertySqft);
+      return Boolean(service.pricing_type === 'variable' && service.sqft_ranges?.length && !propertySqft);
     });
   }, [selectedServiceIds, availableServices, propertySqft, bookedServiceUnitPrices]);
   const clientName = shootDetails?.client?.name || 'Unknown Client';

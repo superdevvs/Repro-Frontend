@@ -37,8 +37,8 @@ import { calculateDistance, getCoordinatesFromAddress } from '@/utils/distanceUt
 import { cn } from '@/lib/utils';
 import { getStateFullName } from '@/utils/stateUtils';
 import { useUserPreferences } from '@/contexts/UserPreferencesContext';
-import { getServicePricingForSqft, resolveBookedPhotographerUnitPay } from '@/utils/servicePricing';
-import type { ServiceWithPricing } from '@/utils/servicePricing';
+import { formatAreaRate, hasAreaPricing, hasValidPricingArea, getServicePricingForSqft, resolveBookedPhotographerUnitPay } from '@/utils/servicePricing';
+import type { AreaPricingFields, ServiceWithPricing } from '@/utils/servicePricing';
 import {
   getShootPhotographerAssignmentGroups,
   normalizeShootServiceCategoryKey,
@@ -151,7 +151,7 @@ const resolveFeaturedShootRequestToast = (state: FeaturedShootState) => {
   };
 };
 
-type ServiceOption = {
+type ServiceOption = AreaPricingFields & {
   id: string;
   name: string;
   price?: number;
@@ -757,10 +757,13 @@ function ShootDetailsOverviewTabContent({
   const getServiceDisplayPrice = (service: ServiceOption) => {
     const serviceWithPrice: ServiceWithPricing = { ...service, price: service.price ?? 0 };
     const hasSqftRanges = Array.isArray(service.sqft_ranges) && service.sqft_ranges.length > 0;
-    const pricingInfo = effectiveSqft && service.pricing_type === 'variable' && hasSqftRanges
+    const pricingInfo = (isEditMode && hasAreaPricing(service)) || (effectiveSqft && service.pricing_type === 'variable' && hasSqftRanges)
       ? getServicePricingForSqft(serviceWithPrice, effectiveSqft)
       : null;
     const bookedOrAdjustedPrice = servicePrices[String(service.id)];
+    if (isEditMode && !isEditor && !isPhotographer && hasAreaPricing(service) && !hasValidPricingArea(effectiveSqft) && !bookedOrAdjustedPrice) {
+      return formatAreaRate(service);
+    }
     const amount = isEditor
       ? getEditorServicePayout(service)
       : isPhotographer

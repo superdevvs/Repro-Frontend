@@ -64,7 +64,7 @@ export function summarizeUnitServices(draft: MultiUnitDraft, catalog: ServicePac
   return catalog.flatMap(service => {
     const lines = draft.lines.filter(line => line.service_id === service.id);
     const total = lines.reduce((sum, line) => sum + lineTotal(line, draft.units.find(unit => unit.client_key === line.unit_client_key)!, catalog), 0);
-    return lines.length ? [{ ...service, pricing_type: 'fixed' as const, sqft_ranges: [], quantity: lines.reduce((sum, line) => sum + normalizeBookingQuantity(line.quantity), 0),
+    return lines.length ? [{ ...service, pricing_type: 'fixed' as const, area_unit: null, area_rate: null, sqft_ranges: [], quantity: lines.reduce((sum, line) => sum + normalizeBookingQuantity(line.quantity), 0),
       description: `${lines.length} unit${lines.length === 1 ? '' : 's'} · separately priced service lines`,
       price: total, total_price: total }] : [];
   });

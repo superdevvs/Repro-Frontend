@@ -201,7 +201,8 @@ export const buildDetailsFromSuggestion = (
   overrides: Partial<AddressDetails> & { propertyDetails?: AddressRecord } = {},
 ): AddressDetails => {
   const parsedSecondary = parseSecondaryText(overrides.formatted_address ? undefined : suggestion.secondary_text);
-  const propertyDetails = overrides.property_details || overrides.propertyDetails || undefined;
+  const sourceDetails = overrides.property_details ?? overrides.propertyDetails;
+  const propertyDetails = sourceDetails ? { ...sourceDetails } : undefined;
 
   // Build a token-aware street line from the provider's street value. The
   // formatted line itself is preserved verbatim below; this only normalizes the
@@ -244,6 +245,12 @@ export const buildDetailsFromSuggestion = (
     DEFAULT_LIVING_AREA_SQFT_CONFIG,
   );
   const sqft = 'sqft' in sqftValidation ? sqftValidation.sqft : undefined;
+  // Edit forms also read these nested aliases. A rejected lookup must stay blank there.
+  if (propertyDetails && sqft === undefined) {
+    for (const key of ['sqft', 'squareFeet', 'square_feet', 'livingArea', 'living_area']) {
+      delete propertyDetails[key];
+    }
+  }
   const price =
     overrides.price ??
     propertyDetails?.price ??

@@ -14,7 +14,8 @@ import { getServiceScheduleLabel } from '@/utils/serviceScheduleLabel';
 import type { PricingBreakdown } from '@/utils/pricing';
 import { normalizeBookingQuantity } from '@/utils/bookedServiceQuantity';
 import { resolveServicePhotographerId, serviceRequiresPhotographer } from '@/utils/photographerAssignment';
-import type { PropertyDetailsData } from '@/pages/bookShootModel';
+import { formatAreaRate, hasAreaPricing, hasValidPricingArea } from '@/utils/servicePricing';
+import { resolveSelectedServiceSubtotal, type ServicePackage, type PropertyDetailsData } from '@/pages/bookShootModel';
 
 interface BookingSummaryProps {
   summaryInfo: {
@@ -31,7 +32,7 @@ interface BookingSummaryProps {
     date: string;
     time: string;
   };
-  selectedServices: Array<{ id: string; name: string; description: string; price: number; quantity?: number; total_price?: number; photographer_required?: boolean | null }>;
+  selectedServices: ServicePackage[];
   serviceSchedules?: Record<string, { date?: string; time?: string }>;
   onSubmit?: () => void;
   isLastStep?: boolean;
@@ -78,6 +79,10 @@ export function BookingSummary({
 }: BookingSummaryProps) {
   const units = useBookingUnits();
   const { user } = useAuth();
+  const sqft = propertyDetails?.sqft ?? propertyDetails?.livingArea ?? summaryInfo.sqft;
+  const needsArea = (service: ServicePackage) => !isComplimentaryReshoot && !hasValidPricingArea(sqft)
+    && service.booked_price == null && service.total_price == null && hasAreaPricing(service);
+  const missingArea = selectedServices.some(needsArea);
   const hasSelectedServices = selectedServices.length > 0;
   const isAmountAdjusted = canAdjustAmount && adjustedTotalInput.trim() !== '';
   const amountPlaceholder = (originalTotalQuote ?? summaryInfo.pricing?.totalQuote ?? summaryInfo.packagePrice).toFixed(2);
@@ -156,8 +161,8 @@ export function BookingSummary({
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-medium text-blue-600 dark:text-blue-400">Selected Services</h3>
               <div className="flex items-center gap-1 text-green-600 dark:text-green-400">
-                <DollarSign className="h-4 w-4" />
-                <span className="font-bold">{(summaryInfo.pricing?.totalQuote ?? summaryInfo.packagePrice).toFixed(2)}</span>
+                {!missingArea && <DollarSign className="h-4 w-4" />}
+                <span className="font-bold">{missingArea ? 'Property size required' : (summaryInfo.pricing?.totalQuote ?? summaryInfo.packagePrice).toFixed(2)}</span>
               </div>
             </div>
             {isLastStep && onEdit && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={() => onEdit('services')}>Edit services</Button><Button type="button" variant="outline" size="sm" onClick={() => onEdit('schedule')}>Edit schedule</Button></div>}
@@ -180,12 +185,12 @@ export function BookingSummary({
                     )}
                   </div>
                   <span className="shrink-0 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    {isComplimentaryReshoot ? '$0.00' : `$${(service.total_price ?? Number(service.price ?? 0) * normalizeBookingQuantity(service.quantity)).toFixed(2)}`}
+                    {isComplimentaryReshoot ? '$0.00' : needsArea(service) ? formatAreaRate(service) : `$${resolveSelectedServiceSubtotal(service, sqft).toFixed(2)}`}
                   </span>
                 </div>
               ))}
             </div>
-            {summaryInfo.pricing && (
+            {summaryInfo.pricing && !missingArea && (
               <div className="rounded-md border border-gray-100 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 space-y-1.5">
                 {canAdjustAmount && isLastStep && (
                   <div className="mb-2 rounded-md border border-blue-100 bg-blue-50/80 p-2 dark:border-blue-900/50 dark:bg-blue-950/20">

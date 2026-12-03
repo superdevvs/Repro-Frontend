@@ -12,6 +12,13 @@ function draft(count = 2): MultiUnitDraft {
   return value;
 }
 describe('multi-unit booking identity, pricing and occupied time', () => {
+  it('prices area packages per unit before adding their booked totals', () => {
+    const areaPackage: ServicePackage = { id: '1', name: 'Commercial', description: '', price: 0, area_unit: 'sqm', area_rate: 0.65 };
+    const bothUnits = copyMissingServices(draft(), 'u0', ['u1']);
+    const [summary] = summarizeUnitServices(bothUnits, [areaPackage]);
+    expect(summary.total_price).toBe(211.36); // 60.39 + 150.97
+    expect(resolveSelectedServiceSubtotal(summary, 3500)).toBe(211.36);
+  });
   it('keeps an optional financial fee payee without creating another visit or requiring a time', () => {
     const fee = { id: '90', name: 'Onsite Cancellation/hold fee', description: '', price: 60,
       financial_only: true, photographer_required: true, shoot_duration_minutes: 60 };

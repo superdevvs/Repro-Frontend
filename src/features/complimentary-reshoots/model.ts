@@ -1,4 +1,5 @@
 import { resolveSelectedServicePrice, type ServicePackage } from '@/pages/bookShootModel';
+import { calculatePhotographerPay, calculateServicePrice, hasAreaPricing, hasValidPricingArea } from '@/utils/servicePricing';
 import { normalizeBookingQuantity } from '@/utils/bookedServiceQuantity';
 
 export type CompReshootReasonCode =
@@ -106,6 +107,7 @@ export type CompReshootSourceService = {
   serviceId: string;
   name: string;
   quantity?: number;
+  sqft?: number | null;
   nominalPrice: number;
   standardPhotographerPay: number;
   photographerId?: string;
@@ -259,6 +261,7 @@ export const normalizeCompReshootTemplate = (payload: unknown): CompReshootTempl
       serviceId: firstString(row.service_id, row.serviceId, service.id, row.id),
       name: firstString(row.service_name, row.serviceName, row.name, service.name) || 'Service',
       quantity,
+      sqft: hasValidPricingArea(Number(row.sqft)) ? Number(row.sqft) : null,
       nominalPrice: nominalTotal != null ? firstNumber(nominalTotal) : quantity * firstNumber(
         row.nominal_unit_price,
         row.nominalUnitPrice,
@@ -372,6 +375,9 @@ export const resolveStandardPhotographerPay = (
   sqft: number | null | undefined,
   fallbackUnitPay = 0,
 ) => {
+  if (hasAreaPricing(service)) {
+    return calculatePhotographerPay(service, sqft) ?? fallbackUnitPay;
+  }
   if (service.pricing_type === 'variable' && sqft && service.sqft_ranges?.length) {
     const range = service.sqft_ranges.find((item) => sqft >= item.sqft_from && sqft <= item.sqft_to);
     if (range?.photographer_pay !== null && range?.photographer_pay !== undefined) {
@@ -381,15 +387,25 @@ export const resolveStandardPhotographerPay = (
   return Number(service.photographer_pay ?? fallbackUnitPay) || 0;
 };
 
+export function resolveReturnUnitPrice(service: ServicePackage, propertySqft: number | null | undefined, source?: CompReshootSourceService): number | null {
+  if (!hasAreaPricing(service)) return resolveSelectedServicePrice(service, propertySqft);
+  if (source?.serviceId === service.id) {
+    return Math.round(source.nominalPrice * 100 / normalizeBookingQuantity(source.quantity)) / 100;
+  }
+  if (!hasValidPricingArea(source?.sqft)) return null;
+  return calculateServicePrice(service, source.sqft);
+}
+
 export const calculateSelectedReturnRepStandard = (
   services: ServicePackage[],
   sqft: number | null | undefined,
   rate: number,
+  getSource?: (serviceId: string) => CompReshootSourceService | undefined,
 ) => {
   const basis = services.reduce((total, service) => {
     if (service.exclude_from_sales_commission) return total;
     const quantity = normalizeBookingQuantity(service.quantity);
-    return total + resolveSelectedServicePrice(service, sqft) * quantity;
+    return total + (resolveReturnUnitPrice(service, sqft, getSource?.(service.id)) ?? 0) * quantity;
   }, 0);
   return Math.round(basis * (Math.max(rate, 0) / 100) * 100) / 100;
 };

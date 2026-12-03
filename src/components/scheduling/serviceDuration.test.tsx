@@ -38,7 +38,13 @@ function renderCatalog() {
   </>);
 }
 
-describe('Scheduling catalog shoot duration', () => {
+async function choosePricing(name: string) {
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  fireEvent.click(screen.getByRole('combobox', { name: 'Pricing' }));
+  fireEvent.click(await screen.findByRole('option', { name }));
+}
+
+describe('Scheduling service catalog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubGlobal('fetch', mocks.fetch);
@@ -50,6 +56,40 @@ describe('Scheduling catalog shoot duration', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     localStorage.removeItem('authToken');
+  });
+
+  it('requires a positive rate before creating a package priced by the square foot', async () => {
+    renderCatalog();
+    await screen.findByText('No services in this category');
+    fireEvent.click(screen.getByRole('button', { name: 'Open new service' }));
+    fireEvent.change(screen.getByLabelText('Service Name'), { target: { value: 'Commercial package' } });
+    await choosePricing('Per square foot (ft²)');
+    const rate = screen.getByLabelText('Rate ($/ft²)');
+    fireEvent.click(screen.getByRole('button', { name: 'Save Service' }));
+    expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Check area rate' }));
+    expect(mocks.fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+    fireEvent.change(rate, { target: { value: '0.65' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Service' }));
+    const createCall = mocks.fetch.mock.calls.find(([, init]) => init?.method === 'POST');
+    expect(JSON.parse(String(createCall?.[1]?.body))).toMatchObject({
+      pricing_type: 'fixed', price: 0, area_unit: 'sqft', area_rate: 0.65, sqft_ranges: [],
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('displays a saved metric rate and clears it when the package is changed to fixed price', async () => {
+    serveCatalog([{ id: 13, name: 'Warehouse package', price: 0, pricing_type: 'fixed',
+      area_rate: '0.1234', area_unit: 'sqm', category: { id: 1, name: 'Photos' } }]);
+    renderCatalog();
+    expect(await screen.findByText('$0.1234/m²')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Rate ($/m²)')).toHaveValue(0.1234);
+    await choosePricing('Fixed Price');
+    fireEvent.change(screen.getByLabelText('Price ($)'), { target: { value: '135' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(axios.put).toHaveBeenCalledWith(expect.stringContaining('/13'),
+      expect.objectContaining({ pricing_type: 'fixed', price: 135, area_rate: null, area_unit: null }),
+      expect.any(Object)));
   });
 
   it.each([
