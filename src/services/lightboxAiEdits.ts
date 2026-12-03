@@ -19,7 +19,7 @@ export type EditScene = {
   scene: 'interior' | 'exterior' | 'unknown'; status: string;
   tools: EditTool[]; suggestions: EditTool[]; signals?: Partial<Record<EditSignal, boolean>>;
 };
-export type ToolAllowance = { id: EditTool; label: string; recipe_version?: string; enabled: boolean; remaining: number; limit: number; resets_at: string | null; reason?: string | null };
+export type ToolAllowance = { quota_exhausted?: boolean; id: EditTool; label: string; recipe_version?: string; enabled: boolean; remaining: number; limit: number; resets_at: string | null; reason?: string | null };
 export type EditJob = {
   id: number; shoot_file_id: number; source_version: number; source_signature?: string; parent_id: number | null;
   tool: EditTool; settings: EditSettings; lineage: EditTool[]; recipe_version?: string; source_scene?: EditScene['scene'] | null; needs_regions?: boolean;
@@ -29,6 +29,7 @@ export type EditJob = {
   version_id?: string | null; can_undo: boolean; current_version: number; has_preview: boolean; has_download: boolean; has_original?: boolean;
 };
 export type EditCatalog = {
+  billing?: { plan: 'free' } | null;
   scene: EditScene; tools: ToolAllowance[]; jobs: EditJob[];
   source: { kind: 'raw' | 'delivered'; version: number; signature?: string; width?: number; height?: number };
   destination: 'gallery' | 'versions';

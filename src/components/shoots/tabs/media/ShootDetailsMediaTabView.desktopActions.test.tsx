@@ -75,8 +75,7 @@ function props(): ShootDetailsMediaTabViewProps {
     queryClient: { invalidateQueries: vi.fn() } as unknown as ShootDetailsMediaTabViewProps['queryClient'], onShootUpdate: vi.fn(),
     clientEditedMediaTabs: [{ id: 'photos', label: 'Photos (1)' }, { id: 'videos', label: 'Video (0)' }],
     editedMediaTab: 'photos', setEditedMediaTab: vi.fn(),
-    editedPhotos: [photo], editedVideos: [], editedFloorplans: [floorplan], editedVirtualStaging: [], editedGreenGrass: [],
-    editedTwilight: [], editedDrone: [], editedExtras: [], openViewer: vi.fn(), toggleSelection: vi.fn(), setSelectedFiles: vi.fn(),
+    editedPhotos: [photo], editedVideos: [], editedFloorplans: [floorplan], editedPresetGroups: [], editedDrone: [], editedExtras: [], openViewer: vi.fn(), toggleSelection: vi.fn(), setSelectedFiles: vi.fn(),
     manualOrder: [], handleManualOrderChange: vi.fn(), getImageUrl: vi.fn(), getSrcSet: vi.fn(),
     isPreviewableImage: () => true, isVideoFile: () => false, toggleFileHidden: vi.fn(), toggleFilesHidden: vi.fn(), onSetHero: vi.fn(),
   };

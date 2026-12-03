@@ -108,9 +108,7 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
     editedPhotos,
     editedVideos,
     editedFloorplans,
-    editedVirtualStaging,
-    editedGreenGrass,
-    editedTwilight,
+    editedPresetGroups,
     editedDrone,
     editedExtras,
     openViewer,
@@ -127,6 +125,7 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
     toggleFileHidden,
     toggleFilesHidden, onSetHero,
   } = props;
+  const activePresetGroup = editedPresetGroups.find(group => group.id === editedMediaTab);
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const inlineDesktopActions = isDesktop && !isClient && activeSubTab !== 'upload' && (displayTab === 'uploaded' || !isPhotographer);
@@ -722,9 +721,7 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
                   ...(!isPhotoOnlyEditor && (isVideoOnlyEditor || shootHasVideoService || editedVideos.length > 0) ? [{ id: 'videos' as const, label: `Video (${editedVideos.length})` }] : []),
                   ...(showIguideMedia && !isVideoOnlyEditor ? [{ id: 'iguide' as const, label: 'iGUIDE' }] : []),
                   ...(!isEditor && (editedFloorplans.length > 0 || iguideFloorplans.length > 0) ? [{ id: 'floorplans' as const, label: `Floor Plans (${editedFloorplans.length + iguideFloorplans.length})` }] : []),
-                  ...(editedVirtualStaging.length > 0 ? [{ id: 'virtualStaging' as const, label: `Virtual Staging (${editedVirtualStaging.length})` }] : []),
-                  ...(editedGreenGrass.length > 0 ? [{ id: 'greenGrass' as const, label: `Green Grass (${editedGreenGrass.length})` }] : []),
-                  ...(editedTwilight.length > 0 ? [{ id: 'twilight' as const, label: `Twilight (${editedTwilight.length})` }] : []),
+                  ...editedPresetGroups.map(({ id, label, files }) => ({ id, label: label + ' (' + files.length + ')' })),
                   ...(editedDrone.length > 0 ? [{ id: 'drone' as const, label: `Drone (${editedDrone.length})` }] : []),
                   ...(editedExtras.length > 0 ? [{ id: 'extras' as const, label: `Extras (${editedExtras.length})` }] : []),
                 ], editedMediaTab)}
@@ -840,26 +837,9 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
                     </div>
                   )}
 
-                  {!unassignedOnly && editedMediaTab === 'virtualStaging' &&
-                    renderMediaGridPane(
-                      editedVirtualStaging,
-                      'No virtual staging files yet',
-                      'Files marked as VS will appear here so virtual staging deliverables stay separated from the main gallery.',
-                    )}
-
-                  {!unassignedOnly && editedMediaTab === 'greenGrass' &&
-                    renderMediaGridPane(
-                      editedGreenGrass,
-                      'No green grass files yet',
-                      'Files marked as GG will appear here so green grass edits stay separated from the main gallery.',
-                    )}
-
-                  {!unassignedOnly && editedMediaTab === 'twilight' &&
-                    renderMediaGridPane(
-                      editedTwilight,
-                      'No twilight files yet',
-                      'Files marked as TW will appear here so twilight deliverables stay separated from the main gallery.',
-                    )}
+                  {!unassignedOnly && activePresetGroup && renderMediaGridPane(
+                    activePresetGroup.files, 'No matching photos', 'Try a different search in this section.',
+                  )}
 
                   {!unassignedOnly && editedMediaTab === 'drone' &&
                     renderMediaGridPane(

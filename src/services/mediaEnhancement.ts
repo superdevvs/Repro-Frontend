@@ -11,6 +11,7 @@ export type EnhancementJob = {
 };
 
 export type EnhancementState = {
+  billing?: { plan: 'free' } | null;
   kind: 'photo' | 'video';
   enabled: boolean;
   pro: boolean;

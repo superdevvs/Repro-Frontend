@@ -15,17 +15,18 @@ export interface StudioRevisionSource { source: StudioSource; service: StudioSer
 interface Props {
   accountId: string; account: StudioAccount; catalog: StudioCatalog; revision?: StudioRevisionSource | null;
   onCreated: (order: StudioOrder) => void; onCancelRevision: () => void;
+  onBusyChange?: (busy: boolean) => void;
   api?: Pick<typeof listingStudioClient, 'upload' | 'quote' | 'createOrder'>;
   forClient?: { name: string };
-  presentation?: 'default' | 'canvas'; initialFile?: File; initialService?: StudioService; onBack?: () => void;
+  presentation?: 'default' | 'canvas'; initialFile?: File; initialService?: StudioService; initialRoom?: string; initialStyle?: string; onBack?: () => void;
 }
 const definitivePurchaseErrors = new Set(['quote_expired', 'quote_stale', 'insufficient_credits', 'source_unavailable', 'service_unavailable', 'validation_error', 'validation_failed']);
 const selectClass = 'h-11 w-full rounded-lg border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
-export function StudioNewEdit({ accountId, account, catalog, revision, onCreated, onCancelRevision, api = listingStudioClient, forClient, presentation = 'default', initialFile, initialService, onBack }: Props) {
+export function StudioNewEdit({ accountId, account, catalog, revision, onCreated, onCancelRevision, api = listingStudioClient, forClient, presentation = 'default', initialFile, initialService, initialRoom, initialStyle, onBack, onBusyChange }: Props) {
   const [service, setService] = useState<StudioService>(revision?.service ?? initialService ?? 'staging');
-  const [roomType, setRoomType] = useState(catalog.stagingOptions.defaults.roomType);
-  const [style, setStyle] = useState(catalog.stagingOptions.defaults.style);
+  const [roomType, setRoomType] = useState(initialRoom && Object.hasOwn(catalog.stagingOptions.rooms, initialRoom) ? initialRoom : catalog.stagingOptions.defaults.roomType);
+  const [style, setStyle] = useState(initialStyle && Object.hasOwn(catalog.stagingOptions.styles, initialStyle) ? initialStyle : catalog.stagingOptions.defaults.style);
   const [instructions, setInstructions] = useState('');
   const [file, setFile] = useState<File | null>(initialFile ?? null);
   const [preview, setPreview] = useState('');
@@ -38,6 +39,7 @@ export function StudioNewEdit({ accountId, account, catalog, revision, onCreated
   const [step, setStep] = useState('');
   const [error, setError] = useState('');
   const inFlight = useRef(false);
+  useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
   const uploadKey = useRef<string | null>(null);
   const chosenService = catalog.services.find(item => item.id === service);
   const available = revision ? chosenService?.revisionAvailable : chosenService?.aiAvailable;

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { retainPrivateChannel } from '@/realtime/retainPrivateChannel';
 import { getEchoClient, isRealtimeEnabled } from '@/realtime/echoClient';
 import { getNotificationChannelForRole } from '@/utils/notificationRole';
 
@@ -29,14 +30,15 @@ type ShootRealtimeOptions = {
   shootId?: number | null;
   userRole?: UserRole | string | null;
   userId?: string | number | null;
+  onGalleryChanged?: (shootId: number) => void;
   onActivity?: (activity: ShootActivityEvent) => void;
 };
 
-export const useShootRealtime = ({ shootId, userRole, userId, onActivity }: ShootRealtimeOptions) => {
+export const useShootRealtime = ({ shootId, userRole, userId, onActivity, onGalleryChanged }: ShootRealtimeOptions) => {
   useEffect(() => {
     let isMounted = true;
     let notificationChannel: ReturnType<NonNullable<typeof window.Echo>['private']> | null = null;
-    let shootChannel: ReturnType<NonNullable<typeof window.Echo>['private']> | null = null;
+    let releaseShoot: (() => void) | undefined;
 
     const bindHandlers = async () => {
       if (!isRealtimeEnabled()) return;
@@ -54,10 +56,17 @@ export const useShootRealtime = ({ shootId, userRole, userId, onActivity }: Shoo
 
       // Optionally listen to a specific shoot channel (for shoot detail pages)
       if (shootId) {
-        shootChannel = echo.private(`shoot.${shootId}`);
-        shootChannel.listen('.ShootActivity', (event: ShootActivityEvent) => {
-          onActivity?.(event);
-        });
+        const { channel, release } = retainPrivateChannel(echo, `shoot.${shootId}`);
+        const galleryChanged = (event: { shootId: number }) => {
+          if (Number(event.shootId) === shootId) onGalleryChanged?.(shootId);
+        };
+        if (onActivity) channel.listen('.ShootActivity', onActivity);
+        if (onGalleryChanged) channel.listen('.ShootGalleryChanged', galleryChanged);
+        releaseShoot = () => {
+          if (onActivity) channel.stopListening('.ShootActivity', onActivity);
+          if (onGalleryChanged) channel.stopListening('.ShootGalleryChanged', galleryChanged);
+          release();
+        };
       }
     };
 
@@ -67,8 +76,7 @@ export const useShootRealtime = ({ shootId, userRole, userId, onActivity }: Shoo
       isMounted = false;
       notificationChannel?.stopListening('.ShootActivity');
       notificationChannel?.unsubscribe();
-      shootChannel?.stopListening('.ShootActivity');
-      shootChannel?.unsubscribe();
+      releaseShoot?.();
     };
-  }, [shootId, userRole, userId, onActivity]);
+  }, [shootId, userRole, userId, onActivity, onGalleryChanged]);
 };

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeApiError } from '@/services/apiError';
 import { currentRecipe, defaultSettings, editWorking, lightboxAiEdits, sceneWorking, type EditCatalog, type EditJob, type EditSignal, type EditTool } from '@/services/lightboxAiEdits';
+import { isFreeGenerationLimit, useGenerationLimit } from './useGenerationLimit';
+import type { MediaFile } from '@/hooks/useShootFiles';
 import { useEditActivity, useEditTask } from './useEditActivity';
 
-export function useLightboxAiEdits(path: string | null, stackIds: number[] = []) {
+export function useLightboxAiEdits(path: string | null, stackIds: number[] = [], file?: MediaFile) {
   const [catalog, setCatalog] = useState<EditCatalog | null>(null);
   const [parent, setParent] = useState<EditJob>();
   const [selection, setSelection] = useState<EditTool>();
@@ -89,6 +91,16 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [])
     setSelectedJobId(job.id);
     setCatalog(previous => previous && ({ ...previous, jobs: [job, ...previous.jobs.filter(item => item.id !== job.id)] }));
   };
+  const showLimit = useGenerationLimit();
+  const offer = (feature: EditTool, parentId: number | null = parent?.id ?? null, options = settings) => {
+    if (!showLimit || !file || !path) return;
+    const dimensions = parentId ? catalog?.jobs.find(candidate => candidate.id === parentId) : catalog?.source;
+    const sources = catalog?.source.kind === 'delivered' && file.can_download !== false ? [{
+      fileId: file.id, name: file.filename, path, parentId: parentId ?? undefined, signature: catalog.source.signature,
+      width: dimensions?.width, height: dimensions?.height, stack: stackIds,
+    }] : [];
+    showLimit({ feature, settings: options, sources });
+  };
   const start = async () => {
     if (!catalog || !selection || !path || (selection === 'declutter' && !settings.regions?.length)) return false;
     const data = { tool: selection, settings, parent_id: parent?.id, source_version: catalog.source.version, source_signature: catalog.source.signature, variation };
@@ -97,8 +109,13 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [])
     if (intent.current?.payload !== payload) intent.current = { payload, key: crypto.randomUUID() };
     const key = intent.current.key;
     return perform(async () => {
-      const job = await lightboxAiEdits.start(path, { ...data, idempotency_key: key }, stackIds);
-      rememberJob(job);
+      try {
+        const job = await lightboxAiEdits.start(path, { ...data, idempotency_key: key }, stackIds);
+        rememberJob(job);
+      } catch (cause) {
+        if (mounted.current && isFreeGenerationLimit(cause)) offer(selection);
+        throw cause;
+      }
       if (mounted.current) { intent.current = undefined; setVariation(false); }
     });
   };
@@ -126,7 +143,7 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [])
     && item.source_version === catalog.source.version && (!catalog.source.signature || catalog.source.signature === item.source_signature)
     && currentRecipe(item, catalog.tools.find(tool => tool.id === item.tool), catalog.scene)) : [];
   const job = jobs.find(item => item.id === selectedJobId) ?? currentJobs.find(editWorking) ?? currentJobs[0];
-  return { path, catalog, parent, changeParent, prepareVariation, selection, select, settings, setSettings, variation, start,
+  return { path, catalog, offer: showLimit && catalog?.billing?.plan === 'free' ? offer : undefined, parent, changeParent, prepareVariation, selection, select, settings, setSettings, variation, start,
     job, selectJob: setSelectedJobId, busy, error, connectionError, forbidden, refresh, correct, update };
 }
 export type LightboxAiSession = ReturnType<typeof useLightboxAiEdits>;

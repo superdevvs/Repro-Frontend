@@ -68,6 +68,7 @@ export interface MediaFile {
   uses_watermark?: boolean;
   processed_at?: string;
   processing_failed_at?: string;
+  gallery_edit_preset?: string | null;
   media_type?: string;
   /**
    * Post-capture treatment requested on this individual frame
@@ -226,6 +227,7 @@ export const normalizeShootMediaFile = (payload: Record<string, unknown>): Media
   processed_at: value.processed_at,
   processing_failed_at: value.processing_failed_at,
   media_type: value.media_type,
+  gallery_edit_preset: value.gallery_edit_preset ?? null,
   treatment: value.treatment ?? null,
   media_source: value.media_source ?? value.mediaSource ?? null,
   provider_asset_key: value.provider_asset_key ?? value.providerAssetKey ?? null,

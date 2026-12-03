@@ -12,6 +12,7 @@ import { isRawFile } from '@/services/rawPreviewService';
 import type { MediaViewerModel } from './MediaViewerActions';
 import { MediaEnhancementReview } from './MediaEnhancementReview';
 import { enhancementInProgress, useMediaEnhancement } from './useMediaEnhancement';
+import { isFreeGenerationLimit, useGenerationLimit } from './aiEdits/useGenerationLimit';
 import { useEditTask } from './aiEdits/useEditActivity';
 import './mediaEnhance.css';
 
@@ -41,6 +42,7 @@ function EnhanceAction({ model, shootId, reviewing, onReviewChange, buttonRef, v
   const file = model.currentFile;
   const path = `/shoots/${encodeURIComponent(shootId)}/files/${encodeURIComponent(file.id)}/enhancement`;
   const { state, pendingAction, error, mutate, refresh } = useMediaEnhancement(path, model.isVid ? undefined : model.stackFileIds);
+  const showLimit = useGenerationLimit();
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const savedId = useRef<number | null>(null);
   const job = state?.job;
@@ -80,12 +82,19 @@ function EnhanceAction({ model, shootId, reviewing, onReviewChange, buttonRef, v
   const explanation = unavailable ? (state?.kind === 'video' ? 'Video enhancement is coming soon.' : 'Photo enhancement is unavailable.')
     : (job?.error || error || (exhausted && !reviewable ? 'View Pro plans' : undefined));
   const closeUpgrade = () => { setUpgradeOpen(false); buttonRef.current?.focus(); };
+  const openOptions = () => {
+    if (state?.billing?.plan === 'free' && showLimit) showLimit({ feature: model.isVid ? 'video-enhance' : 'photo-enhance' });
+    else setUpgradeOpen(true);
+  };
   const activate = async () => {
     if (!state || error) { refresh(); return; }
     if (reviewable) { onReviewChange(!reviewing); return; }
-    if (exhausted) { setUpgradeOpen(true); return; }
+    if (exhausted) { openOptions(); return; }
     try { await mutate(); }
-    catch (cause) { model.toast({ title: 'Enhancement could not start', description: normalizeApiError(cause).message, variant: 'destructive' }); }
+    catch (cause) {
+      if (showLimit && isFreeGenerationLimit(cause)) { showLimit({ feature: model.isVid ? 'video-enhance' : 'photo-enhance' }); return; }
+      model.toast({ title: 'Enhancement could not start', description: normalizeApiError(cause).message, variant: 'destructive' });
+    }
   };
   const plansUrl = model.isClient ? '/listing-studio?tab=billing' : `mailto:${BRAND_EMAIL}?subject=Enhance%20Pro%20access`;
   const action = <button ref={buttonRef} type="button" className="media-enhance-button" aria-expanded={reviewable ? reviewing : undefined}

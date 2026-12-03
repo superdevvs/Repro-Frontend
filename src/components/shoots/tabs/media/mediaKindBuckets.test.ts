@@ -15,6 +15,9 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { ShootData } from '@/types/shoots';
 import type { MediaFile } from '@/hooks/useShootFiles';
+import { normalizeShootMediaFile } from '@/hooks/useShootFiles';
+import { galleryEditSections } from '@/utils/galleryEditSections';
+import { buildMediaFilesFingerprint } from './mediaPreviewUtils';
 import { useShootMediaDerivedData } from './useShootMediaDerivedData';
 
 const shoot = { id: '1', services: ['10 Exterior HDR Photos'] } as unknown as ShootData;
@@ -197,5 +200,40 @@ describe('a provider floorplan is not shown twice', () => {
 
     // Same key, different provider: the iGuide list is untouched.
     expect(result.iguideFloorplans).toHaveLength(2);
+  });
+});
+
+describe('published AI gallery sections', () => {
+  it.each(galleryEditSections)('routes $label by the published preset and restores the previous group on undo', section => {
+    const original = normalizeShootMediaFile({ id: 21, filename: 'House.jpg', media_type: 'drone' });
+    const saved = normalizeShootMediaFile({ id: 21, filename: 'House.jpg', media_type: 'drone', gallery_edit_preset: section.preset });
+    const { result, rerender } = renderHook(({ file }) => useShootMediaDerivedData({
+      shoot, rawFiles: [original], editedFiles: [file], displayTab: 'edited', uploadedMediaTab: 'photos',
+      editedMediaTab: section.id, isAdmin: false, isPhotographer: false, isEditor: false, isClient: true,
+    }), { initialProps: { file: saved } });
+    expect(result.current.editedPresetGroups).toEqual([{ id: section.id, label: section.label, files: [saved] }]);
+    expect(result.current.currentDisplayedFiles).toEqual([saved]);
+    expect(result.current.editedPhotos).toEqual([]);
+    expect(result.current.editedDrone).toEqual([]);
+    expect(result.current.uploadedDrone).toEqual([original]);
+    expect(buildMediaFilesFingerprint([saved])).not.toBe(buildMediaFilesFingerprint([original]));
+    rerender({ file: original });
+    expect(result.current.editedPresetGroups).toEqual([]);
+    expect(result.current.editedDrone).toEqual([original]);
+  });
+
+  it('merges old uploaded treatments and protects floorplans, videos and extra files', () => {
+    const original = media('original', { media_type: 'edited' });
+    const legacy = media('staged upload', { media_type: 'virtual_staging', reference_only: true });
+    const staged = media('new staging', { gallery_edit_preset: 'virtual-staging' });
+    const plan = media('plan', { media_type: 'floorplan', gallery_edit_preset: 'twilight' });
+    const extra = media('extra', { isExtra: true, gallery_edit_preset: 'declutter' });
+    const video = media('tour', { media_type: 'video', gallery_edit_preset: 'golden-hour' });
+    const result = buckets([], [original, staged, legacy, plan, extra, video]);
+    expect(result.editedPresetGroups).toEqual([{ id: 'virtualStaging', label: 'Virtual Staging', files: [staged, legacy] }]);
+    expect(result.editedPhotos).toEqual([original]);
+    expect(result.editedFloorplans).toEqual([plan]);
+    expect(result.editedExtras).toEqual([extra]);
+    expect(result.editedVideos).toEqual([video]);
   });
 });

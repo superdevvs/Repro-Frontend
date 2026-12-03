@@ -2,6 +2,7 @@ export type GuestFile = {
   id: number;
   name: string;
   kind: string;
+  gallery_edit_preset?: string | null;
   preview_url: string;
   download_url: string;
   mls_download_url?: string | null;

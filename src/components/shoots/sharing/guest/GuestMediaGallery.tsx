@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Download, FileText, Grid2X2, ImageIcon, List, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { galleryEditSections, sectionForPreset } from '@/utils/galleryEditSections';
 import { isGuestImage, type GuestFile } from './guestOverviewTypes';
 import '@/components/shoots/tabs/media/shootDetailsMediaWorkspace.css';
 
@@ -23,17 +24,31 @@ export function GuestMediaGallery({ files, onPreview, selectedIds, onToggle, onS
 }) {
   const [tab, setTab] = useState('photo');
   const [view, setView] = useState<'grid' | 'list'>('grid');
-  const tabs = ['photo', 'floorplan', 'video', 'file'].filter(kind => kind === 'photo' || files.some(file => file.kind === kind));
-  const activeTab = tabs.includes(tab) ? tab : 'photo';
-  const visible = files.filter(file => file.kind === activeTab);
+  const groups = useMemo(() => {
+    const bySection = new Map<string, GuestFile[]>();
+    for (const file of files) {
+      const section = file.kind === 'photo' ? sectionForPreset(file.gallery_edit_preset)?.id ?? 'photo' : file.kind;
+      const members = bySection.get(section);
+      if (members) members.push(file);
+      else bySection.set(section, [file]);
+    }
+    return bySection;
+  }, [files]);
+  const tabs = [
+    { id: 'photo', label: labels.photo }, { id: 'floorplan', label: labels.floorplan },
+    ...galleryEditSections, { id: 'video', label: labels.video }, { id: 'file', label: labels.file },
+  ].filter(({ id }) => id === 'photo' || groups.has(id));
+  const active = tabs.find(item => item.id === tab) ?? tabs[0];
+  const activeTab = active.id;
+  const visible = groups.get(activeTab) ?? [];
   return <section aria-label="Shared media" className="flex min-h-0 min-w-0 flex-1 flex-col p-3 shootDesktop:p-4">
     <Tabs value={activeTab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
       <div className="mb-2 flex min-w-0 items-center justify-between gap-2 border-b pb-2">
         <div className="min-w-0 overflow-x-auto">
           <TabsList aria-label="Property media" className="h-8 justify-start gap-1 rounded-none bg-transparent p-0">
-            {tabs.map(kind => <TabsTrigger key={kind} value={kind}
+            {tabs.map(({ id, label }) => <TabsTrigger key={id} value={id}
               className="h-8 rounded-full px-3 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none">
-              {labels[kind]} ({files.filter(file => file.kind === kind).length})
+              {label} ({groups.get(id)?.length ?? 0})
             </TabsTrigger>)}
           </TabsList>
         </div>
@@ -67,8 +82,8 @@ export function GuestMediaGallery({ files, onPreview, selectedIds, onToggle, onS
           </div>
         </> : <div className="flex min-h-64 flex-col items-center justify-center gap-3 px-5 text-center">
           <ImageIcon className="h-8 w-8 text-muted-foreground/60" />
-          <p className="text-sm font-medium">No {labels[activeTab].toLowerCase()} available yet</p>
-          <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">Released {labels[activeTab].toLowerCase()} will appear here when available.</p>
+          <p className="text-sm font-medium">No {active.label.toLowerCase()} available yet</p>
+          <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">Released {active.label.toLowerCase()} will appear here when available.</p>
         </div>}
       </TabsContent>
     </Tabs>

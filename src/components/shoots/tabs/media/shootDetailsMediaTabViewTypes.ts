@@ -13,14 +13,14 @@ import type { MediaSortOrder } from './mediaSort';
 import type { StagedMediaDrop } from './stagedMediaDrop';
 import type { ShootMediaRequirements } from './shootMediaRequirements';
 
+import type { GalleryEditGroup, GalleryEditTab } from '@/utils/galleryEditSections';
+
 export type MediaSubTab =
   | 'photos'
   | 'videos'
   | 'iguide'
   | 'floorplans'
-  | 'virtualStaging'
-  | 'greenGrass'
-  | 'twilight'
+  | GalleryEditTab
   | 'drone'
   | 'extras';
 
@@ -135,9 +135,7 @@ export interface ShootDetailsMediaTabViewProps {
   editedPhotos: MediaFile[];
   editedVideos: MediaFile[];
   editedFloorplans: MediaFile[];
-  editedVirtualStaging: MediaFile[];
-  editedGreenGrass: MediaFile[];
-  editedTwilight: MediaFile[];
+  editedPresetGroups: GalleryEditGroup[];
   editedDrone: MediaFile[];
   editedExtras: MediaFile[];
   openViewer: (index: number, files: MediaFile[], source: 'uploaded' | 'edited', stacks?: ReadonlyMap<string, number[]>) => void;

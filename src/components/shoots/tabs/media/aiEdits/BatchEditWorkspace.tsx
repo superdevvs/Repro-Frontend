@@ -8,6 +8,7 @@ import type { FilmstripSelection } from '../MediaViewerCanvas';
 import { EditRegionSelector } from './EditRegionSelector';
 import { BatchSourceObserver } from './BatchSourceObserver';
 import { batchEditPlan, sharedSettings, type BatchSource, type PhotoMark } from './batchEditPlan';
+import { isFreeGenerationLimit, useGenerationLimit } from './useGenerationLimit';
 import { useEditActivity, useEditTask } from './useEditActivity';
 
 export type BatchSeed = { fileId: string; catalog: EditCatalog; tool?: EditTool; settings: EditSettings };
@@ -75,6 +76,17 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
     setError('');
   };
   const plan = batchEditPlan([...selected], sources, tool, settings, marks);
+  const showLimit = useGenerationLimit();
+  const showOptions = plan.quotaShortfall && seed.catalog.billing?.plan === 'free' && showLimit;
+  const offer = (remaining = 0) => {
+    if (!showLimit || !tool) return;
+    showLimit({ feature: tool, needed: plan.newPreviews, remaining, settings, sources: selectedFiles.flatMap(file => {
+      const path = pathFor(file);
+      const catalog = sources[file.id]?.catalog;
+      return plan.needsPreview.has(file.id) && path && file.can_download !== false && catalog?.source.kind === 'delivered'
+        ? [{ fileId: file.id, name: file.filename, path, signature: catalog.source.signature, width: catalog.source.width, height: catalog.source.height, stack: stackFor(file.id) }] : [];
+    }) });
+  };
   const apply = async () => {
     if (sending.current || !tool || receipts.length || plan.reason) return;
     const inputs = plan.photos.map(photo => ({ ...photo, stack_file_ids: stackFor(String(photo.file_id)) }));
@@ -91,7 +103,7 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
       }
       if (alive.current) setReceipts(result);
     } catch (cause) {
-      if (alive.current) { setError(normalizeApiError(cause).message); setRevision(n => n + 1); }
+      if (alive.current) { if (isFreeGenerationLimit(cause)) offer(); setError(normalizeApiError(cause).message); setRevision(n => n + 1); }
     } finally {
       sending.current = false;
       if (alive.current) setBusy(false);
@@ -103,9 +115,9 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
       <button className="ai-primary" type="button" onClick={onExit}>Done</button></> :
       <><p role="status">{(tool && selected.size ? editLabels[tool] + ' · ' : '') + (plan.reason || plan.newPreviews + ' new ' + (plan.newPreviews === 1 ? 'preview' : 'previews') + ' · ' + plan.remaining + ' remaining')}</p>
       {selectedFiles.some(file => sources[file.id]?.error) && <button type="button" onClick={() => setRevision(n => n + 1)}>Check photos again</button>}
-      <button type="button" className="ai-primary" disabled={busy || Boolean(drawing) || Boolean(plan.reason)} onClick={() => void apply()}>
+      <button type="button" className="ai-primary" disabled={busy || Boolean(drawing) || (Boolean(plan.reason) && !showOptions)} onClick={() => showOptions ? offer(plan.remaining) : void apply()}>
         {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
-        {busy ? 'Applying…' : 'Apply to all ' + selected.size + (selected.size === 1 ? ' image' : ' images')}
+        {busy ? 'Applying…' : showOptions ? 'See generation options' : 'Apply to all ' + selected.size + (selected.size === 1 ? ' image' : ' images')}
       </button></>}
   </div>;
   return <>

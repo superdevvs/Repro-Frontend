@@ -14,7 +14,7 @@ export const listingStudioClient = {
   async transactions(page = 1) { return (await apiClient.get<Envelope<StudioTransactionsPage>>(`${root}/transactions`, { params: { page, perPage: 20 } })).data.data; },
   async upload(file: File, key: string) {
     const form = new FormData(); form.append('photo', file);
-    return (await apiClient.post<Envelope<{ upload: StudioUpload }>>(`${root}/uploads`, form, idempotency(key))).data.data.upload;
+    return (await apiClient.post<Envelope<{ upload: StudioUpload }>>(`${root}/uploads`, form, { headers: { 'Content-Type': 'multipart/form-data', 'Idempotency-Key': key } })).data.data.upload;
   },
   async quote(input: StudioQuoteInput) { return (await apiClient.post<Envelope<{ quote: StudioQuote }>>(`${root}/quotes`, input)).data.data.quote; },
   async createOrder(quoteId: string, fundingMethod: StudioFundingMethod, key: string) {

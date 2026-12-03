@@ -2,6 +2,8 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { GuestMediaGallery } from './GuestMediaGallery';
 import { GuestDownloadDialog } from './GuestDownloadDialog';
 import { GuestMediaLightbox } from './GuestMediaLightbox';
 import { GuestOverviewView } from './GuestOverviewView';
@@ -14,6 +16,20 @@ const overview: GuestOverview = { property: { address: '1211 Ripple Court', city
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('guest media controls', () => {
+  it('opens a published preset in its own tab and retains the original download and preview actions', async () => {
+    const saved = { ...photo, id: 3, name: 'Sunset.jpg', gallery_edit_preset: 'golden-hour' };
+    const open = vi.fn();
+    const user = userEvent.setup();
+    render(<GuestMediaGallery files={[photo, saved, video]} onPreview={open} selectedIds={new Set()} onToggle={vi.fn()} onSelectAll={vi.fn()} onDownload={vi.fn()} />);
+    expect(screen.getByRole('tab', { name: 'Photos (1)' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Preview Sunset.jpg' })).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Golden Hour (1)' }));
+    expect(screen.queryByRole('button', { name: 'Preview Front.jpg' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Preview Sunset.jpg' }));
+    expect(open).toHaveBeenCalledWith(saved);
+    expect(screen.getByRole('link', { name: 'Download Sunset.jpg' })).toHaveAttribute('href', saved.download_url);
+  });
+
   it('lists video and 3D tours and opens a released local video in the media lightbox', () => {
     const preview = vi.fn();
     render(<GuestTourCards files={[video]} onPreview={preview} tours={[

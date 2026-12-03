@@ -27,7 +27,7 @@ const isCompactViewer = () => window.matchMedia?.('(max-width: 600px), (max-widt
 
 export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHeader, enhancementReview, reviewId, setReviewId, mobileOpen, setMobileOpen, cancelAreaSelection, onVideoDurationChange, batch, onStartSelecting }: Props) {
   const path = aiEditPath(model, authenticated, canEditRaw);
-  const session = useLightboxAiEdits(path, model.stackFileIds);
+  const session = useLightboxAiEdits(path, model.stackFileIds, model.currentFile);
   const { catalog, job } = session;
   const selectedHere = batch?.selection.selected.has(model.currentFile.id);
   const onBatchSource = batch?.onSource;

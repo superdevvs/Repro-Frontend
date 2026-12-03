@@ -1,4 +1,6 @@
 import { createMediaOrderSaveDeduplicator, enqueueShootMediaOrderSave } from './mediaOrderSaveQueue';
+import { useShootRealtime } from '@/hooks/use-shoot-realtime';
+import { triggerShootDetailRefresh } from '@/realtime/realtimeRefreshBus';
 import { usePendingMediaOrderFlush } from './usePendingMediaOrderFlush';
 import { useMediaOrderState } from './useMediaOrderState';
 import type { StagedMediaDrop } from './stagedMediaDrop';
@@ -72,6 +74,8 @@ import { ShootUploadSummaries } from './ShootUploadSummaries';
 import { PageSearch } from '@/components/search/PageSearch';
 import { useContextualSearch } from '@/components/search/searchContext';
 import { filterMediaSearch } from './mediaSearch';
+import type { MediaSubTab } from './shootDetailsMediaTabViewTypes';
+import { galleryEditSections } from '@/utils/galleryEditSections';
 
 interface ShootDetailsMediaTabProps {
   contextualSearch?: boolean;
@@ -92,16 +96,6 @@ interface ShootDetailsMediaTabProps {
   onDisplayTabChange?: (tab: 'uploaded' | 'edited') => void;
 }
 
-type MediaSubTab =
-  | 'photos'
-  | 'videos'
-  | 'iguide'
-  | 'floorplans'
-  | 'virtualStaging'
-  | 'greenGrass'
-  | 'twilight'
-  | 'drone'
-  | 'extras';
 
 type ShootMediaTabSource = ShootData & {
   editor_notes?: string;
@@ -171,6 +165,11 @@ export function useShootDetailsMediaTab({
   const effectiveMediaQuery = bindContextualSearch && contextualSearch?.enabled ? mediaQuery : '';
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  useShootRealtime({ shootId: Number(shoot.id) || null, onGalleryChanged: triggerShootDetailRefresh });
+  const refreshViewerMedia = useCallback(() => {
+    void queryClient.invalidateQueries({ predicate: query => query.queryKey[0] === 'shootFiles' && String(query.queryKey[1]) === String(shoot.id) });
+    onShootUpdate();
+  }, [queryClient, shoot.id, onShootUpdate]);
   const { trackUpload, uploads } = useUpload();
   const { user: authUser } = useAuth();
   const presentationRole = role;
@@ -263,15 +262,13 @@ export function useShootDetailsMediaTab({
     uploadedPhotos,
     uploadedVideos,
     editedPhotos,
+    editedPresetGroups,
     editedVideos,
     uploadedFloorplans,
     editedFloorplans,
     uploadedVirtualStaging,
-    editedVirtualStaging,
     uploadedGreenGrass,
-    editedGreenGrass,
     uploadedTwilight,
-    editedTwilight,
     uploadedDrone,
     editedDrone,
     uploadedExtras,
@@ -340,18 +337,7 @@ export function useShootDetailsMediaTab({
               label: `Floor Plans (${editedFloorplans.length + iguideFloorplans.length})`,
             }
           : null,
-        editedVirtualStaging.length > 0
-          ? {
-              id: 'virtualStaging' as MediaSubTab,
-              label: `Virtual Staging (${editedVirtualStaging.length})`,
-            }
-          : null,
-        editedGreenGrass.length > 0
-          ? { id: 'greenGrass' as MediaSubTab, label: `Green Grass (${editedGreenGrass.length})` }
-          : null,
-        editedTwilight.length > 0
-          ? { id: 'twilight' as MediaSubTab, label: `Twilight (${editedTwilight.length})` }
-          : null,
+        ...editedPresetGroups.map(({ id, label, files }) => ({ id, label: label + ' (' + files.length + ')' })),
         editedDrone.length > 0
           ? { id: 'drone' as MediaSubTab, label: `Drone (${editedDrone.length})` }
           : null,
@@ -363,11 +349,9 @@ export function useShootDetailsMediaTab({
       editedDrone.length,
       editedExtras.length,
       editedFloorplans.length,
-      editedGreenGrass.length,
       editedPhotos.length,
-      editedTwilight.length,
+      editedPresetGroups,
       editedVideos.length,
-      editedVirtualStaging.length,
       iguideFloorplans.length,
       isEditor,
       isPhotoOnlyEditor,
@@ -466,23 +450,8 @@ export function useShootDetailsMediaTab({
   }, [setDisplayTab, shoot.id]);
 
   useEffect(() => {
-    if (!isClient) {
-      return;
-    }
-
-    const availableIds = clientEditedMediaTabs.map((tab) => tab.id);
-    if (availableIds.length === 0) {
-      if (editedMediaTab !== 'photos') {
-        setEditedMediaTab('photos');
-      }
-      return;
-    }
-
-    if (availableIds.includes(editedMediaTab)) {
-      return;
-    }
-
-    setEditedMediaTab(availableIds[0]);
+    if (!isClient && !galleryEditSections.some(section => section.id === editedMediaTab)) return;
+    if (!clientEditedMediaTabs.some(tab => tab.id === editedMediaTab)) setEditedMediaTab('photos');
   }, [clientEditedMediaTabs, editedMediaTab, isClient]);
 
   // Raw uploads remain video-only; Edited also exposes reference images.
@@ -1341,11 +1310,9 @@ export function useShootDetailsMediaTab({
         editedMediaTab={editedMediaTab}
         setEditedMediaTab={setEditedMediaTab}
         editedPhotos={editedPhotos}
+        editedPresetGroups={editedPresetGroups}
         editedVideos={editedVideos}
         editedFloorplans={filterMediaSearch(editedFloorplans, effectiveMediaQuery)}
-        editedVirtualStaging={editedVirtualStaging}
-        editedGreenGrass={editedGreenGrass}
-        editedTwilight={editedTwilight}
         editedDrone={editedDrone}
         editedExtras={editedExtras}
         openViewer={openViewerWithSource}
@@ -1394,7 +1361,7 @@ export function useShootDetailsMediaTab({
         canViewFullSize={canViewFullSizeMedia}
         canStartSlideshow={canStartSlideshowMedia && viewerHasEditedSlideshowContext}
         slideshowFiles={viewerHasEditedSlideshowContext ? editedSlideshowFiles : []}
-        onShootUpdate={onShootUpdate}
+        onShootUpdate={refreshViewerMedia}
         canInteractSingleMedia={canInteractSingleMedia}
         canDownloadSingleMedia={canDownloadViewerSingleMedia}
         canRenameFilename={canRenameFilename}

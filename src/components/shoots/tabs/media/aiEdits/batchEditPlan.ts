@@ -11,7 +11,7 @@ export function sharedSettings(settings: EditSettings): EditSettings {
 export function batchEditPlan(ids: string[], sources: Record<string, BatchSource>, tool: EditTool | undefined,
   settings: EditSettings, marks: Record<string, PhotoMark>) {
   const signatures = new Set<string>();
-  let newPreviews = 0;
+  const needsPreview = new Set<string>();
   let remaining = Infinity;
   let reason = '';
   const photos = [];
@@ -36,14 +36,16 @@ export function batchEditPlan(ids: string[], sources: Record<string, BatchSource
       sameEditSettings(job.settings, options) && (editWorking(job) || job.has_preview));
     if (!existing) {
       if (!catalog.scene.tools.includes(tool)) reason ||= 'This preset is unavailable for one or more selected photos.';
-      else if (!allowance?.enabled && allowance?.remaining !== 0) reason ||= allowance?.reason || 'This preset is unavailable.';
+      else if (!allowance?.enabled && (allowance?.remaining !== 0 || allowance?.quota_exhausted === false)) reason ||= allowance?.reason || 'This preset is unavailable.';
       else if (tool === 'declutter' && !options.regions?.length) reason ||= 'Mark the objects to remove on each selected photo.';
-      newPreviews++;
+      needsPreview.add(id);
     }
     remaining = Math.min(remaining, allowance?.remaining ?? 0);
     photos.push({ file_id: Number(id), source_signature: signature, source_version: catalog.source.version, settings: options });
   }
-  if (newPreviews > remaining) reason ||= `This selection needs ${newPreviews} new previews. You have ${remaining} remaining.`;
+  const newPreviews = needsPreview.size;
+  const quotaShortfall = !reason && newPreviews > remaining;
+  if (quotaShortfall) reason ||= `This selection needs ${newPreviews} new previews. You have ${remaining} remaining.`;
   if (!ids.length) reason = 'Select photos from All media.';
-  return { photos, newPreviews, remaining, reason };
+  return { photos, needsPreview, newPreviews, remaining, reason, quotaShortfall };
 }

@@ -49,8 +49,7 @@ function props(): ShootDetailsMediaTabViewProps {
     renderAdminUploadSection: () => <p>Upload controls</p>, toast: vi.fn(),
     queryClient: { invalidateQueries: vi.fn() } as unknown as ShootDetailsMediaTabViewProps['queryClient'], onShootUpdate: vi.fn(),
     clientEditedMediaTabs: [{ id: 'photos', label: 'Photos (1)' }], editedMediaTab: 'photos', setEditedMediaTab: vi.fn(),
-    editedPhotos: [photo], editedVideos: [], editedFloorplans: [floorplan], editedVirtualStaging: [], editedGreenGrass: [],
-    editedTwilight: [], editedDrone: [], editedExtras: [], openViewer: vi.fn(), toggleSelection: vi.fn(), setSelectedFiles: vi.fn(),
+    editedPhotos: [photo], editedVideos: [], editedFloorplans: [floorplan], editedPresetGroups: [], editedDrone: [], editedExtras: [], openViewer: vi.fn(), toggleSelection: vi.fn(), setSelectedFiles: vi.fn(),
     manualOrder: [], handleManualOrderChange: vi.fn(), getImageUrl: vi.fn(), getSrcSet: vi.fn(),
     isPreviewableImage: () => true, isVideoFile: () => false, toggleFileHidden: vi.fn(),
   };

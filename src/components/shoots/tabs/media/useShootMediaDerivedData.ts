@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { groupEditedPhotos } from '@/utils/galleryEditSections';
+import type { MediaSubTab } from './shootDetailsMediaTabViewTypes';
 import type { ShootData } from '@/types/shoots';
 import type { MediaFile } from '@/hooks/useShootFiles';
 import {
@@ -85,26 +87,8 @@ interface UseShootMediaDerivedDataParams {
   rawFiles: MediaFile[];
   editedFiles: MediaFile[];
   displayTab: 'uploaded' | 'edited';
-  uploadedMediaTab:
-    | 'photos'
-    | 'videos'
-    | 'iguide'
-    | 'floorplans'
-    | 'virtualStaging'
-    | 'greenGrass'
-    | 'twilight'
-    | 'drone'
-    | 'extras';
-  editedMediaTab:
-    | 'photos'
-    | 'videos'
-    | 'iguide'
-    | 'floorplans'
-    | 'virtualStaging'
-    | 'greenGrass'
-    | 'twilight'
-    | 'drone'
-    | 'extras';
+  uploadedMediaTab: MediaSubTab;
+  editedMediaTab: MediaSubTab;
   isAdmin: boolean;
   isPhotographer: boolean;
   isEditor: boolean;
@@ -129,20 +113,18 @@ export function useShootMediaDerivedData({
 }: UseShootMediaDerivedDataParams) {
   const uploadedPhotos = useMemo(() => filterPhotoFiles(rawFiles), [rawFiles]);
   const uploadedVideos = useMemo(() => filterVideoFiles(rawFiles), [rawFiles]);
-  const editedPhotos = useMemo(() => filterPhotoFiles(editedFiles), [editedFiles]);
-  const editedVideos = useMemo(() => filterVideoFiles(editedFiles), [editedFiles]);
+  const { otherFiles, sections: editedPresetGroups } = useMemo(() => groupEditedPhotos(editedFiles, isVideoFile), [editedFiles]);
+  const editedPhotos = useMemo(() => filterPhotoFiles(otherFiles), [otherFiles]);
+  const editedVideos = useMemo(() => filterVideoFiles(otherFiles), [otherFiles]);
   const uploadedFloorplans = useMemo(() => filterFloorplanFiles(rawFiles), [rawFiles]);
-  const editedFloorplans = useMemo(() => filterFloorplanFiles(editedFiles), [editedFiles]);
+  const editedFloorplans = useMemo(() => filterFloorplanFiles(otherFiles), [otherFiles]);
   const uploadedVirtualStaging = useMemo(() => filterVirtualStagingFiles(rawFiles), [rawFiles]);
-  const editedVirtualStaging = useMemo(() => filterVirtualStagingFiles(editedFiles), [editedFiles]);
   const uploadedGreenGrass = useMemo(() => filterGreenGrassFiles(rawFiles), [rawFiles]);
-  const editedGreenGrass = useMemo(() => filterGreenGrassFiles(editedFiles), [editedFiles]);
   const uploadedTwilight = useMemo(() => filterTwilightFiles(rawFiles), [rawFiles]);
-  const editedTwilight = useMemo(() => filterTwilightFiles(editedFiles), [editedFiles]);
   const uploadedDrone = useMemo(() => filterDroneFiles(rawFiles), [rawFiles]);
-  const editedDrone = useMemo(() => filterDroneFiles(editedFiles), [editedFiles]);
+  const editedDrone = useMemo(() => filterDroneFiles(otherFiles), [otherFiles]);
   const uploadedExtras = useMemo(() => filterExtraFiles(rawFiles), [rawFiles]);
-  const editedExtras = useMemo(() => filterExtraFiles(editedFiles), [editedFiles]);
+  const editedExtras = useMemo(() => filterExtraFiles(otherFiles), [otherFiles]);
 
   const iguideUrl = getPreferredIguideUrl(shoot);
   const iguideSync = useMemo(() => getNormalizedIguideSync(shoot), [shoot]);
@@ -214,12 +196,10 @@ export function useShootMediaDerivedData({
     if (editedMediaTab === 'photos') return editedPhotos;
     if (editedMediaTab === 'videos') return editedVideos;
     if (editedMediaTab === 'floorplans') return editedFloorplans;
-    if (editedMediaTab === 'virtualStaging') return editedVirtualStaging;
-    if (editedMediaTab === 'greenGrass') return editedGreenGrass;
-    if (editedMediaTab === 'twilight') return editedTwilight;
     if (editedMediaTab === 'drone') return editedDrone;
     if (editedMediaTab === 'extras') return editedExtras;
-    return editedFiles;
+    if (editedMediaTab === 'iguide') return editedFiles;
+    return editedPresetGroups.find(group => group.id === editedMediaTab)?.files ?? [];
   }, [
     displayTab,
     uploadedMediaTab,
@@ -233,11 +213,9 @@ export function useShootMediaDerivedData({
     uploadedDrone,
     uploadedExtras,
     editedPhotos,
+    editedPresetGroups,
     editedVideos,
     editedFloorplans,
-    editedVirtualStaging,
-    editedGreenGrass,
-    editedTwilight,
     editedDrone,
     editedExtras,
     rawFiles,
@@ -248,15 +226,13 @@ export function useShootMediaDerivedData({
     uploadedPhotos,
     uploadedVideos,
     editedPhotos,
+    editedPresetGroups,
     editedVideos,
     uploadedFloorplans,
     editedFloorplans,
     uploadedVirtualStaging,
-    editedVirtualStaging,
     uploadedGreenGrass,
-    editedGreenGrass,
     uploadedTwilight,
-    editedTwilight,
     uploadedDrone,
     editedDrone,
     uploadedExtras,

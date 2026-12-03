@@ -1,7 +1,7 @@
 import { EditHistory } from './EditHistory';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Check, CornerDownRight, Scan, Sparkles, X } from 'lucide-react';
-import { currentRecipe, editLabels, editWorking, sameEditSettings, type EditJob } from '@/services/lightboxAiEdits';
+import { currentRecipe, defaultSettings, editLabels, editWorking, sameEditSettings, type EditJob } from '@/services/lightboxAiEdits';
 import type { LightboxAiSession } from './useLightboxAiEdits';
 import { EditOptions } from './EditOptions';
 import { SceneSelector } from './SceneSelector';
@@ -42,7 +42,8 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking, bat
   const hasSelection = Boolean(areaCount || session.settings.auto_mask);
   const requiresArea = (selection === 'declutter' || needsLawn) && !hasSelection;
   const canStart = Boolean(chosen?.enabled && chosen.remaining > 0 && !pending && !busy && !connectionError && !requiresArea && !marking);
-  const note = chosen && (chosen.remaining === 0 ? (chosen.resets_at ? 'Allowance resets ' + new Date(chosen.resets_at).toLocaleDateString() + '.' : 'Free allowance used.')
+  const showOptions = !pending && !connectionError && chosen?.quota_exhausted && session.offer;
+  const note = chosen && (chosen.remaining === 0 && chosen.quota_exhausted !== false ? (chosen.resets_at ? 'Allowance resets ' + new Date(chosen.resets_at).toLocaleDateString() + '.' : 'Free allowance used.')
     : !chosen.enabled ? chosen.reason || 'This edit is currently unavailable.' : null);
   return <div className="ai-edit-panel">
     <div className="ai-edit-scroll">
@@ -53,7 +54,10 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking, bat
       <div ref={presets} className="ai-card-grid" role="group" aria-label="Photo edits">
         {tools.map(tool => <button type="button" className="ai-edit-card" key={tool.id} aria-pressed={selection === tool.id}
           aria-label={tool.label + ', ' + tool.remaining + ' of ' + tool.limit + ' remaining'}
-          data-unavailable={!tool.enabled || tool.remaining === 0} disabled={busy} onClick={() => session.select(tool.id)}>
+          data-unavailable={!tool.enabled || tool.remaining === 0} disabled={busy} onClick={() => {
+            session.select(tool.id);
+            if (!batchFooter && tool.quota_exhausted && !catalog.jobs.some(job => job.tool === tool.id && (job.has_preview || editWorking(job)))) session.offer?.(tool.id, parent?.id, selection === tool.id ? session.settings : defaultSettings(tool.id));
+          }}>
           <span className="ai-card-art"><img src={'/images/lightbox-edits/' + (tool.id === 'golden-hour'
             ? 'golden-hour-' + (catalog.scene.scene === 'interior' ? 'interior' : 'exterior') : tool.id) + '.webp'} alt="" width={142} height={97} />
             <span className="ai-card-balance" aria-hidden>{tool.remaining}/{tool.limit}</span>
@@ -75,9 +79,9 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking, bat
     {batchFooter ?? <div className="ai-edit-footer">
       {(error || connectionError) && <p role="alert">{error || 'Reconnecting to check your edits…'}</p>}
       {session.variation && <p>Another variation uses one {chosen?.label.toLowerCase()} credit.</p>}
-      <button type="button" className="ai-primary" disabled={viewExisting ? (busy || marking) : !canStart}
-        onClick={async () => { if (viewExisting) { onReview(viewExisting); return; } if (await session.start()) onStarted(); }}>
-        <Sparkles aria-hidden />{viewExisting ? 'View edited' : busy ? 'Working…' : pending ? 'Edit in progress' : 'Preview edit'}</button>
+      <button type="button" className="ai-primary" disabled={viewExisting || showOptions ? (busy || marking) : !canStart}
+        onClick={async () => { if (viewExisting) { onReview(viewExisting); return; } if (showOptions && chosen) { showOptions(chosen.id); return; } if (await session.start()) onStarted(); }}>
+        <Sparkles aria-hidden />{viewExisting ? 'View edited' : busy ? 'Working…' : pending ? 'Edit in progress' : showOptions ? 'See generation options' : 'Preview edit'}</button>
     </div>}
   </div>;
 }

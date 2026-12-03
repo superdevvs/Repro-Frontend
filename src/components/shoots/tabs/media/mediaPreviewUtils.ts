@@ -10,6 +10,7 @@ export const buildMediaFilesFingerprint = (files: MediaFile[]) => JSON.stringify
     filename: file.filename,
     storedFilename: file.stored_filename,
     revision: file.media_revision,
+    galleryPreset: file.gallery_edit_preset,
     sortOrder: file.sort_order,
     capturedAt: file.captured_at,
     createdAt: file.created_at,

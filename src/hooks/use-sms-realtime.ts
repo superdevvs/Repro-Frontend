@@ -1,3 +1,4 @@
+import { retainPrivateChannel } from '@/realtime/retainPrivateChannel';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { SmsMessageDetail, SmsThreadSummary } from '@/types/messaging';
 import { getEchoClient, getEchoClientGeneration, isRealtimeEnabled, subscribeEchoClientChanges } from '@/realtime/echoClient';
@@ -15,37 +16,6 @@ type SmsRealtimeOptions = {
 type SmsEchoClient = NonNullable<Awaited<ReturnType<typeof getEchoClient>>>;
 type SmsEchoChannel = ReturnType<SmsEchoClient['private']>;
 
-const sharedChannels = new WeakMap<SmsEchoClient, Map<string, { channel: SmsEchoChannel; consumers: number }>>();
-
-const retainChannel = (echo: SmsEchoClient, name: string) => {
-  let channels = sharedChannels.get(echo);
-  if (!channels) {
-    channels = new Map();
-    sharedChannels.set(echo, channels);
-  }
-  let record = channels.get(name);
-  if (!record) {
-    record = { channel: echo.private(name), consumers: 0 };
-    channels.set(name, record);
-  }
-  record.consumers += 1;
-  let released = false;
-  return {
-    channel: record.channel,
-    release: () => {
-      if (released) return;
-      released = true;
-      record.consumers -= 1;
-      if (record.consumers === 0) {
-        // Echo caches private channels. Leaving removes that cache entry so
-        // the next mount can subscribe again instead of reusing a dead channel.
-        echo.leaveChannel(`private-${name}`);
-        channels.delete(name);
-      }
-    },
-  };
-};
-
 export const useSmsRealtime = ({ enabled = true, threadId, includeSystem = false, personalOnly = false, userId, onMessage, onThreadUpdated }: SmsRealtimeOptions) => {
   const generation = useSyncExternalStore(subscribeEchoClientChanges, getEchoClientGeneration, getEchoClientGeneration);
   const callbacks = useRef({ onMessage, onThreadUpdated });
@@ -61,7 +31,7 @@ export const useSmsRealtime = ({ enabled = true, threadId, includeSystem = false
     };
 
     const channelFor = (echo: SmsEchoClient, name: string) => {
-      const subscription = retainChannel(echo, name);
+      const subscription = retainPrivateChannel(echo, name);
       releaseChannels.push(subscription.release);
       return subscription.channel;
     };

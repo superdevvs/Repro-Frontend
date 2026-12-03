@@ -45,7 +45,8 @@ export function EditReview({ session, job, original, filename, close, configure,
   const date = job.expires_at && new Date(job.expires_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const canGenerate = catalog.tools.some(tool => tool.enabled && tool.remaining > 0);
   const tool = catalog.tools.find(item => item.id === job.tool);
-  const hasMore = !expired && canGenerate;
+  const offer = tool?.quota_exhausted && session.offer;
+  const hasMore = !expired && (canGenerate || offer);
   const compareLabel = showingBefore ? 'View edited' : 'Compare original';
   const status = job.undone_at ? 'Gallery restored' : saved ? (isGallery ? 'Published to gallery' : 'Saved in Versions') : date ? 'Draft until ' + date : 'Private draft';
   const closeButton = <button type="button" className="ai-close-review" onClick={close} aria-label="Close edit review"><X aria-hidden /></button>;
@@ -88,8 +89,8 @@ export function EditReview({ session, job, original, filename, close, configure,
         {job.can_undo && !job.undone_at && <button type="button" disabled={session.busy} onClick={() => void changed('undo')}>Undo publish</button>}
       </div>
       {hasMore && <div id={moreId} hidden={compact && !moreOpen} className="ai-review-secondary">
-        <button type="button" disabled={session.busy || !tool?.enabled || tool.remaining <= 0 || !currentRecipe(job, tool, catalog.scene)}
-          onClick={() => { if (session.prepareVariation(job)) configure(); else setError('Reopen the source draft to create another variation.'); }}>Try another variation</button>
+        <button type="button" disabled={session.busy || (!offer && (!tool?.enabled || tool.remaining <= 0)) || !currentRecipe(job, tool, catalog.scene)}
+          onClick={() => { if (offer) { offer(job.tool, job.parent_id, job.settings); return; } if (session.prepareVariation(job)) configure(); else setError('Reopen the source draft to create another variation.'); }}>Try another variation</button>
         <button type="button" disabled={session.busy} onClick={() => { session.changeParent(job); configure(); }}>Edit this result</button>
       </div>}
     </div>

@@ -55,7 +55,7 @@ export function useMediaEnhancement(path: string, stackFileIds?: number[]) {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [path, stackQuery, revision]);
 
-  const needsStatus = enhancementInProgress(state) || Boolean(error);
+  const needsStatus = enhancementInProgress(state) || Boolean(error) || state?.billing?.plan === 'free' && state.remaining === 0;
   useEffect(() => {
     if (!needsStatus) return;
     let wake: ReturnType<typeof setTimeout>;
