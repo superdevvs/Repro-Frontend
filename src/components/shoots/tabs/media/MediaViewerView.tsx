@@ -29,6 +29,11 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
   const impersonated = getImpersonatedUserId();
   const keyFor = (file: MediaViewerModel['currentFile']) => [user?.id, role, impersonated, shoot?.id ?? file.shoot_id, file.id, file.content_version].join(':');
   const fileKey = keyFor(currentFile);
+  const photoKey = [fileKey, model.sourceTab, model.stackFileIds?.join(',')].join(':');
+  const [enhancingKey, setEnhancingKey] = useState<string | null>(null);
+  const reportEnhancing = useCallback((active: boolean) => {
+    setEnhancingKey(current => active ? photoKey : current === photoKey ? null : current);
+  }, [photoKey]);
   const scope = [user?.id, role, impersonated, shoot?.id ?? currentFile.shoot_id, model.sourceTab, viewerMode].join(':');
   const [selectionSession, setSelectionSession] = useState<{ scope: string; seed: BatchSeed }>();
   const batchSeed = isOpen && selectionSession?.scope === scope ? selectionSession.seed : undefined;
@@ -61,7 +66,7 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
   const controlsInHeader = useMediaQuery('(min-width: 1001px)');
   const authenticated = Boolean(user?.id && !impersonated);
   const canEditRaw = ['admin', 'superadmin', 'super_admin', 'editing_manager'].includes(role);
-  const viewer = (batch?: BatchView) => <AiEditWorkspace key={fileKey} model={model} authenticated={authenticated} canEditRaw={canEditRaw}
+  const viewer = (batch?: BatchView) => <AiEditWorkspace key={photoKey} model={model} authenticated={authenticated} canEditRaw={canEditRaw} enhancingPhoto={enhancingKey === photoKey}
     controlsInHeader={controlsInHeader} enhancementReview={reviewing} batch={batch}
     onStartSelecting={seed => { setSelectionSession({ scope, seed }); closePanel(); }}
     reviewId={aiReviewId} setReviewId={setAiReviewId} mobileOpen={mobileInformationOpen} setMobileOpen={setMobileInformationOpen}
@@ -90,7 +95,7 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
             </div>
             {controlsInHeader && model.isImg && <div className="media-viewer-header-viewing-controls" style={reviewing || aiReviewId ? { visibility: 'hidden' } : undefined}><MediaViewerZoomControls model={model} inline /></div>}
             <div className="media-viewer-header-controls">
-              <MediaViewerEnhance model={model} reviewing={reviewing} onReviewChange={changeReview} buttonRef={enhanceButton}
+              <MediaViewerEnhance model={model} reviewing={reviewing} onReviewChange={changeReview} onPhotoWorking={reportEnhancing} buttonRef={enhanceButton}
                 videoDuration={videoMetadata?.key === videoKey ? videoMetadata.seconds : undefined} />
               {model.canInteractSingleMedia && model.onToggleFavorite && <Button variant="ghost" size="icon" className={`media-viewer-icon-button ${currentFile.is_favorite ? 'media-viewer-liked' : ''}`} onClick={() => model.onToggleFavorite?.(currentFile.id)} aria-label={currentFile.is_favorite ? 'Unlike image' : 'Like image'} aria-pressed={Boolean(currentFile.is_favorite)}><Heart className={currentFile.is_favorite ? 'fill-current' : ''} /></Button>}
               <MediaViewerActions model={model} />

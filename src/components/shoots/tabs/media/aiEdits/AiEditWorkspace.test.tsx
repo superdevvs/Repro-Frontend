@@ -185,6 +185,41 @@ describe('Lightbox AI edits', () => {
     expect(trigger.querySelector('.media-viewer-tab-spinner')).toBeNull();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
+  it('shows the photo effect only for a generation on the displayed source revision', async () => {
+    catalog.jobs = [{ ...ready, status: 'queued', has_preview: false }];
+    show();
+    const stage = screen.getByRole('region', { name: 'Media preview' }).querySelector('.media-viewer-stage')!;
+    const rendering = () => stage.querySelector('.photo-processing-animation');
+    await waitFor(() => expect(rendering()).toBeInTheDocument());
+    const scenarios = [
+      { status: 'processing' as const, version: 1, active: false },
+      { status: 'processing' as const, version: 2, active: true },
+      { status: 'reconciling' as const, version: 2, active: false },
+      { status: 'publishing' as const, version: 2, active: false },
+      { status: 'failed' as const, version: 2, active: false },
+    ];
+    // A provider job on this source keeps running even if its preset recipe changes.
+    catalog.tools.find(tool => tool.id === ready.tool)!.recipe_version = 'newer-recipe';
+    for (const { status, version, active } of scenarios) {
+      catalog.jobs = [{ ...ready, status, source_version: version, has_preview: false }];
+      await act(async () => window.dispatchEvent(new Event('online')));
+      expect(Boolean(rendering())).toBe(active);
+    }
+  });
+  it('restores the generating job status after reviewing an older draft', async () => {
+    catalog.jobs = [ready];
+    show();
+    const review = await openReview();
+    catalog.tools.find(tool => tool.id === 'twilight')!.recipe_version = 'new-recipe';
+    catalog.jobs.unshift({ ...ready, id: 9, tool: 'twilight', recipe_version: 'old-recipe', status: 'processing', has_preview: false });
+    await act(async () => window.dispatchEvent(new Event('online')));
+    expect(document.querySelector('.photo-processing-animation')).toBeNull();
+    await userEvent.click(within(review).getByRole('button', { name: 'Close edit review' }));
+    const stage = screen.getByRole('region', { name: 'Media preview' });
+    expect(stage.querySelector('.photo-processing-animation')).toBeInTheDocument();
+    expect(stage.querySelector('.ai-stage-progress [role=status]')).toHaveTextContent('Creating twilight');
+    expect(within(stage).queryByRole('button', { name: 'View edited' })).toBeNull();
+  });
   it('keeps an edit from the previous photo visible until its own job finishes', async () => {
     let finishJob: (value: EditJob) => void;
     const pending = new Promise<EditJob>(resolve => { finishJob = resolve; });
@@ -196,8 +231,10 @@ describe('Lightbox AI edits', () => {
     const files = [source, { ...source, id: '19', filename: 'next.CR3' }];
     const view = render(<MediaViewer {...base} files={files} />);
     await waitFor(() => expect(screen.getByRole('tab', { name: 'AI edits' })).toHaveAttribute('aria-busy', 'true'));
+    expect(document.querySelector('.media-viewer-stage[data-processing-photo=true] > .media-viewer-processing-effect')).toHaveAttribute('aria-hidden', 'true');
     view.rerender(<MediaViewer {...base} files={files} currentIndex={1} stackFileIds={[19]} />);
     await waitFor(() => expect(lightboxAiEdits.job).toHaveBeenCalledWith(path, queued.id, expect.any(AbortSignal)));
+    expect(document.querySelector('.photo-processing-animation')).toBeNull();
     expect(screen.getByRole('tab', { name: 'AI edits' })).toHaveAttribute('aria-busy', 'true');
     await act(async () => finishJob(ready));
     await waitFor(() => expect(screen.getByRole('tab', { name: 'AI edits' })).not.toHaveAttribute('aria-busy', 'true'));

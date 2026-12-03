@@ -139,11 +139,12 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [],
     rememberJob(await lightboxAiEdits.update(path!, job, action, confirmed));
   });
   const jobs = catalog?.jobs ?? [];
-  const currentJobs = catalog ? jobs.filter(item => (item.parent_id ?? null) === (parent?.id ?? null)
-    && item.source_version === catalog.source.version && (!catalog.source.signature || catalog.source.signature === item.source_signature)
-    && currentRecipe(item, catalog.tools.find(tool => tool.id === item.tool), catalog.scene)) : [];
+  const sourceJobs = jobs.filter(item => catalog && (item.parent_id ?? null) === (parent?.id ?? null)
+    && item.source_version === catalog.source.version && (!catalog.source.signature || catalog.source.signature === item.source_signature));
+  const currentJobs = sourceJobs.filter(item => catalog && currentRecipe(item, catalog.tools.find(tool => tool.id === item.tool), catalog.scene));
   const job = jobs.find(item => item.id === selectedJobId) ?? currentJobs.find(editWorking) ?? currentJobs[0];
+  const generatingJob = path ? sourceJobs.find(item => item.status === 'queued' || item.status === 'processing') : undefined;
   return { path, catalog, offer: showLimit && catalog?.billing?.plan === 'free' ? offer : undefined, parent, changeParent, prepareVariation, selection, select, settings, setSettings, variation, start,
-    job, selectJob: setSelectedJobId, busy, error, connectionError, forbidden, refresh, correct, update };
+    job, generatingJob, selectJob: setSelectedJobId, busy, error, connectionError, forbidden, refresh, correct, update };
 }
 export type LightboxAiSession = ReturnType<typeof useLightboxAiEdits>;

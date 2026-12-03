@@ -75,12 +75,12 @@
 .ai-stage-suggestions .ai-stage-scene { color: #eee; background: #151418d9; }
 .media-viewer-stage:has(.media-enhance-photo-overlay) .ai-stage-suggestions { display: none; }
 .media-viewer-stage:has(.media-enhance-photo-overlay) .ai-stage-progress { bottom: calc(70px + var(--viewer-rail-clearance, 0px)); }
-.media-viewer-stage:has(.ai-stage-progress[data-working=true]) .media-viewer-photo { position: relative; }
 @media (prefers-reduced-motion: no-preference) {
   .media-viewer-tab-spinner { animation: ai-tab-spin 1s linear infinite; }
   @keyframes ai-tab-spin { to { transform: rotate(1turn); } }
-  .media-viewer-stage:has(.ai-stage-progress[data-working=true]) .media-viewer-photo::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: linear-gradient(110deg,transparent 32%,#e3cdff24 47%,transparent 62%); background-size: 240% 100%; animation: ai-edit-light 3.6s ease-in-out infinite; }
-  @keyframes ai-edit-light { from { background-position: 110% 0; } to { background-position: -50% 0; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-stage-progress .animate-spin { animation: none; }
 }
 .ai-edit-review { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; background: #101012; }
 .media-viewer-stage .ai-edit-review > img { display: block; width: 100%; height: 100%; object-fit: contain; box-shadow: none; }

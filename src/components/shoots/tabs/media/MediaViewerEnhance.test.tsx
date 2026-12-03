@@ -42,6 +42,7 @@ describe('Enhance in the media viewer', () => {
     fireEvent.click(button);
     await waitFor(() => expect(screen.getByRole('button', { name: /Enhancing.*9\/10/ })).toBeDisabled());
     expect(screen.getByText('Editing photo…').closest('.media-viewer-stage')).toContainElement(document.querySelector('.media-viewer-photo'));
+    expect(document.querySelector('.media-viewer-stage[data-processing-photo=true] > .media-viewer-processing-effect')).toHaveAttribute('aria-hidden', 'true');
     expect(api.file).not.toHaveBeenCalled();
     first.unmount();
     api.status.mockResolvedValue(ready);
@@ -53,6 +54,8 @@ describe('Enhance in the media viewer', () => {
     expect(scroller).toContainElement(stage!.querySelector('.media-viewer-photo'));
     const edit = await screen.findByRole('button', { name: /View edited.*9\/10/ });
     expect(stage).toContainElement(edit);
+    expect(stage).not.toHaveAttribute('data-processing-photo');
+    expect(document.querySelector('.photo-processing-animation')).toBeNull();
     expect(scroller).not.toContainElement(edit);
     expect(screen.queryByRole('region', { name: 'Review enhancement' })).not.toBeInTheDocument();
     fireEvent.click(edit);
@@ -116,6 +119,7 @@ describe('Enhance in the media viewer', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Enhance,/ }));
     const check = await screen.findByRole('button', { name: /^Check status,/ });
     expect(screen.getByText('Reconnecting…')).toBeVisible();
+    expect(document.querySelector('.photo-processing-animation')).toBeNull();
     expect(check).toBeEnabled();
     fireEvent.click(check);
     expect(await screen.findByRole('button', { name: /View edited/ })).toBeEnabled();

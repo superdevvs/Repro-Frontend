@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Eye, Loader2, Sparkle, Star } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -20,6 +20,7 @@ type Props = {
   model: MediaViewerModel;
   reviewing: boolean;
   onReviewChange: (open: boolean) => void;
+  onPhotoWorking: (active: boolean) => void;
   buttonRef: RefObject<HTMLButtonElement>;
   videoDuration?: number;
 };
@@ -38,7 +39,7 @@ export function MediaViewerEnhance(props: Props) {
   return <EnhanceAction key={[user.id, role, shootId, file.id, file.content_version, model.isVid, model.stackFileIds?.join(',')].join(':')} {...props} shootId={shootId} />;
 }
 
-function EnhanceAction({ model, shootId, reviewing, onReviewChange, buttonRef, videoDuration }: Props & { shootId: string | number }) {
+function EnhanceAction({ model, shootId, reviewing, onReviewChange, onPhotoWorking, buttonRef, videoDuration }: Props & { shootId: string | number }) {
   const file = model.currentFile;
   const path = `/shoots/${encodeURIComponent(shootId)}/files/${encodeURIComponent(file.id)}/enhancement`;
   const { state, pendingAction, error, mutate, refresh } = useMediaEnhancement(path, model.isVid ? undefined : model.stackFileIds);
@@ -46,6 +47,12 @@ function EnhanceAction({ model, shootId, reviewing, onReviewChange, buttonRef, v
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const savedId = useRef<number | null>(null);
   const job = state?.job;
+  const generatingPhoto = !error && state?.kind === 'photo' && (job?.status === 'pending' || job?.status === 'processing');
+  useLayoutEffect(() => {
+    if (!generatingPhoto) return;
+    onPhotoWorking(true);
+    return () => onPhotoWorking(false);
+  }, [generatingPhoto, onPhotoWorking]);
   useEditTask(pendingAction || enhancementInProgress(state));
   const onShootUpdate = model.onShootUpdate;
   useEffect(() => {
