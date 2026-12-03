@@ -35,7 +35,7 @@ describe('mobile navigation loading inset', () => {
       <MemoryRouter><MobileBottomNav toggleMenu={vi.fn()} onBottomNavHeightChange={reportHeight} /></MemoryRouter>,
     );
     const bar = screen.getByRole('navigation').parentElement;
-    expect(observe).toHaveBeenCalledWith(bar);
+    expect(observe).toHaveBeenCalledWith(bar, { box: 'border-box' });
     // The bar overlaps the bottom viewport edge by two pixels.
     expect(reportHeight).toHaveBeenLastCalledWith(62);
 

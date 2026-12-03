@@ -181,7 +181,7 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
                 )}
               >
                 {tabMode === 'history' && (
-                  <div className="min-w-0 pr-2">
+                  <div className={cn("min-w-0 pr-2", isMobile && "order-last w-full")}>
                     <h2 className="text-xl md:text-2xl font-semibold leading-tight">Chat History</h2>
                     <p className="text-sm text-muted-foreground">
                       {filteredSessions.length} {filteredSessions.length === 1 ? 'conversation' : 'conversations'}
@@ -190,7 +190,7 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
                   </div>
                 )}
   
-                <div className="flex items-center gap-2 shrink-0">
+                <div className={cn("flex shrink-0 items-center gap-2", isMobile && "w-full justify-between")}>
                   {tabMode === 'history' && !isMobile && (
                     <Button
                       variant="ghost"
@@ -287,7 +287,18 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
                     </TabsTrigger>
                   </TabsList>
                 </Tabs>
-                <Button variant="outline" size="sm" className="min-h-10 rounded-full px-3 text-xs md:text-sm" aria-expanded={guidesOpen} aria-controls="robbie-guides" onClick={() => setGuidesOpen(!guidesOpen)}><BookOpen aria-hidden className="mr-1.5 h-4 w-4" />Help & guides</Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={cn("rounded-full", isMobile ? "h-11 w-11 p-0" : "min-h-10 px-3 text-sm")}
+                  aria-label="Help & guides"
+                  aria-expanded={guidesOpen}
+                  aria-controls="robbie-guides"
+                  onClick={() => setGuidesOpen(!guidesOpen)}
+                >
+                  <BookOpen aria-hidden className={cn("h-4 w-4", !isMobile && "mr-1.5")} />
+                  {!isMobile && "Help & guides"}
+                </Button>
                 </div>
               </div>
             </div>
@@ -300,8 +311,8 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
               "relative flex flex-col flex-1",
               tabMode === 'history'
                 ? "pb-16 md:pb-0"
-                : viewMode === 'chat'
-                  ? "pb-56 md:pb-0"
+                : viewMode === 'chat' && isMobile
+                  ? "pb-56"
                   : ""
             )}
           >
@@ -783,11 +794,15 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
           {/* ── BOTTOM AREA: fixed chat bar ── */}
           {tabMode === 'chat' && (
             <div className={cn(
-              "border-t border-border/10 bg-background fixed bottom-16 md:sticky md:bottom-0 left-0 right-0 pb-[max(0.5rem,calc(env(safe-area-inset-bottom)+0.5rem))] md:pb-2",
+              "border-t border-border/10 bg-background",
+              isMobile
+                ? "fixed inset-x-0 bottom-[var(--mobile-bottom-nav-height,env(safe-area-inset-bottom,0px))]"
+                : "sticky bottom-0 pb-2",
               overviewShootId ? "z-[60]" : "z-[80]"
             )}>
               <div className={cn(
-                "max-w-5xl mx-auto px-4 pb-0",
+                "max-w-5xl mx-auto px-4",
+                isMobile && "flex flex-col",
                 viewMode === 'chat' ? "pt-4 md:pt-6" : "pt-3"
               )}>
                 {/* AI Suggestions - Show ONLY in conversation screen */}
@@ -818,7 +833,8 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
   
                 {/* Input Bar */}
                 <div className={cn(
-                  "flex items-center gap-1.5 md:gap-2"
+                  "flex items-center gap-1.5 md:gap-2",
+                  isMobile && "order-last"
                 )}>
                   <div className="flex-1 flex items-center gap-1 md:gap-2 border rounded-lg px-2 md:px-3 py-1.5 md:py-2 bg-background">
                     <textarea
@@ -896,7 +912,7 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
                 />
   
                 {pendingUploadFiles.length > 0 && (
-                  <div className="mt-2 flex items-center justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2 text-xs">
+                  <div className={cn("flex items-center justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2 text-xs", isMobile ? "mb-2" : "mt-2")}>
                     <div className="min-w-0">
                       <span className="font-medium">{pendingUploadFiles.length} file{pendingUploadFiles.length === 1 ? '' : 's'} ready for Robbie</span>
                       <span className="ml-2 text-muted-foreground">

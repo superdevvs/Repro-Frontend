@@ -41,6 +41,70 @@ async function fixture(page: Page, baseURL: string | undefined, role: string, th
   return requests;
 }
 
+test('mobile Robbie docks the message field to navigation and places the tabs and help icon at opposite edges', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page, baseURL, 'superadmin', 'dark');
+  await page.goto('/chat-with-reproai');
+
+  const field = page.getByRole('textbox', { name: 'Message Robbie' }).locator('..');
+  const nav = page.locator('[data-mobile-bottom-nav]');
+  const conversation = page.getByRole('button', { name: /Existing shoot conversation/ });
+  await expect(conversation).toBeVisible({ timeout: 60_000 });
+  await expect(nav.getByRole('link', { name: 'New Shoot' })).toBeVisible();
+
+  const expectFieldTouchingNav = async () => {
+    await expect.poll(async () => {
+      const [fieldBox, navBox] = await Promise.all([field.boundingBox(), nav.boundingBox()]);
+      if (!fieldBox || !navBox) return Infinity;
+      return Math.abs(navBox.y - (fieldBox.y + fieldBox.height));
+    }, { message: 'The message field border should meet the top of the mobile navigation' }).toBeLessThanOrEqual(1);
+  };
+
+  const expectMobileToolbar = async () => {
+    const tabs = page.getByRole('tablist').filter({ has: page.getByRole('tab', { name: 'Home', exact: true }) });
+    const help = page.getByRole('button', { name: 'Help & guides', exact: true });
+    await expect(tabs.getByRole('tab', { name: 'History', exact: true })).toBeVisible();
+    await expect(help).toHaveCount(1);
+    await expect(help.locator('svg')).toBeVisible();
+    const [tabBox, helpBox] = await Promise.all([tabs.boundingBox(), help.boundingBox()]);
+    expect(tabBox!.x).toBeLessThanOrEqual(16);
+    expect(page.viewportSize()!.width - helpBox!.x - helpBox!.width).toBeLessThanOrEqual(16);
+    expect(Math.abs(tabBox!.y + tabBox!.height / 2 - helpBox!.y - helpBox!.height / 2)).toBeLessThan(5);
+    expect(Math.abs(helpBox!.width - helpBox!.height)).toBeLessThanOrEqual(2);
+    await help.click();
+    await expect(page.getByRole('dialog', { name: 'Help & guides' })).toBeVisible();
+    await page.getByRole('button', { name: 'Close help guides' }).click();
+  };
+
+  await expectFieldTouchingNav();
+  if (process.env.ROBBIE_REVIEW_OUTPUT) {
+    await page.screenshot({ path: path.join(output, 'mobile-welcome-nav.png') });
+  }
+
+  // A home indicator adds bottom padding to the nav on real phones.
+  await nav.evaluate(el => { el.style.paddingBottom = '34px'; });
+  await expectFieldTouchingNav();
+  await conversation.click();
+  await expect(page.getByText(existingMessage.content, { exact: true })).toBeVisible();
+  await expectFieldTouchingNav();
+  await expectMobileToolbar();
+
+  await page.getByRole('tab', { name: 'History', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Chat History', exact: true })).toBeVisible();
+  await expectMobileToolbar();
+  await page.getByRole('tab', { name: 'Home', exact: true }).click();
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expectFieldTouchingNav();
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'listing.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('local upload fixture'),
+  });
+  await expect(page.getByText('1 file ready for Robbie')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Message Robbie' }).fill('First line\nSecond line\nThird line');
+  await expectFieldTouchingNav();
+  await nav.getByRole('link', { name: 'New Shoot' }).click({ trial: true });
+});
+
 for (const scenario of [
   { role: 'admin', width: 1440, height: 1000, theme: 'light' },
   { role: 'admin', width: 1440, height: 1000, theme: 'dark' },
@@ -62,6 +126,19 @@ for (const scenario of [
     const composer = page.locator('textarea[aria-label="Message Robbie"]');
     const draft = 'My existing draft about the failed second file.';
     await composer.fill(draft);
+    if (scenario.role === 'photographer') {
+      const help = page.getByRole('button', { name: 'Help & guides', exact: true });
+      await expect(page.getByRole('button', { name: 'Need help?' })).toHaveCount(0);
+      await expect(help).toHaveCount(1);
+      await help.click();
+      await page.getByRole('button', { name: 'Photographer guides & tour' }).click();
+      const hub = page.getByRole('dialog', { name: 'How can we help?' });
+      await expect(hub.getByRole('button', { name: /Upload shoot media/ })).toBeVisible();
+      await expect(hub.getByRole('button', { name: /CubiCasa floor plans/ })).toBeVisible();
+      await hub.getByRole('button', { name: 'Close help panel' }).click();
+      await expect(help).toBeFocused();
+      await expect(composer).toHaveValue(draft);
+    }
     await expect(page.getByRole('button', { name: 'Help & guides', exact: true })).toHaveCount(1);
     await page.getByRole('button', { name: 'Help & guides', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Help & guides', exact: true })).toBeVisible();

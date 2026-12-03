@@ -1,9 +1,11 @@
 import { useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useMatch } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowRight, Compass, Play, X } from 'lucide-react';
 import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { cn } from '@/lib/utils';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { photographerUploadGuide } from '../config/photographerUploadGuide';
 import { PhotographerHelpChat, type usePhotographerHelpChat } from './PhotographerHelpChat';
 import type { PhotographerGuideId, PhotographerHelpState } from './photographerHelpContext';
@@ -25,13 +27,15 @@ const guides = [
 ];
 
 export function PhotographerHelpHub({ active, tourActive, bottomInset, onOpen, onClose, onGuide, onTour, chat }: PhotographerHelpHubProps) {
+  const isRobbiePage = useMatch('/chat-with-reproai');
+  const isMobile = useIsMobile();
   const trigger = useRef<HTMLButtonElement>(null);
   const panelTitle = useRef<HTMLHeadingElement>(null);
   const bottom = bottomInset > 0 ? `${bottomInset + 16}px` : 'calc(1rem + env(safe-area-inset-bottom))';
   const panelBottom = bottomInset > 0 ? `${bottomInset + 16}px` : 'calc(1rem + env(safe-area-inset-bottom))';
 
   return <>
-    {createPortal(<button ref={trigger} type="button" onClick={onOpen}
+    {!(isRobbiePage && isMobile) && createPortal(<button ref={trigger} type="button" onClick={onOpen}
       data-onboarding-target="photographer-help-hub" aria-haspopup="dialog" aria-expanded={active === 'library'}
       aria-controls={active === 'library' ? 'photographer-help-panel' : undefined}
       aria-hidden={active !== null || undefined} tabIndex={active ? -1 : 0}
@@ -47,7 +51,12 @@ export function PhotographerHelpHub({ active, tourActive, bottomInset, onOpen, o
           style={{ bottom: panelBottom, maxHeight: `calc(100dvh - ${Math.max(bottomInset, 0) + 32}px - env(safe-area-inset-top))` }}
           className="fixed right-3 z-[70] flex h-[min(720px,calc(100dvh-2rem))] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-[1.75rem] border border-primary/25 bg-background text-foreground shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-right-4 motion-reduce:animate-none sm:right-6 sm:w-[410px]"
           onOpenAutoFocus={event => { event.preventDefault(); panelTitle.current?.focus(); }}
-          onCloseAutoFocus={event => { event.preventDefault(); if (active === null) trigger.current?.focus(); }}
+          onCloseAutoFocus={event => {
+            event.preventDefault();
+            if (active === null) {
+              (trigger.current ?? document.querySelector<HTMLButtonElement>('button[aria-controls="robbie-guides"]'))?.focus();
+            }
+          }}
           onEscapeKeyDown={event => event.stopPropagation()}>
           <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border/60 px-5 py-5 [@media(max-height:600px)]:px-4 [@media(max-height:600px)]:py-3">
             <div className="flex items-center gap-3">

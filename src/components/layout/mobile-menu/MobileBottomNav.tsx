@@ -54,7 +54,7 @@ export const MobileBottomNav = ({ toggleMenu, onBottomNavHeightChange }: MobileB
     const reportHeight = () => onBottomNavHeightChange(Math.max(0, nav.offsetHeight - 2));
     reportHeight();
     const observer = new ResizeObserver(reportHeight);
-    observer.observe(nav);
+    observer.observe(nav, { box: 'border-box' });
     return () => observer.disconnect();
   }, [isVisible, onBottomNavHeightChange]);
 
