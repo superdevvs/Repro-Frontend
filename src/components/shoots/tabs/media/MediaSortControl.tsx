@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { InlineSpinner } from '@/components/ui/inline-spinner';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup,
-  DropdownMenuRadioItem, DropdownMenuTrigger,
+  DropdownMenuItem, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { MediaSortOrder } from './mediaSort';
 
@@ -16,6 +16,8 @@ const sortOptions: Array<{ value: MediaSortOrder; label: string; shortLabel: str
 
 export function MediaSortControl({
   open, onOpenChange, sortOrder, isDragMode, sortSaveStatus, changeSortOrder, toggleDragMode, compact = false,
+  onStartWalkthrough, showStandardSorts = true, walkthroughBusy = false, walkthroughStartDisabled = false,
+  showingWalkthrough = false, onCloseWalkthrough,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -25,8 +27,14 @@ export function MediaSortControl({
   changeSortOrder: (order: MediaSortOrder) => void;
   toggleDragMode: () => void;
   compact?: boolean;
+  onStartWalkthrough?: () => void;
+  showStandardSorts?: boolean;
+  walkthroughBusy?: boolean;
+  walkthroughStartDisabled?: boolean;
+  showingWalkthrough?: boolean;
+  onCloseWalkthrough?: () => void;
 }) {
-  const label = sortOptions.find(option => option.value === sortOrder)?.shortLabel;
+  const label = showingWalkthrough ? 'Walkthrough' : showStandardSorts ? sortOptions.find(option => option.value === sortOrder)?.shortLabel : undefined;
 
   return (
     <div className="flex shrink-0 items-center gap-1">
@@ -37,24 +45,33 @@ export function MediaSortControl({
             size="sm"
             className={`h-9 shrink-0 text-xs sm:h-8 ${compact ? 'w-9 gap-0 px-0 sm:w-auto sm:gap-1.5 sm:px-2' : 'gap-1.5 px-2'}`}
             aria-label="Choose media sort order"
-            title={`Sort: ${label}`}
+            title={label ? `Sort: ${label}` : 'Sort media'}
           >
             {sortSaveStatus === 'saving' ? <InlineSpinner aria-hidden="true" /> : <ArrowUpDown />}
-            <span className={compact ? 'hidden sm:inline' : undefined}>Sort<span className="hidden lg:inline">: {label}</span></span>
+            <span className={compact ? 'hidden sm:inline' : undefined}>Sort{label && <span className="hidden lg:inline">: {label}</span>}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" collisionPadding={12}>
           <DropdownMenuLabel>Sort media</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={sortOrder} onValueChange={value => changeSortOrder(value as MediaSortOrder)}>
+          {onStartWalkthrough && <>
+            <DropdownMenuItem disabled={walkthroughBusy || walkthroughStartDisabled} onSelect={onStartWalkthrough} className="min-h-10">
+              Auto (Walkthrough)
+            </DropdownMenuItem>
+            {onCloseWalkthrough && <DropdownMenuItem onSelect={onCloseWalkthrough} className="min-h-10">
+              Close walkthrough view
+            </DropdownMenuItem>}
+            {showStandardSorts && <DropdownMenuSeparator />}
+          </>}
+          {showStandardSorts && <DropdownMenuRadioGroup value={showingWalkthrough ? '' : sortOrder} onValueChange={value => changeSortOrder(value as MediaSortOrder)}>
             {sortOptions.map(option => (
-              <DropdownMenuRadioItem key={option.value} value={option.value} className="min-h-10">
+              <DropdownMenuRadioItem key={option.value} value={option.value} disabled={walkthroughBusy} className="min-h-10">
                 {option.label}
               </DropdownMenuRadioItem>
             ))}
-          </DropdownMenuRadioGroup>
+          </DropdownMenuRadioGroup>}
         </DropdownMenuContent>
       </DropdownMenu>
-      {(isDragMode || sortSaveStatus === 'error') && (
+      {showStandardSorts && (isDragMode || sortSaveStatus === 'error') && (
         <Button
           variant="default"
           size="sm"

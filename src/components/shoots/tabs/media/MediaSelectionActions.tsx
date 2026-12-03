@@ -22,6 +22,12 @@ export interface MediaSelectionActionsProps {
   sortSaveStatus: 'idle' | 'saving' | 'saved' | 'error';
   changeSortOrder: (order: MediaSortOrder) => void;
   toggleDragMode: () => void;
+  onStartWalkthrough?: () => void;
+  hideSortControl?: boolean;
+  walkthroughBusy?: boolean;
+  walkthroughStartDisabled?: boolean;
+  showingWalkthrough?: boolean;
+  onCloseWalkthrough?: () => void;
   canMarkSelectedFiles: boolean;
   onOpenMark?: () => void;
   canDelete: boolean;
@@ -42,6 +48,7 @@ export interface MediaSelectionActionsProps {
 
 export function MediaSelectionActions({ selectedFiles, isClient, isEditor, isAdmin, displayTab, rawFiles, editedFiles,
   sortMenuOpen, setSortMenuOpen, sortOrder, isDragMode, sortSaveStatus, changeSortOrder, toggleDragMode,
+  onStartWalkthrough, hideSortControl, walkthroughBusy, walkthroughStartDisabled, showingWalkthrough, onCloseWalkthrough,
   canMarkSelectedFiles, onOpenMark, canDelete, hasDeletableFiles = canDelete, handleDeleteFiles, canDownload, downloading,
   handleDownload, handleEditorDownloadRaw, presentationActions, presentationMenuActions,
   hasPresentationMenuActions = Boolean(presentationMenuActions), canCreateRequest = true, setRequestManagerOpen, desktop = false,
@@ -51,9 +58,11 @@ export function MediaSelectionActions({ selectedFiles, isClient, isEditor, isAdm
   const canMark = (canMarkSelectedFiles || isAdmin) && Boolean(onOpenMark);
   const canRequest = isClient && canCreateRequest;
   const hasMore = desktop ? canDownload || hasPresentationMenuActions || canRequest : canMarkSelectedFiles || canRequest || canDelete;
-  const sortControl = !isEditor && (rawFiles.length > 0 || editedFiles.length > 0) && <MediaSortControl
+  const sortControl = !hideSortControl && !isEditor && (rawFiles.length > 0 || editedFiles.length > 0) && <MediaSortControl
     open={sortMenuOpen} onOpenChange={setSortMenuOpen} sortOrder={sortOrder} isDragMode={isDragMode}
-    sortSaveStatus={sortSaveStatus} changeSortOrder={changeSortOrder} toggleDragMode={toggleDragMode} compact />;
+    sortSaveStatus={sortSaveStatus} changeSortOrder={changeSortOrder} toggleDragMode={toggleDragMode}
+    onStartWalkthrough={onStartWalkthrough} walkthroughBusy={walkthroughBusy} walkthroughStartDisabled={walkthroughStartDisabled}
+    showingWalkthrough={showingWalkthrough} onCloseWalkthrough={onCloseWalkthrough} compact />;
   const markButton = canMark && <Button size="sm" variant="outline" className="h-8 shrink-0 gap-1.5 text-xs" onClick={onOpenMark}
     disabled={!hasSelection} title={hasSelection ? 'Mark selected media' : 'Select media to mark'}>
     <Tag className="h-3.5 w-3.5" />

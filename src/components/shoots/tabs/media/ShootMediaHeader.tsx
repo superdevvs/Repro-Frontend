@@ -12,6 +12,7 @@ export interface ShootMediaHeaderProps extends MediaSelectionActionsProps {
   hideSelectionActions?: boolean;
   shootId?: string | number;
   visibleFileCount?: number;
+  sortAction?: ReactNode;
   activeSubTab: 'uploaded' | 'edited' | 'upload';
   defaultTab: 'uploaded' | 'edited' | 'upload';
   setActiveSubTab: Dispatch<SetStateAction<'uploaded' | 'edited' | 'upload'>>;
@@ -35,7 +36,7 @@ export interface ShootMediaHeaderProps extends MediaSelectionActionsProps {
 
 export function ShootMediaHeader(props: ShootMediaHeaderProps) {
   const {
-    shootId, visibleFileCount, isClient, rawFiles, editedFiles, activeSubTab, displayTab, defaultTab,
+    shootId, visibleFileCount, sortAction, isClient, rawFiles, editedFiles, activeSubTab, displayTab, defaultTab,
     setActiveSubTab, setDisplayTab, isPhotographer, isEditor, renderClientEditedCategoryTabs,
     renderEditedTab, renderRawUploadsTab, isExpanded, onToggleExpand, mediaViewMode, toggleMediaViewMode,
     showUploadTab, canDownload, downloading, desktop = false, hideSelectionActions = false,
@@ -107,6 +108,7 @@ export function ShootMediaHeader(props: ShootMediaHeaderProps) {
           )}
           
           <div className="shoot-media-toolbar flex shrink-0 items-center gap-1.5">
+            {sortAction}
             {isEditor && !isClient && canDownload && displayTab === 'uploaded' && shootId != null && (
               <><ParallelRawDownload key={`parallel-${shootId}`} shootId={shootId} files={rawFiles} disabled={downloading} />
               <RawDownloadBatches key={shootId} shootId={shootId} files={rawFiles} disabled={downloading} /></>

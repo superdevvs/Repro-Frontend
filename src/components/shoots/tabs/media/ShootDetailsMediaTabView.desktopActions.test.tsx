@@ -7,13 +7,20 @@ import type { MediaFile } from '@/hooks/useShootFiles';
 import type { ShootData } from '@/types/shoots';
 import type { MediaSubTab, ShootDetailsMediaTabViewProps } from './shootDetailsMediaTabViewTypes';
 import { ShootDetailsMediaTabView } from './ShootDetailsMediaTabView';
+import type { MediaGridProps } from './mediaGridTypes';
 
 const mocks = vi.hoisted(() => ({ openMark: vi.fn() }));
 vi.mock('./mark/mediaMarkEvents', () => ({ openMediaMark: mocks.openMark }));
 vi.mock('./MediaUploadSections', () => ({ RawUploadSection: () => null, EditedUploadSection: () => null }));
 vi.mock('./MediaUploadPanels', () => ({ UploadProgressCard: () => null }));
 vi.mock('./RawDownloadBatches', () => ({ RawDownloadBatches: () => null }));
-vi.mock('./MediaGrid', () => ({ MediaGrid: () => <p>Floorplan grid</p> }));
+vi.mock('./MediaGrid', () => ({
+  MediaGrid: ({ manualOrder, manualSortActive, onManualOrderChange, files }: MediaGridProps) => manualOrder?.length ? <>
+    <p>Walkthrough files: {files.length}</p>
+    <p>Order: {manualOrder.join(', ')}</p>
+    {manualSortActive && <button onClick={() => onManualOrderChange?.([...manualOrder].reverse())}>Adjust order</button>}
+  </> : <p>Floorplan grid</p>,
+}));
 vi.mock('./MediaServiceSections', () => ({ MediaServiceSections: ({ renderGrid, files }: { renderGrid: (files: MediaFile[]) => ReactNode; files: MediaFile[] }) => renderGrid(files) }));
 vi.mock('./IguideMediaPanel', () => ({ IguideMediaPanel: () => <p>iGUIDE panel</p> }));
 
@@ -259,5 +266,46 @@ describe('desktop media selection action placement', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Download selected RAW files' }));
     expect(options.handleEditorDownloadRaw).toHaveBeenCalledExactlyOnceWith(false);
     expect(options.handleDownload).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('previews, adjusts and applies a walkthrough without invoking Manual sort (desktop %s)', async isDesktop => {
+    desktop = isDesktop;
+    const user = userEvent.setup();
+    const edited = { ...photo, id: '43' };
+    const drone = { ...photo, id: '18', media_type: 'drone', filename: 'drone.jpg' };
+    const hidden = { ...photo, id: '99', is_client_hidden: true };
+    const options = { ...props(), activeSubTab: 'edited' as const, displayTab: 'edited' as const,
+      sortOrder: 'time' as const, selectedFiles: new Set<string>(),
+      editedFiles: [edited, drone, hidden], editedPhotos: [edited, hidden], editedDrone: [drone] };
+    const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ id: 'draft', status: 'ready', file_ids: [43, 18] }))
+      .mockResolvedValueOnce(Response.json({ media_order_version: 7 }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<StatefulView options={options} />);
+    await user.click(screen.getByRole('button', { name: 'Choose media sort order' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Auto (Walkthrough)' }));
+    expect(await screen.findByText('Order: 43, 18')).toBeVisible();
+    expect(screen.getByText('Walkthrough files: 2')).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/shoots\/5912\/files\/walkthrough-order$/);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ file_ids: [18, 43] });
+    await user.click(screen.getByRole('button', { name: 'Adjust order' }));
+    expect(screen.getByText('Order: 18, 43')).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole('button', { name: 'Apply order' }));
+    expect(await screen.findByText('Walkthrough order saved.')).toBeVisible();
+    expect(fetchMock.mock.calls[1][0]).toMatch(/\/walkthrough-order\/draft\/apply$/);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ file_ids: [18, 43] });
+    expect(options.changeSortOrder).not.toHaveBeenCalled();
+    expect(options.handleManualOrderChange).not.toHaveBeenCalled();
+    expect(options.queryClient.invalidateQueries).toHaveBeenCalledExactlyOnceWith({ queryKey: ['shootFiles', '5912'] });
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText('Walkthrough order saved.')).not.toBeInTheDocument();
+    expect(screen.getByText('Order: 18, 43')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Choose media sort order' }));
+    await user.click(isDesktop
+      ? screen.getByRole('menuitemradio', { name: 'Time Captured' })
+      : screen.getByRole('menuitem', { name: 'Close walkthrough view' }));
+    expect(screen.queryByText('Order: 18, 43')).not.toBeInTheDocument();
+    if (isDesktop) expect(options.changeSortOrder).toHaveBeenCalledExactlyOnceWith('time');
   });
 });

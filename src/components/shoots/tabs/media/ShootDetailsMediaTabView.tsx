@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
 import { EditedUploadSection, RawUploadSection } from './MediaUploadSections';
@@ -20,6 +20,12 @@ import { canInteractWithMediaFile, canManageMediaVisibility, canReorderMediaFile
 import { canShowIguideMedia } from './iguideMediaVisibility';
 import './shootDetailsMediaWorkspace.css';
 import { openMediaMark } from './mark/mediaMarkEvents';
+import { MediaSortControl } from './MediaSortControl';
+import { WalkthroughPhotoGrid } from './WalkthroughPhotoGrid';
+import { WalkthroughSortStatus } from './WalkthroughSortStatus';
+import { useWalkthroughOrder } from './useWalkthroughOrder';
+import { getWalkthroughPhotos } from './walkthroughPhotos';
+import { isSalesRepRole } from '@/utils/shootManagementAccess';
 
 export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
   const {
@@ -133,6 +139,29 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
   }, [selectionIsEmpty, mediaScope, activeSubTab, isDesktop]);
   const hasUnassignedFiles = !isClient && unassignedFiles.length > 0;
   const unassignedOnly = hasUnassignedFiles && activeSubTab !== 'upload' && unassignedScope === mediaScope;
+  const walkthroughPhotos = useMemo(() => getWalkthroughPhotos([...editedPhotos, ...editedDrone], presentationRole), [editedPhotos, editedDrone, presentationRole]);
+  const walkthroughIds = useMemo(() => [...new Set(walkthroughPhotos.map(file => file.id))].sort(), [walkthroughPhotos]);
+  const walkthroughAllowed = displayTab === 'edited' && activeSubTab !== 'upload' && editedMediaTab === 'photos'
+    && !unassignedOnly && !isPhotographer && (isAdmin || isClient || isEditor || isSalesRepRole(role)
+      || ['admin', 'superadmin', 'editing_manager'].includes(String(role).toLowerCase()));
+  const walkthroughScope = JSON.stringify([shoot.id, props.activeUnitId, role, walkthroughAllowed, walkthroughIds]);
+  const walkthrough = useWalkthroughOrder(shoot.id, walkthroughScope, walkthroughIds, () => {
+    void queryClient.invalidateQueries({ queryKey: ['shootFiles', shoot.id] });
+    onShootUpdate();
+  });
+  const walkthroughSession = walkthroughAllowed ? walkthrough.session : undefined;
+  const canStartWalkthrough = walkthroughAllowed && walkthroughIds.length > 1;
+  const standaloneWalkthroughSort = canStartWalkthrough && (!isDesktop || isEditor);
+  const orderPreview = walkthroughSession && 'order' in walkthroughSession ? walkthroughSession.order : undefined;
+  const onCloseWalkthrough = walkthroughSession?.phase === 'applied' ? walkthrough.cancel : undefined;
+  const walkthroughBusy = walkthroughSession?.phase === 'applying';
+  const walkthroughStartDisabled = isDragMode || sortSaveStatus === 'saving' || sortSaveStatus === 'error'
+    || walkthroughSession?.phase === 'preparing';
+  const changeOrderView: typeof changeSortOrder = next => {
+    walkthrough.cancel();
+    changeSortOrder(next);
+  };
+
   useEffect(() => {
     setUnassignedScope(null);
   }, [mediaScope, activeSubTab, hasUnassignedFiles]);
@@ -273,7 +302,16 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
     renderClientEditedCategoryTabs, renderEditedTab, renderRawUploadsTab,
     isExpanded, onToggleExpand, mediaViewMode, toggleMediaViewMode,
     sortMenuOpen, setSortMenuOpen, sortOrder, isDragMode, sortSaveStatus,
-    changeSortOrder, toggleDragMode, showUploadTab, selectedFiles,
+    changeSortOrder: changeOrderView, toggleDragMode, showUploadTab, selectedFiles,
+    onStartWalkthrough: canStartWalkthrough ? () => void walkthrough.start() : undefined, onCloseWalkthrough,
+    hideSortControl: standaloneWalkthroughSort, walkthroughBusy, walkthroughStartDisabled, showingWalkthrough: Boolean(orderPreview),
+    sortAction: standaloneWalkthroughSort && (
+      <MediaSortControl open={sortMenuOpen} onOpenChange={setSortMenuOpen} sortOrder={sortOrder}
+        isDragMode={isDragMode} sortSaveStatus={sortSaveStatus} changeSortOrder={changeOrderView} toggleDragMode={toggleDragMode}
+        onStartWalkthrough={() => void walkthrough.start()} walkthroughBusy={walkthroughBusy}
+        walkthroughStartDisabled={walkthroughStartDisabled} showingWalkthrough={Boolean(orderPreview)} onCloseWalkthrough={onCloseWalkthrough}
+        showStandardSorts={!isEditor && !selectionIsEmpty} compact />
+    ),
     setRequestManagerOpen, downloading, handleDownload, handleGenerateShareLink,
     handleEditorDownloadRaw, canMarkSelectedFiles,
     onOpenMark: () => openMediaMark({
@@ -347,6 +385,7 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
         </div>
       )}
       <ShootMediaHeader {...headerProps} />
+      <WalkthroughSortStatus {...walkthrough} session={walkthroughSession} />
       {/* Content - Compact Overview-style layout */}
       <div className="flex-1 min-h-0 flex flex-col bg-background">
         {!isClient && activeShootUploads.length > 0 && (
@@ -693,12 +732,16 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
                 {/* Sub-tab content */}
                 <TabsContent value={unassignedOnly ? 'unassigned' : editedMediaTab} className="shoot-media-pane m-0" style={{ flex: '1 1 0%', minHeight: 0, overflow: 'hidden' }}>
                   {unassignedOnly && renderMediaGridPane(unassignedFiles, 'No unassigned files', 'Every saved file in this collection has a service assignment.')}
-                  {!unassignedOnly && editedMediaTab === 'photos' &&
-                    renderMediaGridPane(
+                  {!unassignedOnly && editedMediaTab === 'photos' && (orderPreview ? (
+                    <WalkthroughPhotoGrid files={walkthroughPhotos} order={orderPreview}
+                      editable={walkthroughSession?.phase === 'ready'} onOrderChange={walkthrough.changeOrder}
+                      onFileClick={(index, sorted) => openViewer(index, sorted, 'edited')}
+                      getImageUrl={getImageUrl} getSrcSet={getSrcSet} isImage={isPreviewableImage} isClient={isClient} viewMode={mediaViewMode} />
+                  ) : renderMediaGridPane(
                       editedPhotos,
                       'No edited files yet',
                       'Upload edited photos and videos to get started. Our AI will automatically analyze assets for quality and categorization.', 'Upload Files', true, true,
-                    )}
+                    ))}
                   
                   {!unassignedOnly && editedMediaTab === 'videos' &&
                     renderMediaGridPane(

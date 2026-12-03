@@ -1261,6 +1261,7 @@ export function useShootDetailsMediaTab({
         }}
       /></div>}
       <ShootDetailsMediaTabView
+        activeUnitId={activeUnitId}
         role={role}
         mediaRequirements={mediaRequirements}
         downloadPopup={downloadPopup}

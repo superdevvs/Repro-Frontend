@@ -32,6 +32,7 @@ type AdminUploadSectionProps = {
 };
 
 export interface ShootDetailsMediaTabViewProps {
+  activeUnitId?: string | null;
   role?: string;
   presentationRole?: string;
   mediaRequirements?: ShootMediaRequirements;
