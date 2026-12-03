@@ -8,6 +8,7 @@ import type { LightboxAiSession } from './useLightboxAiEdits';
 
 import { useEditPreview } from './useEditPreview';
 import { EditComparison } from './EditComparison';
+import { reviewPhotoFrame } from '../reviewPhotoFrame';
 import './editReviewMobile.css';
 
 export function EditReview({ session, job, original, filename, close, configure, onUpdated }: {
@@ -17,6 +18,7 @@ export function EditReview({ session, job, original, filename, close, configure,
   const [compare, setCompare] = useState(false);
   const [reload, setReload] = useState(0);
   const [decoded, setDecoded] = useState(false);
+  const [previewAspect, setPreviewAspect] = useState(job.width && job.height ? job.width / job.height : undefined);
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState('');
   const [downloading, setDownloading] = useState(false);
@@ -29,6 +31,8 @@ export function EditReview({ session, job, original, filename, close, configure,
   const before = useEditPreview(session.path!, compare ? (job.has_original ? job.id : job.parent_id) : null, reload, job.has_original ? 'original' : 'preview');
   const catalog = session.catalog!;
   const source = catalog.source;
+  const sourceAspect = source.width && source.height ? source.width / source.height : undefined;
+  const allowFill = !compact && job.tool !== 'extend-vertically';
   const originalAvailable = Boolean(job.has_original || job.parent_id || (job.source_version === source.version && original));
   const sourcePhoto = job.has_original || job.parent_id ? before.image : original;
   const showingBefore = compare && originalAvailable;
@@ -67,9 +71,13 @@ export function EditReview({ session, job, original, filename, close, configure,
   };
   return <section ref={root} tabIndex={-1} className={compact ? 'ai-edit-review ai-review-compact' : 'ai-edit-review'} aria-label="Review AI edit">
     {comparing ? <EditComparison original={sourcePhoto} edited={preview.image} label={editLabels[job.tool]}
-      width={job.width} height={job.height} onError={() => setError('The comparison images could not be displayed.')} />
+      width={job.width} height={job.height} allowFill={allowFill} onError={() => setError('The comparison images could not be displayed.')} />
       : preview.image && <img src={preview.image} alt={editLabels[job.tool] + ' preview'}
-        onLoad={() => setDecoded(true)} onError={() => setError('The photo could not be displayed.')} />}
+        {...reviewPhotoFrame(previewAspect, sourceAspect, allowFill)} onLoad={event => {
+          const image = event.currentTarget;
+          if (image.naturalHeight) setPreviewAspect(image.naturalWidth / image.naturalHeight);
+          setDecoded(true);
+        }} onError={() => setError('The photo could not be displayed.')} />}
     {!compact && closeButton}
     <div className="ai-review-toolbar">
       <div className="ai-review-heading">

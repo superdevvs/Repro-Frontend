@@ -1,21 +1,26 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ChevronsLeftRight } from 'lucide-react';
+import { reviewPhotoFrame } from '../reviewPhotoFrame';
 import './editComparison.css';
 
-export function EditComparison({ original, edited, label, width, height, onError }: {
-  original: string; edited: string; label: string; width: number | null; height: number | null; onError: () => void;
+export function EditComparison({ original, edited, label, width, height, allowFill, onError }: {
+  original: string; edited: string; label: string; width: number | null; height: number | null; allowFill: boolean; onError: () => void;
 }) {
   const [position, setPosition] = useState(50);
   const [ratio, setRatio] = useState(width && height ? width / height : 1);
+  const [sourceRatio, setSourceRatio] = useState<number>();
   const slider = useRef<HTMLInputElement>(null);
   useEffect(() => { slider.current?.focus({ preventScroll: true }); }, []);
-  const style = { '--ai-compare-split': position + '%', width: 'min(100cqw, ' + (ratio * 100) + 'cqh)', aspectRatio: ratio } as CSSProperties;
+  const frame = reviewPhotoFrame(ratio, sourceRatio, allowFill && Boolean(sourceRatio));
+  const style = { ...frame.style, '--ai-compare-split': position + '%' } as CSSProperties;
   return <div className="ai-comparison">
-    <div className="ai-comparison-frame" style={style}>
+    <div className="ai-comparison-frame media-review-frame" {...frame} style={style}>
       <img src={edited} alt={label + ' preview'} onLoad={event => {
         const im = event.currentTarget; if (im.naturalHeight) setRatio(im.naturalWidth / im.naturalHeight);
       }} onError={onError} />
-      <div className="ai-comparison-before"><img src={original} alt="Before this edit" onError={onError} /></div>
+      <div className="ai-comparison-before"><img src={original} alt="Before this edit" onLoad={event => {
+        const image = event.currentTarget; if (image.naturalHeight) setSourceRatio(image.naturalWidth / image.naturalHeight);
+      }} onError={onError} /></div>
       <span aria-hidden className="ai-comparison-badge">Before</span>
       <span aria-hidden className="ai-comparison-badge ai-comparison-after">After</span>
       <span aria-hidden className="ai-comparison-divider"><ChevronsLeftRight /></span>

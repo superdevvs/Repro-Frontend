@@ -2,6 +2,11 @@ import type { MediaFile } from '@/hooks/useShootFiles';
 import { formatViewerDateTime, formatViewerFileSize } from './mediaViewerTypes';
 import { canViewAiEditStatus } from './mediaAiVisibility';
 
+/** Portraits and panoramas retain the whole composition in the lightbox. */
+export function canFillPhotoFrame(aspect?: number) {
+  return aspect !== undefined && aspect >= 1 && aspect <= 2.35;
+}
+
 export function getMediaViewerDetailRows(currentFile: MediaFile, isClient: boolean, fileExt?: string, role?: string) {
   return [
     {

@@ -16,7 +16,7 @@
 .media-enhance-pro { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 999px; color: #241735; background: #d7befc; font-size: 10px; font-weight: 700; line-height: 1.35; }
 .media-enhance-pro svg { width: 10px; height: 10px; }
 .media-enhance-photo-overlay {
-  position: absolute; z-index: 2; inset-inline: 8px; bottom: 12px; width: fit-content;
+  position: absolute; z-index: 2; inset-inline: 8px; bottom: calc(12px + var(--viewer-rail-clearance, 0px)); width: fit-content;
   margin-inline: auto; filter: drop-shadow(0 3px 10px #0007);
 }
 .media-enhance-photo-overlay .media-enhance-button { background: #232029f2; border-color: #ddcafa80; }
@@ -66,19 +66,23 @@
 .media-enhance-video-switch { position: absolute; top: 8px; left: 8px; display: flex; gap: 2px; padding: 2px; background: #14121cdd; border-radius: 8px; }
 .media-enhance-video-switch button { padding: 5px 8px; border-radius: 5px; font-size: 12px; }
 .media-enhance-video-switch button[aria-pressed=true] { color: #241735; background: #d7befc; }
-.media-enhance-compare input { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.media-enhance-compare input { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; appearance: none; }
+.media-enhance-compare input::-webkit-slider-runnable-track { height: 100%; }
+.media-enhance-compare input::-webkit-slider-thumb { width: 1px; height: 100%; appearance: none; }
+.media-enhance-compare input::-moz-range-track { height: 100%; }
+.media-enhance-compare input::-moz-range-thumb { width: 1px; height: 100%; border: 0; }
 .media-enhance-compare:has(input:focus-visible) .media-enhance-divider::after { outline: 3px solid #463458; box-shadow: 0 0 0 5px #e6d2ff; }
 .media-enhance-divider { position: absolute; z-index: 1; top: 0; bottom: 0; width: 2px; background: white; box-shadow: 0 0 5px #0007; }
 .media-enhance-divider::after { content: '↔'; position: absolute; top: 50%; transform: translate(-50%,-50%); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: white; color: #19151e; box-shadow: 0 2px 8px #0005; }
-.media-enhance-side { position: absolute; top: 9px; left: 9px; padding: 3px 8px; border-radius: 6px; color: white; background: #14121cbd; font-size: 11px; pointer-events: none; }
-.media-enhance-after { right: 9px; left: auto; }
+.media-enhance-side { position: absolute; top: 12px; left: 12px; padding: 4px 9px; border-radius: 7px; color: white; background: #14121cbd; font-size: 12px; pointer-events: none; }
+.media-enhance-after { right: 12px; left: auto; }
 .media-enhance-compare:has(.media-enhance-message) { display: grid; place-items: center; }
 .media-enhance-message { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 12px; font-size: 14px; text-align: center; }
 .media-enhance-review-actions {
   position: absolute;
   z-index: 2;
   inset-inline: 8px;
-  bottom: 12px;
+  bottom: calc(12px + var(--viewer-rail-clearance, 0px));
   margin-inline: auto;
   display: flex;
   align-items: center;
@@ -87,6 +91,8 @@
   gap: 4px;
   width: fit-content;
   max-width: calc(100% - 16px);
+  max-height: calc(100% - var(--viewer-rail-clearance, 0px) - 16px);
+  overflow: auto;
   padding: 5px;
   border: 1px solid #ffffff32;
   border-radius: 16px;
@@ -119,7 +125,7 @@
 .media-enhance-review:has(video) .media-enhance-review-actions { bottom: 64px; }
 @container (max-width: 520px) {
   .media-enhance-review-actions {
-    bottom: 8px;
+    bottom: calc(8px + var(--viewer-rail-clearance, 0px));
     display: grid;
     grid-template-columns: minmax(0,auto);
   }
@@ -130,8 +136,8 @@
 }
 @container (max-height: 150px) {
   .media-enhance-review-actions {
-    bottom: 4px;
-    max-height: calc(100% - 8px);
+    bottom: calc(4px + var(--viewer-rail-clearance, 0px));
+    max-height: calc(100% - var(--viewer-rail-clearance, 0px) - 8px);
     overflow-y: auto;
     padding: 3px;
   }

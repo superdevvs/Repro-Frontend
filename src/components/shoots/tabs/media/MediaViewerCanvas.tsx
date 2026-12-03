@@ -1,15 +1,17 @@
 import { Check, CheckSquare, ChevronLeft, ChevronRight, FileIcon, Play } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { isRawFile } from '@/services/rawPreviewService';
 import VideoThumbnail from '../../VideoThumbnail';
 import { getMediaVideoPreviewUrl, getMediaVideoUrl } from './mediaPreviewUtils';
 import { MediaViewerPhoto } from './MediaViewerPhoto';
+import { canFillPhotoFrame } from './mediaViewerPresentation';
 import { MediaViewerZoomControls } from './MediaViewerControls';
 import { useViewerSwipe } from './useViewerSwipe';
 import type { MediaViewerModel } from './MediaViewerActions';
 import './filmstripSelection.css';
 import './shortLandscapeViewer.css';
+import './mediaViewerPhotoCanvas.css';
 
 export type FilmstripSelection = {
   active: boolean; selected: ReadonlySet<string>; locked?: boolean; checksLocked?: boolean;
@@ -24,14 +26,32 @@ export function MediaViewerCanvas({ model, controlsInHeader = false, reviewing =
   const { zoom, zoomStageRef, isPanningZoomStage, handlePrevious, handleNext, currentIndex, files, currentFile,
     isImg, isVid, videoUrl, videoUrlCandidates, setVideoSourceIndex, fitMediaClassName, displayFilename } = model;
   const swipe = useViewerSwipe(!reviewing && zoom <= 1 && isImg, handlePrevious, handleNext);
+  const aspect = (model.imageElement?.naturalWidth || currentFile.width || 3) / (model.imageElement?.naturalHeight || currentFile.height || 2);
+  const canvas = useRef<HTMLElement>(null);
+  const filmstrip = useRef<HTMLDivElement>(null);
+  const inlineControls = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const section = canvas.current;
+    const rail = filmstrip.current;
+    if (!isImg || !section || !rail) return;
+    const controls = inlineControls.current;
+    const measure = () => section.style.setProperty('--viewer-rail-height', `${rail.offsetHeight + (controls?.offsetHeight ?? 0)}px`);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(rail);
+    if (controls) observer.observe(controls);
+    return () => observer.disconnect();
+  }, [controlsInHeader, isImg, reviewing]);
   const activeThumbnail = useRef<HTMLButtonElement>(null);
   useEffect(() => { activeThumbnail.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }, [currentIndex]);
-  return <section className="media-viewer-canvas" data-controls-in-header={controlsInHeader} aria-label="Media preview">
+  return <section ref={canvas} className="media-viewer-canvas" data-controls-in-header={controlsInHeader} data-photo-canvas={isImg || undefined}
+    data-fill-landscape={(isImg && canFillPhotoFrame(aspect)) || undefined} aria-label="Media preview">
     <div className="media-viewer-stage-wrap">
       {currentFile.is_hidden && <span className="media-viewer-media-label" data-hidden="true">{currentFile.is_client_hidden ? 'Hidden from client' : 'Hidden image'}</span>}
       <div ref={zoomStageRef} data-enhancement-review={reviewing} {...swipe} className={`media-viewer-stage ${!reviewing && zoom > 1 ? `${isPanningZoomStage ? 'cursor-grabbing' : 'cursor-grab'} touch-none overflow-auto` : 'overflow-hidden touch-pan-y'}`}
         onPointerDown={reviewing ? undefined : model.handleZoomStagePointerDown} onPointerMove={reviewing ? undefined : model.handleZoomStagePointerMove} onPointerUp={model.handleZoomStagePointerUp} onPointerCancel={model.handleZoomStagePointerUp} onLostPointerCapture={() => model.stopZoomPan()}>
-        {!reviewing && (isImg ? <MediaViewerPhoto model={model} /> : isVid ? videoUrl ? <video key={`${currentFile.id}-${currentFile.content_version}-${videoUrl}`} src={videoUrl} controls playsInline preload="metadata" className={`${fitMediaClassName} bg-black`}
+        {!reviewing && (isImg ? <MediaViewerPhoto model={model} aspect={aspect} /> : isVid ? videoUrl ? <video key={`${currentFile.id}-${currentFile.content_version}-${videoUrl}`} src={videoUrl} controls playsInline preload="metadata" className={`${fitMediaClassName} bg-black`}
           onDurationChange={event => onVideoDurationChange(event.currentTarget.duration)}
           onError={() => setVideoSourceIndex(current => Math.min(current + 1, videoUrlCandidates.length - 1))} /> : <div className="media-viewer-unavailable"><FileIcon /><p>Video preview is not available.</p></div> : <div className="media-viewer-unavailable"><FileIcon /><p>{displayFilename}</p></div>)}
         {stageOverlay}
@@ -39,8 +59,8 @@ export function MediaViewerCanvas({ model, controlsInHeader = false, reviewing =
       {currentIndex > 0 && <Button variant="ghost" size="icon" className="media-viewer-arrow media-viewer-previous" aria-label="Previous photo" onClick={handlePrevious}><ChevronLeft /></Button>}
       {currentIndex < files.length - 1 && <Button variant="ghost" size="icon" className="media-viewer-arrow media-viewer-next" aria-label="Next photo" onClick={handleNext}><ChevronRight /></Button>}
     </div>
-    {!controlsInHeader && <div className="media-viewer-controls" style={reviewing ? { visibility: 'hidden' } : undefined}><MediaViewerZoomControls model={model} inline /></div>}
-    <div className="media-viewer-filmstrip" data-selecting={selection?.active || undefined}>
+    {!controlsInHeader && <div ref={inlineControls} className="media-viewer-controls" style={reviewing ? { display: 'none' } : undefined}><MediaViewerZoomControls model={model} inline /></div>}
+    <div ref={filmstrip} className="media-viewer-filmstrip" data-selecting={selection?.active || undefined}>
       <div className="media-viewer-filmstrip-title" data-selectable={Boolean(selection)}>
         <span aria-live="polite" aria-atomic="true">{selection?.active ? selection.selected.size + ' selected' : 'All media'}</span>
         {selection ? <button className="media-viewer-selection-mode" type="button" aria-pressed={selection.active} disabled={selection.locked} onClick={selection.changeMode}>

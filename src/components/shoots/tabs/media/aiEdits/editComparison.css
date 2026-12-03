@@ -6,7 +6,7 @@
 .ai-comparison-badge { position: absolute; top: 7px; left: 7px; padding: 3px 7px; border-radius: 5px; background: #111018ce; color: #fff; font-size: 11px; line-height: 1.4; pointer-events: none; }
 .ai-comparison-after { left: auto; right: 7px; }
 .ai-comparison-divider { position: absolute; top: 0; bottom: 0; left: var(--ai-compare-split); border-left: 2px solid white; filter: drop-shadow(0 1px 3px #0009); pointer-events: none; }
-.ai-comparison-divider svg { position: absolute; left: -1px; top: 50%; transform: translate(-50%, -50%); width: 32px; height: 32px; padding: 5px; border: 1px solid white; border-radius: 50%; background: #241e2a; color: white; }
+.ai-comparison-divider svg { position: absolute; left: -1px; top: 50%; transform: translate(-50%, -50%); width: 36px; height: 36px; padding: 7px; border: 1px solid white; border-radius: 50%; background: white; color: #19151e; }
 .ai-comparison-frame input[type=range] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; appearance: none; }
 .ai-comparison-frame input::-webkit-slider-runnable-track { height: 100%; }
 .ai-comparison-frame input::-webkit-slider-thumb { width: 1px; height: 100%; appearance: none; }

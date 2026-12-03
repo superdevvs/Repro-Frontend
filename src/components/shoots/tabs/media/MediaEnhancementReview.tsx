@@ -4,6 +4,7 @@ import { mediaEnhancement, type EnhancementState } from '@/services/mediaEnhance
 import { normalizeApiError } from '@/services/apiError';
 import { saveDownloadBlob } from '@/utils/shootDownloadTransfer';
 import { EnhancementVideoComparison } from './EnhancementVideoComparison';
+import { reviewPhotoFrame } from './reviewPhotoFrame';
 
 type Props = {
   path: string;
@@ -29,6 +30,7 @@ export function MediaEnhancementReview({ path, state, original, originalAspect, 
   const [originalFailed, setOriginalFailed] = useState(false);
   const [previewDecoded, setPreviewDecoded] = useState(false);
   const [aspect, setAspect] = useState(originalAspect);
+  const [sourceAspect, setSourceAspect] = useState(originalAspect);
   const review = useRef<HTMLElement>(null);
   useEffect(() => { review.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
@@ -70,10 +72,12 @@ export function MediaEnhancementReview({ path, state, original, originalAspect, 
     : job.status === 'applied' ? (state.destination === 'version' ? 'Sent to Versions.' : 'Your private download is ready.')
     : state.destination === 'private' ? 'Save a private, full-resolution copy.' : 'Send the full-resolution edit to Versions.';
   return <section ref={review} className="media-enhance-review" tabIndex={-1} aria-label="Review enhancement">
-      <div className="media-enhance-compare" style={aspect ? { width: `min(100cqw, ${aspect * 100}cqh)`, aspectRatio: aspect } : undefined}>
+      <div className={state.kind === 'photo' ? 'media-enhance-compare media-review-frame' : 'media-enhance-compare'}
+        {...(state.kind === 'photo' ? reviewPhotoFrame(aspect, sourceAspect)
+          : { style: aspect ? { width: `min(100cqw, ${aspect * 100}cqh)`, aspectRatio: aspect } : undefined })}>
         {state.kind === 'photo' && comparing && canCompare && <img src={original} alt="Original photo" onLoad={event => {
           const { naturalWidth, naturalHeight } = event.currentTarget;
-          if (naturalHeight) setAspect(current => current || naturalWidth / naturalHeight);
+          if (naturalHeight) setSourceAspect(naturalWidth / naturalHeight);
         }} onError={() => setOriginalFailed(true)} />}
         {preview && !loadError && (state.kind === 'video' ? <EnhancementVideoComparison original={original} preview={preview} onReady={() => setPreviewDecoded(true)} onError={() => setLoadError('The enhanced video could not be played.')} />
           : <>

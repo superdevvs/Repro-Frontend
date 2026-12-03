@@ -5,6 +5,7 @@ import { aiEditPath } from './aiEditPath';
 import type { MediaViewerModel } from '../MediaViewerActions';
 import { MediaViewerCanvas } from '../MediaViewerCanvas';
 import { MediaViewerInspector } from '../MediaViewerInspector';
+import { reviewPhotoFrame } from '../reviewPhotoFrame';
 import { EditSidebar } from './EditSidebar';
 import { EditReview } from './EditReview';
 import type { BatchSeed, BatchView } from './BatchEditWorkspace';
@@ -114,7 +115,9 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
     original={model.imageUrl || model.previewImageUrl || ''} filename={model.displayFilename}
     close={() => setReviewId(null)} configure={openTab} onUpdated={() => model.onShootUpdate?.()} /> : <>
     {parentVisible && <section className="ai-edit-review ai-parent-preview" aria-label="Source for the next edit">
-      {parentPreview.image ? <img src={parentPreview.image} alt={editLabels[session.parent!.tool] + ' source draft'} /> : <p role="status">{parentPreview.error || 'Loading source draft…'}</p>}
+      {parentPreview.image ? <img src={parentPreview.image} alt={editLabels[session.parent!.tool] + ' source draft'}
+        {...reviewPhotoFrame(session.parent?.width && session.parent.height ? session.parent.width / session.parent.height : undefined,
+          undefined, session.parent?.tool !== 'extend-vertically')} /> : <p role="status">{parentPreview.error || 'Loading source draft…'}</p>}
     </section>}
     {(showJob || markLawn) && job && <div className="ai-stage-progress" data-working={editWorking(job)}>
       {editWorking(job) ? <span role="status"><Loader2 className="animate-spin" aria-hidden />{session.connectionError ? 'Reconnecting…' : jobLabel(job) + '…'}

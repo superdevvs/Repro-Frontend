@@ -1,0 +1,110 @@
+.media-viewer-canvas[data-photo-canvas] {
+  --viewer-rail-clearance: 0px;
+  isolation: isolate;
+  padding: 0;
+}
+
+.media-viewer-canvas[data-photo-canvas] .media-viewer-stage-wrap { padding: 0; }
+.media-viewer-canvas[data-photo-canvas] .media-viewer-stage {
+  container-name: viewer-stage;
+  border-radius: 0;
+}
+.media-viewer-canvas[data-photo-canvas] .media-viewer-photo {
+  width: min(calc(100cqw * var(--photo-zoom)), calc((100cqh - var(--viewer-rail-clearance)) * var(--photo-aspect) * var(--photo-zoom)));
+  margin-block-end: var(--viewer-rail-clearance);
+}
+.media-viewer-canvas[data-photo-canvas] .media-viewer-photo img { border-radius: 0; box-shadow: none; }
+.media-viewer-canvas[data-photo-canvas] .media-viewer-arrow {
+  top: calc((100% - var(--viewer-rail-clearance)) / 2);
+  background: #111216ba;
+}
+.media-viewer-canvas[data-photo-canvas] .media-viewer-previous { left: clamp(8px, 1vw, 16px); }
+.media-viewer-canvas[data-photo-canvas] .media-viewer-next { right: clamp(8px, 1vw, 16px); }
+.media-viewer-canvas[data-photo-canvas] .media-viewer-media-label { left: 12px; }
+
+@container viewer-stage (orientation: landscape) {
+  .media-viewer-canvas[data-fill-landscape=true] .media-viewer-photo[data-framing=default] {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+  }
+  .media-viewer-canvas[data-fill-landscape=true] .media-viewer-photo[data-framing=default] img {
+    object-fit: cover;
+  }
+  .media-viewer-canvas[data-fill-landscape=true] .media-viewer-photo[data-framing=zoom] {
+    width: max(calc(100cqw * var(--photo-zoom)), calc(100cqh * var(--photo-aspect) * var(--photo-zoom)));
+  }
+}
+
+/* Short landscape phones already put the rail and controls alongside the preview. */
+@media (orientation: portrait), (min-width: 951px), (min-height: 501px) {
+  .media-viewer-canvas[data-photo-canvas] {
+    --viewer-rail-clearance: var(--viewer-rail-height, 0px);
+    --viewer-fade-height: clamp(32px, 7vh, 74px);
+    --viewer-stage-rows: 1 / 4;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+  }
+  .media-viewer-canvas[data-photo-canvas] .media-viewer-stage-wrap {
+    grid-column: 1;
+    grid-row: var(--viewer-stage-rows);
+    min-width: 0;
+  }
+  .media-viewer-canvas[data-photo-canvas]::before {
+    content: '';
+    z-index: 1;
+    grid-area: 2 / 1 / 4;
+    background: linear-gradient(to bottom, rgb(7 8 10 / 45%), rgb(7 8 10 / 81%) 55%, #08090bf2);
+    pointer-events: none;
+  }
+  /* Paint the fade inside the photo layer so floating actions retain their own colors. */
+  .media-viewer-canvas[data-photo-canvas] :is(.media-viewer-stage[data-enhancement-review=false], .media-enhance-review, .ai-edit-review)::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset-inline: 0;
+    bottom: var(--viewer-rail-clearance);
+    height: var(--viewer-fade-height);
+    background: linear-gradient(to bottom, transparent, rgb(7 8 10 / 45%));
+    pointer-events: none;
+  }
+  .media-viewer-canvas[data-photo-canvas] .ai-review-toolbar { z-index: 2; }
+  .media-viewer-canvas[data-photo-canvas] .media-viewer-controls {
+    grid-area: 2 / 1;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .media-viewer-canvas[data-photo-canvas] .media-viewer-filmstrip {
+    grid-area: 3 / 1;
+    z-index: 2;
+    border: 0;
+    border-radius: 0;
+    padding: 6px clamp(10px, 1.5vw, 24px) clamp(6px, 1.2vh, 14px);
+    background: transparent;
+  }
+  .media-viewer-canvas[data-photo-canvas] .media-viewer-filmstrip-title {
+    color: #ededef;
+    text-shadow: 0 1px 3px #000;
+  }
+  .media-viewer-canvas[data-photo-canvas] .media-viewer-selection-mode { background: #101115c9; }
+  .media-viewer-canvas[data-photo-canvas] .media-viewer-thumbnail-open { background: #0b0c0ed9; opacity: .86; }
+  .media-viewer-canvas[data-photo-canvas] .media-viewer-thumbnail-open:is(:hover, [aria-current=true]) { opacity: 1; }
+
+  /* The region editor needs the whole source and its editing tools above the rail. */
+  .media-viewer-workspace[data-mobile-ai-mode=mark] .media-viewer-canvas[data-photo-canvas] {
+    --viewer-rail-clearance: 0px;
+    --viewer-fade-height: 0px;
+    --viewer-stage-rows: 1;
+  }
+  .media-viewer-workspace[data-mobile-ai-mode=mark] .media-viewer-canvas::before { display: none; }
+}
+
+@media (max-width: 600px), (max-width: 950px) and (max-height: 500px) {
+  .media-viewer-workspace[data-mobile-ai-mode] .media-viewer-canvas[data-photo-canvas] {
+    --viewer-rail-clearance: 0px;
+    --viewer-fade-height: 0px;
+    --viewer-stage-rows: 1;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .media-viewer-workspace[data-mobile-ai-mode] .media-viewer-canvas::before { display: none; }
+}

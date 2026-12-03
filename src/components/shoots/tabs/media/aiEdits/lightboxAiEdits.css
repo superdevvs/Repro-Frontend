@@ -70,11 +70,11 @@
 .ai-primary:hover:enabled { background: #e6caff; }
 .ai-edit-footer > button:disabled, .ai-review-toolbar button:disabled { opacity: .45; cursor: default; }
 .ai-primary svg, .ai-stage-progress svg, .ai-stage-suggestions svg, .ai-review-toolbar svg { width: 15px; height: 15px; flex-shrink: 0; }
-.ai-stage-suggestions, .ai-stage-progress { position: absolute; inset: auto 8px 12px; z-index: 3; display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; pointer-events: none; }
+.ai-stage-suggestions, .ai-stage-progress { position: absolute; inset: auto 8px calc(12px + var(--viewer-rail-clearance, 0px)); z-index: 3; display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; pointer-events: none; }
 .ai-stage-suggestions button, .ai-stage-progress > * { display: inline-flex; gap: 5px; align-items: center; justify-content: center; min-height: 34px; padding: 4px 10px; border: 1px solid #efdcff33; border-radius: 24px; color: #eddbff; background: #201b26ed; box-shadow: 0 3px 15px #0004; font-size: 11px; font-weight: 600; pointer-events: auto; backdrop-filter: blur(10px); }
 .ai-stage-suggestions .ai-stage-scene { color: #eee; background: #151418d9; }
 .media-viewer-stage:has(.media-enhance-photo-overlay) .ai-stage-suggestions { display: none; }
-.media-viewer-stage:has(.media-enhance-photo-overlay) .ai-stage-progress { bottom: 70px; }
+.media-viewer-stage:has(.media-enhance-photo-overlay) .ai-stage-progress { bottom: calc(70px + var(--viewer-rail-clearance, 0px)); }
 .media-viewer-stage:has(.ai-stage-progress[data-working=true]) .media-viewer-photo { position: relative; }
 @media (prefers-reduced-motion: no-preference) {
   .media-viewer-tab-spinner { animation: ai-tab-spin 1s linear infinite; }
@@ -87,7 +87,7 @@
 .ai-close-review, .ai-review-before { position: absolute; top: 10px; border: 1px solid #fff4; border-radius: 20px; background: #121016df; color: #fff; }
 .ai-close-review { right: 10px; padding: 5px; }.ai-close-review svg { width: 18px; }
 .ai-review-before { left: 10px; padding: 4px 9px; font-size: 11px; }
-.ai-review-toolbar { position: absolute; inset: auto auto 8px; max-width: calc(100% - 16px); width: max-content; max-height: 85%; overflow: auto; padding: 9px 13px; color: #f8f3fd; background: #19151eef; border: 1px solid #fff2; border-radius: 14px; text-align: center; backdrop-filter: blur(15px); }
+.ai-review-toolbar { position: absolute; inset: auto auto calc(8px + var(--viewer-rail-clearance, 0px)); max-width: calc(100% - 16px); width: max-content; max-height: calc(100% - var(--viewer-rail-clearance, 0px) - 16px); overflow: auto; padding: 9px 13px; color: #f8f3fd; background: #19151eef; border: 1px solid #fff2; border-radius: 14px; text-align: center; backdrop-filter: blur(15px); }
 .ai-review-description, .ai-review-buttons, .ai-review-secondary, .ai-review-toolbar p, .ai-size-warning { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 7px; }
 .ai-review-description { font-size: 12px; }.ai-review-description span { color: #bdb9c5; font-size: 11px; }
 .ai-review-toolbar p, .ai-size-warning { margin-top: 6px; font-size: 11px; }
