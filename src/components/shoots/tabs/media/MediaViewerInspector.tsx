@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { ArrowUp, ChevronDown, ChevronUp, Info, MessageCircle, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -6,20 +6,25 @@ import { Textarea } from '@/components/ui/textarea';
 import { formatViewerDateTime, getRequestStatusClassName } from './mediaViewerTypes';
 import type { MediaViewerModel } from './MediaViewerActions';
 
-export function MediaViewerInspector({ model, mobileOpen, setMobileOpen, aiPanel, aiActive = false, setAiActive }: {
+export function MediaViewerInspector({ model, mobileOpen, setMobileOpen, aiPanel, aiActive = false, setAiActive, stageOwnsFocus, mobileAiButton }: {
   model: MediaViewerModel; mobileOpen: boolean; setMobileOpen: (open: boolean) => void;
   aiPanel?: ReactNode; aiActive?: boolean; setAiActive?: (value: boolean) => void;
+  stageOwnsFocus: boolean; mobileAiButton: RefObject<HTMLButtonElement>;
 }) {
   const { currentFile, fileComments, showFileDetails, setShowFileDetails, detailRows, relatedRequests, requestsLoading,
     canInteractSingleMedia, onAddComment, commentDraft, setCommentDraft, shoot } = model;
   const id = useId();
   const opener = useRef<HTMLButtonElement | null>(null);
   const inspector = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (mobileOpen) inspector.current?.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus();
-    else opener.current?.focus();
-  }, [mobileOpen]);
-  const closeInformation = () => { setMobileOpen(false); opener.current?.focus(); };
+    if (mobileOpen && !wasOpen.current) {
+      inspector.current?.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus({ preventScroll: true });
+    } else if (!mobileOpen && wasOpen.current && !stageOwnsFocus) {
+      (opener.current ?? mobileAiButton.current)?.focus({ preventScroll: true });
+    }
+    wasOpen.current = mobileOpen;
+  }, [mobileOpen, stageOwnsFocus, mobileAiButton]);
   const initials = (name: string) => name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
   const canComment = canInteractSingleMedia && Boolean(onAddComment);
   const tab = aiActive ? 'ai' : showFileDetails ? 'details' : 'comments';
@@ -29,7 +34,7 @@ export function MediaViewerInspector({ model, mobileOpen, setMobileOpen, aiPanel
     <div className="media-viewer-mobile-information">
       <button type="button" aria-label="Open image comments" aria-expanded={mobileOpen && tab === 'comments'} aria-controls={`${id}-information`} onClick={event => { opener.current = event.currentTarget; select('comments'); setMobileOpen(true); }}><MessageCircle aria-hidden />Comments <span>{Number(currentFile.comment_count ?? fileComments.length)}</span></button>
       <button type="button" aria-label="Open image details" aria-expanded={mobileOpen && tab === 'details'} aria-controls={`${id}-information`} onClick={event => { opener.current = event.currentTarget; select('details'); setMobileOpen(true); }}><Info aria-hidden />Details <ChevronUp aria-hidden /></button>
-      {aiPanel && <button type="button" aria-label="Open AI edits" aria-expanded={mobileOpen && aiActive} aria-controls={`${id}-information`}
+      {aiPanel && <button ref={mobileAiButton} type="button" className="media-viewer-ai-trigger" aria-label="Open AI edits" aria-expanded={mobileOpen && aiActive} aria-controls={`${id}-information`}
         onClick={event => { opener.current = event.currentTarget; select('ai'); setMobileOpen(true); }}><Sparkles aria-hidden />AI edits</button>}
     </div>
     <aside ref={inspector} id={`${id}-information`} className="media-viewer-inspector" data-mobile-open={mobileOpen} aria-label="Image discussion and details">
@@ -46,7 +51,7 @@ export function MediaViewerInspector({ model, mobileOpen, setMobileOpen, aiPanel
         {value === 'comments' ? <>Comments <span>{Number(currentFile.comment_count ?? fileComments.length)}</span></> :
           value === 'details' ? 'Details' : <><Sparkles aria-hidden />AI edits</>}
       </button>)}
-      <button type="button" className="media-viewer-mobile-info-close" aria-label="Close image information" onClick={closeInformation}><ChevronDown aria-hidden /></button>
+      <button type="button" className="media-viewer-mobile-info-close" aria-label="Close image information" onClick={() => setMobileOpen(false)}><ChevronDown aria-hidden /></button>
     </div>
     {aiActive ? <div className="ai-edit-tabpanel" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-ai`}>{aiPanel}</div> :
     <div className="media-viewer-discussion" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${showFileDetails ? 'details' : 'comments'}`} tabIndex={0}>

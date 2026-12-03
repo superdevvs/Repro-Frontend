@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, ChevronDown, Download, Eye, EyeOff, Pencil, Play, Tag, Trash2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronDown, Download, Ellipsis, Eye, EyeOff, Pencil, Play, Tag, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { openMediaMark } from './mark/mediaMarkEvents';
@@ -24,7 +24,9 @@ export function MediaViewerActions({ model }: { model: MediaViewerModel }) {
   if (!(canSetHero || canOpenMark || (canDownloadSingleMedia && onDownloadSingle) || onToggleHidden || canShowRenameFilename || canDeleteCurrentFile || slideshowAvailable || canRequestModification || canShowMediaEditingActions(currentFile, model.shoot?.id, role))) return null;
   return <DropdownMenu open={open} onOpenChange={setOpen}>
     <DropdownMenuTrigger asChild>
-      <Button variant="ghost" className="media-viewer-actions" aria-label="Image actions">Actions <ChevronDown className="h-3.5 w-3.5" /></Button>
+      <Button variant="ghost" className="media-viewer-actions" aria-label="Image actions">
+        <span>Actions</span><ChevronDown className="h-3.5 w-3.5" /><Ellipsis className="media-viewer-mobile-actions-icon" aria-hidden />
+      </Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" sideOffset={10} className="media-viewer-menu" onEscapeKeyDown={closeOnEscape} onCloseAutoFocus={event => {
       // Composers take focus when selected from the menu.

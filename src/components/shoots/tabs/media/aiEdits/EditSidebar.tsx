@@ -1,4 +1,5 @@
 import { jobLabel } from './editLabels';
+import { useEffect, useRef } from 'react';
 import { Check, ChevronRight, CornerDownRight, History, Scan, Sparkles, X } from 'lucide-react';
 import { currentRecipe, editLabels, editWorking, sameEditSettings, type EditJob } from '@/services/lightboxAiEdits';
 import type { LightboxAiSession } from './useLightboxAiEdits';
@@ -7,6 +8,25 @@ import { SceneSelector } from './SceneSelector';
 
 export function EditSidebar({ session, onStarted, onReview, onMark, marking }: { session: LightboxAiSession; onStarted: () => void; onReview: (job: EditJob) => void; onMark: () => void; marking: boolean }) {
   const { catalog, selection, busy, error, connectionError, parent } = session;
+  const catalogReady = Boolean(catalog);
+  const presets = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const rail = presets.current;
+    if (!rail) return;
+    function revealSelection() {
+      if (!rail || !rail.clientWidth || rail.scrollWidth <= rail.clientWidth) return;
+      const card = rail.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!card) return;
+      const bounds = rail.getBoundingClientRect();
+      const item = card.getBoundingClientRect();
+      if (item.left < bounds.left) rail.scrollLeft += item.left - bounds.left;
+      else if (item.right > bounds.right) rail.scrollLeft += item.right - bounds.right;
+    }
+    revealSelection();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(revealSelection);
+    observer?.observe(rail);
+    return () => observer?.disconnect();
+  }, [selection, catalogReady]);
   if (!catalog) return <section className="ai-edit-loading" role="status">{connectionError || 'Loading AI edits…'}
     {connectionError && <button type="button" onClick={session.refresh}>Check again</button>}</section>;
   const tools = catalog.tools.filter(tool => catalog.scene.tools.includes(tool.id));
@@ -25,11 +45,11 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking }: {
     : !chosen.enabled ? chosen.reason || 'This edit is currently unavailable.' : null);
   return <div className="ai-edit-panel">
     <div className="ai-edit-scroll">
-      <div className="ai-edit-context"><SceneSelector session={session} />
+      <div className="ai-edit-context"><h3 className="ai-mobile-presets-title">Presets</h3><SceneSelector session={session} />
         {parent && <button className="ai-parent-chip" type="button" onClick={() => session.changeParent(undefined)} title="Return to original photo">
           <CornerDownRight aria-hidden />{editLabels[parent.tool]}<X aria-hidden /></button>}
       </div>
-      <div className="ai-card-grid" role="group" aria-label="Photo edits">
+      <div ref={presets} className="ai-card-grid" role="group" aria-label="Photo edits">
         {tools.map(tool => <button type="button" className="ai-edit-card" key={tool.id} aria-pressed={selection === tool.id}
           aria-label={tool.label + ', ' + tool.remaining + ' of ' + tool.limit + ' remaining'}
           data-unavailable={!tool.enabled || tool.remaining === 0} disabled={busy} onClick={() => session.select(tool.id)}>

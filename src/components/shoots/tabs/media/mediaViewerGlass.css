@@ -31,6 +31,7 @@
 .media-viewer-icon-button { width: 42px; flex-shrink: 0; }
 .media-viewer-icon-button svg { width: 18px; height: 18px; }
 .media-viewer-actions { gap: 12px; padding: 0 17px; background: linear-gradient(135deg,#ffffff0c,#ffffff03); font-size: 12px; }
+.media-viewer-actions .media-viewer-mobile-actions-icon { display: none; }
 .media-viewer-icon-button:hover, .media-viewer-actions:hover { background: #ffffff10; color: white; }
 .media-viewer-liked { color: #fb7185; background: #fb718512; }
 .media-viewer-workspace { min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) 322px; gap: 14px; padding: 14px 14px 0; }
@@ -118,7 +119,9 @@
   .media-viewer-heading { flex: 1; }.media-viewer-breadcrumb { display: none; }
   .media-viewer-heading h2 { font-size: 12px; margin: 0; }.media-viewer-metadata { font-size: 10px; margin-top: 3px; }.media-viewer-metadata > span:not(:first-child) { display: none; }
   .media-viewer-header-controls { gap: 3px; }.media-viewer-header .media-viewer-icon-button { width: 44px; height: 44px; border-radius: 12px; }
-  .media-viewer-header .media-viewer-actions { height: 44px; gap: 4px; padding-inline: 8px; border-radius: 12px; }
+  .media-viewer-header .media-viewer-actions { width: 44px; height: 44px; padding: 0; border-radius: 12px; }
+  .media-viewer-actions > :not(.media-viewer-mobile-actions-icon) { display: none; }
+  .media-viewer-actions .media-viewer-mobile-actions-icon { display: block; width: 20px; height: 20px; }
   .media-viewer-workspace { position: relative; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) 44px; padding: 6px; gap: 4px; overflow: hidden; }
   .media-viewer-canvas { padding: 4px; border-radius: 17px; grid-template-rows: minmax(0,1fr) auto auto; }
   .media-viewer-stage-wrap { height: auto; min-height: 0; padding: 0; }

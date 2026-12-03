@@ -21,6 +21,8 @@ type Props = {
   cancelAreaSelection: MutableRefObject<(() => void) | null>;
   onVideoDurationChange: (seconds: number) => void;
 };
+const isCompactViewer = () => window.matchMedia?.('(max-width: 600px), (max-width: 950px) and (max-height: 500px)').matches;
+
 function aiEditPath(model: MediaViewerModel, authenticated: boolean, canEditRaw: boolean) {
   const file = model.currentFile;
   const shootId = model.shoot?.id ?? file.shoot_id;
@@ -44,8 +46,9 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
   const areaTool = session.selection === 'declutter' || session.selection === 'virtual-staging' || session.selection === 'green-grass' ? session.selection : null;
   const marking = markingKey === selectionKey && aiTab && !reviewId && !enhancementReview
     && Boolean(areaTool);
-  const opener = useRef<HTMLElement | null>(null);
-  const wasReviewing = useRef(false);
+  const reviewOpener = useRef<HTMLElement | null>(null);
+  const stageReviewButton = useRef<HTMLButtonElement>(null);
+  const mobileAiButton = useRef<HTMLButtonElement>(null);
   const publishedJob = useRef<string>();
   const parentVisible = Boolean(session.parent && aiTab && !enhancementReview && !reviewId && !marking);
   const parentPreview = useEditPreview(path ?? '', parentVisible ? session.parent!.id : null, 0);
@@ -56,15 +59,25 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
   }, [reviewId, review, enhancementReview, setReviewId]);
   const openTab = useCallback(() => {
     setReviewId(null); setAiTab(true);
-    if (window.matchMedia?.('(max-width: 600px), (max-width: 950px) and (max-height: 500px)').matches) setMobileOpen(true);
+    if (isCompactViewer()) {
+      reviewOpener.current = null;
+      setMobileOpen(true);
+    }
   }, [setMobileOpen, setReviewId]);
-  const showReview = (selected: EditJob) => {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const showReview = (selected: EditJob, trigger?: HTMLButtonElement) => {
+    const focusedButton = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
+    reviewOpener.current = trigger ?? (isCompactViewer() && mobileOpen ? mobileAiButton.current : focusedButton) ?? stageReviewButton.current;
     setMobileOpen(false); session.selectJob(selected.id); setReviewId(selected.id);
   };
   useEffect(() => {
-    if (wasReviewing.current && !reviewId && opener.current?.isConnected) opener.current.focus({ preventScroll: true });
-    wasReviewing.current = Boolean(reviewId);
+    const opener = reviewOpener.current;
+    if (reviewId || !opener) return;
+    reviewOpener.current = null;
+    if (opener.isConnected && !(isCompactViewer() && opener.closest('.media-viewer-inspector[data-mobile-open=false]'))) {
+      opener.focus({ preventScroll: true });
+      if (document.activeElement === opener) return;
+    }
+    (stageReviewButton.current ?? mobileAiButton.current)?.focus({ preventScroll: true });
   }, [reviewId]);
   const published = job?.status === 'published' ? [job.id, job.current_version, job.undone_at].join(':') : undefined;
   const onShootUpdate = model.onShootUpdate;
@@ -103,7 +116,7 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
     {(showJob || markLawn) && job && <div className="ai-stage-progress" data-working={editWorking(job)}>
       {editWorking(job) ? <span role="status"><Loader2 className="animate-spin" aria-hidden />{session.connectionError ? 'Reconnecting…' : jobLabel(job) + '…'}
         {elapsedLabel && <small aria-live="off">{elapsedLabel}</small>}</span> :
-        job.has_preview ? <button type="button" onClick={() => showReview(job)}><Eye aria-hidden />View edited</button> :
+        job.has_preview ? <button ref={stageReviewButton} type="button" onClick={event => showReview(job, event.currentTarget)}><Eye aria-hidden />View edited</button> :
         markLawn ? <button type="button" onClick={() => {
           session.select('green-grass'); setAiTab(true); setMobileOpen(false); setMarkingKey(keyForArea('green-grass'));
         }}><Sparkles aria-hidden />Mark lawn to retry</button>
@@ -114,10 +127,11 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
       {suggestions?.map(tool => <button type="button" key={tool} onClick={() => { session.select(tool); openTab(); }}><Sparkles aria-hidden />{editLabels[tool]}</button>)}
     </div>}
   </>;
-  return <>
+  const mobileMode = enhancementReview ? undefined : marking ? 'mark' : review ? 'review' : mobileOpen && aiTab && tabAvailable ? 'picker' : undefined;
+  return <div className="media-viewer-workspace" data-mobile-ai-mode={mobileMode}>
     <MediaViewerCanvas model={model} controlsInHeader={controlsInHeader} reviewing={enhancementReview || Boolean(review) || parentVisible || marking} stageOverlay={overlay} onVideoDurationChange={onVideoDurationChange} />
-    <MediaViewerInspector model={model} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} aiActive={tabAvailable && aiTab} setAiActive={value => { setAiTab(value); setMarkingKey(undefined); }}
+    <MediaViewerInspector model={model} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} stageOwnsFocus={marking || Boolean(review)} mobileAiButton={mobileAiButton} aiActive={tabAvailable && aiTab} setAiActive={value => { setAiTab(value); setMarkingKey(undefined); }}
       aiPanel={tabAvailable && <EditSidebar session={session} onReview={showReview} marking={marking} onMark={() => { setMarkingKey(selectionKey); setMobileOpen(false); }}
         onStarted={() => { setInitiated(true); setMobileOpen(false); }} />} />
-  </>;
+  </div>;
 }

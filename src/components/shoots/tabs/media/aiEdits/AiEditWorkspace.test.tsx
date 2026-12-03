@@ -113,6 +113,30 @@ describe('Lightbox AI edits', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Preview edit' }));
     expect(lightboxAiEdits.start).toHaveBeenCalledWith(path, expect.objectContaining({ tool: 'golden-hour', parent_id: ready.id }), base.stackFileIds);
   });
+  it('keeps mobile review actions accessible and opens additional edits without starting a preview', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('(max-width: 600px)'), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
+    catalog.jobs = [ready];
+    show();
+    const review = within(await openReview());
+    const more = review.getByRole('button', { name: 'More edit actions' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(review.queryByRole('button', { name: 'Try another variation' })).toBeNull();
+    expect(review.getByRole('button', { name: 'Compare original' })).toBeEnabled();
+    expect(review.getByRole('button', { name: 'Download edited photo' })).toBeEnabled();
+    const save = review.getByRole('button', { name: 'Save to Versions' });
+    expect(save).toBeDisabled();
+    await userEvent.click(review.getByRole('checkbox'));
+    expect(save).toBeEnabled();
+    more.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(review.getByRole('button', { name: 'Try another variation' })).toBeEnabled();
+    await userEvent.click(review.getByRole('button', { name: 'Edit this result' }));
+    await waitFor(() => expect(lightboxAiEdits.catalog).toHaveBeenCalledWith(path, ready.id, base.stackFileIds, expect.any(AbortSignal)));
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
+  });
   it('reuses the submission key after a lost response and filters unauthorized media', async () => {
     vi.mocked(lightboxAiEdits.start).mockRejectedValueOnce(new Error('Network error'));
     const view = show(); await openTab();
@@ -196,5 +220,44 @@ describe('Lightbox AI edits', () => {
     catalog.jobs = [{ ...existing, id: 8, recipe_version: 'golden-v2' }, ...catalog.jobs];
     act(() => window.dispatchEvent(new Event('online')));
     expect(await within(screen.getByRole('tabpanel')).findByRole('button', { name: 'View edited' })).toBeVisible();
+  });
+  it('moves focus from the mobile inspector into review and restores a visible trigger on dismissal', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('(max-width: 600px)'), addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
+    catalog.jobs = [ready];
+    show();
+    const aiButton = await screen.findByRole('button', { name: 'Open AI edits' });
+    await userEvent.click(aiButton);
+    const panel = screen.getByRole('tabpanel');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Sky replacement, 3 of 3 remaining' }));
+    await userEvent.click(within(panel).getByRole('button', { name: 'View edited' }));
+    expect(screen.getByRole('region', { name: 'Review AI edit' })).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(aiButton).toHaveFocus();
+    expect(aiButton).toHaveAttribute('aria-expanded', 'false');
+
+    const stage = screen.getByRole('region', { name: 'Media preview' });
+    await userEvent.click(within(stage).getByRole('button', { name: 'View edited' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close edit review' }));
+    expect(within(stage).getByRole('button', { name: 'View edited' })).toHaveFocus();
+  });
+  it('keeps keyboard navigation inside area selection and restores normal gallery navigation afterward', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('(max-width: 600px)'), addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
+    const changeIndex = vi.fn();
+    render(<MediaViewer {...base} files={[{ ...source, id: '12' }, source, { ...source, id: '14' }]} currentIndex={1} onIndexChange={changeIndex} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Open AI edits' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Green grass, 3 of 3 remaining' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark lawn' }));
+    const editor = screen.getByRole('region', { name: 'Select areas on the source photo' });
+    expect(editor).toHaveFocus();
+    await userEvent.keyboard('{ArrowLeft}{ArrowRight}');
+    expect(changeIndex).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('tab', { name: 'AI edits' })).toHaveFocus();
+    await userEvent.keyboard('{Escape}{ArrowRight}');
+    expect(changeIndex).toHaveBeenCalledExactlyOnceWith(2);
   });
 });

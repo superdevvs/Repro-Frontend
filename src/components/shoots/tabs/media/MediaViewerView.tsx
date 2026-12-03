@@ -46,6 +46,7 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
     <Dialog open={isOpen} onOpenChange={next => { if (!next) onClose(); }}>
       <DialogContent className="media-viewer-dialog" style={{ zIndex: 100 }} onKeyDown={event => {
         if ((reviewing || aiReviewId || cancelAreaSelection.current) && ['+', '=', '-', '0'].includes(event.key)) event.stopPropagation();
+        if (cancelAreaSelection.current && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) event.stopPropagation();
       }} onEscapeKeyDown={event => {
         if (model.showRequestComposer || model.showRenameComposer) { event.preventDefault(); return; }
         if (cancelAreaSelection.current) { event.preventDefault(); event.stopPropagation(); cancelAreaSelection.current(); return; }
@@ -71,11 +72,9 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
               <Button variant="ghost" size="icon" className="media-viewer-icon-button" onClick={onClose} aria-label="Close media viewer"><X /></Button>
             </div>
           </header>
-          <div className="media-viewer-workspace">
-            <AiEditWorkspace key={fileKey} model={model} authenticated={Boolean(user?.id && !impersonated)} canEditRaw={['admin', 'superadmin', 'super_admin', 'editing_manager'].includes(role)} controlsInHeader={controlsInHeader} enhancementReview={reviewing}
-              reviewId={aiReviewId} setReviewId={setAiReviewId} mobileOpen={mobileInformationOpen} setMobileOpen={setMobileInformationOpen} cancelAreaSelection={cancelAreaSelection}
-              onVideoDurationChange={seconds => setVideoMetadata({ key: videoKey, seconds })} />
-          </div>
+          <AiEditWorkspace key={fileKey} model={model} authenticated={Boolean(user?.id && !impersonated)} canEditRaw={['admin', 'superadmin', 'super_admin', 'editing_manager'].includes(role)} controlsInHeader={controlsInHeader} enhancementReview={reviewing}
+            reviewId={aiReviewId} setReviewId={setAiReviewId} mobileOpen={mobileInformationOpen} setMobileOpen={setMobileInformationOpen} cancelAreaSelection={cancelAreaSelection}
+            onVideoDurationChange={seconds => setVideoMetadata({ key: videoKey, seconds })} />
           <footer className="media-viewer-keyboard-hint">{reviewing ? '← → to navigate · Esc to close review' : '← → to navigate · + − to zoom · Esc to close'}</footer>
         </div>}
       </DialogContent>
