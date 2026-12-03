@@ -48,6 +48,9 @@ export const lightboxAiEdits = {
     if (parentId) query.set('parent_id', String(parentId));
     return (await apiClient.get<Envelope<EditCatalog>>(path, { params: query, signal, timeout: 15000 })).data.data;
   },
+  async job(path: string, id: number, signal: AbortSignal) {
+    return (await apiClient.get<Envelope<EditJob>>(path + '/' + id, { signal, timeout: 15000 })).data.data;
+  },
   async start(path: string, payload: StartEdit, stack: number[]) {
     return (await apiClient.post<Envelope<EditJob>>(path, { ...payload, stack_file_ids: stack.length ? stack : undefined }, { timeout: 25000 })).data.data;
   },
@@ -88,7 +91,11 @@ export function defaultSettings(tool: EditTool): EditSettings {
   return {};
 }
 
-export function editWorking(job?: EditJob) {
+export function sceneWorking(scene?: EditScene) {
+  return ['pending', 'queued', 'classifying', 'processing', 'detecting'].includes(scene?.status ?? '');
+}
+
+export function editWorking(job?: Pick<EditJob, 'status'>) {
   return Boolean(job && ['queued', 'processing', 'reconciling', 'publishing'].includes(job.status));
 }
 

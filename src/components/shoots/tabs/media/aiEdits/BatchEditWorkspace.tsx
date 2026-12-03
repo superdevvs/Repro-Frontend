@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
-import { defaultSettings, editLabels, lightboxAiEdits, type BatchPhotoReceipt, type EditCatalog, type EditRegions, type EditSettings, type EditTool } from '@/services/lightboxAiEdits';
+import { defaultSettings, editLabels, lightboxAiEdits, sceneWorking, type BatchPhotoReceipt, type EditCatalog, type EditRegions, type EditSettings, type EditTool } from '@/services/lightboxAiEdits';
 import { normalizeApiError } from '@/services/apiError';
 import type { MediaFile } from '@/hooks/useShootFiles';
 import type { MediaViewerModel } from '../MediaViewerActions';
@@ -8,12 +8,13 @@ import type { FilmstripSelection } from '../MediaViewerCanvas';
 import { EditRegionSelector } from './EditRegionSelector';
 import { BatchSourceObserver } from './BatchSourceObserver';
 import { batchEditPlan, sharedSettings, type BatchSource, type PhotoMark } from './batchEditPlan';
+import { useEditActivity, useEditTask } from './useEditActivity';
 
 export type BatchSeed = { fileId: string; catalog: EditCatalog; tool?: EditTool; settings: EditSettings };
 export type BatchView = {
   selection: FilmstripSelection; tool?: EditTool; settings: EditSettings; selectTool: (tool: EditTool) => void;
   setSettings: (settings: EditSettings) => void; mark: () => void; canMark: boolean; drawing?: ReactNode;
-  footer: ReactNode; busy: boolean; currentJobId?: number; onSource: (id: string, source: BatchSource) => void;
+  footer: ReactNode; busy: boolean; currentJobId?: number; sourceRevision: number; onSource: (id: string, source: BatchSource) => void;
 };
 
 type Props = {
@@ -45,6 +46,8 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
   const selectedFiles = model.files.filter(file => ids.includes(file.id) && pathFor(file));
   const selected = new Set(selectedFiles.map(file => file.id));
   const currentId = model.currentFile.id;
+  const reportJobs = useEditActivity()?.reportJobs;
+  useEditTask(busy || selectedFiles.some(file => file.id !== currentId && sceneWorking(sources[file.id]?.catalog?.scene)));
   const stackFor = (id: string) => model.stacksByFile?.get(id) ?? (id === currentId ? model.stackFileIds : undefined);
   const sourceChanged = useCallback((id: string, source: BatchSource) => setSources(old => ({ ...old, [id]: source })), []);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -81,6 +84,11 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
     sending.current = true; setBusy(true); setError('');
     try {
       const result = await lightboxAiEdits.startBatch(model.shoot?.id ?? model.currentFile.shoot_id!, tool, photos);
+      for (const receipt of result) {
+        const file = selectedFiles.find(item => item.id === String(receipt.file_id));
+        const path = file && pathFor(file);
+        if (path) reportJobs?.(path, [{ id: receipt.job_id, status: receipt.status }]);
+      }
       if (alive.current) setReceipts(result);
     } catch (cause) {
       if (alive.current) { setError(normalizeApiError(cause).message); setRevision(n => n + 1); }
@@ -101,7 +109,7 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
       </button></>}
   </div>;
   return <>
-    {selectedFiles.map(file => <BatchSourceObserver key={file.id} id={file.id} version={file.content_version} path={pathFor(file)!}
+    {selectedFiles.filter(file => file.id !== currentId).map(file => <BatchSourceObserver key={file.id} id={file.id} version={file.content_version} path={pathFor(file)!}
       stack={stackFor(file.id)?.join(',') ?? ''} revision={revision} onSource={sourceChanged} />)}
     {children({
       selection: { active: true, selected, eligible: file => Boolean(pathFor(file)), toggle, locked: busy || Boolean(drawing), checksLocked: Boolean(receipts.length), changeMode: onExit },
@@ -110,6 +118,7 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
       }, setSettings: next => setSettings(sharedSettings(next)),
       canMark: selected.has(currentId) && Boolean(markCatalog?.scene.tools.includes(tool)),
       currentJobId: receipts.find(item => String(item.file_id) === currentId)?.job_id,
+      sourceRevision: revision,
       onSource: sourceChanged,
       mark: () => { setMarkId(currentId); closePanel(); }, busy: busy || Boolean(receipts.length),
       drawing: drawing && <EditRegionSelector key={currentId + tool} tool={areaTool!} path={pathFor(model.currentFile)!} signature={markCatalog!.source.signature}

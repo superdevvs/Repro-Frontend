@@ -3,6 +3,7 @@ import { Check, CornerUpLeft, Scan, X } from 'lucide-react';
 import type { EditRegions, RegionPoint } from '@/services/lightboxAiEdits';
 import { useSelectionSource } from './useSelectionSource';
 import { useAutomaticArea } from './useAutomaticArea';
+import { useEditTask } from './useEditActivity';
 
 type Props = {
   tool: 'declutter' | 'virtual-staging' | 'green-grass' | 'sky-replacement'; path: string; signature?: string; parentId?: number; stack: number[];
@@ -32,6 +33,7 @@ export function EditRegionSelector({ tool, path, signature, parentId, stack, reg
   const maskId = useId();
   const [attempt, setAttempt] = useState(0);
   const { photo, error, elapsed } = useSelectionSource(path, parentId, signature, stack, attempt);
+  useEditTask(automatic.loading || (!photo && !error));
   const [aspect, setAspect] = useState(0);
   const [imageError, setImageError] = useState(false);
   const [mode, setMode] = useState<'outline' | 'rectangle'>('outline');

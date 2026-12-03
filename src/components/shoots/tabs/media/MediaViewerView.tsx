@@ -7,6 +7,7 @@ import { formatViewerFileSize } from './mediaViewerTypes';
 import { MediaViewerSlideshow } from './MediaViewerSlideshow';
 import { MediaViewerActions, type MediaViewerModel } from './MediaViewerActions';
 import { AiEditWorkspace } from './aiEdits/AiEditWorkspace';
+import { EditActivityScope } from './aiEdits/EditActivityScope';
 import { aiEditPath } from './aiEdits/aiEditPath';
 import { BatchEditWorkspace, type BatchSeed, type BatchView } from './aiEdits/BatchEditWorkspace';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -79,7 +80,7 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
         if (batchSeed) { event.preventDefault(); event.stopPropagation(); exitSelection(); }
       }}>
         <DialogHeader className="sr-only"><DialogTitle>Media Viewer</DialogTitle><DialogDescription>View and discuss media files for this shoot</DialogDescription></DialogHeader>
-        {viewerMode === 'slideshow' && slideshowCurrentFile ? <MediaViewerSlideshow model={model} /> : <div className="media-viewer-shell">
+        {viewerMode === 'slideshow' && slideshowCurrentFile ? <MediaViewerSlideshow model={model} /> : <EditActivityScope key={scope} path={aiEditPath(model, authenticated, canEditRaw)}><div className="media-viewer-shell">
           <header className="media-viewer-header">
             <div className="media-viewer-heading">
               <p className="media-viewer-breadcrumb">{shoot?.location?.address || 'Shoot media'}<span>›</span>{currentFile.media_type?.replace(/_/g, ' ') || 'All media'}</p>
@@ -100,7 +101,7 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
             {viewer}
           </BatchEditWorkspace> : viewer()}
           <footer className="media-viewer-keyboard-hint">{reviewing ? '← → to navigate · Esc to close review' : '← → to navigate · + − to zoom · Esc to close'}</footer>
-        </div>}
+        </div></EditActivityScope>}
       </DialogContent>
     </Dialog>
     <MediaViewerComposers model={model} />

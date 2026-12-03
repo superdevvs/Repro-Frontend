@@ -12,6 +12,7 @@ import { isRawFile } from '@/services/rawPreviewService';
 import type { MediaViewerModel } from './MediaViewerActions';
 import { MediaEnhancementReview } from './MediaEnhancementReview';
 import { enhancementInProgress, useMediaEnhancement } from './useMediaEnhancement';
+import { useEditTask } from './aiEdits/useEditActivity';
 import './mediaEnhance.css';
 
 type Props = {
@@ -43,6 +44,7 @@ function EnhanceAction({ model, shootId, reviewing, onReviewChange, buttonRef, v
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const savedId = useRef<number | null>(null);
   const job = state?.job;
+  useEditTask(pendingAction || enhancementInProgress(state));
   const onShootUpdate = model.onShootUpdate;
   useEffect(() => {
     if (job?.status === 'applied' && state?.destination === 'version' && savedId.current !== job.id) {

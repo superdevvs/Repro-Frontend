@@ -1,4 +1,4 @@
-import { editLabels, type EditJob, type EditScene } from '@/services/lightboxAiEdits';
+import { editLabels, sceneWorking, type EditJob, type EditScene } from '@/services/lightboxAiEdits';
 
 export function jobLabel(job: EditJob) {
   if (job.undone_at) return 'Undone';
@@ -18,5 +18,5 @@ export function jobLabel(job: EditJob) {
 export function sceneLabel(scene: EditScene) {
   if (scene.scene === 'exterior') return 'Exterior';
   if (scene.scene === 'interior') return 'Interior';
-  return ['queued', 'pending', 'processing', 'detecting', 'classifying'].includes(scene.status) ? 'Detecting scene…' : 'Choose scene';
+  return sceneWorking(scene) ? 'Detecting scene…' : 'Choose scene';
 }

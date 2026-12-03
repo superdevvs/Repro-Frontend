@@ -96,8 +96,10 @@ describe('Lightbox AI edits', () => {
     await waitFor(() => expect(lightboxAiEdits.start).toHaveBeenCalledTimes(1));
     expect(lightboxAiEdits.start).toHaveBeenCalledWith(path, expect.objectContaining({ tool: 'sky-replacement', settings: { sky: 'HIGH_CLOUD' }, source_version: 2, source_signature: 'group', idempotency_key: expect.any(String) }), [12, 13, 14]);
     expect(await screen.findByText('Queued…')).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'AI edits' })).toHaveAttribute('aria-busy', 'true');
     catalog.jobs = [ready]; act(() => window.dispatchEvent(new Event('online')));
     expect(await screen.findByRole('button', { name: 'View edited' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'AI edits' })).not.toHaveAttribute('aria-busy', 'true');
   });
   it('shows recent edit thumbnails in batches and keeps pending entries free of preview reads', async () => {
     catalog.jobs = Array.from({ length: 7 }, (_, index) => ({ ...ready, id: index + 1 }));
@@ -127,6 +129,59 @@ describe('Lightbox AI edits', () => {
     await userEvent.keyboard('{ArrowRight}'); expect(tabs[1]).toHaveFocus();
     await userEvent.keyboard('{End}'); expect(tabs[2]).toHaveFocus();
     await userEvent.keyboard('{Home}'); expect(tabs[0]).toHaveFocus();
+  });
+  it('shows background edit activity while reviewing a finished edit or reading another tab', async () => {
+    const publishing: EditJob = { ...ready, id: 9, tool: 'green-grass', status: 'publishing' };
+    catalog.jobs = [ready, publishing];
+    show(); await openTab();
+    const ai = screen.getByRole('tab', { name: 'AI edits' });
+    const recent = within(screen.getByRole('region', { name: 'Recent edits' }));
+    await userEvent.click(recent.getByRole('button', { name: /Sky replacement.*Draft ready/ }));
+    await screen.findByRole('region', { name: 'Review AI edit' });
+    expect(ai).toHaveAttribute('aria-busy', 'true');
+    const info = screen.getByRole('tab', { name: 'Info' });
+    await userEvent.click(info);
+    expect(info).toHaveAttribute('aria-selected', 'true');
+    expect(ai.querySelector('.media-viewer-tab-spinner')).toBeInTheDocument();
+    catalog.jobs = [ready, { ...publishing, status: 'failed' }];
+    act(() => window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(ai).not.toHaveAttribute('aria-busy', 'true'));
+    expect(ai.querySelector('.media-viewer-tab-spinner')).toBeNull();
+    expect(info).toHaveAttribute('aria-selected', 'true');
+  });
+  it('shows scene detection on the closed mobile AI control and clears it when analysis finishes', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('(max-width: 600px)'), addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
+    catalog.scene.status = 'classifying';
+    show();
+    const trigger = await screen.findByRole('button', { name: 'Open AI edits' });
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-busy', 'true'));
+    expect(trigger.querySelector('.media-viewer-tab-spinner')).toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    catalog.scene.status = 'ready';
+    act(() => window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(trigger).not.toHaveAttribute('aria-busy', 'true'));
+    expect(trigger.querySelector('.media-viewer-tab-spinner')).toBeNull();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+  it('keeps an edit from the previous photo visible until its own job finishes', async () => {
+    let finishJob: (value: EditJob) => void;
+    const pending = new Promise<EditJob>(resolve => { finishJob = resolve; });
+    const queued: EditJob = { ...ready, status: 'processing', has_preview: false };
+    vi.spyOn(lightboxAiEdits, 'job').mockReturnValue(pending);
+    vi.mocked(lightboxAiEdits.catalog).mockImplementation(async address => ({
+      ...structuredClone(catalog), jobs: address === path ? [queued] : [],
+    }));
+    const files = [source, { ...source, id: '19', filename: 'next.CR3' }];
+    const view = render(<MediaViewer {...base} files={files} />);
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'AI edits' })).toHaveAttribute('aria-busy', 'true'));
+    view.rerender(<MediaViewer {...base} files={files} currentIndex={1} stackFileIds={[19]} />);
+    await waitFor(() => expect(lightboxAiEdits.job).toHaveBeenCalledWith(path, queued.id, expect.any(AbortSignal)));
+    expect(screen.getByRole('tab', { name: 'AI edits' })).toHaveAttribute('aria-busy', 'true');
+    await act(async () => finishJob(ready));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'AI edits' })).not.toHaveAttribute('aria-busy', 'true'));
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
   });
   it('disables an exhausted tool and never charges for scene correction', async () => {
     show(); await openTab();
@@ -280,6 +335,26 @@ describe('Lightbox AI edits', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel area selection' }));
     expect(screen.getByRole('button', { name: 'Preview edit' })).toBeDisabled();
     expect(lightboxAiEdits.start).toHaveBeenCalledTimes(1);
+  });
+  it('indicates automatic sky selection until the mask arrives, then permits manual drawing while idle', async () => {
+    let finishMask: (value: Blob) => void;
+    const pendingMask = new Promise<Blob>(resolve => { finishMask = resolve; });
+    vi.spyOn(lightboxAiEdits, 'startMask').mockResolvedValue('m'.repeat(64));
+    vi.spyOn(lightboxAiEdits, 'mask').mockReturnValue(pendingMask);
+    show(); await openTab();
+    await userEvent.click(screen.getByRole('button', { name: /Sky replacement, 3 of 3/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark sky' }));
+    const photo = await screen.findByAltText('Source photo for area selection');
+    Object.defineProperties(photo, { naturalWidth: { value: 1200 }, naturalHeight: { value: 800 } });
+    fireEvent.load(photo);
+    const ai = screen.getByRole('tab', { name: 'AI edits' });
+    await waitFor(() => expect(ai).not.toHaveAttribute('aria-busy', 'true'));
+    await userEvent.click(screen.getByRole('button', { name: 'Auto-select sky' }));
+    await waitFor(() => expect(ai).toHaveAttribute('aria-busy', 'true'));
+    await act(async () => finishMask(new Blob(['sky mask'])));
+    await screen.findByText('Automatic selection');
+    expect(ai).not.toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('button', { name: 'Rectangle' })).toBeEnabled();
   });
   it('retains previous recipes and other Golden hour scenes in history without reusing them as the current treatment', async () => {
     const gold = catalog.tools.find(tool => tool.id === 'golden-hour')!;

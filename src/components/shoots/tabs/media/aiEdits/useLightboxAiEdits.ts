@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeApiError } from '@/services/apiError';
-import { currentRecipe, defaultSettings, editWorking, lightboxAiEdits, type EditCatalog, type EditJob, type EditSignal, type EditTool } from '@/services/lightboxAiEdits';
+import { currentRecipe, defaultSettings, editWorking, lightboxAiEdits, sceneWorking, type EditCatalog, type EditJob, type EditSignal, type EditTool } from '@/services/lightboxAiEdits';
+import { useEditActivity, useEditTask } from './useEditActivity';
 
 export function useLightboxAiEdits(path: string | null, stackIds: number[] = []) {
   const [catalog, setCatalog] = useState<EditCatalog | null>(null);
@@ -20,6 +21,8 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [])
   const intent = useRef<{ payload: string; key: string }>();
   const sourceIdentity = useRef('');
   const stackKey = stackIds.join(',');
+  const reportJobs = useEditActivity()?.reportJobs;
+  useEditTask(busy || sceneWorking(catalog?.scene));
   const refresh = useCallback(() => setRevision(value => value + 1), []);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
@@ -31,7 +34,7 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [])
       try {
         const next = await lightboxAiEdits.catalog(path, parent?.id, stackKey ? stackKey.split(',').map(Number) : [], controller.signal);
         if (controller.signal.aborted) return;
-        if (!next?.source || !Array.isArray(next.tools) || !next.scene) { setCatalog(null); return; }
+        if (!next?.source || !Array.isArray(next.tools) || !next.scene) { reportJobs?.(path, [], true); setCatalog(null); return; }
         const identity = JSON.stringify([parent?.id, next.source.version, next.source.signature, stackKey]);
         if (sourceIdentity.current && sourceIdentity.current !== identity) {
           setSettings(previous => {
@@ -41,16 +44,17 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [])
         }
         sourceIdentity.current = identity;
         setCatalog(next);
+        reportJobs?.(path, next.jobs, true);
         setForbidden(false);
         setConnectionError('');
-        if (next.jobs.some(editWorking) || ['pending', 'queued', 'classifying', 'processing', 'detecting'].includes(next.scene.status)) timer = setTimeout(read, 4000);
+        if (next.jobs.some(editWorking) || sceneWorking(next.scene)) timer = setTimeout(read, 4000);
       } catch (cause) {
         if (controller.signal.aborted) return;
         const failure = normalizeApiError(cause);
         if (parent && [404, 409, 410].includes(failure.status ?? 0)) {
           setParent(undefined); setSelection(undefined); setError(failure.message); setCatalog(null); return;
         }
-        if ([401, 403, 404, 410, 422].includes(failure.status ?? 0)) { setCatalog(null); setForbidden(true); return; }
+        if ([401, 403, 404, 410, 422].includes(failure.status ?? 0)) { reportJobs?.(path, [], true); setCatalog(null); setForbidden(true); return; }
         setConnectionError(failure.message);
         timer = setTimeout(read, 10000);
       }
@@ -65,7 +69,7 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [])
       window.removeEventListener('online', wake); window.removeEventListener('focus', wake);
       document.removeEventListener('visibilitychange', wake);
     };
-  }, [path, parent, revision, refresh, stackKey]);
+  }, [path, parent, revision, refresh, stackKey, reportJobs]);
 
   const perform = async (action: () => Promise<void>) => {
     if (!path || actionLock.current) return false;
@@ -80,6 +84,7 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [])
     setSelection(tool); setSettings(defaultSettings(tool)); setVariation(false); setError('');
   };
   const rememberJob = (job: EditJob) => {
+    if (path) reportJobs?.(path, [job]);
     if (!mounted.current) return;
     setSelectedJobId(job.id);
     setCatalog(previous => previous && ({ ...previous, jobs: [job, ...previous.jobs.filter(item => item.id !== job.id)] }));

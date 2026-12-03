@@ -36,8 +36,10 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
   }, [selectedHere, catalog, onBatchSource, model.currentFile.id]);
   const [aiTab, setAiTab] = useState(Boolean(batch));
   const batchJob = batch?.currentJobId;
+  const sourceRevision = batch?.sourceRevision;
   const { refresh, selectJob } = session;
   useEffect(() => { if (batchJob) { selectJob(batchJob); refresh(); } }, [batchJob, refresh, selectJob]);
+  useEffect(() => { if (sourceRevision) refresh(); }, [sourceRevision, refresh]);
   const [initiated, setInitiated] = useState(false);
   const [markingKey, setMarkingKey] = useState<string>();
   const keyForArea = (tool?: EditTool) => JSON.stringify([tool, session.parent?.id, catalog?.source.signature, catalog?.source.version, model.stackFileIds]);
