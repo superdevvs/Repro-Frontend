@@ -33,7 +33,14 @@
   place-items: center;
   pointer-events: none;
   background: hsl(var(--background) / .7);
-  animation: walkthrough-reveal 520ms ease-out both;
+}
+
+.walkthrough-photo-viewport[data-reveal-phase="revealing"] > .walkthrough-reveal {
+  animation: walkthrough-reveal 470ms ease-out both;
+}
+
+.walkthrough-photo-viewport[data-reveal-phase="done"] > .walkthrough-reveal {
+  display: none;
 }
 
 @supports ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) {
