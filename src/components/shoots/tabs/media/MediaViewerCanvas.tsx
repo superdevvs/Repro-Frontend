@@ -9,6 +9,7 @@ import { MediaViewerZoomControls } from './MediaViewerControls';
 import { useViewerSwipe } from './useViewerSwipe';
 import type { MediaViewerModel } from './MediaViewerActions';
 import './filmstripSelection.css';
+import './shortLandscapeViewer.css';
 
 export type FilmstripSelection = {
   active: boolean; selected: ReadonlySet<string>; locked?: boolean; checksLocked?: boolean;

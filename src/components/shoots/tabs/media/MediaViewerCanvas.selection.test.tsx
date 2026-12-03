@@ -78,5 +78,5 @@ it('keeps video playback and thumbnail navigation available after submission and
   expect(rail.getByRole('button', { name: 'Select Kitchen.jpg' })).toBeDisabled();
   opened.rerender(<MediaViewerCanvas {...props} selection={{ ...selection, active: false }} />);
   expect(rail.queryByRole('button', { name: 'Select Kitchen.jpg' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Select', exact: true })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Select' })).toBeEnabled();
 });
