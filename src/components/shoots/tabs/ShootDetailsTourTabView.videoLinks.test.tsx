@@ -1,9 +1,20 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MlsVideoSelection } from '@/services/mlsVideoService';
 import { ShootDetailsTourTabView } from './ShootDetailsTourTabView';
 
+const { loadMlsVideo, saveMlsVideo } = vi.hoisted(() => ({ loadMlsVideo: vi.fn(), saveMlsVideo: vi.fn() }));
+vi.mock('@/services/mlsVideoService', async importOriginal => ({
+  ...await importOriginal<typeof import('@/services/mlsVideoService')>(),
+  getMlsVideoSelection: loadMlsVideo,
+  saveMlsVideoSelection: saveMlsVideo,
+}));
+beforeEach(() => {
+  loadMlsVideo.mockReset().mockImplementation(() => new Promise(() => {}));
+  saveMlsVideo.mockReset();
+});
 afterEach(cleanup);
 
 const configs = [
@@ -12,11 +23,14 @@ const configs = [
   { key: 'video_generic', label: 'Generic Video', placeholder: 'Enter generic link' },
 ];
 
-function renderVideoLinks(tourLinks: Record<string, string>, canEditVideoLinks = true) {
+function renderVideoLinks(tourLinks: Record<string, string>, canEditVideoLinks = true, unitId?: number) {
   const openLink = vi.fn();
   const startEditVideoLink = vi.fn();
+  const onShootUpdate = vi.fn();
   render(<ShootDetailsTourTabView
     shootId={528}
+    unitId={unitId}
+    onShootUpdate={onShootUpdate}
     videoOnly
     showVideoLinksSection
     showVideoEmbedSection
@@ -32,7 +46,7 @@ function renderVideoLinks(tourLinks: Record<string, string>, canEditVideoLinks =
     startEditVideoLink={startEditVideoLink}
     qrCodeDialog={{ open: false, type: 'branded', url: '' }}
   />);
-  return { openLink, startEditVideoLink };
+  return { openLink, startEditVideoLink, onShootUpdate };
 }
 
 describe('Video Links availability', () => {
@@ -69,5 +83,33 @@ describe('Video Links availability', () => {
     expect(openLink).toHaveBeenCalledWith('video_branded');
     fireEvent.click(screen.getByRole('button', { name: 'Edit MLS Video' }));
     expect(startEditVideoLink).toHaveBeenCalledWith('video_mls');
+  });
+
+  it('reviews a versioned upload for the MLS row, then lets staff use the saved URL again', async () => {
+    const automatic: MlsVideoSelection = {
+      selection: { mode: 'automatic', file_id: null },
+      candidates: [{ id: 13, name: 'Gail Court.mp4', preview_url: '/video-preview', content_version: 4 }],
+      has_mls_video: true,
+      show_on_mls: true,
+    };
+    loadMlsVideo.mockResolvedValue(automatic);
+    saveMlsVideo.mockResolvedValueOnce({ ...automatic, selection: { mode: 'file', file_id: 13 } }).mockResolvedValueOnce(automatic);
+    const { onShootUpdate } = renderVideoLinks({ video_mls: 'https://vimeo.com/900' }, true, 9);
+    expect(document.getElementById('mls-video-links-9')).toHaveAttribute('tabindex', '-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Choose MLS video' }));
+    await screen.findByRole('radio', { name: 'Use the same video on MLS' });
+    expect(screen.getByRole('button', { name: 'Save choice' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview video' }));
+    expect(screen.getByLabelText('Preview Gail Court.mp4')).toHaveAttribute('src', '/video-preview');
+    fireEvent.click(screen.getByRole('checkbox', { name: /no agent or brokerage branding/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    await waitFor(() => expect(onShootUpdate).toHaveBeenCalledOnce());
+    expect(saveMlsVideo).toHaveBeenCalledWith(528, 9, { mode: 'file', file_id: 13, content_version: 4, confirmed: true });
+    expect(screen.getByText('Saved URL: https://vimeo.com/900')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose MLS video' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Use the saved MLS link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
+    await waitFor(() => expect(onShootUpdate).toHaveBeenCalledTimes(2));
+    expect(saveMlsVideo).toHaveBeenLastCalledWith(528, 9, { mode: 'automatic' });
   });
 });

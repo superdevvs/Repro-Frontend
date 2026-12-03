@@ -13,6 +13,10 @@ vi.mock('./tours/TourLinkRow', () => ({ TourLinkRow: ({ label, value, placeholde
   <input aria-label={label} value={value} placeholder={placeholder} readOnly />{actions.map(action => <button key={action.key} onClick={action.onSelect} disabled={action.disabled}>{action.label}</button>)}
 </div> }));
 vi.mock('./tours/TourProvidersSection', () => ({ TourProvidersSection: () => <div>3D providers</div> }));
+vi.mock('@/services/mlsVideoService', async importOriginal => ({
+  ...await importOriginal<typeof import('@/services/mlsVideoService')>(),
+  getMlsVideoSelection: vi.fn(() => new Promise(() => {})),
+}));
 const editor = { id: '22', role: 'editor', metadata: { editing_capabilities: ['video'] } };
 let nextId = 0;
 const makeShoot = (): ShootData => ({ id: `video-${++nextId}`, status: 'editing', services: [],

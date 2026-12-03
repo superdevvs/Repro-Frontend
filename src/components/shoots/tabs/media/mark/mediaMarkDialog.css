@@ -13,3 +13,20 @@
 .simple-finalise-dialog.media-mark-dialog{width:min(560px,calc(100vw - 24px));border-radius:16px}.simple-finalise-dialog .mark-body{padding-top:18px}.simple-finalise-columns{display:flex;justify-content:space-between;color:hsl(var(--muted-foreground));font-size:11px;margin-bottom:8px}.simple-finalise-services{list-style:none;margin:0;padding:0}.simple-finalise-service{padding:12px 0;border-bottom:1px solid hsl(var(--border))}.simple-finalise-service-heading{display:flex;align-items:center;gap:12px;min-height:32px;cursor:pointer}.simple-finalise-service-heading strong{font-size:13px;font-weight:600;overflow-wrap:anywhere}.simple-finalise-service-heading small{display:block;color:hsl(var(--muted-foreground));font-size:11px}.simple-finalise input[type=checkbox]{width:17px;height:17px;accent-color:hsl(var(--primary));flex-shrink:0}.simple-finalise-component{margin:4px 0 0 29px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:hsl(var(--muted-foreground));font-size:11px;line-height:1.6}.simple-finalise-component label{display:inline-flex;gap:8px;align-items:center;min-height:32px;color:hsl(var(--foreground))}.simple-finalise-component a{display:inline-flex;align-items:center;gap:4px;color:hsl(var(--primary));padding:5px 0}.simple-finalise-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 0 4px}.simple-finalise-toggle label{font-size:12px;font-weight:600}.simple-finalise-toggle p{font-size:11px;color:hsl(var(--muted-foreground));margin-top:3px}.simple-finalise .mark-field{margin-top:16px}.simple-finalise-dialog .mark-footer button{min-height:44px}
 .mark-unified{display:flex;flex-direction:column;gap:18px;padding-top:4px}.mark-section{display:flex;flex-direction:column;gap:10px}.mark-section+.mark-section{padding-top:18px;border-top:1px solid hsl(var(--border)/.6)}.mark-section-title{font-size:12px;font-weight:600;letter-spacing:.1px}.mark-hint{font-size:11px;line-height:1.6;color:hsl(var(--muted-foreground))}.mark-section .mark-notice{align-items:center}.mark-section .mark-service-option{min-height:72px}
 .mark-visibility.mark-visibility{flex-direction:row;align-items:center;gap:12px}.mark-visibility>svg{width:18px;height:18px;flex-shrink:0;color:hsl(var(--muted-foreground))}.mark-visibility>div{flex:1;min-width:0}.mark-visibility strong{display:block;font-size:12px;font-weight:600}.mark-visibility small{display:block;font-size:11px;line-height:1.6;color:hsl(var(--muted-foreground));margin-top:3px}
+.simple-finalise-mls-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 0 29px;
+  padding: 8px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--muted) / .55);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.simple-finalise-mls-notice > svg { width: 15px; height: 15px; margin-top: 2px; flex-shrink: 0; }
+.simple-finalise-mls-notice p { color: hsl(var(--muted-foreground)); }
+.simple-finalise-mls-notice button { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; color: hsl(var(--primary)); font-weight: 600; }
+.simple-finalise-mls-notice button:hover { text-decoration: underline; }
+.simple-finalise-mls-notice button svg { width: 13px; height: 13px; }

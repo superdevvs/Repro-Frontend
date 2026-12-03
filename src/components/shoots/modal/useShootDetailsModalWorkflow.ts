@@ -36,6 +36,7 @@ interface UseShootDetailsModalWorkflowOptions {
   setShoot: Dispatch<SetStateAction<ShootData | null>>;
   updateShoot: (id: string, data: ShootData, options?: { skipApi?: boolean }) => void;
   onShootUpdate?: () => void;
+  onOpenVideoLinks?: (unitId: number | null) => void;
   toast: ToastApi['toast'];
 }
 
@@ -49,6 +50,7 @@ export function useShootDetailsModalWorkflow({
   setShoot,
   updateShoot,
   onShootUpdate,
+  onOpenVideoLinks,
   toast,
 }: UseShootDetailsModalWorkflowOptions) {
   const refreshShootMutations = useShootMutationRefresh();
@@ -122,7 +124,13 @@ export function useShootDetailsModalWorkflow({
 
   const handleFinalise = async () => {
     if (!shoot || isFinalising) return;
-    openMediaMark({ shootId: shoot.id, shootLabel: shoot.location?.address, initialTab: 'delivery', onChanged: async () => { await refreshShoot(); onShootUpdate?.(); } });
+    openMediaMark({
+      shootId: shoot.id,
+      shootLabel: shoot.location?.address,
+      initialTab: 'delivery',
+      onChanged: async () => { await refreshShoot(); onShootUpdate?.(); },
+      onOpenVideoLinks,
+    });
   };
 
   const handleMarkOnHoldClick = () => {

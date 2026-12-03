@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, ArrowRight, Check, CheckCircle2, Layers3 } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -30,6 +30,8 @@ export function MediaMarkFinaliseDialog({ request, onClose }: { request: MediaMa
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [attemptKey, setAttemptKey] = useState(() => crypto.randomUUID());
+  const videoLinksTarget = useRef<{ unitId: number | null } | null>(null);
+  const openVideoLinks = request.onOpenVideoLinks;
 
   useEffect(() => {
     if (!staff) return;
@@ -74,13 +76,19 @@ export function MediaMarkFinaliseDialog({ request, onClose }: { request: MediaMa
   };
   const selectedServices = new Set(selectedComponents.map(component => component.shoot_service_id)).size;
   const pendingServices = plan ? deliveryServiceGroups(plan).filter(group => group.components.some(component => !component.resolved && (!selected.includes(component.id) || automaticDeliveryMethod(component, withoutContent) === 'defer'))).map(group => group.name) : [];
-  return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}><DialogContent className="media-mark-dialog simple-finalise-dialog" onEscapeKeyDown={event => { if (busy) event.preventDefault(); }} onInteractOutside={event => { if (busy) event.preventDefault(); }}>
+  return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}><DialogContent className="media-mark-dialog simple-finalise-dialog" onEscapeKeyDown={event => { if (busy) event.preventDefault(); }} onInteractOutside={event => { if (busy) event.preventDefault(); }}
+    onCloseAutoFocus={event => {
+      if (!videoLinksTarget.current || !openVideoLinks) return;
+      event.preventDefault();
+      openVideoLinks(videoLinksTarget.current.unitId);
+    }}>
     <DialogHeader className="mark-header"><div><DialogTitle>Finalise shoot</DialogTitle><DialogDescription>{request.shootLabel || `Shoot #${shootId}`}</DialogDescription></div></DialogHeader>
     <div className="mark-body">
       {error && <div className="mark-error" role="alert"><AlertCircle /><p>{error}</p></div>}
       {saved ? <div className="mark-empty mark-success" role="status"><CheckCircle2 /><h3>All set</h3><p>{saved}</p></div>
         : loading ? <div className="mark-empty" role="status"><InlineSpinner /><p>Checking the latest work and permissions…</p></div>
-          : plan && canDeliver ? <MediaMarkDeliveryPanel plan={plan} missingWork={withoutContent} onMissingWorkChange={changeWithoutContent} confirmed={completionConfirmed} onConfirmedChange={value => { setCompletionConfirmed(value); setAttemptKey(crypto.randomUUID()); }} selected={selected} onSelect={select} reason={reason} onReasonChange={value => { setReason(value); setAttemptKey(crypto.randomUUID()); }} disabled={busy} />
+          : plan && canDeliver ? <MediaMarkDeliveryPanel plan={plan} missingWork={withoutContent} onMissingWorkChange={changeWithoutContent} confirmed={completionConfirmed} onConfirmedChange={value => { setCompletionConfirmed(value); setAttemptKey(crypto.randomUUID()); }} selected={selected} onSelect={select} reason={reason} onReasonChange={value => { setReason(value); setAttemptKey(crypto.randomUUID()); }} disabled={busy}
+            onOpenVideoLinks={openVideoLinks && (unitId => { videoLinksTarget.current = { unitId }; onClose(); })} />
             : <div className="mark-empty"><Layers3 /><h3>This action is unavailable</h3><p>Your current permissions or this shoot’s work state do not allow this change.</p></div>}
     </div>
     <div className="mark-footer"><p>{saved ? 'The shoot and media library have been refreshed.' : `${selectedServices} service${selectedServices === 1 ? '' : 's'} selected${pendingServices.length ? ` · ${pendingServices.length === 1 ? pendingServices[0] + ' stays' : 'Other work stays'} pending` : ''}`}</p><div><Button variant="ghost" disabled={busy} onClick={onClose}>{saved ? 'Close' : 'Cancel'}</Button>{!saved && <Button disabled={!canApply} onClick={() => void apply()}>{busy ? <InlineSpinner /> : <Check />}{busy ? 'Saving…' : 'Finalise'}{!busy && <ArrowRight />}</Button>}</div></div>

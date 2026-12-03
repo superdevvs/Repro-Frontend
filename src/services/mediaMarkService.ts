@@ -16,6 +16,7 @@ export interface DeliveryPlan {
   revision: string; shoot_id: number; components: DeliveryComponent[];
   ready_component_ids: string[]; remaining_component_ids: string[];
   capabilities: { can_finalize: boolean; can_manual_no_content: boolean; can_assign_service: boolean };
+  mls_video?: Record<string, { show_on_mls: boolean; has_mls_video: boolean; mode: 'automatic' | 'file' | 'skip' }>;
   summary: string;
 }
 export interface AssignmentTarget {

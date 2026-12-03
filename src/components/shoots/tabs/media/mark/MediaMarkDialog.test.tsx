@@ -157,6 +157,29 @@ describe('shared media Mark workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finalise' })); await screen.findByText('All set');
     expect(mocks.finalize).toHaveBeenCalledWith(expect.objectContaining({ body: expect.objectContaining({ component_ids: ['photos', 'tour'], mode: 'auto', confirmed: true }) }));
   });
+  it('opens Video Links for the ready video’s unit without requiring an MLS choice to finalise', async () => {
+    mocks.plan.mockResolvedValue({ ...plan(), components: [{ ...component('video', 'video', 'ready'), unit_id: 9001 }],
+      mls_video: { 9001: { show_on_mls: true, has_mls_video: false, mode: 'automatic' } } });
+    const openVideoLinks = vi.fn();
+    const view = render(<MediaMarkDialog request={{ shootId: 5935, initialTab: 'delivery', onOpenVideoLinks: openVideoLinks }}
+      onClose={() => view.rerender(<></>)} />);
+    const open = await screen.findByRole('button', { name: 'Open Video Links' });
+    expect(screen.getByRole('button', { name: 'Finalise' })).toBeEnabled();
+    fireEvent.click(open);
+    await waitFor(() => expect(openVideoLinks).toHaveBeenCalledWith(9001));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mocks.finalize).not.toHaveBeenCalled();
+  });
+  it.each([
+    { show_on_mls: false, has_mls_video: false, mode: 'automatic' },
+    { show_on_mls: true, has_mls_video: false, mode: 'skip' },
+    { show_on_mls: true, has_mls_video: true, mode: 'file' },
+  ] as const)('omits the reminder when MLS visibility or the saved choice resolves it', async mls => {
+    mocks.plan.mockResolvedValue({ ...plan(), components: [component('video', 'video', 'ready')], mls_video: { shoot: mls } });
+    show('delivery');
+    await screen.findByText('63 files ready');
+    expect(screen.queryByText('MLS video hasn’t been set')).not.toBeInTheDocument();
+  });
   it('turning off without-content removes pending selections and retains ready work', async () => {
     show('delivery'); await screen.findByText('Finished video is missing.');
     fireEvent.click(screen.getByRole('switch', { name: 'Finalise without waiting' }));

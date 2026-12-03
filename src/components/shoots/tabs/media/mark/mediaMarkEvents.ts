@@ -5,6 +5,7 @@ export type MediaMarkTab = 'delivery';
 export interface MediaMarkRequest {
   shootId: string | number; shootLabel?: string; files?: MediaFile[]; initialTab?: MediaMarkTab;
   allowType?: boolean; onChanged?: () => void | Promise<void>;
+  onOpenVideoLinks?: (unitId: number | null) => void;
 }
 export const MEDIA_MARK_EVENT = 'shoot-media-mark';
 /** Roles that may assign services, finalise and hide media from the client. */

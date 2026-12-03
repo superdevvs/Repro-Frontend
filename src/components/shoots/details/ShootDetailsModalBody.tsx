@@ -43,6 +43,7 @@ interface ShootDetailsModalBodyProps {
   requestMediaFocus?: boolean;
   shoot: ShootData;
   activeTab: VisibleTabId;
+  tourPanelRef?: React.Ref<HTMLDivElement>;
   activeMediaDisplayTab: 'uploaded' | 'edited';
   visibleTabs: Array<{ id: string; label: string; disabled?: boolean }>;
   currentUserRole: string;
@@ -175,6 +176,7 @@ function RailIconAction({
 export function ShootDetailsModalBody({
   shoot,
   activeTab,
+  tourPanelRef,
   activeMediaDisplayTab,
   requestMediaFocus,
   visibleTabs,
@@ -360,7 +362,7 @@ export function ShootDetailsModalBody({
               </TabsContent>
 
               {visibleTabs.some(tab => tab.id === 'tours' && !tab.disabled) && activeTab === 'tours' && (
-                <TabsContent value="tours" className="mt-0">
+                <TabsContent ref={tourPanelRef} value="tours" className="mt-0">
                   <React.Suspense fallback={null}>
                     <LazyShootDetailsTourTab
                       isUnitSwitchDisabled={isEditMode || hasInflightUploads}

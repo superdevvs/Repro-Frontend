@@ -1,13 +1,15 @@
-import { ExternalLink } from 'lucide-react';
+import { Fragment } from 'react';
+import { ArrowRight, ExternalLink, TriangleAlert } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import type { DeliveryPlan } from '@/services/mediaMarkService';
 import { automaticDeliveryMethod, canCompleteWithoutContent, deliveryServiceGroups, type MissingWork } from './simpleDeliverySelection';
 
-export function MediaMarkDeliveryPanel({ plan, missingWork, onMissingWorkChange, selected, onSelect, reason, onReasonChange, confirmed, onConfirmedChange, disabled = false }: {
+export function MediaMarkDeliveryPanel({ plan, missingWork, onMissingWorkChange, selected, onSelect, reason, onReasonChange, confirmed, onConfirmedChange, disabled = false, onOpenVideoLinks }: {
   plan: DeliveryPlan; missingWork: MissingWork; onMissingWorkChange: (value: MissingWork) => void;
   selected: string[]; onSelect: (ids: string[], checked: boolean) => void;
   reason: string; onReasonChange: (value: string) => void;
   confirmed: boolean; onConfirmedChange: (value: boolean) => void; disabled?: boolean;
+  onOpenVideoLinks?: (unitId: number | null) => void;
 }) {
   const withoutContent = missingWork;
   const groups = deliveryServiceGroups(plan);
@@ -15,6 +17,15 @@ export function MediaMarkDeliveryPanel({ plan, missingWork, onMissingWorkChange,
     && automaticDeliveryMethod(component, withoutContent) === 'defer');
   const completing = plan.components.filter(component => selected.includes(component.id)
     && automaticDeliveryMethod(component, withoutContent) === 'manual_no_content');
+  const videoWarnings = new Map<number | null, string>();
+  for (const component of plan.components) {
+    if (component.kind !== 'video' || component.status !== 'ready' || !selected.includes(component.id)
+      || videoWarnings.has(component.unit_id)) continue;
+    const mls = plan.mls_video?.[component.unit_id ?? 'shoot'];
+    if (mls?.show_on_mls && !mls.has_mls_video && mls.mode !== 'skip') {
+      videoWarnings.set(component.unit_id, component.id);
+    }
+  }
   return <div className="simple-finalise">
     <div className="simple-finalise-columns"><span>Services</span><span>Status</span></div>
     <ul aria-label="Booked services" className="simple-finalise-services">
@@ -37,7 +48,7 @@ export function MediaMarkDeliveryPanel({ plan, missingWork, onMissingWorkChange,
           </label>
           {group.components.map(component => {
             const method = automaticDeliveryMethod(component, withoutContent);
-            return <div key={component.id} className="simple-finalise-component">
+            return <Fragment key={component.id}><div className="simple-finalise-component">
               {group.components.length > 1 && <label><input type="checkbox" aria-label={`Select ${component.label} — ${group.name}`}
                 checked={selected.includes(component.id)} disabled={disabled || !method || !eligible.includes(component)}
                 onChange={event => onSelect([component.id], event.target.checked)} /><span>{component.label}</span></label>}
@@ -48,7 +59,18 @@ export function MediaMarkDeliveryPanel({ plan, missingWork, onMissingWorkChange,
                     : component.reason || 'Still being prepared'}</span>
               {component.external_url && /^https?:\/\//i.test(component.external_url) && !component.resolved
                 && <a href={component.external_url} target="_blank" rel="noopener noreferrer">Review <ExternalLink className="h-3 w-3" /></a>}
-            </div>;
+            </div>
+              {videoWarnings.get(component.unit_id) === component.id && <div className="simple-finalise-mls-notice">
+                <TriangleAlert aria-hidden="true" />
+                <div>
+                  <strong>MLS video hasn’t been set</strong>
+                  <p>The video will be delivered, and the MLS tour will have no video.</p>
+                  {onOpenVideoLinks && <button type="button" disabled={disabled} onClick={() => onOpenVideoLinks(component.unit_id)}>
+                    Open Video Links <ArrowRight aria-hidden="true" />
+                  </button>}
+                </div>
+              </div>}
+            </Fragment>;
           })}
         </li>;
       })}

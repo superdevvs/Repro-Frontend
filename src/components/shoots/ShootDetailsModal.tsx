@@ -64,8 +64,9 @@ import {
   canSubmitRawFromDetails,
   getShootDetailsAddressTitle,
 } from './details/shootDetailsModalHelpers';
-import type { ShootDetailsModalProps, ShootDetailsTabId } from './modal/shootDetailsTypes';
+import type { ShootDetailsModalProps } from './modal/shootDetailsTypes';
 import { ShootDetailsModalTransientDialogs } from './details/ShootDetailsModalTransientDialogs';
+import { useShootDetailsModalTabs } from './details/useOpenShootMlsVideoLinks';
 export function ShootDetailsModal({
   shootId, 
   isOpen, 
@@ -89,12 +90,10 @@ export function ShootDetailsModal({
   const { can, isLoading: permissionsLoading } = usePermission();
   const { updateShoot } = useShoots();
   const { formatTemperature, formatTime } = useUserPreferences();
-  const [activeTab, setActiveTab] = useState<ShootDetailsTabId>(initialTab);
   const [weather, setWeather] = useState<WeatherInfo | null>(null);
   const [providerVersion, setProviderVersion] = useState(0);
   const [isMediaExpanded, setIsMediaExpanded] = useState(false);
   const [activeMediaDisplayTab, setActiveMediaDisplayTab] = useState<'uploaded' | 'edited'>('uploaded');
-  const [showTourAnalytics, setShowTourAnalytics] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [editActions, setEditActions] = useState<{ save: () => void; cancel: () => void } | null>(null);
   const [isApprovalModalOpen, setIsApprovalModalOpen] = useState(false);
@@ -251,11 +250,6 @@ export function ShootDetailsModal({
   }, [initialWeather, isOpen, providerVersion, weatherDateTime, weatherLocationQuery]);
 
   useEffect(() => {
-    if (!isOpen) return;
-    setActiveTab(initialTab);
-  }, [isOpen, initialTab]);
-
-  useEffect(() => {
     if (!isOpen) {
       return;
     }
@@ -294,15 +288,8 @@ export function ShootDetailsModal({
     normalizedStatus,
     editedMediaCount,
   }), [currentUserRole, editedMediaCount, isAdmin, isEditingManager, isEditor, normalizedStatus, shoot]);
-  const handleTabChange = (value: string) => {
-    const selectedTab = visibleTabs.find((tab) => tab.id === value);
-    if (selectedTab?.disabled) {
-      return;
-    }
-
-    setActiveTab(value as typeof activeTab);
-    if (value !== 'tours') setShowTourAnalytics(false);
-  };
+  const { activeTab, setActiveTab, handleTabChange, showTourAnalytics, setShowTourAnalytics, openVideoLinks, tourPanelRef } =
+    useShootDetailsModalTabs(shoot, isOpen, initialTab, visibleTabs);
 
   // Refresh shoot data AND notify parent to update its list/cards
   const refreshShootAndParent = useCallback(async (): Promise<ShootData | null> => {
@@ -430,6 +417,7 @@ export function ShootDetailsModal({
     setShoot,
     updateShoot,
     onShootUpdate,
+    onOpenVideoLinks: visibleTabs.some(tab => tab.id === 'tours' && !tab.disabled) ? openVideoLinks : undefined,
     toast,
   });
 
@@ -821,6 +809,7 @@ export function ShootDetailsModal({
           handleSubmitRaw={handleSubmitRaw}
           handleSubmitEdits={handleSubmitEdits}
           activeTab={activeTab}
+          tourPanelRef={tourPanelRef}
           activeMediaDisplayTab={activeMediaDisplayTab}
           visibleTabs={visibleTabs}
           currentUserRole={currentUserRole}

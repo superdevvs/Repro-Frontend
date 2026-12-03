@@ -27,6 +27,7 @@ import { getShootDetailsPaymentBadge, getShootDetailsServiceNames, getShootDetai
 import { getShootClientReleaseAccess } from '@/components/shoots/details/shootClientReleaseAccess';
 import { ShootDetailsPageHeader } from '@/components/shoots/details/ShootDetailsPageHeader';
 import { useShootPageOverview } from '@/components/shoots/details/useShootPageOverview';
+import { useOpenShootMlsVideoLinks } from '@/components/shoots/details/useOpenShootMlsVideoLinks';
 import './shootDetailsWorkspace.css';
 import { ShootUnitScopeProvider } from '@/features/shoot-units/ShootUnitScope';
 import { ShootDetailsPanelUnitChrome } from '@/features/shoot-units/ShootDetailsPanelUnitChrome';
@@ -116,6 +117,12 @@ const ShootDetails: React.FC = () => {
     authRole: authRole || user?.role,
     userId: user?.id,
     editorUser: user,
+  });
+  const { openVideoLinks, tourPanelRef } = useOpenShootMlsVideoLinks(shoot, activeTab === 'tour', () => {
+    setActiveTab('tour');
+    if (location.hash !== '#tour') {
+      navigate({ pathname: location.pathname, search: location.search, hash: '#tour' }, { replace: true });
+    }
   });
   usePageLoading(loading);
   const { isOverviewModalOpen, openOverviewModal, closeOverviewModal } = useShootPageOverview(shoot?.id);
@@ -249,6 +256,7 @@ const ShootDetails: React.FC = () => {
         shootLabel: shoot.location?.address,
         initialTab: 'delivery',
         onChanged: async () => { await loadShoot(); },
+        onOpenVideoLinks: canShowToursTab && !isToursTabDisabled ? openVideoLinks : undefined,
       });
       return;
     }
@@ -730,7 +738,7 @@ const ShootDetails: React.FC = () => {
                     </div>
                   </TabsContent>
 
-                  <TabsContent value="tour" className="mt-0 p-4 sm:p-6" style={{ flex: '0 0 auto', height: 'auto' }}>
+                  <TabsContent ref={tourPanelRef} value="tour" className="mt-0 p-4 sm:p-6" style={{ flex: '0 0 auto', height: 'auto' }}>
                     <div className="max-w-7xl mx-auto">
                       {activeTab === 'tour' && (
                         <React.Suspense fallback={null}>

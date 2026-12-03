@@ -11,6 +11,8 @@ import { TourProvidersSection } from './tours/TourProvidersSection';
 import { PublicTourVisibilitySwitches } from './tours/PublicTourVisibilitySwitches';
 import { hiddenOnLabel, usePublicTourVisibility } from './tours/usePublicTourVisibility';
 import { TourLinkRow, type TourLinkAction } from './tours/TourLinkRow';
+import { MlsVideoSelection } from './tours/MlsVideoSelection';
+import type { MlsVideoSelection as MlsSelection } from '@/services/mlsVideoService';
 // This legacy view is a pass-through shell while its sections are progressively extracted.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function ShootDetailsTourTabView(props: any) {
@@ -271,26 +273,44 @@ export function ShootDetailsTourTabView(props: any) {
                 )}
                 {publicVideoLinkConfigs.map(({ key, label, placeholder }) => {
                   const isEditing = editingVideoLinkKey === key;
+                  const isMls = key === 'video_mls';
                   const destinationUrl = typeof tourLinks[key] === 'string' ? tourLinks[key].trim() : '';
-                  const url = destinationUrl ? getTourUrl(key) : '';
+                  const readOnlyRow = (selection: MlsSelection | null) => {
+                    const usesStoredChoice = Boolean(selection && selection.selection.mode !== 'automatic');
+                    const hasUrl = usesStoredChoice ? selection?.selection.mode === 'file' && selection.has_mls_video : Boolean(destinationUrl);
+                    return (
+                      <div className="space-y-2">
+                        <TourLinkRow
+                          label={label}
+                          value={hasUrl ? getTourUrl(key) : ''}
+                          placeholder={placeholder}
+                          actions={[...shareActions(key, hasUrl), ...manageActions(key, label)]}
+                        />
+                        {(isAdmin || canEditVideoLinks) && destinationUrl && (
+                          <p className="truncate text-xs text-muted-foreground">
+                            {usesStoredChoice ? 'Saved URL' : 'Destination'}: {destinationUrl}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  };
+                  const canChooseFile = isMls && !isEditing && (isAdmin || canEditVideoLinks) && shootId != null;
                   return (
-                    <div key={key} className="space-y-2">
+                    <div key={key}
+                      id={isMls ? unitId == null ? 'mls-video-links' : `mls-video-links-${unitId}` : undefined}
+                      tabIndex={isMls ? -1 : undefined}
+                      aria-label={isMls ? 'MLS video settings' : undefined}
+                      className={isMls ? 'scroll-mt-4 space-y-2 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring' : 'space-y-2'}
+                    >
+                      {canChooseFile ? <MlsVideoSelection
+                        key={`${shootId}:${unitId ?? ''}`}
+                        shootId={shootId} unitId={unitId}
+                        hasBrandedLink={Boolean((typeof tourLinks.video_branded === 'string' && tourLinks.video_branded.trim()) || videoEmbedUrl)}
+                        hasManualMlsLink={Boolean(destinationUrl)}
+                        onSaved={onShootUpdate}
+                      >{readOnlyRow}</MlsVideoSelection> : <>
                       <Label>{label}</Label>
-                      {!isEditing ? (
-                        <div className="space-y-2">
-                          <TourLinkRow
-                            label={label}
-                            value={url}
-                            placeholder={placeholder}
-                            actions={[...shareActions(key, Boolean(url)), ...manageActions(key, label)]}
-                          />
-                          {(isAdmin || canEditVideoLinks) && destinationUrl && (
-                            <p className="truncate text-xs text-muted-foreground">
-                              Destination: {destinationUrl}
-                            </p>
-                          )}
-                        </div>
-                      ) : (
+                      {!isEditing ? readOnlyRow(null) : (
                         <div className="space-y-2">
                           <Input
                             value={videoLinkValue}
@@ -309,6 +329,7 @@ export function ShootDetailsTourTabView(props: any) {
                           </div>
                         </div>
                       )}
+                      </>}
                     </div>
                   );
                 })}
