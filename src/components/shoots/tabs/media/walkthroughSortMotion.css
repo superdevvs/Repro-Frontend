@@ -1,0 +1,147 @@
+.walkthrough-detection-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  overflow: hidden;
+  background: hsl(var(--primary) / .12);
+}
+
+.walkthrough-detection-progress > span {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, hsl(257 88% 64%), hsl(194 90% 54%), transparent);
+  animation: walkthrough-detection 1.25s ease-in-out infinite;
+}
+
+@keyframes walkthrough-detection {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(240%); }
+}
+
+.walkthrough-photo-viewport {
+  position: relative;
+  isolation: isolate;
+}
+
+.walkthrough-reveal {
+  --walkthrough-reveal-duration: 900ms;
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  background: hsl(var(--background) / .92);
+  animation: walkthrough-reveal var(--walkthrough-reveal-duration) ease-out both;
+}
+
+@supports ((backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px))) {
+  .walkthrough-reveal {
+    background: hsl(var(--background) / .42);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+}
+
+.walkthrough-reveal::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, hsl(253 93% 66% / .26), transparent 52%);
+  animation: walkthrough-glow var(--walkthrough-reveal-duration) ease-out both;
+}
+
+.walkthrough-reveal__tiles {
+  position: relative;
+  width: min(72%, 300px);
+  height: 112px;
+  display: grid;
+  place-items: center;
+}
+
+.walkthrough-reveal__tile {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: clamp(42px, 23%, 65px);
+  aspect-ratio: 4 / 3;
+  border: 1px solid hsl(258 86% 72% / .65);
+  border-radius: 9px;
+  color: hsl(254 65% 48%);
+  background: linear-gradient(135deg, hsl(var(--card) / .95), hsl(252 92% 78% / .65));
+  box-shadow: 0 6px 18px hsl(256 75% 50% / .16);
+  animation: walkthrough-align var(--walkthrough-reveal-duration) cubic-bezier(.2, .7, .3, 1) both;
+}
+
+.walkthrough-reveal__tile > svg {
+  width: 35%;
+  height: auto;
+  opacity: .82;
+}
+
+.dark .walkthrough-reveal__tile {
+  color: hsl(252 100% 88%);
+  background: linear-gradient(135deg, hsl(var(--card) / .95), hsl(261 52% 36% / .88));
+}
+
+.walkthrough-reveal__tile--left {
+  --from: translate(72%, 40%) rotate(16deg);
+  --to: translateX(-118%);
+}
+
+.walkthrough-reveal__tile--middle {
+  --from: translate(-100%, 5%) rotate(-16deg);
+  --to: translateX(0);
+}
+
+.walkthrough-reveal__tile--right {
+  --from: translate(24%, -60%) rotate(-12deg);
+  --to: translateX(118%);
+}
+
+.walkthrough-reveal__sparkles {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 15px);
+  width: 30px;
+  height: 30px;
+  color: hsl(43 97% 70%);
+  fill: hsl(43 98% 79% / .4);
+  filter: drop-shadow(0 0 9px hsl(34 100% 62% / .8));
+  animation: walkthrough-sparkles var(--walkthrough-reveal-duration) ease-out both;
+}
+
+@keyframes walkthrough-reveal {
+  0%, 48% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+@keyframes walkthrough-glow {
+  from { transform: translateX(-15%) scale(.85); }
+  to { transform: translateX(9%) scale(1.18); }
+}
+
+@keyframes walkthrough-align {
+  from { transform: var(--from) scale(.83); }
+  65%, to { transform: var(--to) scale(1); }
+}
+
+@keyframes walkthrough-sparkles {
+  from { opacity: 0; transform: translateY(8px) scale(.35) rotate(-15deg); }
+  40% { opacity: 1; transform: translateY(0) scale(1.12) rotate(6deg); }
+  to { opacity: 0; transform: translateY(-15px) scale(.75); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .walkthrough-detection-progress > span {
+    width: 100%;
+    animation: none;
+  }
+
+  .walkthrough-reveal {
+    display: none;
+  }
+}

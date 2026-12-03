@@ -276,12 +276,21 @@ describe('desktop media selection action placement', () => {
     const options = { ...props(), activeSubTab: 'edited' as const, displayTab: 'edited' as const,
       sortOrder: 'time' as const, selectedFiles: new Set<string>(),
       editedFiles: [edited, drone, hidden], editedPhotos: [edited, hidden], editedDrone: [drone] };
-    const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ id: 'draft', status: 'ready', file_ids: [43, 18] }))
-      .mockResolvedValueOnce(Response.json({ media_order_version: 7 }));
+    let finishDetection!: (response: Response) => void;
+    const detection = new Promise<Response>(resolve => { finishDetection = resolve; });
+    const fetchMock = vi.fn().mockReturnValueOnce(detection).mockResolvedValueOnce(Response.json({ media_order_version: 7 }));
     vi.stubGlobal('fetch', fetchMock);
     render(<StatefulView options={options} />);
     await user.click(screen.getByRole('button', { name: 'Choose media sort order' }));
     await user.click(screen.getByRole('menuitem', { name: 'Auto (Walkthrough)' }));
+    const loader = screen.getByRole('progressbar', { name: 'Scene detection' });
+    expect(loader).toBeVisible();
+    expect(loader).not.toHaveAttribute('aria-valuenow');
+    expect(screen.queryByTestId('walkthrough-reveal')).not.toBeInTheDocument();
+    await act(async () => finishDetection(Response.json({ id: 'draft', status: 'ready', file_ids: [43, 18] })));
+    expect(loader).not.toBeInTheDocument();
+    const reveal = screen.getByTestId('walkthrough-reveal');
+    expect(reveal).toHaveAttribute('aria-hidden', 'true');
     expect(await screen.findByText('Order: 43, 18')).toBeVisible();
     expect(screen.getByText('Walkthrough files: 2')).toBeVisible();
     expect(fetchMock).toHaveBeenCalledOnce();
@@ -289,6 +298,7 @@ describe('desktop media selection action placement', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ file_ids: [18, 43] });
     await user.click(screen.getByRole('button', { name: 'Adjust order' }));
     expect(screen.getByText('Order: 18, 43')).toBeVisible();
+    expect(screen.getByTestId('walkthrough-reveal')).toBe(reveal);
     expect(fetchMock).toHaveBeenCalledOnce();
     await user.click(screen.getByRole('button', { name: 'Apply order' }));
     expect(await screen.findByText('Walkthrough order saved.')).toBeVisible();
@@ -305,6 +315,7 @@ describe('desktop media selection action placement', () => {
       ? screen.getByRole('menuitemradio', { name: 'Time Captured' })
       : screen.getByRole('menuitem', { name: 'Close walkthrough view' }));
     expect(screen.queryByText('Order: 18, 43')).not.toBeInTheDocument();
+    expect(reveal).not.toBeInTheDocument();
     if (isDesktop) expect(options.changeSortOrder).toHaveBeenCalledExactlyOnceWith('time');
   });
 });
