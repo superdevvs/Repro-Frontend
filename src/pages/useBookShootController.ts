@@ -192,9 +192,6 @@ export const useBookShootController = () => {
     ? (getNominalUnitPrice(service) ?? 0) * normalizeBookingQuantity(service.quantity)
     : resolveSelectedServiceSubtotal(service, selectedServiceSqft), [getNominalUnitPrice, isCompReshootMode, selectedServiceSqft]);
   const serviceSubtotal = React.useMemo(() => {
-    if (!selectedServices.length) {
-      return 0;
-    }
     return Math.round(
       selectedServices.reduce((sum, service) => sum + selectedSubtotal(service), 0) * 100
     ) / 100;
