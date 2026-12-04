@@ -90,3 +90,31 @@ export const StudioImage = forwardRef<HTMLImageElement, ImgHTMLAttributes<HTMLIm
   const ready = !protectedImage || cached;
   return <img {...props} loading={inView ? 'eager' : loading} decoding="async" data-preview-state={failed ? 'failed' : ready ? 'ready' : 'loading'} ref={node => { element.current = node; if (typeof ref === 'function') ref(node); else if (ref) ref.current = node; }} src={failed ? unavailableImage : protectedImage ? cached ? resolved.url : emptyImage : src || emptyImage} aria-busy={!ready && !failed} title={failed ? 'Preview unavailable. Try refreshing the workspace.' : props.title} onLoad={ready ? onLoad : undefined} onError={event => { if (!failed) { setFailed(true); onError?.(event); } }} />;
 });
+
+/**
+ * Resolve many protected Studio sources to object URLs (for canvases and video previews that
+ * cannot use <StudioImage>). Public URLs pass through unchanged; unresolved ones are omitted.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- Shares the protected-preview cache with <StudioImage>.
+export function useStudioImageUrls(sources: string[]): Record<string, string> {
+  const { user, role, originalUser, isImpersonating } = useAuth();
+  const scope = `${localStorage.getItem('authToken') || localStorage.getItem('token') || ''}:${user?.id || ''}:${role}:${isImpersonating ? originalUser?.id : ''}`;
+  const key = JSON.stringify([...new Set(sources.filter(Boolean))].sort());
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const list = JSON.parse(key) as string[];
+    let mounted = true;
+    const held: [string, CachedImage][] = [];
+    const next: Record<string, string> = {};
+    for (const src of list) {
+      if (!isProtectedStudioImage(src)) { next[src] = src; continue; }
+      const entry = acquire(src, scope);
+      held.push([src, entry]);
+      if (entry.url) next[src] = entry.url;
+      else entry.promise.then(url => { if (mounted) setUrls(current => ({ ...current, [src]: url })); }).catch(() => undefined);
+    }
+    setUrls(next);
+    return () => { mounted = false; held.forEach(([src, entry]) => release(src, entry)); };
+  }, [key, scope]);
+  return urls;
+}

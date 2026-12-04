@@ -16,7 +16,7 @@ import { studioError, studioWorkspaceService, workspaceSources } from '@/service
 import type { StudioShootRef } from '@/services/studioService';
 import { StudioHome, type HomeView } from '@/components/studio/v4/StudioHome';
 import { MediaPicker } from '@/components/studio/v4/MediaPicker';
-import { findPreset, initialConfig } from '@/components/studio/v4/presets';
+import { findPreset, initialConfig, reselectedConfig } from '@/components/studio/v4/presets';
 import { createWorkspaceRefresh, newestWorkspace } from '@/components/studio/v4/workspaceRefresh';
 import type { V4Config, V4Media, V4Preset, V4Workspace, V4WorkspaceProps } from '@/components/studio/v4/types';
 import { PhotoWorkspace } from '@/components/ai-editing/v4/PhotoWorkspace';
@@ -25,6 +25,7 @@ import { presetAvailability, studioProviderService, type StudioCapabilities } fr
 import { approveEditingReview } from '@/services/shootMediaService';
 import { getApiHeaders } from '@/services/api';
 
+const StudioVideoEditor = lazy(() => import('@/features/studio-video/editor/StudioVideoEditor'));
 const ListingStudioStaffWorkspace = lazy(() =>
   import('./ListingStudioManage').then(module => ({ default: module.ListingStudioStaffWorkspace })),
 );
@@ -296,13 +297,13 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
         {history.filter(project => project.shootId === workspace.shootId).sort((a, b) => Number(Boolean(a.parentWorkspaceId)) - Number(Boolean(b.parentWorkspaceId))).map(project => <Button key={project.id} size="sm" variant={project.id === workspace.id ? 'secondary' : 'ghost'} onClick={() => openWorkspace(project.id)}>{project.parentWorkspaceId ? 'Subproject: ' : ''}{findPreset(project.presetId).name} - {project.status}</Button>)}
         <span className="text-muted-foreground">{workspace.presetId === 'full-shoot' && workspace.requiresReview !== false ? 'Full-shoot photos require review and approval.' : "Finished AI photos are saved in the shoot's Edited tab."}</span>
       </nav>}
-      {loading ? <div className="flex min-h-64 flex-1 items-center justify-center gap-3 text-muted-foreground" role="status"><Loader2 size={22} className="" />Opening your workspace…</div> : props ? props.preset.kind === 'video' ? <VideoWorkspace {...props} /> : <PhotoWorkspace {...props} /> : <>
+      {loading ? <div className="flex min-h-64 flex-1 items-center justify-center gap-3 text-muted-foreground" role="status"><Loader2 size={22} className="" />Opening your workspace…</div> : props ? props.preset.id === 'video-editor' ? <Suspense fallback={<div className="flex min-h-64 flex-1 items-center justify-center gap-3 text-muted-foreground" role="status"><Loader2 size={22} />Loading the video editor…</div>}><StudioVideoEditor {...props} /></Suspense> : props.preset.kind === 'video' ? <VideoWorkspace {...props} /> : <PhotoWorkspace {...props} /> : <>
         {(error || historyError) && <div role="alert" className="mx-auto mb-3 flex max-w-[1132px] items-center gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm"><AlertCircle size={17} className="shrink-0 text-destructive" /><span className="flex-1">{error || historyError}</span><Button variant="ghost" size="sm" onClick={() => workspaceId ? void refreshWorkspace(workspaceId) : void refreshHistory()}><RefreshCw size={14} className="mr-1" />Retry</Button>{workspaceId && <Button variant="outline" size="sm" onClick={back}>Back</Button>}</div>}
         {!workspaceId && <StudioHome active={isActive} onSearch={isActive ? refreshHistory : undefined} historyLoading={historySearching} historyError={!!historyError} capabilities={capabilities} name={user?.name?.split(' ')[0] || 'there'} view={view} onView={setView} mode={mode} media={media} label={label} preset={preset} onPreset={setPreset} onMedia={() => setPicker(true)} onStart={(prompt, p) => void start(prompt, p)} busy={busy} workspaces={history} onResume={openWorkspace} onRefresh={() => void refreshHistory()} />}
       </>}
     </div>
     <MediaPicker open={isActive && picker} onClose={() => setPicker(false)} selected={media} preset={preset} initialShoot={pickerShoot} onSelect={(items, name) => {
-      if (workspace) { void mutate(() => studioWorkspaceService.update(workspace.id, { media: items, name, version: workspace.version, config: initialConfig(findPreset(workspace.presetId), items, workspace.config.prompt) })).catch(() => undefined); }
+      if (workspace) { void mutate(() => studioWorkspaceService.update(workspace.id, { media: items, name, version: workspace.version, config: reselectedConfig(findPreset(workspace.presetId), items, workspace.config) })).catch(() => undefined); }
       else { setMedia(items); setLabel(name); requestId.current = crypto.randomUUID(); }
     }} />
   </>;

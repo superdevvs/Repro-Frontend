@@ -33,6 +33,7 @@ vi.mock('./ListingStudioManage', () => ({
 vi.mock('@/services/studioProviderService', () => ({
   studioProviderService: { capabilities: fixtures.capabilities },
   presetAvailability: () => ({ ready: true }),
+  presetListed: (id: string) => id !== 'video-editor',
 }));
 vi.mock('@/services/studioWorkspaceService', () => ({
   studioWorkspaceService: { list: fixtures.history, get: fixtures.getWorkspace },

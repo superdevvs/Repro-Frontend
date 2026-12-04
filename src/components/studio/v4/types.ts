@@ -1,3 +1,4 @@
+import type { VideoTimeline } from '@/features/studio-video/types';
 import type { StudioCapabilities } from '@/services/studioProviderService';
 export type StudioMediaKind = 'image' | 'video' | 'raw';
 export type StudioRatio = '9:16' | '16:9' | '1:1' | '4:5';
@@ -9,6 +10,8 @@ export interface V4Config {
   text: { title: string; subtitle: string; style: 'none' | 'minimal' | 'editorial' | 'lower-third' | 'graphic'; position: 'top' | 'center' | 'bottom'; timing?: 'last-scene' | 'all' };
   adjustments: Record<string, string | number | boolean>; frames: V4Frame[];
   reviewedOutputIds?: string[]; reviewedFrameIds?: string[];
+  /** Listing Studio video editor draft (preset `video-editor` only). */
+  timeline?: VideoTimeline | null;
 }
 export interface V4Output { name?: string; sourceMediaIds?: string[]; sourceFileIds?: number[]; id: string; mediaId: string; url: string; thumbnailUrl?: string; kind: 'image' | 'video'; version: number; status: string; label?: string }
 export interface V4PreparedFrame { mediaId: string; url: string; method: 'extend' | 'crop' | 'fit'; ratio?: StudioRatio; status: string; version: number }

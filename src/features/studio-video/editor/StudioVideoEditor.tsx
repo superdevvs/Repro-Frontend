@@ -1,0 +1,282 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Player, type PlayerRef } from '@remotion/player';
+import { Clapperboard, Film, Images, Music2, Pause, Play, Plus, Redo2, Settings2, Sparkles, Type, Undo2, Wand2, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useAuth } from '@/components/auth/AuthProvider';
+import { EditorShell } from '@/components/ai-editing/v4/EditorShell';
+import { useStudioImageUrls } from '@/components/studio/v4/StudioImage';
+import type { V4WorkspaceProps } from '@/components/studio/v4/types';
+import { studioService } from '@/services/studioService';
+import { ListingVideo, type ListingVideoProps } from '../compositions/ListingVideo';
+import { DIMENSIONS, FPS, planVariant } from '../compositions/plan';
+import type { BrandCard } from '../compositions/textStyles';
+import { addText, addVariant, removeText, removeVariant } from '../editorOps';
+import { pickForMe } from '../pickForMe';
+import { clipStarts, removeClip, totalDuration } from '../timeline';
+import { studioVideoService } from '../studioVideoService';
+import type { TimelineVariant, VideoCatalog, VideoTimeline } from '../types';
+import { TEXT_STYLE_LABELS } from './labels';
+import { ClipPanel, MusicPanel, PhotosPanel, SeamPanel, TextPanel, VideoPanel, type PanelContext } from './Panels';
+import { Timeline, type MediaInfo, type Selection } from './Timeline';
+import { useTimelineDraft, type SaveState } from './useTimelineDraft';
+import './editor.css';
+
+type Tab = 'photos' | 'edit' | 'text' | 'music' | 'video';
+const TABS: { id: Tab; name: string; icon: typeof Images }[] = [
+  { id: 'photos', name: 'Photos', icon: Images },
+  { id: 'edit', name: 'Clip', icon: Sparkles },
+  { id: 'text', name: 'Text', icon: Type },
+  { id: 'music', name: 'Music', icon: Music2 },
+  { id: 'video', name: 'Video', icon: Settings2 },
+];
+const SAVE_LABEL: Record<SaveState, string> = { saved: 'All changes saved', saving: 'Saving…', unsaved: 'Unsaved changes', error: 'Not saved' };
+const fmt = (s: number) => `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, '0')}`;
+
+function brandFrom(settings: Record<string, unknown> | undefined, user: { name?: string | null; email?: string | null; phone?: string | null } | null): BrandCard {
+  const str = (key: string) => (typeof settings?.[key] === 'string' && settings[key] ? String(settings[key]) : null);
+  return {
+    name: str('companyName') ?? str('brandName') ?? str('name'),
+    agentName: str('agentName') ?? user?.name ?? null,
+    phone: str('phone') ?? user?.phone ?? null,
+    email: str('email') ?? user?.email ?? null,
+    website: str('website'),
+    logoUrl: str('logoUrl') ?? str('logo'),
+    primary: str('primaryColor') ?? str('primary'),
+    accent: str('accentColor') ?? str('accent'),
+  };
+}
+
+export default function StudioVideoEditor({ workspace, busy, error, onBack, onChangeMedia, onSave }: V4WorkspaceProps) {
+  const { user } = useAuth();
+  const draft = useTimelineDraft(workspace, onSave);
+  const { timeline, update } = draft;
+  const [variantIndex, setVariantIndex] = useState(0);
+  const index = Math.min(variantIndex, timeline.variants.length - 1);
+  const variant = timeline.variants[index];
+  const [selection, setSelection] = useState<Selection>(null);
+  const [tab, setTab] = useState<Tab>(variant.clips.length ? 'edit' : 'photos');
+  const [catalog, setCatalog] = useState<VideoCatalog | null>(null);
+  const [catalogError, setCatalogError] = useState(false);
+  const [brand, setBrand] = useState<BrandCard | null>(null);
+  const [previewBranded, setPreviewBranded] = useState(true);
+  const [playhead, setPlayhead] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const player = useRef<PlayerRef>(null);
+
+  useEffect(() => {
+    let live = true;
+    studioVideoService.catalog().then((c) => { if (live) setCatalog(c); }).catch(() => { if (live) setCatalogError(true); });
+    studioService.getBrand().then((b) => { if (live) setBrand(brandFrom(b.settings, user)); }).catch(() => { if (live) setBrand(brandFrom(undefined, user)); });
+    return () => { live = false; };
+  }, [user]);
+
+  const images = useMemo(() => workspace.media.filter((m) => m.kind !== 'video'), [workspace.media]);
+  const urls = useStudioImageUrls(useMemo(() => images.flatMap((m) => [m.url, m.thumbnailUrl || m.url]), [images]));
+  const mediaInfo = useMemo<Record<string, MediaInfo>>(() => Object.fromEntries(images.map((m) => [m.id, { name: m.name, thumb: m.thumbnailUrl || m.url }])), [images]);
+
+  const change = useCallback((updater: (v: TimelineVariant) => TimelineVariant, coalesce = false) =>
+    update((t) => ({ ...t, variants: t.variants.map((v, i) => (i === index ? updater(v) : v)) }), coalesce), [update, index]);
+  const changeTimeline = useCallback((updater: (t: VideoTimeline) => VideoTimeline, coalesce = false) => update(updater, coalesce), [update]);
+
+  const seek = useCallback((seconds: number) => {
+    player.current?.seekTo(Math.round(seconds * FPS));
+    setPlayhead(seconds);
+  }, []);
+
+  const select = (next: Selection) => {
+    setSelection(next);
+    if (next?.kind === 'clip' || next?.kind === 'seam') setTab('edit');
+    if (next?.kind === 'text') setTab('text');
+    if (next?.kind === 'audio') setTab('music');
+    // Show the chosen photo (or the cut) in the preview.
+    const clipId = next?.kind === 'clip' ? next.id : next?.kind === 'seam' ? next.afterClipId : null;
+    const at = clipId ? variant.clips.findIndex((c) => c.id === clipId) : -1;
+    if (at >= 0 && !playing) {
+      const start = clipStarts(variant)[at];
+      seek(next?.kind === 'seam' ? Math.max(0, start + variant.clips[at].duration - 0.4) : start + Math.min(0.4, variant.clips[at].duration / 3));
+    }
+  };
+
+  const addTextAt = (style: string) => {
+    const result = addText(variant, playhead, style, TEXT_STYLE_LABELS[style]?.sample ?? 'Your text', style === 'lower-third' || style === 'address-pin' ? 'lower-left' : 'bottom');
+    if (!result.id) return;
+    change(() => result.variant);
+    select({ kind: 'text', id: result.id });
+    // Land just past the entrance so the new text is visible in the preview.
+    const item = result.variant.text.find((x) => x.id === result.id);
+    if (item && !playing) seek(item.start + Math.min(1.2, item.duration / 2));
+  };
+
+  const pick = () => {
+    const presets = catalog?.effects ?? [];
+    const picked = pickForMe(images.map((m) => ({ mediaId: m.id, scene: 'unknown' as const })), { presets });
+    change((v) => ({ ...picked, name: v.name, text: v.text, audio: v.audio }));
+    select(null);
+    setNotice('Sequence rebuilt from your photos. Undo to go back.');
+  };
+
+  // Player wiring: follow its clock for the playhead.
+  const hasClips = variant.clips.length > 0;
+  useEffect(() => {
+    const p = player.current;
+    if (!p) return;
+    const onFrame = (e: { detail: { frame: number } }) => setPlayhead(e.detail.frame / FPS);
+    const onPlay = () => setPlaying(true);
+    const onPause = () => setPlaying(false);
+    p.addEventListener('frameupdate', onFrame);
+    p.addEventListener('play', onPlay);
+    p.addEventListener('pause', onPause);
+    p.addEventListener('ended', onPause);
+    return () => { p.removeEventListener('frameupdate', onFrame); p.removeEventListener('play', onPlay); p.removeEventListener('pause', onPause); p.removeEventListener('ended', onPause); };
+  }, [hasClips, timeline.format]);
+
+  // Keyboard: space plays, ⌘/Ctrl+Z undoes, Delete removes the selection.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.closest('input, textarea, select, [contenteditable=true]')) return;
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) draft.redo(); else draft.undo(); return; }
+      if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); draft.redo(); return; }
+      if (e.key === ' ' && !el.closest('button, [role=slider]')) { e.preventDefault(); player.current?.toggle(); return; }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selection) {
+        if (selection.kind === 'clip') { change((v) => removeClip(v, selection.id)); setSelection(null); }
+        if (selection.kind === 'text') { change((v) => removeText(v, selection.id)); setSelection(null); }
+      }
+      if (e.key === 'Escape') setSelection(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [draft, selection, change]);
+
+  const plan = useMemo(() => planVariant(variant, FPS), [variant]);
+  const total = totalDuration(variant);
+  const branded = timeline.branding === 'branded' || (timeline.branding === 'both' && previewBranded);
+  const inputProps = useMemo<ListingVideoProps>(() => ({
+    variant,
+    format: timeline.format,
+    media: Object.fromEntries(images.filter((m) => urls[m.url]).map((m) => [m.id, { src: urls[m.url], kind: 'image' as const }])),
+    musicSrc: null,
+    branded,
+    brand,
+  }), [variant, timeline.format, images, urls, branded, brand]);
+  const { width, height } = DIMENSIONS[timeline.format];
+
+  // Which clip is under the playhead, for the effect note on the stage.
+  const starts = clipStarts(variant);
+  const currentClip = variant.clips.find((c, i) => playhead >= starts[i] && playhead < starts[i] + c.duration) ?? variant.clips[variant.clips.length - 1];
+  const currentEffect = currentClip?.effect ? ('preset' in currentClip.effect ? catalog?.effects.find((p) => p.slug === (currentClip.effect as { preset: string }).preset)?.name ?? 'Effect' : 'AI Motion') : null;
+  const musicName = variant.audio?.trackId ? catalog?.music.find((t) => t.slug === variant.audio?.trackId)?.name ?? 'Music' : null;
+
+  const ctx: PanelContext = { timeline, variant, catalog, media: images, urls, brand, selection, select, change, changeTimeline, playhead, addTextAt, onChangeMedia };
+  const panel = tab === 'photos' ? <PhotosPanel {...ctx} />
+    : tab === 'text' ? <TextPanel {...ctx} textId={selection?.kind === 'text' ? selection.id : null} />
+    : tab === 'music' ? <MusicPanel {...ctx} />
+    : tab === 'video' ? <VideoPanel {...ctx} />
+    : selection?.kind === 'clip' ? <ClipPanel key={selection.id} {...ctx} clipId={selection.id} />
+    : selection?.kind === 'seam' ? <SeamPanel {...ctx} afterClipId={selection.afterClipId} />
+    : <section className="sv-panel sv-panel-empty"><Clapperboard /><h2>Select a clip</h2><p>Click a photo on the timeline to change its length, add an effect or link it to the next photo. Click the marker between two photos to choose a transition.</p></section>;
+
+  const inspector = (
+    <div className="sv-inspector">
+      <div className="sv-tabs" role="tablist" aria-label="Editor panels">
+        {TABS.map(({ id, name, icon: Icon }) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+            <Icon aria-hidden="true" /><span>{id === 'edit' && selection?.kind === 'seam' ? 'Transition' : name}</span>
+          </button>
+        ))}
+      </div>
+      {catalogError ? <p className="sv-inline-error" role="alert">Effects and music couldn’t load. Your timeline still saves; reopen the project to try again.</p> : null}
+      {panel}
+    </div>
+  );
+
+  const actions = (
+    <>
+      <Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!draft.canUndo} onClick={draft.undo}><Undo2 /></Button>
+      <Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!draft.canRedo} onClick={draft.redo}><Redo2 /></Button>
+      <Button data-variant="primary" disabled title="Video creation switches on with the next release. Your draft saves automatically.">
+        <Film />Create video
+      </Button>
+    </>
+  );
+
+  const status = draft.saveState === 'error' ? `${SAVE_LABEL.error} · ${draft.saveError ?? ''}` : `${SAVE_LABEL[draft.saveState]} · ${fmt(total)} · ${timeline.variants.length} video${timeline.variants.length > 1 ? 's' : ''}`;
+
+  return (
+    <EditorShell
+      title="Video editor"
+      subtitle="Listing Studio · Video"
+      shootLabel={workspace.name}
+      onBack={() => { void draft.saveNow(); onBack(); }}
+      onChangeSource={onChangeMedia}
+      actions={actions}
+      status={busy && draft.saveState !== 'saving' ? 'Working…' : status}
+      error={draft.saveState === 'error' ? draft.saveError : error}
+      inspector={inspector}
+      filmstrip={
+        <Timeline variant={variant} presets={catalog?.effects ?? []} media={mediaInfo} selection={selection} playhead={playhead} musicName={musicName}
+          onSelect={select} onSeek={seek} onChange={change}
+          onAddText={() => { setSelection(null); setTab('text'); }}
+          onAddPhotos={() => setTab('photos')} />
+      }
+    >
+      <div className="sv-stage">
+        <div className="sv-stage-bar">
+          <div className="sv-variants" role="tablist" aria-label="Videos">
+            {timeline.variants.map((v, i) => (
+              <span key={i} className="sv-variant" data-active={i === index || undefined}>
+                <button type="button" role="tab" aria-selected={i === index} onClick={() => { setVariantIndex(i); setSelection(null); }}>{v.name}</button>
+                {timeline.variants.length > 1 && i === index ? <button type="button" className="sv-variant-remove" aria-label={`Remove ${v.name}`} onClick={() => { update((t) => removeVariant(t, i)); setVariantIndex(Math.max(0, i - 1)); }}><X /></button> : null}
+              </span>
+            ))}
+            {timeline.variants.length < 3 ? <button type="button" className="sv-variant-add" aria-label="Add another video" title="Add another video (copies this one)" onClick={() => { const r = addVariant(timeline, index); update(r.timeline); setVariantIndex(r.index); }}><Plus /></button> : null}
+          </div>
+          <div className="sv-stage-tools">
+            {timeline.branding === 'both' ? (
+              <div className="sv-segmented sv-segmented-small" aria-label="Preview copy">
+                <button type="button" aria-pressed={previewBranded} onClick={() => setPreviewBranded(true)}>Branded</button>
+                <button type="button" aria-pressed={!previewBranded} onClick={() => setPreviewBranded(false)}>Unbranded</button>
+              </div>
+            ) : null}
+            <Button variant="outline" size="sm" onClick={pick} disabled={!images.length}><Wand2 />Pick for me</Button>
+          </div>
+        </div>
+
+        {variant.clips.length ? (
+          <div className="sv-player-wrap" data-format={timeline.format}>
+            <div className="sv-player" style={{ aspectRatio: `${width} / ${height}` }}>
+              <Player
+                ref={player}
+                component={ListingVideo}
+                inputProps={inputProps}
+                durationInFrames={Math.max(1, plan.totalFrames)}
+                fps={FPS}
+                compositionWidth={width}
+                compositionHeight={height}
+                style={{ width: '100%', height: '100%' }}
+                clickToPlay
+                doubleClickToFullscreen
+                acknowledgeRemotionLicense
+              />
+              {currentEffect ? <span className="sv-effect-note"><Sparkles />{currentEffect} · generated when you create the video</span> : null}
+            </div>
+            <div className="sv-transport">
+              <button type="button" className="sv-play" aria-label={playing ? 'Pause' : 'Play'} onClick={() => player.current?.toggle()}>{playing ? <Pause /> : <Play />}</button>
+              <span className="sv-time"><b>{fmt(playhead)}</b> / {fmt(total)}</span>
+              {notice ? <span className="sv-notice" role="status">{notice}</span> : null}
+            </div>
+          </div>
+        ) : (
+          <div className="sv-stage-empty">
+            <Images />
+            <h2>Start with your photos</h2>
+            <p>Add photos from the Photos panel, or let Pick for me build a tour-ordered sequence.</p>
+            <div className="sv-actions-row"><Button onClick={() => setTab('photos')}>Add photos</Button><Button variant="outline" onClick={pick} disabled={!images.length}><Wand2 />Pick for me</Button></div>
+          </div>
+        )}
+      </div>
+    </EditorShell>
+  );
+}

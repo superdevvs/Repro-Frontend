@@ -1,3 +1,4 @@
+import { newTimeline, pruneTimeline } from '@/features/studio-video/editorOps';
 import type { V4Config, V4Media, V4Preset } from './types';
 
 export const V4_PRESETS: V4Preset[] = [
@@ -12,11 +13,24 @@ export const V4_PRESETS: V4Preset[] = [
   { id: 'upscale', name: 'Upscale', description: 'Increase photo resolution with Autoenhance.', kind: 'image', tag: 'Resolution', icon: 'maximize', color: 'workflow-batch-ai-jobs', workflow: 'photo-enhancement' },
   { id: 'sky-replacement', name: 'Sky replacement', description: 'A natural sky, matched to the property light.', kind: 'image', tag: 'New', icon: 'cloud', color: 'workflow-twilight', workflow: 'photo-enhancement' },
   { id: 'perspective-correction', name: 'Perspective correction', description: 'Straighten verticals while preserving the room.', kind: 'image', tag: 'New', icon: 'scan', color: 'hero-after', workflow: 'photo-enhancement' },
+  { id: 'video-editor', name: 'Video editor', description: 'Effects, animated text, music and transitions, previewed live.', kind: 'video', tag: 'New', icon: 'film', color: 'workflow-listing-video', workflow: 'reel-generator' },
   { id: 'property-reel', name: 'Property reel', description: 'Turn your best rooms into a property story.', kind: 'video', tag: 'Most used', icon: 'film', color: 'workflow-reel-generator', workflow: 'reel-generator' },
   { id: 'social-teaser', name: 'Social teaser', description: 'A short first impression, made for social.', kind: 'video', tag: 'New', icon: 'play', color: 'workflow-video-cleanup', workflow: 'reel-generator' },
 ];
 export const findPreset = (id?: string | null) => V4_PRESETS.find(p => p.id === id) || V4_PRESETS[0];
+/** Config after the user changes a workspace's photos. The video editor keeps its draft, minus removed photos. */
+export function reselectedConfig(preset: V4Preset, media: V4Media[], current: V4Config): V4Config {
+  if (preset.id === 'video-editor' && current.timeline) {
+    return { ...current, timeline: pruneTimeline(current.timeline, media.filter(m => m.kind !== 'video').map(m => m.id)) };
+  }
+  return initialConfig(preset, media, current.prompt);
+}
 export function initialConfig(preset: V4Preset, media: V4Media[], prompt = ''): V4Config {
+  if (preset.id === 'video-editor') {
+    // The editor keeps its whole draft in the timeline; the legacy frame list stays empty.
+    return { prompt, ratio: '16:9', duration: 30, transition: 'none', transitionDuration: 0.5, text: { title: '', subtitle: '', style: 'none', position: 'bottom' }, adjustments: {}, frames: [],
+      timeline: newTimeline(media.filter(m => m.kind !== 'video').map(m => m.id)) };
+  }
   const frames = media.filter(m => m.kind !== 'video').slice(0, preset.kind === 'image' ? undefined : preset.id === 'social-teaser' ? 3 : 6).map(m => ({ mediaId: m.id, method: 'extend' as const, duration: 5 }));
   return { prompt, ratio: preset.kind === 'video' ? '9:16' : '16:9', duration: preset.kind === 'video' ? Math.max(5, frames.length * 5) : 30, transition: 'none', transitionDuration: 0.5,
     text: { title: '', subtitle: '', style: 'none', position: 'bottom' }, adjustments: preset.id === 'virtual-staging'

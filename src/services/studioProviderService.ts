@@ -38,5 +38,9 @@ export const studioProviderService = {
 
 /** New operations stay disabled until the server confirms an implemented route. */
 export const presetAvailability = (id: string, capabilities?: StudioCapabilities | null): StudioServiceAvailability =>
-  capabilities?.presets[id] ?? (['sky-replacement', 'perspective-correction'].includes(id)
+  capabilities?.presets[id] ?? (['sky-replacement', 'perspective-correction', 'video-editor'].includes(id)
     ? { ready: false, reason: 'This edit is not configured yet.' } : { ready: true });
+
+/** Presets that are rolled out behind a server flag are hidden, not shown disabled, until ready. */
+export const presetListed = (id: string, capabilities?: StudioCapabilities | null) =>
+  id !== 'video-editor' || presetAvailability(id, capabilities).ready;
