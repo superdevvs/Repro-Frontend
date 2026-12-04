@@ -140,7 +140,8 @@ export function Sidebar({ className }: SidebarProps) {
       }}
       transition={{ duration: 0.2, ease: 'easeInOut' }}
       className={cn(
-        'group bg-background p-3 py-4 relative hidden md:block',
+        'group bg-background p-3 py-4 relative hidden max-w-[176px] shrink-0 md:block min-[1600px]:max-w-none',
+        !isCollapsed && 'px-1.5 min-[1600px]:px-3',
         isCollapsed && 'items-center',
         className
       )}

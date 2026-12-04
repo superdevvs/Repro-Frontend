@@ -45,6 +45,7 @@ import {
 } from './shootsTabsCardUtils';
 import { getRelativeGroupLabel } from './shootDayGroupLabel';
 import { showsYesterdayAgenda, useEarlierShoots } from './earlierUnfinishedShoots';
+import styles from './DashboardShootCard.module.css';
 const SHOOTS_COMPACT_PREF_KEY = 'dashboard-shoots-compact';
 
 export function useShootsTabsCardController({
@@ -522,6 +523,7 @@ export function useShootsTabsCardController({
         }}
         className={cn(
           "relative border rounded-3xl px-5 pt-4 pb-3.5 sm:p-5 hover:shadow-lg transition-all cursor-pointer bg-card group",
+          styles.card,
           isCompactMobile && "px-3 py-2.5 rounded-2xl sm:rounded-2xl sm:px-4 sm:py-3",
           isRequested 
             ? "border-blue-400 bg-blue-50/30 dark:bg-blue-950/20 hover:border-blue-500" 
@@ -647,7 +649,8 @@ export function useShootsTabsCardController({
         </div>
         {/* ── Desktop layout (hidden when compact toggle is on) ── */}
         <div className={cn(
-          "hidden sm:grid sm:grid-cols-[auto,1fr,auto] items-stretch gap-4",
+          "hidden sm:grid items-stretch gap-4",
+          styles.detailsGrid,
           isCompactMobile && "sm:hidden"
         )}>
           <div className="flex flex-col items-center gap-2">
@@ -692,19 +695,19 @@ export function useShootsTabsCardController({
           <div className="space-y-3 min-w-0">
             <div>
               <h3 className="select-text cursor-text text-base font-semibold text-foreground break-words">{shoot.addressLine}</h3>
-              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                <MapPin size={12} />
-                {shoot.cityStateZip}
+              <p className="text-xs text-muted-foreground flex items-center gap-1 break-words">
+                <MapPin size={12} className="shrink-0" />
+                <span className="min-w-0">{shoot.cityStateZip}</span>
               </p>
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-              <span>Client <span className="font-semibold text-foreground">• {shoot.clientName || 'Client TBD'}</span></span>
+              <span className="min-w-0 break-words">Client <span className="font-semibold text-foreground">• {shoot.clientName || 'Client TBD'}</span></span>
               <span>Shoot ID <span className="font-semibold text-foreground">• #{shoot.id}</span></span>
             </div>
             <ServicePills shootId={shoot.id} items={serviceList} variant="desktop" preferMappedLabel />
           </div>
-          <div className="flex flex-col items-end gap-3 min-w-[120px] justify-between">
-            <div className="flex flex-col items-end gap-1.5">
+          <div className={cn("flex min-w-[120px] flex-col items-end justify-between gap-3", styles.statusRail)}>
+            <div className={cn("flex flex-col items-end gap-1.5", styles.statusBadges)}>
               <div className="flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs font-semibold text-muted-foreground bg-background shadow-sm">
                 {renderWeatherIcon(weather?.icon)}
                 <span>{getShootTemperatureLabel(shoot, weather)}</span>
@@ -717,7 +720,7 @@ export function useShootsTabsCardController({
               )}
               {canShowPaymentStatus ? <ClientPaymentPill status={shoot.paymentStatus} /> : null}
             </div>
-            <div className="text-xs text-muted-foreground text-right">
+            <div className={cn("text-right text-xs text-muted-foreground", styles.assignee)}>
               {isPhotographerRole ? (
                 <>
                   Client{' '}
