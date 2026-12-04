@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Thumbnail } from '@remotion/player';
 import { AbsoluteFill, Img } from 'remotion';
 import { ArrowLeft, ArrowRight, Copy, Link2, Plus, Sparkles, Trash2, Unlink2 } from 'lucide-react';
@@ -8,7 +8,7 @@ import type { V4Media } from '@/components/studio/v4/types';
 import { addClips, duplicateClip, effectBlockReason, linkBlockReason, moveClip, removeClip, setClipDuration, setEffect, setLinked, setTransition, snapToBeats } from '../timeline';
 import { removeText, setAudio, updateText } from '../editorOps';
 import { TextItem, type BrandCard } from '../compositions/textStyles';
-import type { MusicTrack, TimelineVariant, VideoBranding, VideoCatalog, VideoFormat, VideoResolution, VideoTimeline } from '../types';
+import type { MusicTrack, PhotoScene, TimelineVariant, VideoBranding, VideoCatalog, VideoFormat, VideoResolution, VideoTimeline } from '../types';
 import { EFFECT_CATEGORIES, FULL_FRAME_STYLES, TEXT_POSITIONS, TEXT_STYLE_LABELS, TRANSITION_LABELS } from './labels';
 import type { Selection } from './Timeline';
 
@@ -26,7 +26,15 @@ export interface PanelContext {
   playhead: number;
   addTextAt: (style: string) => void;
   onChangeMedia: () => void;
+  /** What each photo shows, once loaded; effects that need the other kind of shot are disabled. */
+  scenes: Record<string, PhotoScene> | null;
+  loadScenes: () => Promise<unknown>;
 }
+
+const placeOf = (ctx: PanelContext, mediaId: string): 'interior' | 'exterior' | 'unknown' => {
+  const found = ctx.scenes?.[mediaId];
+  return found?.place && found.confidence !== 'low' ? found.place : 'unknown';
+};
 
 const presetsOf = (ctx: PanelContext) => ctx.catalog?.effects ?? [];
 
@@ -68,6 +76,8 @@ export function ClipPanel(ctx: PanelContext & { clipId: string }) {
   const current = clip?.effect && 'preset' in clip.effect ? clip.effect.preset : null;
   const [tab, setTab] = useState<(typeof EFFECT_CATEGORIES)[number]['id']>(clip?.effect && 'prompt' in clip.effect ? 'custom' : (presets.find((p) => p.slug === current)?.category ?? 'exterior_vfx'));
   const [notice, setNotice] = useState<string | null>(null);
+  const { loadScenes } = ctx;
+  useEffect(() => { void loadScenes(); }, [loadScenes]);
   if (!clip) return null;
   const media = ctx.media.find((m) => m.id === clip.mediaId);
   const linkReason = linkBlockReason(ctx.variant, index, presets);
@@ -126,7 +136,7 @@ export function ClipPanel(ctx: PanelContext & { clipId: string }) {
         ) : (
           <div className="sv-effect-grid">
             {presets.filter((p) => p.category === tab).map((p) => {
-              const reason = effectBlockReason(p, 'unknown');
+              const reason = effectBlockReason(p, placeOf(ctx, clip.mediaId));
               const active = current === p.slug;
               return (
                 <button key={p.slug} type="button" className="sv-effect" aria-pressed={active} disabled={Boolean(reason)} title={reason ?? p.description}

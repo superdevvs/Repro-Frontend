@@ -14,8 +14,8 @@ export const studioWorkspaceService = {
   async update(id: string, input: { config?: V4Config; media?: V4Media[]; name?: string; version?: number }): Promise<V4Workspace> {
     return (await apiClient.patch(path(id), input)).data.data;
   },
-  async run(id: string, action: 'prepare' | 'generate' | 'cancel'): Promise<V4Workspace> {
-    return (await apiClient.post(`${path(id)}/${action}`)).data.data;
+  async run(id: string, action: 'prepare' | 'generate' | 'cancel', body?: Record<string, unknown>): Promise<V4Workspace> {
+    return (await apiClient.post(`${path(id)}/${action}`, body)).data.data;
   },
   async revise(id: string, input: V4Feedback): Promise<V4Workspace> {
     return (await apiClient.post(`${path(id)}/revisions`, input)).data.data;

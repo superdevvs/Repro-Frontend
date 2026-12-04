@@ -118,3 +118,26 @@ export interface ScenePhoto {
   room?: string | null;
   isFront?: boolean;
 }
+
+/** What a project photo shows, from the server's photo classifier (cached per photo). */
+export interface PhotoScene {
+  scene: string;
+  place: 'interior' | 'exterior' | null;
+  confidence: 'high' | 'medium' | 'low' | string;
+}
+
+export interface VideoPriceLine { label: string; quantity: number; unitCents: number; cents: number }
+
+/** What Create video costs this user. Staff renders are free (required: false). */
+export type VideoPrice =
+  | { required: false }
+  | {
+    required: true;
+    available: boolean;
+    pricing: { totalPriceCents: number; creditCostCents: number; versions: number; aiClips: number; reusedClips: number; lines: VideoPriceLine[] };
+    credits: { available: boolean; availableCents: number; shortfallCents: number; reason: string | null };
+    card: { available: boolean; reason: string | null };
+  };
+
+export type VideoFunding = 'credits' | 'card';
+export interface VideoBillingChoice { funding: VideoFunding; expectedCents: number }

@@ -264,13 +264,13 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
     } catch (e) { setError(studioError(e)); }
     finally { lock.current = false; setBusy(false); }
   };
-  const saveAndRun = (config: V4Config, action: 'generate' | 'prepare') => mutate(async () => {
+  const saveAndRun = (config: V4Config, action: 'generate' | 'prepare', body?: Record<string, unknown>) => mutate(async () => {
     if (!workspace) throw new Error('Select a project first.');
     const saved = await studioWorkspaceService.update(workspace.id, { config, version: workspace.version });
     // Saving and queueing are separate requests. Retain the committed version even
     // if queueing fails, so Retry cannot overwrite a newer draft or fail as stale.
     if (currentId.current === saved.id) setWorkspace(current => newestWorkspace(current, saved));
-    return studioWorkspaceService.run(saved.id, action);
+    return studioWorkspaceService.run(saved.id, action, body);
   });
   const props: V4WorkspaceProps | null = workspace ? {
     workspace, preset: findPreset(workspace.presetId), busy, error, capabilities, onBack: back, onChangeMedia: () => {
@@ -282,7 +282,7 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
       await approveEditingReview(workspace.shootId!, getApiHeaders());
       return studioWorkspaceService.get(workspace.id);
     }) : undefined,
-    onGenerate: config => saveAndRun(config, 'generate'), onPrepare: config => saveAndRun(config, 'prepare'),
+    onGenerate: (config, body) => saveAndRun(config, 'generate', body), onPrepare: config => saveAndRun(config, 'prepare'),
     onRefine: feedback => mutate(() => studioWorkspaceService.revise(workspace.id, feedback)),
     onUpscale: (mediaId, outputId) => mutate(() => studioWorkspaceService.upscale(workspace.id, mediaId, outputId)),
     onApplyEdits: (edits, targets) => mutate(() => studioWorkspaceService.applyEdits(workspace.id, edits, targets)),

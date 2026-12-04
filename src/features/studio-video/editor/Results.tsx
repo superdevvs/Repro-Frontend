@@ -1,4 +1,4 @@
-import { Download, Film, Loader2, RotateCcw, Sparkles, X } from 'lucide-react';
+import { CreditCard, Download, Film, Loader2, RotateCcw, Sparkles, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { V4Workspace } from '@/components/studio/v4/types';
 import type { VideoTimeline } from '../types';
@@ -52,7 +52,7 @@ const PHASE: Record<string, string> = {
 };
 
 /** Progress while the server creates clips and renders, with cancel; or the failure and a retry. */
-export function CreateStatus({ workspace, onCancel, onRetry, busy }: { workspace: V4Workspace; onCancel: () => void; onRetry: () => void; busy: boolean }) {
+export function CreateStatus({ workspace, onCancel, onRetry, onPay, busy }: { workspace: V4Workspace; onCancel: () => void; onRetry: () => void; onPay: () => void; busy: boolean }) {
   if (workspace.status === 'failed' && workspace.error) {
     return (
       <div className="sv-create sv-create-failed" role="alert">
@@ -63,6 +63,19 @@ export function CreateStatus({ workspace, onCancel, onRetry, busy }: { workspace
   }
   if (workspace.status !== 'generating') return null;
   const g = workspace.generation as (V4Workspace['generation'] & { rendered?: number; renders?: number }) | null | undefined;
+  if (g?.phase === 'payment') {
+    return (
+      <div className="sv-create" role="status">
+        <span className="sv-create-icon"><CreditCard /></span>
+        <div className="sv-create-body">
+          <b>Waiting for card payment</b>
+          <small>Nothing is generated until your payment is confirmed. Editing is paused; cancel to make changes.</small>
+        </div>
+        <Button size="sm" disabled={busy} onClick={onPay}>Pay now</Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}><X />Cancel</Button>
+      </div>
+    );
+  }
   const progress = Math.max(2, Math.min(100, workspace.progress ?? 0));
   const detail = !g ? 'Starting…'
     : g.phase === 'rendering' ? `Video ${Math.min((g.rendered ?? 0) + 1, g.renders || 1)} of ${g.renders || 1}`

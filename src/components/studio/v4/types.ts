@@ -21,7 +21,7 @@ export interface V4Workspace {
   shootId?: number | null;
   parentWorkspaceId?: string | null;
   version?: number;
-  generation?: { phase: 'submitting' | 'generating' | 'rendering'; total: number; submitted: number; completed: number; rendered?: number; renders?: number } | null;
+  generation?: { phase: 'payment' | 'submitting' | 'generating' | 'rendering'; total: number; submitted: number; completed: number; rendered?: number; renders?: number } | null;
   /** Video editor: short-lived signed links to finished videos (by render id) and generated clips (by clip id). */
   videoFiles?: { clips: Record<string, string>; renders: Record<string, { url: string; downloadUrl: string; posterUrl: string }> } | null;
   generationScope?: { mediaIds: string[] | null; completedMediaIds: string[] } | null;
@@ -49,7 +49,8 @@ export interface V4WorkspaceProps {
   onBack: () => void; onChangeMedia: () => void;
   onSave: (config: V4Config) => Promise<void>;
   onApproveShoot?: () => Promise<void>;
-  onGenerate: (config: V4Config) => Promise<void>;
+  /** `body` carries extra request fields, such as how a client pays for a video. */
+  onGenerate: (config: V4Config, body?: Record<string, unknown>) => Promise<void>;
   onPrepare: (config: V4Config) => Promise<void>;
   onRefine: (feedback: V4Feedback) => Promise<void>;
   onUpscale?: (mediaId: string, outputId: string) => Promise<void>;

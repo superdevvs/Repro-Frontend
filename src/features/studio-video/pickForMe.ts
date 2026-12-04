@@ -1,8 +1,11 @@
 import { DEFAULT_TRANSITION, newId, snapToBeats } from './timeline';
-import type { ScenePhoto, TimelineClip, TimelineVariant, VideoEffectPreset } from './types';
+import type { PhotoScene, ScenePhoto, TimelineClip, TimelineVariant, VideoEffectPreset } from './types';
 
 /** Tour order a buyer would walk: arrive, live, cook, eat, rest, wash, step outside, leave. */
 const ROOM_ORDER = ['living', 'family', 'kitchen', 'dining', 'office', 'bedroom', 'primary', 'bathroom', 'laundry', 'basement', 'backyard', 'patio', 'pool'];
+
+/** Rooms a home usually has several of: two bedrooms side by side are rarely the same room. */
+const SEVERAL = ['bedroom', 'bathroom', 'office', 'other', 'lower level', 'unknown'];
 
 const roomRank = (room?: string | null) => {
   const key = (room ?? '').toLowerCase();
@@ -54,7 +57,8 @@ export function pickForMe(photos: ScenePhoto[], options: PickOptions = {}): Time
   clips.forEach((clip, i) => {
     const photo = ordered[i];
     const next = ordered[i + 1];
-    const sameRoom = next && photo.scene !== 'exterior' && photo.room && photo.room === next.room && photo.mediaId !== next.mediaId;
+    const sameRoom = next && photo.scene !== 'exterior' && photo.room && photo.room === next.room && photo.mediaId !== next.mediaId
+      && !SEVERAL.some((room) => photo.room!.toLowerCase().includes(room));
     if (sameRoom && !clips[i - 1]?.linkedToNext) clip.linkedToNext = true;
     // Outdoor middle shots get motion; the opening and closing frames stay clean for titles.
     if (motionLeft > 0 && photo.scene === 'exterior' && i > 0 && i < clips.length - 1 && !clip.linkedToNext) {
@@ -69,4 +73,17 @@ export function pickForMe(photos: ScenePhoto[], options: PickOptions = {}): Time
       : { afterClipId: clip.id, type: DEFAULT_TRANSITION.type, duration: DEFAULT_TRANSITION.duration });
 
   return { name: 'Video 1', clips, transitions, text: [], audio: null };
+}
+
+const FRONT = ['front_exterior', 'front_approach', 'aerial'];
+
+/** Photos with what the server's classifier saw (room, inside or out, front of the home). */
+export function scenePhotos(mediaIds: string[], scenes: Record<string, PhotoScene> | null): ScenePhoto[] {
+  return mediaIds.map((mediaId) => {
+    const found = scenes?.[mediaId];
+    const usable = found && found.place && found.confidence !== 'low';
+    return usable
+      ? { mediaId, scene: found.place!, room: found.scene.replace(/_/g, ' '), isFront: FRONT.includes(found.scene) }
+      : { mediaId, scene: 'unknown' as const };
+  });
 }

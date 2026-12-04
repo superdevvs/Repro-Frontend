@@ -11,10 +11,11 @@ import { ListingVideo, type ListingVideoProps } from '../compositions/ListingVid
 import { DIMENSIONS, FPS, planVariant } from '../compositions/plan';
 import type { BrandCard } from '../compositions/textStyles';
 import { addText, addVariant, removeText, removeVariant } from '../editorOps';
-import { pickForMe } from '../pickForMe';
+import { pickForMe, scenePhotos } from '../pickForMe';
 import { clipStarts, removeClip, totalDuration } from '../timeline';
 import { studioVideoService } from '../studioVideoService';
-import type { TimelineVariant, VideoCatalog, VideoTimeline } from '../types';
+import type { PhotoScene, TimelineVariant, VideoBillingChoice, VideoCatalog, VideoPrice, VideoTimeline } from '../types';
+import { CreateCheckout } from './CreateCheckout';
 import { TEXT_STYLE_LABELS } from './labels';
 import { ClipPanel, MusicPanel, PhotosPanel, SeamPanel, TextPanel, VideoPanel, type PanelContext } from './Panels';
 import { CreateStatus, VideoResults } from './Results';
@@ -63,6 +64,8 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [scenes, setScenes] = useState<Record<string, PhotoScene> | null>(null);
+  const [checkout, setCheckout] = useState<{ open: boolean; price: Extract<VideoPrice, { required: true }> | null; error: string | null }>({ open: false, price: null, error: null });
   const player = useRef<PlayerRef>(null);
   const generating = workspace.status === 'generating';
   const videoCount = workspace.outputs.filter((o) => o.kind === 'video').length;
@@ -118,12 +121,28 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
     if (item && !playing) seek(item.start + Math.min(1.2, item.duration / 2));
   };
 
-  const pick = () => {
+  // What each photo shows (classified once per photo on the server); null until asked for.
+  const loadScenes = useCallback(async () => {
+    if (scenes) return scenes;
+    try {
+      const found = await studioVideoService.scenes(workspace.id);
+      setScenes(found);
+      return found;
+    } catch {
+      return null;
+    }
+  }, [scenes, workspace.id]);
+
+  const [picking, setPicking] = useState(false);
+  const pick = async () => {
+    setPicking(true);
+    const found = await loadScenes();
+    setPicking(false);
     const presets = catalog?.effects ?? [];
-    const picked = pickForMe(images.map((m) => ({ mediaId: m.id, scene: 'unknown' as const })), { presets });
+    const picked = pickForMe(scenePhotos(images.map((m) => m.id), found), { presets });
     change((v) => ({ ...picked, name: v.name, text: v.text, audio: v.audio }));
     select(null);
-    setNotice('Sequence rebuilt from your photos. Undo to go back.');
+    setNotice(found ? 'Sequence rebuilt in tour order from your photos. Undo to go back.' : 'Sequence rebuilt. Rooms couldn’t be read, so check the order. Undo to go back.');
   };
 
   // Player wiring: follow its clock for the playhead.
@@ -182,7 +201,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
   const currentEffect = currentClip?.effect ? ('preset' in currentClip.effect ? catalog?.effects.find((p) => p.slug === (currentClip.effect as { preset: string }).preset)?.name ?? 'Effect' : 'AI Motion') : null;
   const musicName = variant.audio?.trackId ? catalog?.music.find((t) => t.slug === variant.audio?.trackId)?.name ?? 'Music' : null;
 
-  const ctx: PanelContext = { timeline, variant, catalog, media: images, urls, brand, selection, select, change, changeTimeline, playhead, addTextAt, onChangeMedia };
+  const ctx: PanelContext = { timeline, variant, catalog, media: images, urls, brand, selection, select, change, changeTimeline, playhead, addTextAt, onChangeMedia, scenes, loadScenes };
   const panel = tab === 'photos' ? <PhotosPanel {...ctx} />
     : tab === 'text' ? <TextPanel {...ctx} textId={selection?.kind === 'text' ? selection.id : null} />
     : tab === 'music' ? <MusicPanel {...ctx} />
@@ -208,13 +227,51 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
   const creationOn = Boolean(catalog?.creation?.enabled);
   const hasAnyClips = timeline.variants.some((v) => v.clips.length > 0);
   const canCreate = creationOn && hasAnyClips && !generating && !busy;
-  const create = () => { setSelection(null); player.current?.pause(); void onGenerate(draft.takeConfig()).catch(() => undefined); };
+  // Clients see the price and choose credit or card first; staff renders are free and start at once.
+  const run = (body?: { billing: VideoBillingChoice }) => onGenerate(draft.takeConfig(), body);
+  const pay = async () => {
+    try {
+      const url = await studioVideoService.checkout(workspace.id);
+      if (url) window.location.assign(url);
+      else setNotice('Payment is being confirmed. This updates on its own.');
+    } catch {
+      setNotice('Card checkout couldn’t open. Try Pay now again, or cancel and pay with credit.');
+    }
+  };
+  const create = async () => {
+    setSelection(null);
+    player.current?.pause();
+    await draft.saveNow();
+    let price: VideoPrice;
+    try {
+      price = await studioVideoService.price(workspace.id);
+    } catch {
+      setCheckout({ open: true, price: null, error: 'The price couldn’t be loaded. Try again in a moment.' });
+      return;
+    }
+    if (!price.required) {
+      void run().catch(() => undefined);
+      return;
+    }
+    setCheckout({ open: true, price, error: null });
+  };
+  const confirmCheckout = async (billing: VideoBillingChoice) => {
+    try {
+      await run({ billing });
+      setCheckout({ open: false, price: null, error: null });
+      if (billing.funding === 'card') await pay();
+    } catch (reason) {
+      // The price may have changed (for example a clip finished meanwhile): show the new one.
+      const fresh = await studioVideoService.price(workspace.id).catch(() => null);
+      setCheckout((current) => ({ open: true, price: fresh?.required ? fresh : current.price, error: reason instanceof Error ? reason.message : 'The video couldn’t be started.' }));
+    }
+  };
 
   const actions = (
     <>
       <Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!draft.canUndo || generating} onClick={draft.undo}><Undo2 /></Button>
       <Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!draft.canRedo || generating} onClick={draft.redo}><Redo2 /></Button>
-      <Button data-variant="primary" disabled={!canCreate} onClick={create}
+      <Button data-variant="primary" disabled={!canCreate} onClick={() => void create()}
         title={!creationOn ? 'Video creation switches on soon. Your draft saves automatically.' : !hasAnyClips ? 'Add photos to the timeline first.' : generating ? 'Your video is being created.' : 'Generate AI clips and render every version'}>
         {generating ? <Loader2 className="sv-spin" /> : <Film />}{generating ? 'Creating…' : 'Create video'}
       </Button>
@@ -259,7 +316,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
                 <button type="button" aria-pressed={!previewBranded} onClick={() => setPreviewBranded(false)}>Unbranded</button>
               </div>
             ) : null}
-            {view === 'edit' ? <Button variant="outline" size="sm" onClick={pick} disabled={!images.length || generating}><Wand2 />Pick for me</Button> : null}
+            {view === 'edit' ? <Button variant="outline" size="sm" onClick={() => void pick()} disabled={!images.length || generating || picking}>{picking ? <Loader2 className="sv-spin" /> : <Wand2 />}Pick for me</Button> : null}
             {videoCount ? (
               <div className="sv-segmented sv-segmented-small" aria-label="View">
                 <button type="button" aria-pressed={view === 'edit'} onClick={() => setView('edit')}>Edit</button>
@@ -269,7 +326,9 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
           </div>
         </div>
 
-        <CreateStatus workspace={workspace} busy={busy} onCancel={() => void onCancel().catch(() => undefined)} onRetry={create} />
+        <CreateStatus workspace={workspace} busy={busy} onCancel={() => void onCancel().catch(() => undefined)} onRetry={() => void create()} onPay={() => void pay()} />
+        <CreateCheckout open={checkout.open} price={checkout.price} busy={busy} error={checkout.error}
+          onClose={() => setCheckout({ open: false, price: null, error: null })} onConfirm={(choice) => void confirmCheckout(choice)} />
 
         {view === 'videos' ? <VideoResults workspace={workspace} timeline={timeline} /> : null}
 
@@ -302,7 +361,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
             <Images />
             <h2>Start with your photos</h2>
             <p>Add photos from the Photos panel, or let Pick for me build a tour-ordered sequence.</p>
-            <div className="sv-actions-row"><Button onClick={() => setTab('photos')}>Add photos</Button><Button variant="outline" onClick={pick} disabled={!images.length}><Wand2 />Pick for me</Button></div>
+            <div className="sv-actions-row"><Button onClick={() => setTab('photos')}>Add photos</Button><Button variant="outline" onClick={() => void pick()} disabled={!images.length || picking}>{picking ? <Loader2 className="sv-spin" /> : <Wand2 />}Pick for me</Button></div>
           </div>
         )}
       </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickForMe } from './pickForMe';
+import { pickForMe, scenePhotos } from './pickForMe';
 import {
   addClips, clipStarts, duplicateClip, effectBlockReason, emptyVariant, moveClip, removeClip,
   setClipDuration, setEffect, setLinked, setTransition, snapToBeats, totalDuration,
@@ -136,5 +136,29 @@ describe('pick for me', () => {
 
   it('returns an empty sequence for no photos', () => {
     expect(pickForMe([]).clips).toEqual([]);
+  });
+
+  it('never links two bedrooms, which are usually different rooms', () => {
+    const v = pickForMe([
+      { mediaId: 'front', scene: 'exterior', isFront: true },
+      { mediaId: 'bed1', scene: 'interior', room: 'bedroom' },
+      { mediaId: 'bed2', scene: 'interior', room: 'bedroom' },
+    ], { presets });
+    expect(v.clips.some((c) => c.linkedToNext)).toBe(false);
+  });
+
+  it('reads classifier scenes, ignoring low-confidence guesses', () => {
+    const photos = scenePhotos(['a', 'b', 'c', 'd'], {
+      a: { scene: 'front_exterior', place: 'exterior', confidence: 'high' },
+      b: { scene: 'kitchen', place: 'interior', confidence: 'medium' },
+      c: { scene: 'yard', place: 'exterior', confidence: 'low' },
+    });
+    expect(photos).toEqual([
+      { mediaId: 'a', scene: 'exterior', room: 'front exterior', isFront: true },
+      { mediaId: 'b', scene: 'interior', room: 'kitchen', isFront: false },
+      { mediaId: 'c', scene: 'unknown' },
+      { mediaId: 'd', scene: 'unknown' },
+    ]);
+    expect(pickForMe(photos, { presets }).clips[0].mediaId).toBe('a');
   });
 });
