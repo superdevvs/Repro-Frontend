@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { Archive, Copy, Download, ExternalLink, FileText, Film, Link as LinkIcon } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
@@ -20,6 +20,7 @@ import { normalizeShootDetailsStatus } from '../modal/shootDetailsCapabilities';
 import { ListingStudioDeliveryOffer } from '@/components/listing-studio/ListingStudioDeliveryOffer';
 import { DeliveryAttachmentDownloads } from './DeliveryAttachmentDownloads';
 import { isFullPaymentDownloadLocked } from './shootClientReleaseAccess';
+import { useShootDownloadAction } from './useShootDownloadAction';
 
 export type DownloadTarget = {
   shootServiceId?: string | number | null;
@@ -57,21 +58,7 @@ export function ShootDownloadCenterDialog({
     ...projectUnitTour(sourceShoot, scope.unit),
     files: filterUnitFiles(sourceShoot.files ?? [], sourceShoot, scope.activeUnitId),
   } : sourceShoot, [sourceShoot, scope.unit, scope.activeUnitId]);
-  const [activeDownload, setActiveDownload] = useState<string | null>(null);
-  const activeDownloadRef = useRef(false);
-  const downloadBusy = isDownloading || activeDownload !== null;
-  const runDownload = async (key: string, action: () => void | Promise<void>) => {
-    if (isDownloading || activeDownloadRef.current) return;
-    activeDownloadRef.current = true;
-    setActiveDownload(key);
-    try { await action(); }
-    catch (error) {
-      toast({ title: 'Download failed', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
-    } finally {
-      activeDownloadRef.current = false;
-      setActiveDownload(null);
-    }
-  };
+  const { activeDownload, downloadBusy, runDownload } = useShootDownloadAction(isDownloading);
   const downloadModel = useMemo(() => buildShootDownloadCenterModel(shoot, {
     isClient, isSalesRep, canDownloadWholeShoot,
     canAccessTours: !isClient || (!isFullPaymentDownloadLocked(shoot) &&

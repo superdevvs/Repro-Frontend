@@ -129,6 +129,13 @@ export async function installShootDetailsWorkspaceFixture(
       return data(route, type === 'raw' ? rawFiles : type === 'edited' ? editedFiles : [...rawFiles, ...editedFiles]);
     }
     if (path === '/shoots') return reply(route, { success: true, data: [shoot], meta: { total: 1, current_page: 1, last_page: 1, per_page: 25 } });
+    if (path === '/listing-studio/client/account') return data(route, {
+      status: 'ready', subscription: null,
+      credits: { earnedCents: 0, usedCents: 0, reservedCents: 0, availableCents: 0, expiresAt: null, rollover: false },
+      revisionDiscountPercent: 0, notice: null,
+      capabilities: { canCreateOrder: false, canUseCredits: false, canPayByCard: false, canSubscribe: false, canManageBilling: false },
+      trialUsage: { allowancePerService: 0, services: [], startUrl: '/listing-studio' },
+    });
     if (path === '/voice/browser/config') return reply(route, { enabled: false, ready: false, blockers: [] });
     if (path === '/ip-location') return reply(route, { city: 'Austin', region: 'Texas', country: 'United States', latitude: 30.2672, longitude: -97.7431 });
     if (path === '/shoots/156/activity-log') return data(route, [{ id: 'activity-1', timestamp: completedAt, action: 'delivered', type: 'finalize', description: 'Shoot delivered', actor: { id: '901', name: 'Local Review', role: 'admin' } }]);
