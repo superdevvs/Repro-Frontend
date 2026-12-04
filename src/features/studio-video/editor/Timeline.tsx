@@ -30,6 +30,8 @@ interface Props {
   onChange: (updater: (variant: TimelineVariant) => TimelineVariant, coalesce?: boolean) => void;
   onAddText: () => void;
   onAddPhotos: () => void;
+  /** While a video is being created: scrubbing still works, editing does not. */
+  locked?: boolean;
 }
 
 const LABEL_WIDTH = 92;
@@ -65,7 +67,7 @@ function ClipBlock({ clip, index, pps, info, selected, effectName, onSelect, onT
   );
 }
 
-export function Timeline({ variant, presets, media, selection, playhead, musicName, onSelect, onSeek, onChange, onAddText, onAddPhotos }: Props) {
+export function Timeline({ variant, presets, media, selection, playhead, musicName, onSelect, onSeek, onChange, onAddText, onAddPhotos, locked = false }: Props) {
   const [pps, setPps] = useState(56);
   const [dragging, setDragging] = useState(false);
   const total = totalDuration(variant);
@@ -122,7 +124,7 @@ export function Timeline({ variant, presets, media, selection, playhead, musicNa
   }
 
   return (
-    <div className="sv-timeline" aria-label="Timeline">
+    <div className="sv-timeline" aria-label="Timeline" data-locked={locked || undefined}>
       <div className="sv-timeline-labels" style={{ width: LABEL_WIDTH }}>
         <div className="sv-zoom">
           <button type="button" aria-label="Zoom out" onClick={() => setPps((p) => Math.max(24, p - 12))}><ZoomOut /></button>

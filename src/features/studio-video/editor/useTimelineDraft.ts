@@ -133,5 +133,15 @@ export function useTimelineDraft(workspace: V4Workspace, onSave: (config: V4Conf
     return () => window.removeEventListener('beforeunload', warn);
   }, [flush]);
 
-  return { timeline, update, undo, redo, canUndo: past.current.length > 0, canRedo: future.current.length > 0, saveState, saveError, saveNow: flush };
+  /** Hand the current draft to an action that saves it itself (Create video): no autosave races it. */
+  const takeConfig = useCallback(() => {
+    window.clearTimeout(timer.current);
+    timer.current = undefined;
+    const snapshot = latest.current;
+    savedJson.current = JSON.stringify(snapshot);
+    setSaveState('saved');
+    return { ...config.current, ...configFields(snapshot), timeline: snapshot };
+  }, []);
+
+  return { timeline, update, undo, redo, canUndo: past.current.length > 0, canRedo: future.current.length > 0, saveState, saveError, saveNow: flush, takeConfig, saving: inFlight };
 }

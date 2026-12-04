@@ -107,6 +107,8 @@ export interface VideoCatalog {
   transitions: string[];
   textStyles: string[];
   textPositions: string[];
+  /** Whether Create video can run on this server (paid generation switched on and the renderer installed). */
+  creation?: { enabled: boolean };
 }
 
 /** A photo the editor can place, with whatever scene knowledge we have. */

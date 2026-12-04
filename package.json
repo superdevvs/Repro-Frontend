@@ -28,6 +28,7 @@
     "audit:raw": "npm audit --audit-level=low",
     "quality": "npm run lint:ci && npm run typecheck && npm run test:run && npm run build && npm run check:file-sizes && npm run check:bundle-sizes && npm run audit && npm run monitor:test && npm run desktop:check && npm run edit-helper:check",
     "preview": "vite preview",
+    "studio-video:bundle": "node scripts/studio-video/bundle.mjs",
     "check:bundle-sizes:update": "node scripts/check-bundle-sizes.mjs --update",
     "monitor:build": "npm run build -w @repro/monitor-contracts && npm run build -w @repro/server-monitor",
     "monitor:test": "npm run monitor:build && npm test -w @repro/server-monitor && python3 -m unittest discover -s packages/server-monitor/test -p \"*_test.py\"",

@@ -71,3 +71,4 @@ packages/edit-helper/artifact/
 .qa-selectedmedia/
 
 __pycache__/
+dist-studio-video

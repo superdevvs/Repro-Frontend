@@ -21,7 +21,9 @@ export interface V4Workspace {
   shootId?: number | null;
   parentWorkspaceId?: string | null;
   version?: number;
-  generation?: { phase: 'submitting' | 'generating' | 'rendering'; total: number; submitted: number; completed: number } | null;
+  generation?: { phase: 'submitting' | 'generating' | 'rendering'; total: number; submitted: number; completed: number; rendered?: number; renders?: number } | null;
+  /** Video editor: short-lived signed links to finished videos (by render id) and generated clips (by clip id). */
+  videoFiles?: { clips: Record<string, string>; renders: Record<string, { url: string; downloadUrl: string; posterUrl: string }> } | null;
   generationScope?: { mediaIds: string[] | null; completedMediaIds: string[] } | null;
   operationReceipt?: { id: string; type: string | null; requestId: string | null } | null;
   id: string; name: string; presetId: string; media: V4Media[]; config: V4Config;

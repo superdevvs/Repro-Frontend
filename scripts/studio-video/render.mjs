@@ -3,10 +3,14 @@
  * Listing Studio video renderer.
  *   node scripts/studio-video/render.mjs --out video.mp4 [--props props.json] [--public dir]
  *        [--scale 1] [--concurrency N] [--still frame --still-out x.png] [--bundle dir]
- * Bundles the compositions (or reuses --bundle), renders ListingVideo with the given props,
- * prints one JSON line with timings. The backend runs this per render job.
+ *        [--assets dir --work dir] [--poster frame --poster-out x.jpg]
+ * Bundles the compositions (or reuses a prebuilt --bundle), renders ListingVideo with the given
+ * props, prints one JSON line with timings. The backend runs this per render job.
+ *
+ * --assets: files the props reference as `static:<name>`. With a prebuilt bundle they are linked
+ * into a per-job copy of it (under --work), so one deployed bundle serves every job.
  */
-import { readFileSync } from 'node:fs';
+import { cpSync, linkSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundle } from '@remotion/bundler';
@@ -19,9 +23,30 @@ const arg = (name, fallback = null) => {
 };
 
 const started = Date.now();
-const serveUrl = arg('bundle') || await bundle({
+/** Symlink where allowed (Linux servers); hard link or copy elsewhere (e.g. Windows without dev mode). */
+function link(from, to) {
+  try { symlinkSync(from, to, statSync(from).isDirectory() ? 'junction' : 'file'); return; } catch { /* fall through */ }
+  try { if (!statSync(from).isDirectory()) { linkSync(from, to); return; } } catch { /* fall through */ }
+  cpSync(from, to, { recursive: true });
+}
+
+/** A per-job view of the prebuilt bundle whose public/ folder is the job's assets. */
+function linkedBundle(base, assets, work) {
+  const dir = path.join(path.resolve(work), 'bundle');
+  mkdirSync(dir, { recursive: true });
+  for (const name of readdirSync(base)) {
+    if (name !== 'public') link(path.join(path.resolve(base), name), path.join(dir, name));
+  }
+  const pub = path.join(dir, 'public');
+  mkdirSync(pub, { recursive: true });
+  for (const name of readdirSync(assets)) link(path.join(path.resolve(assets), name), path.join(pub, name));
+  return dir;
+}
+
+const prebuilt = arg('bundle');
+const serveUrl = prebuilt && arg('assets') ? linkedBundle(prebuilt, arg('assets'), arg('work') ?? path.dirname(path.resolve(arg('out')))) : prebuilt || await bundle({
   entryPoint: path.resolve(here, '../../src/features/studio-video/compositions/remotion-entry.ts'),
-  publicDir: arg('public') ? path.resolve(arg('public')) : undefined,
+  publicDir: arg('public') || arg('assets') ? path.resolve(arg('public') || arg('assets')) : undefined,
 });
 const bundled = Date.now();
 
@@ -43,6 +68,10 @@ if (arg('still') !== null) {
       if (pct !== last) { last = pct; process.stderr.write(`progress ${pct}%\n`); }
     },
   });
+  if (arg('poster-out')) {
+    const frame = Math.min(composition.durationInFrames - 1, Number(arg('poster', '45')));
+    await renderStill({ serveUrl, composition, inputProps, frame, output: arg('poster-out'), imageFormat: 'jpeg', jpegQuality: 88, scale: Math.min(scale, 1) });
+  }
 }
 
 console.log(JSON.stringify({

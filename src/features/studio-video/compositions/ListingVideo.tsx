@@ -14,6 +14,8 @@ export interface ListingVideoProps extends Record<string, unknown> {
   format: VideoFormat;
   /** mediaId -> playable source: the photo, or the generated clip for that slot. */
   media: Record<string, MediaSource>;
+  /** clipId -> generated AI clip; wins over the photo for that slot. */
+  clipMedia?: Record<string, MediaSource>;
   musicSrc?: string | null;
   branded: boolean;
   brand?: BrandCard | null;
@@ -33,7 +35,7 @@ const Watermark: React.FC<{ brand: BrandCard }> = ({ brand }) => {
   );
 };
 
-export const ListingVideo: React.FC<ListingVideoProps> = ({ variant, media, musicSrc, branded, brand }) => {
+export const ListingVideo: React.FC<ListingVideoProps> = ({ variant, media, clipMedia, musicSrc, branded, brand }) => {
   const { fps } = useVideoConfig();
   const plan = planVariant(variant, fps);
   const text = planText(variant, plan.totalFrames, fps).filter((t) => branded || !BRAND_ONLY.has(t.style));
@@ -51,7 +53,7 @@ export const ListingVideo: React.FC<ListingVideoProps> = ({ variant, media, musi
           return (
             <React.Fragment key={clip.clipId}>
               <TransitionSeries.Sequence durationInFrames={clip.sequenceFrames} name={`Clip ${i + 1}`}>
-                <ClipLayer media={media[clip.mediaId]} index={i} frames={clip.sequenceFrames} crop={source.crop} />
+                <ClipLayer media={clipMedia?.[clip.clipId] ?? media[clip.mediaId]} index={i} frames={clip.sequenceFrames} crop={source.crop} />
               </TransitionSeries.Sequence>
               {t ? <TransitionSeries.Transition presentation={presentationFor(t.type)} timing={timingFor(t.type, t.frames)} /> : null}
             </React.Fragment>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Player, type PlayerRef } from '@remotion/player';
-import { Clapperboard, Film, Images, Music2, Pause, Play, Plus, Redo2, Settings2, Sparkles, Type, Undo2, Wand2, X } from 'lucide-react';
+import { Clapperboard, Film, Images, Loader2, Music2, Pause, Play, Plus, Redo2, Settings2, Sparkles, Type, Undo2, Wand2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { EditorShell } from '@/components/ai-editing/v4/EditorShell';
@@ -17,6 +17,7 @@ import { studioVideoService } from '../studioVideoService';
 import type { TimelineVariant, VideoCatalog, VideoTimeline } from '../types';
 import { TEXT_STYLE_LABELS } from './labels';
 import { ClipPanel, MusicPanel, PhotosPanel, SeamPanel, TextPanel, VideoPanel, type PanelContext } from './Panels';
+import { CreateStatus, VideoResults } from './Results';
 import { Timeline, type MediaInfo, type Selection } from './Timeline';
 import { useTimelineDraft, type SaveState } from './useTimelineDraft';
 import './editor.css';
@@ -40,13 +41,13 @@ function brandFrom(settings: Record<string, unknown> | undefined, user: { name?:
     phone: str('phone') ?? user?.phone ?? null,
     email: str('email') ?? user?.email ?? null,
     website: str('website'),
-    logoUrl: str('logoUrl') ?? str('logo'),
-    primary: str('primaryColor') ?? str('primary'),
-    accent: str('accentColor') ?? str('accent'),
+    logoUrl: str('logo') ?? str('logoUrl'),
+    primary: str('primary_color') ?? str('primaryColor'),
+    accent: str('secondary_color') ?? str('accentColor'),
   };
 }
 
-export default function StudioVideoEditor({ workspace, busy, error, onBack, onChangeMedia, onSave }: V4WorkspaceProps) {
+export default function StudioVideoEditor({ workspace, busy, error, onBack, onChangeMedia, onSave, onGenerate, onCancel }: V4WorkspaceProps) {
   const { user } = useAuth();
   const draft = useTimelineDraft(workspace, onSave);
   const { timeline, update } = draft;
@@ -63,6 +64,15 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
   const [playing, setPlaying] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const player = useRef<PlayerRef>(null);
+  const generating = workspace.status === 'generating';
+  const videoCount = workspace.outputs.filter((o) => o.kind === 'video').length;
+  const [view, setView] = useState<'edit' | 'videos'>('edit');
+  // Show the finished videos as soon as a Create video run completes.
+  const wasGenerating = useRef(generating);
+  useEffect(() => {
+    if (wasGenerating.current && workspace.status === 'completed') setView('videos');
+    wasGenerating.current = generating;
+  }, [generating, workspace.status]);
 
   useEffect(() => {
     let live = true;
@@ -137,6 +147,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
       const el = e.target as HTMLElement;
       if (el.closest('input, textarea, select, [contenteditable=true]')) return;
       const mod = e.metaKey || e.ctrlKey;
+      if (generating && e.key !== ' ') return; // Editing is paused while the video is created.
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) draft.redo(); else draft.undo(); return; }
       if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); draft.redo(); return; }
       if (e.key === ' ' && !el.closest('button, [role=slider]')) { e.preventDefault(); player.current?.toggle(); return; }
@@ -148,7 +159,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [draft, selection, change]);
+  }, [draft, selection, change, generating]);
 
   const plan = useMemo(() => planVariant(variant, FPS), [variant]);
   const total = totalDuration(variant);
@@ -157,15 +168,17 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
     variant,
     format: timeline.format,
     media: Object.fromEntries(images.filter((m) => urls[m.url]).map((m) => [m.id, { src: urls[m.url], kind: 'image' as const }])),
+    clipMedia: Object.fromEntries(Object.entries(workspace.videoFiles?.clips ?? {}).map(([clipId, src]) => [clipId, { src, kind: 'video' as const }])),
     musicSrc: null,
     branded,
     brand,
-  }), [variant, timeline.format, images, urls, branded, brand]);
+  }), [variant, timeline.format, images, urls, branded, brand, workspace.videoFiles]);
   const { width, height } = DIMENSIONS[timeline.format];
 
   // Which clip is under the playhead, for the effect note on the stage.
   const starts = clipStarts(variant);
   const currentClip = variant.clips.find((c, i) => playhead >= starts[i] && playhead < starts[i] + c.duration) ?? variant.clips[variant.clips.length - 1];
+  const currentGenerated = currentClip ? Boolean(workspace.videoFiles?.clips?.[currentClip.id]) : false;
   const currentEffect = currentClip?.effect ? ('preset' in currentClip.effect ? catalog?.effects.find((p) => p.slug === (currentClip.effect as { preset: string }).preset)?.name ?? 'Effect' : 'AI Motion') : null;
   const musicName = variant.audio?.trackId ? catalog?.music.find((t) => t.slug === variant.audio?.trackId)?.name ?? 'Music' : null;
 
@@ -192,12 +205,18 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
     </div>
   );
 
+  const creationOn = Boolean(catalog?.creation?.enabled);
+  const hasAnyClips = timeline.variants.some((v) => v.clips.length > 0);
+  const canCreate = creationOn && hasAnyClips && !generating && !busy;
+  const create = () => { setSelection(null); player.current?.pause(); void onGenerate(draft.takeConfig()).catch(() => undefined); };
+
   const actions = (
     <>
-      <Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!draft.canUndo} onClick={draft.undo}><Undo2 /></Button>
-      <Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!draft.canRedo} onClick={draft.redo}><Redo2 /></Button>
-      <Button data-variant="primary" disabled title="Video creation switches on with the next release. Your draft saves automatically.">
-        <Film />Create video
+      <Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!draft.canUndo || generating} onClick={draft.undo}><Undo2 /></Button>
+      <Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!draft.canRedo || generating} onClick={draft.redo}><Redo2 /></Button>
+      <Button data-variant="primary" disabled={!canCreate} onClick={create}
+        title={!creationOn ? 'Video creation switches on soon. Your draft saves automatically.' : !hasAnyClips ? 'Add photos to the timeline first.' : generating ? 'Your video is being created.' : 'Generate AI clips and render every version'}>
+        {generating ? <Loader2 className="sv-spin" /> : <Film />}{generating ? 'Creating…' : 'Create video'}
       </Button>
     </>
   );
@@ -214,12 +233,12 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
       actions={actions}
       status={busy && draft.saveState !== 'saving' ? 'Working…' : status}
       error={draft.saveState === 'error' ? draft.saveError : error}
-      inspector={inspector}
+      inspector={<div className="sv-lockable" data-locked={generating || undefined} aria-disabled={generating || undefined}>{inspector}</div>}
       filmstrip={
         <Timeline variant={variant} presets={catalog?.effects ?? []} media={mediaInfo} selection={selection} playhead={playhead} musicName={musicName}
           onSelect={select} onSeek={seek} onChange={change}
           onAddText={() => { setSelection(null); setTab('text'); }}
-          onAddPhotos={() => setTab('photos')} />
+          onAddPhotos={() => setTab('photos')} locked={generating} />
       }
     >
       <div className="sv-stage">
@@ -228,23 +247,33 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
             {timeline.variants.map((v, i) => (
               <span key={i} className="sv-variant" data-active={i === index || undefined}>
                 <button type="button" role="tab" aria-selected={i === index} onClick={() => { setVariantIndex(i); setSelection(null); }}>{v.name}</button>
-                {timeline.variants.length > 1 && i === index ? <button type="button" className="sv-variant-remove" aria-label={`Remove ${v.name}`} onClick={() => { update((t) => removeVariant(t, i)); setVariantIndex(Math.max(0, i - 1)); }}><X /></button> : null}
+                {timeline.variants.length > 1 && i === index && !generating ? <button type="button" className="sv-variant-remove" aria-label={`Remove ${v.name}`} onClick={() => { update((t) => removeVariant(t, i)); setVariantIndex(Math.max(0, i - 1)); }}><X /></button> : null}
               </span>
             ))}
-            {timeline.variants.length < 3 ? <button type="button" className="sv-variant-add" aria-label="Add another video" title="Add another video (copies this one)" onClick={() => { const r = addVariant(timeline, index); update(r.timeline); setVariantIndex(r.index); }}><Plus /></button> : null}
+            {timeline.variants.length < 3 && !generating ? <button type="button" className="sv-variant-add" aria-label="Add another video" title="Add another video (copies this one)" onClick={() => { const r = addVariant(timeline, index); update(r.timeline); setVariantIndex(r.index); }}><Plus /></button> : null}
           </div>
           <div className="sv-stage-tools">
-            {timeline.branding === 'both' ? (
+            {timeline.branding === 'both' && view === 'edit' ? (
               <div className="sv-segmented sv-segmented-small" aria-label="Preview copy">
                 <button type="button" aria-pressed={previewBranded} onClick={() => setPreviewBranded(true)}>Branded</button>
                 <button type="button" aria-pressed={!previewBranded} onClick={() => setPreviewBranded(false)}>Unbranded</button>
               </div>
             ) : null}
-            <Button variant="outline" size="sm" onClick={pick} disabled={!images.length}><Wand2 />Pick for me</Button>
+            {view === 'edit' ? <Button variant="outline" size="sm" onClick={pick} disabled={!images.length || generating}><Wand2 />Pick for me</Button> : null}
+            {videoCount ? (
+              <div className="sv-segmented sv-segmented-small" aria-label="View">
+                <button type="button" aria-pressed={view === 'edit'} onClick={() => setView('edit')}>Edit</button>
+                <button type="button" aria-pressed={view === 'videos'} onClick={() => setView('videos')}>Videos ({videoCount})</button>
+              </div>
+            ) : null}
           </div>
         </div>
 
-        {variant.clips.length ? (
+        <CreateStatus workspace={workspace} busy={busy} onCancel={() => void onCancel().catch(() => undefined)} onRetry={create} />
+
+        {view === 'videos' ? <VideoResults workspace={workspace} timeline={timeline} /> : null}
+
+        {view === 'videos' ? null : variant.clips.length ? (
           <div className="sv-player-wrap" data-format={timeline.format}>
             <div className="sv-player" style={{ aspectRatio: `${width} / ${height}` }}>
               <Player
@@ -260,7 +289,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
                 doubleClickToFullscreen
                 acknowledgeRemotionLicense
               />
-              {currentEffect ? <span className="sv-effect-note"><Sparkles />{currentEffect} · generated when you create the video</span> : null}
+              {currentEffect || currentClip?.linkedToNext ? <span className="sv-effect-note"><Sparkles />{currentEffect ?? 'Linked to next photo'} · {currentGenerated ? 'AI clip' : 'generated when you create the video'}</span> : null}
             </div>
             <div className="sv-transport">
               <button type="button" className="sv-play" aria-label={playing ? 'Pause' : 'Play'} onClick={() => player.current?.toggle()}>{playing ? <Pause /> : <Play />}</button>
