@@ -222,11 +222,11 @@ export function ShootHistoryPhotoCard({
               <span className="shoot-history-photo-card__address">{address}</span>
               {(schedule || photographerName) && (
                 <span id={`${id}-metadata`} className="shoot-history-photo-card__metadata">
-                  {schedule && <span>{schedule}</span>}
+                  {schedule && <span className="shoot-history-photo-card__schedule">{schedule}</span>}
                   {photographerName && (
                     <span className="shoot-history-photo-card__photographer">
-                      <Camera aria-hidden="true" size={12} />
-                      <span className="sr-only">Photographer </span>{photographerName}
+                      <span className="sr-only">Photographer </span>
+                      <Camera aria-hidden="true" size={12} />{'\u00a0'}{photographerName}
                     </span>
                   )}
                 </span>
