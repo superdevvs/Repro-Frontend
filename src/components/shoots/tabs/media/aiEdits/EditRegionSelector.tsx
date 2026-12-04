@@ -49,8 +49,6 @@ export function EditRegionSelector({ tool, path, signature, parentId, stack, reg
     });
   }, []);
   const clutter = tool === 'declutter';
-  const detected = useDeclutterItems(path, signature, parentId, stack, Boolean(clutter && signature && detectItemsOnOpen), addDetected);
-  useEditTask(automatic.loading || detected.running || (!photo && !error));
   const [aspect, setAspect] = useState(0);
   const [imageError, setImageError] = useState(false);
   const [mode, setMode] = useState<'outline' | 'rectangle'>('outline');
@@ -62,8 +60,10 @@ export function EditRegionSelector({ tool, path, signature, parentId, stack, reg
   const remaining = 1024 - draft.reduce((sum, region) => sum + region.length, 0);
   const atLimit = draft.length >= 20 || remaining < 3;
   const ready = Boolean(photo && aspect && !imageError);
+  const detected = useDeclutterItems(path, ready ? signature : undefined, parentId, stack, Boolean(clutter && detectItemsOnOpen), addDetected);
+  useEditTask(automatic.loading || detected.running || (!photo && !error));
   const issue = error || (imageError ? 'The selection photo could not be displayed.' : '');
-  const canSave = ready && !drawing.current && !automatic.loading && !detected.running && (!automatic.error || draft.length > 0)
+  const canSave = ready && !drawing.current && !automatic.loading && (!detected.running || draft.length > 0) && (!automatic.error || draft.length > 0)
     && (!required || draft.length > 0 || Boolean(automatic.result));
   function addRegion(points: RegionPoint[]) {
     if (atLimit || points.length > remaining) { setMessage('Selection limit reached. Undo an area to make space.'); return; }
@@ -135,7 +135,7 @@ export function EditRegionSelector({ tool, path, signature, parentId, stack, reg
         </button>)}
       </div>}
       {clutter && !detected.items && <button type="button" disabled={!ready || !signature || detected.running} onClick={detected.detect}>
-        <Scan aria-hidden />{detected.running ? 'Detecting…' : 'Auto-select items'}</button>}
+        <Scan aria-hidden />{detected.running ? 'Detecting…' : detected.canResume ? 'Check suggestions' : 'Auto-select items'}</button>}
       {semantic && <button type="button" disabled={!ready || !signature || automatic.loading || Boolean(automatic.result)} onClick={automatic.detect}>
         <Scan aria-hidden />{automatic.loading ? 'Detecting…' : 'Auto-select ' + (tool === 'green-grass' ? 'lawn' : 'sky')}</button>}
       <div role="group" aria-label="Drawing tool">

@@ -61,6 +61,8 @@ it('marks detected clutter for review and submits just the chosen objects', asyn
   const detect = vi.spyOn(lightboxAiEdits, 'declutterItems').mockResolvedValue({ token, status: 'ready', items: [bottle, cable] });
   const done = vi.fn();
   render(<EditRegionSelector {...props} tool="declutter" required detectItemsOnOpen onDone={done} />);
+  await screen.findByAltText('Source photo for area selection');
+  expect(detect).not.toHaveBeenCalled();
   await loadPhoto();
   const item = await screen.findByRole('button', { name: 'Bottle', pressed: true });
   expect(detect).toHaveBeenCalledExactlyOnceWith(props.path, props.signature, undefined, [4], expect.any(AbortSignal), undefined);
@@ -80,4 +82,24 @@ it('keeps hand-marking available if no loose objects are found', async () => {
   await screen.findByText(/No loose objects found/);
   expect(screen.getByRole('button', { name: 'Rectangle' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Done' })).toBeDisabled();
+});
+
+it('offers manual marking after a provider error and lets the editor finish a mark during a retry', async () => {
+  const message = 'Item detection is temporarily unavailable. Mark the items manually or try again.';
+  const detect = vi.spyOn(lightboxAiEdits, 'declutterItems')
+    .mockRejectedValueOnce({ response: { status: 503, data: { message } } })
+    .mockImplementationOnce(() => new Promise(() => {}));
+  const done = vi.fn();
+  render(<EditRegionSelector {...props} tool="declutter" required detectItemsOnOpen onDone={done} />);
+  await loadPhoto();
+  await screen.findByText(message);
+  await userEvent.click(screen.getByRole('button', { name: 'Auto-select items' }));
+  expect(detect).toHaveBeenCalledTimes(2);
+  await userEvent.click(screen.getByText('Enter rectangle coordinates'));
+  for (const [label, value] of Object.entries({ Left: '10', Top: '10', Width: '40', Height: '30' })) {
+    await userEvent.type(screen.getByLabelText(label + ' %'), value);
+  }
+  await userEvent.click(screen.getByRole('button', { name: 'Add rectangle' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(done).toHaveBeenCalledWith([[[.1,.1],[.5,.1],[.5,.4],[.1,.4]]], undefined);
 });

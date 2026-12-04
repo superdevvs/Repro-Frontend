@@ -30,9 +30,9 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
   const keyFor = (file: MediaViewerModel['currentFile']) => [user?.id, role, impersonated, shoot?.id ?? file.shoot_id, file.id, file.content_version].join(':');
   const fileKey = keyFor(currentFile);
   const photoKey = [fileKey, model.sourceTab, model.stackFileIds?.join(',')].join(':');
-  const [enhancingKey, setEnhancingKey] = useState<string | null>(null);
-  const reportEnhancing = useCallback((active: boolean) => {
-    setEnhancingKey(current => active ? photoKey : current === photoKey ? null : current);
+  const [enhancement, setEnhancement] = useState<{ key: string; label: string } | null>(null);
+  const reportEnhancing = useCallback((label: string | null) => {
+    setEnhancement(current => label ? { key: photoKey, label } : current?.key === photoKey ? null : current);
   }, [photoKey]);
   const scope = [user?.id, role, impersonated, shoot?.id ?? currentFile.shoot_id, model.sourceTab, viewerMode].join(':');
   const [selectionSession, setSelectionSession] = useState<{ scope: string; seed: BatchSeed }>();
@@ -66,7 +66,7 @@ export function MediaViewerView({ model }: { model: MediaViewerModel }) {
   const controlsInHeader = useMediaQuery('(min-width: 1001px)');
   const authenticated = Boolean(user?.id && !impersonated);
   const canEditRaw = ['admin', 'superadmin', 'super_admin', 'editing_manager'].includes(role);
-  const viewer = (batch?: BatchView) => <AiEditWorkspace key={photoKey} model={model} authenticated={authenticated} canEditRaw={canEditRaw} enhancingPhoto={enhancingKey === photoKey}
+  const viewer = (batch?: BatchView) => <AiEditWorkspace key={photoKey} model={model} authenticated={authenticated} canEditRaw={canEditRaw} enhancementLabel={enhancement?.key === photoKey ? enhancement.label : undefined}
     controlsInHeader={controlsInHeader} enhancementReview={reviewing} batch={batch}
     onStartSelecting={seed => { setSelectionSession({ scope, seed }); closePanel(); }}
     reviewId={aiReviewId} setReviewId={setAiReviewId} mobileOpen={mobileInformationOpen} setMobileOpen={setMobileInformationOpen}

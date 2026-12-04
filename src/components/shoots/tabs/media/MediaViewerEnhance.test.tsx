@@ -42,7 +42,8 @@ describe('Enhance in the media viewer', () => {
     fireEvent.click(button);
     await waitFor(() => expect(screen.getByRole('button', { name: /Enhancing.*9\/10/ })).toBeDisabled());
     expect(screen.getByText('Editing photo…').closest('.media-viewer-stage')).toContainElement(document.querySelector('.media-viewer-photo'));
-    expect(document.querySelector('.media-viewer-stage[data-processing-photo=true] > .media-viewer-processing-effect')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('Editing photo…').closest('.photo-processing-badge')?.querySelector('.photo-processing-emblem')).toHaveAttribute('aria-hidden', 'true');
+    expect(document.querySelector('.media-enhance-working')).toBeNull();
     expect(api.file).not.toHaveBeenCalled();
     first.unmount();
     api.status.mockResolvedValue(ready);

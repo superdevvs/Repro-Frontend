@@ -17,7 +17,7 @@ import './lightboxAiEdits.css';
 
 type Props = {
   batch?: BatchView; onStartSelecting: (seed: BatchSeed) => void;
-  model: MediaViewerModel; controlsInHeader: boolean; enhancementReview: boolean; enhancingPhoto: boolean; authenticated: boolean; canEditRaw: boolean;
+  model: MediaViewerModel; controlsInHeader: boolean; enhancementReview: boolean; enhancementLabel?: string; authenticated: boolean; canEditRaw: boolean;
   reviewId: number | null; setReviewId: (id: number | null) => void;
   mobileOpen: boolean; setMobileOpen: (value: boolean) => void;
   cancelAreaSelection: MutableRefObject<(() => void) | null>;
@@ -26,7 +26,7 @@ type Props = {
 const isCompactViewer = () => window.matchMedia?.('(max-width: 600px), (max-width: 950px) and (max-height: 500px)').matches;
 
 
-export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHeader, enhancementReview, enhancingPhoto, reviewId, setReviewId, mobileOpen, setMobileOpen, cancelAreaSelection, onVideoDurationChange, batch, onStartSelecting }: Props) {
+export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHeader, enhancementReview, enhancementLabel, reviewId, setReviewId, mobileOpen, setMobileOpen, cancelAreaSelection, onVideoDurationChange, batch, onStartSelecting }: Props) {
   const path = aiEditPath(model, authenticated, canEditRaw);
   const session = useLightboxAiEdits(path, model.stackFileIds, model.currentFile);
   const { catalog, job: selectedJob, generatingJob } = session;
@@ -97,6 +97,10 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
     && catalog.tools.some(tool => tool.id === 'green-grass' && canStartEdit(tool));
   const elapsed = job?.created_at ? Math.max(0, Math.floor((Date.now() - Date.parse(job.created_at)) / 1000)) : 0;
   const elapsedLabel = elapsed >= 60 ? Math.floor(elapsed / 60) + 'm ' + (elapsed % 60) + 's elapsed' : '';
+  const activeGeneration = generatingJob && !session.connectionError;
+  const isDrawing = marking || Boolean(batch?.drawing);
+  const processingLabel = enhancementReview || review || isDrawing ? undefined
+    : activeGeneration ? jobLabel(generatingJob) + '…' : parentVisible ? undefined : enhancementLabel;
   const endMarking = useCallback(() => { setMarkingKey(undefined); openTab(); }, [openTab]);
   useEffect(() => {
     if (batch) return;
@@ -121,7 +125,7 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
         {...reviewPhotoFrame(session.parent?.width && session.parent.height ? session.parent.width / session.parent.height : undefined,
           undefined, session.parent?.tool !== 'extend-vertically')} /> : <p role="status">{parentPreview.error || 'Loading source draft…'}</p>}
     </section>}
-    {(showJob || markLawn) && job && <div className="ai-stage-progress" data-working={editWorking(job)}>
+    {!activeGeneration && (showJob || markLawn) && job && <div className="ai-stage-progress" data-working={editWorking(job)}>
       {editWorking(job) ? <span role="status"><Loader2 className="animate-spin" aria-hidden />{session.connectionError ? 'Reconnecting…' : jobLabel(job) + '…'}
         {elapsedLabel && <small aria-live="off">{elapsedLabel}</small>}</span> :
         job.has_preview ? <button ref={stageReviewButton} type="button" onClick={event => showReview(job, event.currentTarget)}><Eye aria-hidden />View edited</button> :
@@ -130,18 +134,16 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
         }}><Sparkles aria-hidden />Mark lawn to retry</button>
         : <button type="button" onClick={openTab}><Sparkles aria-hidden />{jobLabel(job)} · View details</button>}
     </div>}
-    {catalog && !aiTab && !showJob && !markLawn && <div className="ai-stage-suggestions" aria-label="Suggested photo edits">
+    {catalog && !aiTab && !showJob && !markLawn && !processingLabel && <div className="ai-stage-suggestions" aria-label="Suggested photo edits">
       <button type="button" className="ai-stage-scene" onClick={openTab}><House aria-hidden />{sceneLabel(catalog.scene)}</button>
       {suggestions?.map(tool => <button type="button" key={tool} onClick={() => { (batch?.selectTool ?? session.select)(tool); openTab(); }}><Sparkles aria-hidden />{editLabels[tool]}</button>)}
     </div>}
   </>;
-  const isDrawing = marking || Boolean(batch?.drawing);
-  const processingPhoto = !enhancementReview && !review && !isDrawing && (Boolean(generatingJob && !session.connectionError) || (enhancingPhoto && !parentVisible));
   const mobileMode = enhancementReview ? undefined : isDrawing ? 'mark' : review ? 'review' : mobileOpen && aiTab && tabAvailable ? 'picker' : undefined;
   const batchSession = batch && { ...session, selection: batch.tool, settings: batch.settings, setSettings: batch.setSettings,
     select: batch.selectTool, busy: batch.busy || session.busy };
   return <div className="media-viewer-workspace" data-mobile-ai-mode={mobileMode}>
-    <MediaViewerCanvas model={model} controlsInHeader={controlsInHeader} reviewing={enhancementReview || Boolean(review) || parentVisible || isDrawing} processingPhoto={processingPhoto} stageOverlay={batch?.drawing || overlay} onVideoDurationChange={onVideoDurationChange}
+    <MediaViewerCanvas model={model} controlsInHeader={controlsInHeader} reviewing={enhancementReview || Boolean(review) || parentVisible || isDrawing} processingLabel={processingLabel} processingElapsed={activeGeneration ? elapsedLabel : undefined} stageOverlay={batch?.drawing || overlay} onVideoDurationChange={onVideoDurationChange}
       selection={batch?.selection ?? (catalog && tabAvailable && !parentVisible && !enhancementReview && !review && !marking && model.files.length > 1 ? {
         active: false, selected: new Set(), eligible: file => Boolean(aiEditPath(model, authenticated, canEditRaw, file)), toggle: () => {},
         changeMode: () => onStartSelecting({ fileId: model.currentFile.id, catalog, tool: session.selection, settings: session.settings }),

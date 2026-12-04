@@ -20,7 +20,7 @@ type Props = {
   model: MediaViewerModel;
   reviewing: boolean;
   onReviewChange: (open: boolean) => void;
-  onPhotoWorking: (active: boolean) => void;
+  onPhotoWorking: (label: string | null) => void;
   buttonRef: RefObject<HTMLButtonElement>;
   videoDuration?: number;
 };
@@ -47,12 +47,6 @@ function EnhanceAction({ model, shootId, reviewing, onReviewChange, onPhotoWorki
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const savedId = useRef<number | null>(null);
   const job = state?.job;
-  const generatingPhoto = !error && state?.kind === 'photo' && (job?.status === 'pending' || job?.status === 'processing');
-  useLayoutEffect(() => {
-    if (!generatingPhoto) return;
-    onPhotoWorking(true);
-    return () => onPhotoWorking(false);
-  }, [generatingPhoto, onPhotoWorking]);
   useEditTask(pendingAction || enhancementInProgress(state));
   const onShootUpdate = model.onShootUpdate;
   useEffect(() => {
@@ -65,7 +59,6 @@ function EnhanceAction({ model, shootId, reviewing, onReviewChange, onPhotoWorki
   useEffect(() => {
     if (reviewing && !reviewable) onReviewChange(false);
   }, [reviewing, reviewable, onReviewChange]);
-  if (!state?.kind && !error) return null;
   const pending = enhancementInProgress(state);
   const exhausted = !state?.pro && state?.remaining === 0;
   const unavailable = Boolean(state && !state.enabled);
@@ -82,6 +75,13 @@ function EnhanceAction({ model, shootId, reviewing, onReviewChange, onPhotoWorki
   const progress = error ? 'Reconnecting…' : phase === 'queued' ? 'Queued for editing'
     : phase === 'merging' ? 'Merging exposures…' : phase === 'enhancing' ? 'Enhancing photo…'
     : pendingAction && !job ? 'Starting enhancement…' : 'Editing photo…';
+  const generatingPhoto = photoWorking && !error;
+  useLayoutEffect(() => {
+    if (!generatingPhoto) return;
+    onPhotoWorking(progress);
+    return () => onPhotoWorking(null);
+  }, [generatingPhoto, progress, onPhotoWorking]);
+  if (!state?.kind && !error) return null;
   const label = error ? 'Check status' : photoReady ? 'View edited' : reviewable ? (job.status === 'applying' ? 'Preparing…' : 'Review enhancement')
     : photoWorking && phase === 'queued' ? 'Queued' : photoWorking && phase === 'merging' ? 'Merging…'
     : pending || pendingAction ? 'Enhancing…' : needsReview ? 'Needs review' : tooLong ? 'Video too long' : job?.status === 'failed' ? 'Retry enhance' : 'Enhance';
@@ -114,7 +114,7 @@ function EnhanceAction({ model, shootId, reviewing, onReviewChange, onPhotoWorki
   const stage = model.viewerStageRef.current;
   return <>
     {photoReady ? (!reviewing && stage && createPortal(<div className="media-enhance-photo-overlay">{action}</div>, stage)) : action}
-    {photoWorking && stage && createPortal(<div className="media-enhance-photo-overlay media-enhance-working" data-reconnecting={Boolean(error)} role="status">
+    {photoWorking && error && stage && createPortal(<div className="media-enhance-photo-overlay media-enhance-working" data-reconnecting role="status">
       <Sparkle aria-hidden="true" /> {progress}
     </div>, stage)}
     {reviewing && state?.job && reviewable && stage && createPortal(<MediaEnhancementReview path={path} state={state} filename={model.displayFilename}

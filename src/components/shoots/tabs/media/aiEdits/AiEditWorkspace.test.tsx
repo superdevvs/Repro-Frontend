@@ -238,7 +238,8 @@ describe('Lightbox AI edits', () => {
     await userEvent.click(within(review).getByRole('button', { name: 'Close edit review' }));
     const stage = screen.getByRole('region', { name: 'Media preview' });
     expect(stage.querySelector('.photo-processing-animation')).toBeInTheDocument();
-    expect(stage.querySelector('.ai-stage-progress [role=status]')).toHaveTextContent('Creating twilight');
+    expect(stage.querySelector('.photo-processing-badge [role=status]')).toHaveTextContent('Creating twilight');
+    expect(stage.querySelector('.ai-stage-progress')).toBeNull();
     expect(within(stage).queryByRole('button', { name: 'View edited' })).toBeNull();
   });
   it('keeps an edit from the previous photo visible until its own job finishes', async () => {
@@ -252,7 +253,7 @@ describe('Lightbox AI edits', () => {
     const files = [source, { ...source, id: '19', filename: 'next.CR3' }];
     const view = render(<MediaViewer {...base} files={files} />);
     await waitFor(() => expect(screen.getByRole('tab', { name: 'AI edits' })).toHaveAttribute('aria-busy', 'true'));
-    expect(document.querySelector('.media-viewer-stage[data-processing-photo=true] > .media-viewer-processing-effect')).toHaveAttribute('aria-hidden', 'true');
+    expect(document.querySelector('.media-viewer-stage[data-processing-photo=true] .photo-processing-emblem')).toHaveAttribute('aria-hidden', 'true');
     view.rerender(<MediaViewer {...base} files={files} currentIndex={1} stackFileIds={[19]} />);
     await waitFor(() => expect(lightboxAiEdits.job).toHaveBeenCalledWith(path, queued.id, expect.any(AbortSignal)));
     expect(document.querySelector('.photo-processing-animation')).toBeNull();

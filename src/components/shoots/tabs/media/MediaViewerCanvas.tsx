@@ -21,8 +21,8 @@ export type FilmstripSelection = {
   toggle: (id: string) => void; changeMode: () => void;
 };
 
-export function MediaViewerCanvas({ model, controlsInHeader = false, reviewing = false, processingPhoto = false, stageOverlay, onVideoDurationChange, selection }: {
-  model: MediaViewerModel; controlsInHeader?: boolean; reviewing?: boolean; processingPhoto?: boolean; stageOverlay?: ReactNode; onVideoDurationChange: (seconds: number) => void;
+export function MediaViewerCanvas({ model, controlsInHeader = false, reviewing = false, processingLabel, processingElapsed, stageOverlay, onVideoDurationChange, selection }: {
+  model: MediaViewerModel; controlsInHeader?: boolean; reviewing?: boolean; processingLabel?: string; processingElapsed?: string; stageOverlay?: ReactNode; onVideoDurationChange: (seconds: number) => void;
   selection?: FilmstripSelection;
 }) {
   const { zoom, zoomStageRef, isPanningZoomStage, handlePrevious, handleNext, currentIndex, files, currentFile,
@@ -51,7 +51,7 @@ export function MediaViewerCanvas({ model, controlsInHeader = false, reviewing =
     data-fill-landscape={(isImg && canFillPhotoFrame(aspect)) || undefined} aria-label="Media preview">
     <div className="media-viewer-stage-wrap">
       {currentFile.is_hidden && <span className="media-viewer-media-label" data-hidden="true">{currentFile.is_client_hidden ? 'Hidden from client' : 'Hidden image'}</span>}
-      <div ref={model.viewerStageRef} data-enhancement-review={reviewing} data-processing-photo={isImg && processingPhoto || undefined} {...swipe} className="media-viewer-stage overflow-hidden">
+      <div ref={model.viewerStageRef} data-enhancement-review={reviewing} data-processing-photo={isImg && Boolean(processingLabel) || undefined} {...swipe} className="media-viewer-stage overflow-hidden">
         {isImg && <div ref={zoomStageRef} aria-hidden={reviewing || undefined}
           className={`media-viewer-photo-scroller ${zoom > 1 ? `${isPanningZoomStage ? 'cursor-grabbing' : 'cursor-grab'} touch-none overflow-auto` : 'overflow-hidden touch-pan-y'}`}
           onPointerDown={model.handleZoomStagePointerDown} onPointerMove={model.handleZoomStagePointerMove} onPointerUp={model.handleZoomStagePointerUp}
@@ -64,7 +64,7 @@ export function MediaViewerCanvas({ model, controlsInHeader = false, reviewing =
           onDurationChange={event => onVideoDurationChange(event.currentTarget.duration)}
           onError={() => setVideoSourceIndex(current => Math.min(current + 1, videoUrlCandidates.length - 1))} /> : <div className="media-viewer-unavailable"><FileIcon /><p>Video preview is not available.</p></div> : <div className="media-viewer-unavailable"><FileIcon /><p>{displayFilename}</p></div>)}
         {stageOverlay}
-        {isImg && processingPhoto && <div className="media-viewer-processing-effect" aria-hidden="true"><PhotoProcessingAnimation /></div>}
+        {isImg && processingLabel && <PhotoProcessingAnimation label={processingLabel} elapsed={processingElapsed} />}
       </div>
       {currentIndex > 0 && <Button variant="ghost" size="icon" className="media-viewer-arrow media-viewer-previous" aria-label="Previous photo" onClick={handlePrevious}><ChevronLeft /></Button>}
       {currentIndex < files.length - 1 && <Button variant="ghost" size="icon" className="media-viewer-arrow media-viewer-next" aria-label="Next photo" onClick={handleNext}><ChevronRight /></Button>}
