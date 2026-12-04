@@ -86,6 +86,45 @@ for (const { width, paymentLocked } of [{ width: 1440, paymentLocked: false }, {
   });
 }
 
+for (const width of [1440, 320]) {
+  test(`staff can open delivery attachments from the top of Media at ${width}px`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const state = await installShootDetailsWorkspaceFixture(page, baseURL, 'admin', 'light');
+    if (width === 320) {
+      Object.assign(state.shoot, { files: [], raw_photo_count: 0, edited_photo_count: 0 });
+      await page.route(/\/api\/shoots\/156\/files(?:\?.*)?$/, route => route.fulfill({ json: { success: true, data: [] } }));
+      await page.route(/\/api\/shoots\/156\/upload-summaries(?:\?.*)?$/, route => route.fulfill({ json: { success: true, data: [] } }));
+    }
+    await page.route('**/api/shoots/156/delivery-attachments', route => route.fulfill({ json: {
+      attachments: [], capabilities: { can_manage: true, allowed_kinds: ['commercial_release_pdf'], max_upload_bytes: 1000 },
+    } }));
+    await page.goto('/shoots/156');
+    if (!(await overview(page).isVisible())) await openOverview(page).click();
+    await expect(overview(page)).toBeVisible();
+    await closeOverview(page);
+
+    const header = page.locator('.shoot-details-workspace .shoot-media-header');
+    const attach = header.getByRole('button', { name: 'Delivery attachments', exact: true });
+    const uploadMore = header.getByRole('button', { name: 'Upload More', exact: true });
+    await expect(attach).toBeInViewport();
+    const attachBounds = (await attach.boundingBox())!;
+    if (width === 1440) {
+      const uploadBounds = (await uploadMore.boundingBox())!;
+      expect(attachBounds.y).toBeGreaterThanOrEqual(uploadBounds.y + uploadBounds.height);
+      expect(attachBounds.x + attachBounds.width).toBeCloseTo(uploadBounds.x + uploadBounds.width, 0);
+    } else {
+      await expect(uploadMore).toBeHidden();
+      expect(attachBounds.height).toBeGreaterThanOrEqual(44);
+    }
+    await screenshot(page, `media-delivery-attachments-${width}.png`);
+    await attach.click();
+    const dialog = page.getByRole('dialog', { name: 'Delivery attachments', exact: true });
+    await expect(dialog.getByLabel('File', { exact: true })).toBeVisible();
+    expect(state.businessWrites).toEqual([]);
+    expect(state.pageErrors).toEqual([]);
+  });
+}
+
 for (const width of [1440, 820, 390, 320]) for (const theme of ['dark', 'light'] as const) {
   test(`media workspace preserves overview and responsive controls at ${width}px ${theme}`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width, height: 1000 });
@@ -257,6 +296,7 @@ for (const role of ['client', 'editor', 'photographer', 'salesRep'] as ShootWork
     await expect(overview(page)).toBeVisible();
     await expect(overview(page).getByRole('region', { name: 'Delivery files', exact: true })).toHaveCount(0);
     await closeOverview(page);
+    await expect(page.getByRole('button', { name: 'Delivery attachments', exact: true })).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await revealShootRecord(page, width);
     await expect(page.getByRole('region', { name: 'Billing', exact: true })).toBeHidden();

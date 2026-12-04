@@ -18,11 +18,10 @@ import {
 export function DeliveryAttachmentsDialog({ shootId }: { shootId: string }) {
   const [open, setOpen] = useState(false);
   return <>
-    <div className="flex shrink-0 justify-end border-b px-2.5 py-1">
-      <Button size="sm" variant="ghost" className="h-8 gap-2" onClick={() => setOpen(true)}>
-        <Paperclip className="h-4 w-4" aria-hidden="true" />Delivery attachments
-      </Button>
-    </div>
+    <Button type="button" size="sm" variant="ghost" aria-haspopup="dialog"
+      className="h-11 gap-1.5 px-2 text-xs sm:h-8" onClick={() => setOpen(true)}>
+      <Paperclip className="h-4 w-4" aria-hidden="true" />Delivery attachments
+    </Button>
     {open && <ManageDeliveryAttachments shootId={shootId} onClose={() => setOpen(false)} />}
   </>;
 }
@@ -105,7 +104,7 @@ function ManageDeliveryAttachments({ shootId, onClose }: { shootId: string; onCl
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Delivery attachments</DialogTitle>
-          <DialogDescription>Upload and review files before releasing them to the client’s Download Center.</DialogDescription>
+          <DialogDescription>Upload files as drafts, then release them to the client.</DialogDescription>
         </DialogHeader>
         {list.isPending && <p role="status" className="text-sm text-muted-foreground">Loading attachments…</p>}
         {list.isError && <div role="alert" className="flex items-center justify-between gap-2 text-sm">
