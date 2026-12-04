@@ -83,8 +83,10 @@ describe('Shoot History photo grid', () => {
     const notes = screen.getByText(editingNotes)
     expect(notes).toBeVisible()
     expect(details).not.toContainElement(notes)
-    expect(screen.getByText(/Paid.*\$389\.00/)).toBeVisible()
-    expect(photo).toHaveAccessibleDescription(/Paid.*\$389\.00/)
+    const paymentBadge = screen.getByText(/Paid.*\$389\.00/)
+    expect(paymentBadge).toBeVisible()
+    expect(paymentBadge).toHaveAttribute('data-payment-status', 'paid')
+    expect(photo).toHaveAccessibleDescription(/Paid.*\$389\.00.*11:30 AM.*Photographer\s+Riley Stone/)
 
     await user.hover(photo)
     expect(screen.getByRole('button', { name: hideDetails })).toHaveAttribute('aria-expanded', 'true')

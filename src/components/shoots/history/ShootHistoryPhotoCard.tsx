@@ -131,8 +131,12 @@ export function ShootHistoryPhotoCard({
 
   const schedule = [dateLabel, timeLabel].filter(Boolean).join(' · ')
   const detailsId = `${id}-details`
-  const detailsDescription = [`${id}-status`, payment ? `${id}-payment` : null, !open && (schedule || photographerName) ? `${id}-metadata` : null]
-    .filter(Boolean).join(' ')
+  const detailsDescription = [
+    `${id}-status`,
+    payment && `${id}-payment`,
+    !open && schedule && `${id}-schedule`,
+    !open && photographerName && `${id}-photographer`,
+  ].filter(Boolean).join(' ')
   const ratio = loadedImage && loadedImage.url === imageUrl ? loadedImage.ratio : 4 / 3
 
   return (
@@ -232,20 +236,20 @@ export function ShootHistoryPhotoCard({
             )}
           </span>
           {!open && (
-            <>
-              <span className="shoot-history-photo-card__address">{address}</span>
-              {(schedule || photographerName) && (
-                <span id={`${id}-metadata`} className="shoot-history-photo-card__metadata">
-                  {schedule && <span className="shoot-history-photo-card__schedule">{schedule}</span>}
-                  {photographerName && (
-                    <span className="shoot-history-photo-card__photographer">
-                      <span className="sr-only">Photographer </span>
-                      <Camera aria-hidden="true" size={12} />{'\u00a0'}{photographerName}
-                    </span>
-                  )}
+            <span className="shoot-history-photo-card__metadata">
+              <span className="shoot-history-photo-card__caption-copy">
+                <span className="shoot-history-photo-card__address">{address}</span>
+                {schedule && (
+                  <span id={`${id}-schedule`} className="shoot-history-photo-card__schedule">{schedule}</span>
+                )}
+              </span>
+              {photographerName && (
+                <span id={`${id}-photographer`} className="shoot-history-photo-card__photographer">
+                  <span className="sr-only">Photographer </span>
+                  <Camera aria-hidden="true" size={12} />{'\u00a0'}{photographerName}
                 </span>
               )}
-            </>
+            </span>
           )}
         </span>
       </div>
