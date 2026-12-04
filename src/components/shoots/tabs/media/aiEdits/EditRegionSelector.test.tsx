@@ -58,7 +58,7 @@ const bottle: DetectedItem = { label: 'Bottle', region: [[.15,.31],[.18,.31],[.1
 const cable: DetectedItem = { label: 'Loose cable', region: [[.3,.67],[.46,.69],[.46,.7],[.3,.68]] };
 
 it('marks detected clutter for review and submits just the chosen objects', async () => {
-  const detect = vi.spyOn(lightboxAiEdits, 'declutterItems').mockResolvedValue({ token, status: 'ready', items: [bottle, cable] });
+  const detect = vi.spyOn(lightboxAiEdits, 'declutterItems').mockResolvedValue({ token, status: 'ready', items: [bottle, { ...cable, approximate: true }] });
   const done = vi.fn();
   render(<EditRegionSelector {...props} tool="declutter" required detectItemsOnOpen onDone={done} />);
   await screen.findByAltText('Source photo for area selection');
@@ -67,6 +67,12 @@ it('marks detected clutter for review and submits just the chosen objects', asyn
   const item = await screen.findByRole('button', { name: 'Bottle', pressed: true });
   expect(detect).toHaveBeenCalledExactlyOnceWith(props.path, props.signature, undefined, [4], expect.any(AbortSignal), undefined);
   expect(document.querySelectorAll('.ai-detected-polygon[data-selected=true]')).toHaveLength(2);
+  expect(document.querySelectorAll('svg polygon')).toHaveLength(2);
+  const estimate = screen.getByRole('button', { name: 'Loose cable', exact: true });
+  expect(estimate).toHaveAccessibleDescription(/approximate outline.*trace around it manually/i);
+  expect(estimate).toHaveTextContent('Approx.');
+  expect(item).not.toHaveAttribute('aria-description');
+  expect(document.querySelector('.ai-detected-polygon[data-approximate=true] title')).toHaveTextContent('Loose cable');
   await userEvent.click(item);
   expect(item).toHaveAttribute('aria-pressed', 'false');
   await userEvent.click(screen.getByRole('button', { name: 'Done' }));
