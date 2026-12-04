@@ -208,7 +208,8 @@ export const CompletedAlbumCard = ({
   const { image: heroImage, onImageError } = useShootCardPhoto([
     resolveShootThumbnail(shoot, 'thumb'), ...selectShootCardHeroUrls(shoot),
   ])
-  const spotlightServices = getShootDetailsServiceNames(shoot).map(label => ({ label, type: 'service' }))
+  const services = getShootDetailsServiceNames(shoot)
+  const serviceCover = <DeliverySpotlight services={services.map(label => ({ label, type: 'service' }))} layout="cover" />
   const isInProgress = (shoot.status === 'in_progress' || shoot.workflowStatus === 'in_progress' || 
                         shoot.status === 'uploaded' || shoot.workflowStatus === 'uploaded' ||
                         shoot.status === 'editing' || shoot.workflowStatus === 'editing')
@@ -245,7 +246,7 @@ export const CompletedAlbumCard = ({
   const timeLabel = operationalTime && operationalTime !== 'TBD' ? formatTime(operationalTime) : null
   const photographerName = !isEditor ? getShootPhotographerDisplayName(shoot) : null
 
-  if (photoGrid && heroImage) {
+  if (photoGrid) {
     const awaitingFinalize = isAwaitingFinalizeShoot(shoot)
     const gridPhotoCount = (isInProgress ? shoot.rawPhotoCount : shoot.editedPhotoCount) || photoCount
     const canDownload = Boolean(onDownload) && viewerRole !== 'photographer'
@@ -262,6 +263,7 @@ export const CompletedAlbumCard = ({
       <ShootHistoryPhotoCard
         shootId={shoot.id}
         imageUrl={heroImage}
+        cover={serviceCover}
         onImageError={onImageError}
         address={shoot.location.address}
         dateLabel={dateLabel}
@@ -269,7 +271,7 @@ export const CompletedAlbumCard = ({
         photographerName={photographerName}
         statusLabel={awaitingFinalize ? 'Awaiting Finalize' : statusLabel}
         statusTone={statusLabel === 'Delivered' ? 'delivered' : awaitingFinalize ? 'ready' : 'progress'}
-        photoCount={gridPhotoCount}
+        photoCount={heroImage || gridPhotoCount > 0 ? gridPhotoCount : undefined}
         payment={canShowPaymentStatus ? <ShootPaymentBadge shoot={shoot} size="sm" className="h-6 shrink-0 rounded-full leading-none" /> : null}
         notes={canShowEditingNotes ? editingNotes : undefined}
         onOpenShoot={() => onSelect(shoot)}
@@ -329,7 +331,7 @@ export const CompletedAlbumCard = ({
           location={getShootHistoryPhotoLocation(shoot.location)}
           dateLabel={dateLabel}
           timeLabel={timeLabel}
-          services={getShootDetailsServiceNames(shoot)}
+          services={services}
           photographerName={photographerName}
           client={visibleClient.canShowName && visibleClient.name ? <HoverCopyValue value={visibleClient.name} label="client name" textClassName="truncate" /> : null}
           indicators={(
@@ -360,7 +362,7 @@ export const CompletedAlbumCard = ({
           className={compact ? 'shoot-glass-card-image' : 'h-full w-full object-cover group-hover:scale-105 transition-transform duration-300'}
           loading="lazy"
           onError={onImageError}
-        /> : <DeliverySpotlight services={spotlightServices} layout="cover" />}
+        /> : serviceCover}
         {!showPlaceholder && !compact ? (
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
         ) : null}
@@ -542,7 +544,7 @@ export const CompletedAlbumCard = ({
           </div>
           {shoot.services && shoot.services.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
-              {getShootDetailsServiceNames(shoot).map((service, idx) => (
+              {services.map((service, idx) => (
                 <Badge
                   key={idx}
                   variant="secondary"

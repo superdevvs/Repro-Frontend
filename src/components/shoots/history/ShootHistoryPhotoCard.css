@@ -46,12 +46,35 @@
   content: '';
 }
 
-.shoot-history-photo-card__photo img {
+.shoot-history-photo-card__photo-trigger > img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.shoot-history-photo-card__photo:has(> .shoot-history-photo-card__cover) {
+  min-height: 16rem;
+}
+
+.shoot-history-photo-card__cover {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.shoot-history-photo-card__cover .delivery-spotlight__brand {
+  inset-block-start: 36px;
+}
+
+.shoot-history-photo-card__cover .delivery-spotlight__main {
+  inset-block: max(68px, 27%) auto;
+  height: clamp(75px, 28cqw, 108px);
+}
+
+.shoot-history-photo-card__cover .delivery-spotlight__art {
+  height: clamp(62px, 27cqw, 108px);
 }
 
 .shoot-history-photo-card__payment {
@@ -85,6 +108,10 @@
 
 .shoot-history-photo-card[data-open='true'] .shoot-history-photo-card__overlay::before {
   opacity: 0;
+}
+
+.shoot-history-photo-card__cover ~ .shoot-history-photo-card__overlay::before {
+  content: none;
 }
 
 .shoot-history-photo-card__badges {

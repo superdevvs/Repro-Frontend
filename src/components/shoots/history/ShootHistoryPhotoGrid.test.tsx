@@ -3,8 +3,10 @@ import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UserPreferencesProvider } from '@/contexts/UserPreferencesContext'
-import type { ShootData } from '@/types/shoots'
+import type { ShootData, ShootHistoryRecord } from '@/types/shoots'
 import { CompletedAlbumCard } from './CompletedAlbumCard'
+import { HoldOnShootCard } from './HoldOnShootCard'
+import { ShootHistoryReportGridCard } from './ShootHistoryReportGridCard'
 
 vi.mock('@/hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light' }) }))
 
@@ -28,6 +30,27 @@ const shoot = {
   payment: { totalQuote: 389, totalPaid: 389, paymentStatus: 'paid' },
   notes: { editingNotes },
 } as ShootData
+
+const serviceShoot: ShootData = {
+  ...shoot,
+  heroImage: undefined,
+  previewImages: [],
+  files: [],
+  services: ['Premium iGuide with Floor plans'],
+}
+const coverCases = [['photo', shoot], ['iGUIDE cover', serviceShoot]] as const
+
+const historyRecord: ShootHistoryRecord = {
+  id: Number(shoot.id),
+  status: 'delivered',
+  address: { ...shoot.location, street: shoot.location.address, full: `${shoot.location.address}, Bethesda, MD 20817` },
+  client: { name: 'Jamie Lee' },
+  photographer: { name: 'Riley Stone' },
+  services: ['Premium iGuide with Floor plans'],
+  financials: { baseQuote: 389, taxPercent: 0, taxAmount: 0, totalQuote: 389, totalPaid: 389 },
+  tourPurchased: true,
+  notes: {},
+}
 
 const photoName = `Open shoot for ${shoot.location.address}`
 const showDetails = `Show details for ${shoot.location.address}`
@@ -98,42 +121,61 @@ describe('Shoot History photo grid', () => {
     expect(onSelect).toHaveBeenCalledExactlyOnceWith(shoot)
   })
 
-  it('opens the shoot from a touch on the photo or the disclosed body', async () => {
+  it('expands and collapses an iGUIDE cover on hover', async () => {
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+    const { container } = render(<UserPreferencesProvider>
+      <CompletedAlbumCard shoot={serviceShoot} photoGrid onSelect={onSelect} />
+    </UserPreferencesProvider>)
+    const cover = screen.getByRole('button', { name: photoName })
+    const details = getDetails()
+
+    expect(container.querySelector('[data-delivery-spotlight]')).toHaveAttribute('aria-label', 'iGUIDE + Floor plan')
+    expect(details).toHaveAttribute('aria-hidden', 'true')
+    await user.hover(cover)
+    expect(details).toHaveAttribute('aria-hidden', 'false')
+    expect(within(details).getByText('Premium iGuide with Floor plans')).toBeVisible()
+    expect(onSelect).not.toHaveBeenCalled()
+    await user.unhover(cover)
+    expect(details).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it.each(coverCases)('opens the shoot from a touch on the %s or the disclosed body', async (_cover, data) => {
     const user = userEvent.setup()
     const onSelect = vi.fn()
     render(<UserPreferencesProvider>
       <div role="tabpanel" tabIndex={0}>
-        <CompletedAlbumCard shoot={shoot} photoGrid onSelect={onSelect} />
+        <CompletedAlbumCard shoot={data} photoGrid onSelect={onSelect} />
       </div>
     </UserPreferencesProvider>)
     const photo = screen.getByRole('button', { name: photoName })
     const details = getDetails()
 
     await user.pointer({ keys: '[TouchA]', target: photo })
-    expect(onSelect).toHaveBeenCalledExactlyOnceWith(shoot)
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(data)
 
     await user.pointer({ keys: '[TouchA]', target: screen.getByRole('button', { name: showDetails }) })
     expect(screen.getByRole('button', { name: hideDetails })).toHaveAttribute('aria-expanded', 'true')
     expect(onSelect).toHaveBeenCalledTimes(1)
     await user.pointer({ keys: '[TouchA]', target: within(details).getByText('Riley Stone') })
     expect(onSelect).toHaveBeenCalledTimes(2)
-    expect(onSelect).toHaveBeenLastCalledWith(shoot)
+    expect(onSelect).toHaveBeenLastCalledWith(data)
 
     await user.pointer({ keys: '[TouchA]', target: document.body })
     expect(screen.getByRole('button', { name: showDetails })).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('supports separate keyboard actions for opening, disclosure and the shoot action menu', async () => {
+  it.each(coverCases)('supports separate keyboard actions for opening, disclosure and the shoot action menu on a %s', async (_cover, data) => {
     const user = userEvent.setup()
     const onSelect = vi.fn()
     render(<UserPreferencesProvider>
-      <CompletedAlbumCard shoot={shoot} photoGrid onSelect={onSelect} onDownload={vi.fn()} />
+      <CompletedAlbumCard shoot={data} photoGrid onSelect={onSelect} onDownload={vi.fn()} />
     </UserPreferencesProvider>)
     const photo = screen.getByRole('button', { name: photoName })
     await user.tab()
     expect(photo).toHaveFocus()
     await user.keyboard('{Enter}')
-    expect(onSelect).toHaveBeenCalledExactlyOnceWith(shoot)
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(data)
 
     await user.tab()
     expect(screen.getByRole('button', { name: hideDetails })).toHaveFocus()
@@ -173,7 +215,8 @@ describe('Shoot History photo grid', () => {
     expect(screen.queryByRole('button', { name: 'Shoot actions' })).not.toBeInTheDocument()
   })
 
-  it('tries the alternate photo before returning to the existing service cover', () => {
+  it('tries the alternate photo before showing an expandable service cover', async () => {
+    const user = userEvent.setup()
     const onSelect = vi.fn()
     const { container } = render(<UserPreferencesProvider>
       <CompletedAlbumCard shoot={shoot} photoGrid onSelect={onSelect} />
@@ -185,9 +228,39 @@ describe('Shoot History photo grid', () => {
     expect(photoImage()).toHaveAttribute('src', alternate)
     fireEvent.error(photoImage())
 
-    expect(screen.queryByRole('button', { name: photoName })).not.toBeInTheDocument()
+    const cover = screen.getByRole('button', { name: photoName })
     expect(container.querySelector('[data-delivery-spotlight]')).toBeInTheDocument()
-    fireEvent.click(container.querySelector('[data-shoot-id="7153"]')!)
+    await user.hover(cover)
+    expect(getDetails()).toHaveAttribute('aria-hidden', 'false')
+    await user.click(cover)
     expect(onSelect).toHaveBeenCalledWith(shoot)
+  })
+
+  it('expands an on-hold card without a photo', async () => {
+    const user = userEvent.setup()
+    render(<UserPreferencesProvider>
+      <HoldOnShootCard shoot={{ ...serviceShoot, status: 'on_hold', workflowStatus: 'on_hold' }} photoGrid onSelect={vi.fn()} />
+    </UserPreferencesProvider>)
+    const cover = screen.getByRole('button', { name: photoName })
+    const details = getDetails()
+    expect(details).toHaveAttribute('aria-hidden', 'true')
+    await user.hover(cover)
+    expect(details).toHaveAttribute('aria-hidden', 'false')
+  })
+
+  it('expands a delivered All Shoots card without a photo', async () => {
+    const user = userEvent.setup()
+    render(<ShootHistoryReportGridCard record={historyRecord} photoGrid showClientDetails showQuote={false} showEditingNotes={false} onSelect={vi.fn()} formatDate={() => 'Dec 1'} />)
+    const cover = screen.getByRole('button', { name: photoName })
+    const details = getDetails()
+    expect(details).toHaveAttribute('aria-hidden', 'true')
+    await user.hover(cover)
+    expect(details).toHaveAttribute('aria-hidden', 'false')
+  })
+
+  it('keeps scheduled All Shoots cards in their standard layout in Photos view', () => {
+    render(<ShootHistoryReportGridCard record={{ ...historyRecord, status: 'scheduled' }} photoGrid showClientDetails showQuote={false} showEditingNotes={false} onSelect={vi.fn()} formatDate={() => 'Dec 1'} />)
+    expect(screen.getByText(historyRecord.address.full)).toBeVisible()
+    expect(screen.queryByRole('button', { name: photoName })).not.toBeInTheDocument()
   })
 })

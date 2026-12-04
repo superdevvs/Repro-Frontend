@@ -3,6 +3,7 @@ import { getShootPhotographerDisplayName } from '@/utils/shootPhotographerAssign
 import { getShootDetailsServiceNames } from '@/components/shoots/details/shootDetailsPresentation';
 import React, { memo, useState } from 'react'
 import axios from 'axios'
+import { DeliverySpotlight } from '@/components/dashboard/v2/DeliverySpotlight'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -221,9 +222,9 @@ export const HoldOnShootCard = ({
   const services = getShootDetailsServiceNames(shoot)
   const assignedPhotographer = getShootPhotographerDisplayName(shoot)
   const photographerName = !isEditor && assignedPhotographer !== 'Unassigned' ? assignedPhotographer : null
-  const canShowPhoto = photoGrid && !isCancelledStatus && rawShootStatus !== 'requested'
+  const showPhotoCard = photoGrid && !isCancelledStatus && rawShootStatus !== 'requested'
     && !['cancelled', 'canceled', 'requested', 'scheduled', 'awaiting_date'].includes(holdStatusKey)
-  const { image: heroImage, onImageError } = useShootCardPhoto(canShowPhoto ? [
+  const { image: heroImage, onImageError } = useShootCardPhoto(showPhotoCard ? [
     resolveShootThumbnail(shoot, 'thumb'), ...selectShootCardHeroUrls(shoot),
   ] : [])
   const paymentBadge = canShowPaymentStatus ? (
@@ -296,7 +297,7 @@ export const HoldOnShootCard = ({
     )
   }
 
-  const standardCard = (
+  if (!showPhotoCard) return (
     <Card
       className={cn('cursor-pointer border border-border/70 hover:border-primary/50 hover:shadow-lg transition-all bg-card/50 backdrop-blur-sm group', compact && 'shoot-glass-card')}
       onClick={() => onSelect(shoot)}
@@ -386,8 +387,6 @@ export const HoldOnShootCard = ({
     </Card>
   )
 
-  if (!heroImage) return standardCard
-
   const address = shoot.location.address || shoot.location.fullAddress
   const photoCount = shoot.editedPhotoCount || shoot.media?.images?.length || shoot.rawPhotoCount
   const photoActions = canSendToEditing || onViewInvoice || canPayNow || canDelete ? (
@@ -418,6 +417,7 @@ export const HoldOnShootCard = ({
   return (
     <ShootHistoryPhotoCard
       imageUrl={heroImage}
+      cover={<DeliverySpotlight services={services.map(label => ({ label, type: 'service' }))} layout="cover" />}
       address={address}
       dateLabel={displayDate}
       timeLabel={displayTime}
@@ -431,7 +431,6 @@ export const HoldOnShootCard = ({
       shootId={shoot.id}
       onOpenShoot={() => onSelect(shoot)}
       onImageError={onImageError}
-      fallback={standardCard}
     >
       <ShootHistoryPhotoDetails
         shootId={shoot.id}

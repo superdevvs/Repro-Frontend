@@ -11,7 +11,8 @@ const interactiveDetails = 'button, a, input, select, textarea, label, summary, 
 
 interface ShootHistoryPhotoCardProps {
   shootId?: string | number
-  imageUrl: string
+  imageUrl?: string
+  cover: ReactNode
   address: string
   dateLabel?: string | null
   timeLabel?: string | null
@@ -23,15 +24,15 @@ interface ShootHistoryPhotoCardProps {
   notes?: ReactNode
   actions?: ReactNode
   children: ReactNode
-  fallback?: ReactNode
   className?: string
-  onImageError?: () => void
+  onImageError: () => void
   onOpenShoot?: () => void
 }
 
 export function ShootHistoryPhotoCard({
   shootId,
   imageUrl,
+  cover,
   address,
   dateLabel,
   timeLabel,
@@ -43,7 +44,6 @@ export function ShootHistoryPhotoCard({
   notes,
   actions,
   children,
-  fallback,
   className,
   onImageError,
   onOpenShoot,
@@ -59,7 +59,6 @@ export function ShootHistoryPhotoCard({
   const [pinned, setPinned] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [dismissed, setDismissed] = useState(false)
-  const [failedImage, setFailedImage] = useState<string | null>(null)
   const [loadedImage, setLoadedImage] = useState<{ url: string; ratio: number } | null>(null)
   const open = menuOpen || (!dismissed && (hovered || keyboardFocused || pinned))
 
@@ -116,13 +115,11 @@ export function ShootHistoryPhotoCard({
     }
   }
 
-  if (!imageUrl || failedImage === imageUrl) return <>{fallback}</>
-
   const schedule = [dateLabel, timeLabel].filter(Boolean).join(' · ')
   const detailsId = `${id}-details`
   const detailsDescription = [`${id}-status`, payment ? `${id}-payment` : null, !open && (schedule || photographerName) ? `${id}-metadata` : null]
     .filter(Boolean).join(' ')
-  const ratio = loadedImage?.url === imageUrl ? loadedImage.ratio : 4 / 3
+  const ratio = loadedImage && loadedImage.url === imageUrl ? loadedImage.ratio : 4 / 3
 
   return (
     <article
@@ -166,6 +163,7 @@ export function ShootHistoryPhotoCard({
           }
         }}
       >
+        {!imageUrl && <div className="shoot-history-photo-card__cover" aria-hidden="true">{cover}</div>}
         <button
           ref={triggerRef}
           type="button"
@@ -176,23 +174,22 @@ export function ShootHistoryPhotoCard({
           aria-controls={onOpenShoot ? undefined : detailsId}
           onClick={onOpenShoot ?? (() => toggleDetails())}
         >
-          <img
-            key={imageUrl}
-            src={imageUrl}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            onLoad={(event) => {
-              const { naturalWidth, naturalHeight } = event.currentTarget
-              if (naturalWidth && naturalHeight) {
-                setLoadedImage({ url: imageUrl, ratio: Math.min(8 / 5, Math.max(6 / 5, naturalWidth / naturalHeight)) })
-              }
-            }}
-            onError={() => {
-              setFailedImage(imageUrl)
-              onImageError?.()
-            }}
-          />
+          {imageUrl && (
+            <img
+              key={imageUrl}
+              src={imageUrl}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              onLoad={(event) => {
+                const { naturalWidth, naturalHeight } = event.currentTarget
+                if (naturalWidth && naturalHeight) {
+                  setLoadedImage({ url: imageUrl, ratio: Math.min(8 / 5, Math.max(6 / 5, naturalWidth / naturalHeight)) })
+                }
+              }}
+              onError={onImageError}
+            />
+          )}
         </button>
         <span className="shoot-history-photo-card__overlay">
           <span className="shoot-history-photo-card__badges">
