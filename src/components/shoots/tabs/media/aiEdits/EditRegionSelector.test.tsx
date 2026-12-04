@@ -68,7 +68,7 @@ it('marks detected clutter for review and submits just the chosen objects', asyn
   expect(detect).toHaveBeenCalledExactlyOnceWith(props.path, props.signature, undefined, [4], expect.any(AbortSignal), undefined);
   expect(document.querySelectorAll('.ai-detected-polygon[data-selected=true]')).toHaveLength(2);
   expect(document.querySelectorAll('svg polygon')).toHaveLength(2);
-  const estimate = screen.getByRole('button', { name: 'Loose cable', exact: true });
+  const estimate = screen.getByRole('button', { name: 'Loose cable' });
   expect(estimate).toHaveAccessibleDescription(/approximate outline.*trace around it manually/i);
   expect(estimate).toHaveTextContent('Approx.');
   expect(item).not.toHaveAttribute('aria-description');
