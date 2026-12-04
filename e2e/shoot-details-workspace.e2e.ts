@@ -55,9 +55,11 @@ for (const { width, paymentLocked } of [{ width: 1440, paymentLocked: false }, {
 
     await page.goto('/shoots/156');
     const dialog = overview(page);
+    if (!(await dialog.isVisible())) await openOverview(page).click();
     const files = dialog.getByRole('region', { name: 'Delivery files', exact: true });
     const download = files.getByRole('button', { name: `Download ${filename}`, exact: true });
     await expect(download).toBeVisible();
+    await expect(files.getByRole('button', { name: 'Upload file', exact: true })).toHaveCount(0);
     await files.scrollIntoViewIfNeeded();
     const servicesBounds = await dialog.getByRole('region', { name: 'Booked services' }).boundingBox();
     const filesBounds = await files.boundingBox();
@@ -87,39 +89,63 @@ for (const { width, paymentLocked } of [{ width: 1440, paymentLocked: false }, {
 }
 
 for (const width of [1440, 320]) {
-  test(`staff can open delivery attachments from the top of Media at ${width}px`, async ({ page, baseURL }) => {
+  test(`staff upload their first attachment from Overview below Services at ${width}px`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width, height: 900 });
     const state = await installShootDetailsWorkspaceFixture(page, baseURL, 'admin', 'light');
-    if (width === 320) {
-      Object.assign(state.shoot, { files: [], raw_photo_count: 0, edited_photo_count: 0 });
-      await page.route(/\/api\/shoots\/156\/files(?:\?.*)?$/, route => route.fulfill({ json: { success: true, data: [] } }));
-      await page.route(/\/api\/shoots\/156\/upload-summaries(?:\?.*)?$/, route => route.fulfill({ json: { success: true, data: [] } }));
-    }
-    await page.route('**/api/shoots/156/delivery-attachments', route => route.fulfill({ json: {
-      attachments: [], capabilities: { can_manage: true, allowed_kinds: ['commercial_release_pdf'], max_upload_bytes: 1000 },
-    } }));
-    await page.goto('/shoots/156');
-    if (!(await overview(page).isVisible())) await openOverview(page).click();
-    await expect(overview(page)).toBeVisible();
-    await closeOverview(page);
+    const attachment = {
+      id: 21, kind: 'commercial_release_pdf', filename: 'commercial-release.pdf', file_size: 200,
+      released_at: null as string | null, uploaded_at: '2026-12-04T00:00:00Z', can_download: true,
+    };
+    let uploaded = false;
+    let listRequests = 0;
+    await page.route('**/api/shoots/156/delivery-attachments', route => {
+      if (route.request().method() === 'POST') {
+        uploaded = true;
+        return route.fulfill({ status: 201, json: { attachment } });
+      }
+      listRequests++;
+      return route.fulfill({ json: {
+        attachments: uploaded ? [attachment] : [],
+        capabilities: { can_manage: true, allowed_kinds: ['commercial_release_pdf'], max_upload_bytes: 1000 },
+      } });
+    });
+    await page.route('**/api/shoots/156/delivery-attachments/21/release', route => {
+      attachment.released_at = '2026-12-04T01:00:00Z';
+      Object.assign(state.shoot, { has_released_delivery_attachments: true });
+      return route.fulfill({ json: { attachment } });
+    });
 
-    const header = page.locator('.shoot-details-workspace .shoot-media-header');
-    const attach = header.getByRole('button', { name: 'Delivery attachments', exact: true });
-    const uploadMore = header.getByRole('button', { name: 'Upload More', exact: true });
-    await expect(attach).toBeInViewport();
-    const attachBounds = (await attach.boundingBox())!;
-    if (width === 1440) {
-      const uploadBounds = (await uploadMore.boundingBox())!;
-      expect(attachBounds.y).toBeGreaterThanOrEqual(uploadBounds.y + uploadBounds.height);
-      expect(attachBounds.x + attachBounds.width).toBeCloseTo(uploadBounds.x + uploadBounds.width, 0);
-    } else {
-      await expect(uploadMore).toBeHidden();
-      expect(attachBounds.height).toBeGreaterThanOrEqual(44);
-    }
-    await screenshot(page, `media-delivery-attachments-${width}.png`);
-    await attach.click();
-    const dialog = page.getByRole('dialog', { name: 'Delivery attachments', exact: true });
-    await expect(dialog.getByLabel('File', { exact: true })).toBeVisible();
+    await page.goto('/shoots/156');
+    const dialog = overview(page);
+    if (!(await dialog.isVisible())) await openOverview(page).click();
+    const files = dialog.getByRole('region', { name: 'Delivery files', exact: true });
+    const upload = files.getByRole('button', { name: 'Upload file', exact: true });
+    await expect(upload).toBeVisible();
+    expect(listRequests).toBe(0);
+    await files.scrollIntoViewIfNeeded();
+    const servicesBounds = (await dialog.getByRole('region', { name: 'Booked services' }).boundingBox())!;
+    const filesBounds = (await files.boundingBox())!;
+    expect(filesBounds.y).toBeGreaterThanOrEqual(servicesBounds.y + servicesBounds.height);
+    expect(filesBounds.x + filesBounds.width).toBeLessThanOrEqual(width);
+    const titleBounds = (await files.getByRole('heading', { name: 'Delivery files', exact: true }).boundingBox())!;
+    const uploadBounds = (await upload.boundingBox())!;
+    expect(titleBounds.x + titleBounds.width).toBeLessThan(uploadBounds.x);
+    expect(uploadBounds.y).toBeLessThanOrEqual(titleBounds.y);
+    expect(titleBounds.y + titleBounds.height).toBeLessThanOrEqual(uploadBounds.y + uploadBounds.height);
+    if (width === 320) expect(uploadBounds.height).toBeGreaterThanOrEqual(44);
+    await screenshot(page, `overview-upload-attachment-${width}.png`);
+
+    await upload.click();
+    const uploader = page.getByRole('dialog', { name: 'Delivery attachments', exact: true });
+    await uploader.getByLabel('File', { exact: true }).setInputFiles({
+      name: attachment.filename, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 fixture'),
+    });
+    await uploader.getByRole('button', { name: 'Upload draft', exact: true }).click();
+    await uploader.getByRole('button', { name: 'Release to client', exact: true }).click();
+    await expect(uploader.getByRole('button', { name: 'Return to draft', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(uploader).toBeHidden();
+    await expect(files.getByRole('button', { name: `Download ${attachment.filename}`, exact: true })).toBeVisible();
     expect(state.businessWrites).toEqual([]);
     expect(state.pageErrors).toEqual([]);
   });
@@ -296,7 +322,6 @@ for (const role of ['client', 'editor', 'photographer', 'salesRep'] as ShootWork
     await expect(overview(page)).toBeVisible();
     await expect(overview(page).getByRole('region', { name: 'Delivery files', exact: true })).toHaveCount(0);
     await closeOverview(page);
-    await expect(page.getByRole('button', { name: 'Delivery attachments', exact: true })).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await revealShootRecord(page, width);
     await expect(page.getByRole('region', { name: 'Billing', exact: true })).toBeHidden();

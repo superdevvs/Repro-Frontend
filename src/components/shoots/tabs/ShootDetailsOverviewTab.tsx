@@ -83,6 +83,8 @@ import { StandingEditorNotesCard } from '@/components/dashboard/StandingEditorNo
 import { CompReshootOverviewStrip } from '@/features/complimentary-reshoots/CompReshootOverviewStrip';
 import { ClientDeliveryNotice } from './media/ClientDeliveryNotice';
 import { DeliveryAttachmentDownloads } from '../details/DeliveryAttachmentDownloads';
+import { DeliveryAttachmentsDialog } from './media/DeliveryAttachmentsDialog';
+import { canManageDeliveryAttachments } from '../details/shootDeliveryAttachments';
 import { useShootDownloadAction } from '../details/useShootDownloadAction';
 import { isComplimentaryReshootEnabled } from '@/features/complimentary-reshoots/featureFlag';
 
@@ -377,6 +379,8 @@ function ShootDetailsOverviewTabContent({
   const videoLinksShoot = tourScope.unit ? projectUnitTour(shoot, tourScope.unit) : shoot;
   const { toast } = useToast();
   const { activeDownload, downloadBusy, runDownload } = useShootDownloadAction();
+  const hasReleasedDeliveryFiles = shoot.has_released_delivery_attachments === true;
+  const canUploadDeliveryFiles = shoot.canManageShootActions === true && canManageDeliveryAttachments(role, isClient);
   const shootRecord = asRecord(shoot);
   const { formatTemperature, formatTime: formatTimePreference, formatDate: formatDatePreference } = useUserPreferences();
   const [featuredShootState, setFeaturedShootState] = useState<FeaturedShootState>(() => resolveFeaturedShootState(shoot));
@@ -968,8 +972,9 @@ function ShootDetailsOverviewTabContent({
         } : undefined}
       />
 
-      {!isEditMode && shoot.has_released_delivery_attachments === true && (
-        <DeliveryAttachmentDownloads shootId={shoot.id} placement="overview"
+      {!isEditMode && (hasReleasedDeliveryFiles || canUploadDeliveryFiles) && (
+        <DeliveryAttachmentDownloads shootId={shoot.id} placement="overview" showReleasedFiles={hasReleasedDeliveryFiles}
+          manageAction={canUploadDeliveryFiles ? <DeliveryAttachmentsDialog key={shoot.id} shootId={shoot.id} placement="overview" /> : undefined}
           busy={downloadBusy} activeDownload={activeDownload} onDownload={runDownload} />
       )}
 

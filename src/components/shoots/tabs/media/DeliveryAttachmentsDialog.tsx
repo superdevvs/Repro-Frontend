@@ -15,12 +15,14 @@ import {
   type DeliveryAttachment, type DeliveryAttachmentKind,
 } from '../../details/shootDeliveryAttachments';
 
-export function DeliveryAttachmentsDialog({ shootId }: { shootId: string }) {
+export function DeliveryAttachmentsDialog({ shootId, placement = 'media' }: { shootId: string; placement?: 'overview' | 'media' }) {
   const [open, setOpen] = useState(false);
+  const inOverview = placement === 'overview';
+  const TriggerIcon = inOverview ? Upload : Paperclip;
   return <>
-    <Button type="button" size="sm" variant="ghost" aria-haspopup="dialog"
-      className="h-11 gap-1.5 px-2 text-xs sm:h-8" onClick={() => setOpen(true)}>
-      <Paperclip className="h-4 w-4" aria-hidden="true" />Delivery attachments
+    <Button type="button" size="sm" variant={inOverview ? 'outline' : 'ghost'} aria-haspopup="dialog"
+      className={inOverview ? 'h-11 gap-1.5 px-2 text-xs md:h-8' : 'h-8 gap-2'} onClick={() => setOpen(true)}>
+      <TriggerIcon className="h-4 w-4" aria-hidden="true" />{inOverview ? 'Upload file' : 'Delivery attachments'}
     </Button>
     {open && <ManageDeliveryAttachments shootId={shootId} onClose={() => setOpen(false)} />}
   </>;

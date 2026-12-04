@@ -7,6 +7,7 @@ import { MediaGrid } from './MediaGrid';
 import { MediaServiceSections } from './MediaServiceSections';
 import { IguideMediaPanel } from './IguideMediaPanel';
 import { DeliveryAttachmentsDialog } from './DeliveryAttachmentsDialog';
+import { canManageDeliveryAttachments } from '../../details/shootDeliveryAttachments';
 import { canClientOpenIguide } from '@/components/shoots/details/shootClientReleaseAccess';
 import { getPhotographerEditedMediaMlsLink } from '@/utils/shootTourData';
 import { AlertCircle, CloudUpload, Download, ExternalLink, FileIcon, X } from 'lucide-react';
@@ -299,9 +300,6 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
   const headerProps: ShootMediaHeaderProps = {
     shootId: shoot.id,
     visibleFileCount: displayTab === 'uploaded' ? rawUploadsCount : editedFiles.length,
-    deliveryAttachmentsAction: !isClient && ['admin', 'superadmin', 'super_admin', 'editing_manager'].includes(role.toLowerCase()) && (
-      <DeliveryAttachmentsDialog key={shoot.id} shootId={shoot.id} />
-    ),
     isClient, rawFiles, editedFiles, activeSubTab, displayTab, defaultTab,
     setActiveSubTab, setDisplayTab, isPhotographer, isEditor,
     renderClientEditedCategoryTabs, renderEditedTab, renderRawUploadsTab,
@@ -390,6 +388,11 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
         </div>
       )}
       <ShootMediaHeader {...headerProps} />
+      {canManageDeliveryAttachments(role, isClient) && (
+        <div className="flex shrink-0 justify-end border-b px-2.5 py-1">
+          <DeliveryAttachmentsDialog key={shoot.id} shootId={shoot.id} />
+        </div>
+      )}
       <WalkthroughSortStatus {...walkthrough} session={walkthroughSession} />
       {/* Content - Compact Overview-style layout */}
       <div className="flex-1 min-h-0 flex flex-col bg-background">

@@ -13,7 +13,6 @@ export interface ShootMediaHeaderProps extends MediaSelectionActionsProps {
   shootId?: string | number;
   visibleFileCount?: number;
   sortAction?: ReactNode;
-  deliveryAttachmentsAction?: ReactNode;
   activeSubTab: 'uploaded' | 'edited' | 'upload';
   defaultTab: 'uploaded' | 'edited' | 'upload';
   setActiveSubTab: Dispatch<SetStateAction<'uploaded' | 'edited' | 'upload'>>;
@@ -37,7 +36,7 @@ export interface ShootMediaHeaderProps extends MediaSelectionActionsProps {
 
 export function ShootMediaHeader(props: ShootMediaHeaderProps) {
   const {
-    shootId, visibleFileCount, sortAction, deliveryAttachmentsAction, isClient, rawFiles, editedFiles, activeSubTab, displayTab, defaultTab,
+    shootId, visibleFileCount, sortAction, isClient, rawFiles, editedFiles, activeSubTab, displayTab, defaultTab,
     setActiveSubTab, setDisplayTab, isPhotographer, isEditor, renderClientEditedCategoryTabs,
     renderEditedTab, renderRawUploadsTab, isExpanded, onToggleExpand, mediaViewMode, toggleMediaViewMode,
     showUploadTab, canDownload, downloading, desktop = false, hideSelectionActions = false,
@@ -172,11 +171,6 @@ export function ShootMediaHeader(props: ShootMediaHeaderProps) {
             </button>
           )}
         </div>
-        {deliveryAttachmentsAction && (
-          <div className="shoot-media-delivery-actions flex basis-full justify-end">
-            {deliveryAttachmentsAction}
-          </div>
-        )}
       </div>
       
       {!hideSelectionActions && !(desktop && isClient) && <MediaSelectionActions {...props} desktop={desktop} />}

@@ -30,6 +30,9 @@ export const DELIVERY_ATTACHMENT_KINDS = {
   commercial_release_pdf: { label: 'Commercial release', extension: '.pdf' },
 } satisfies Record<DeliveryAttachmentKind, { label: string; extension: string }>;
 
+export const canManageDeliveryAttachments = (role: string, isClient: boolean) =>
+  !isClient && ['admin', 'superadmin', 'super_admin', 'editing_manager'].includes(role.toLowerCase());
+
 export const deliveryAttachmentPath = (shootId: string | number, attachmentId?: number) =>
   `/shoots/${shootId}/delivery-attachments${attachmentId === undefined ? '' : `/${attachmentId}`}`;
 
