@@ -16,6 +16,11 @@
   box-shadow: 0 8px 18px hsl(var(--foreground) / .08);
 }
 
+.light .shoot-history-photo-card[data-open='false'] {
+  border-color: #cfd9e4;
+  box-shadow: 0 1px 2px rgb(15 23 42 / .06);
+}
+
 .shoot-history-photo-card__photo {
   position: relative;
   display: block;
@@ -115,30 +120,38 @@
 }
 
 .light .shoot-history-photo-card__overlay::before {
-  --shoot-photo-fade-outset: 18px;
-  inset-block-start: calc(-1 * var(--shoot-photo-fade-outset));
+  inset-block-start: 8px;
   background: linear-gradient(
     180deg,
     transparent,
-    rgb(255 255 255 / .16) var(--shoot-photo-fade-outset),
-    rgb(255 255 255 / .68) calc(var(--shoot-photo-fade-outset) + 30px),
-    rgb(255 255 255 / .90) calc(var(--shoot-photo-fade-outset) + 52px),
-    #fff
+    rgb(255 255 255 / .28) 8px,
+    rgb(255 255 255 / .90) 17px,
+    #fff 32px
   );
 }
 
 .light .shoot-history-photo-card__cover ~ .shoot-history-photo-card__overlay::before {
-  --shoot-photo-fade-outset: 8px;
   content: '';
 }
 
-.light .shoot-history-photo-card__address,
+.light .shoot-history-photo-card__address {
+  color: #142235;
+  font-weight: 700;
+  letter-spacing: -.015em;
+}
+
 .light .shoot-history-photo-card__photographer {
-  color: hsl(var(--foreground));
+  color: #25364a;
+  font-weight: 600;
 }
 
 .light .shoot-history-photo-card__metadata {
-  color: #31465a;
+  color: #40526a;
+  font-size: clamp(11px, 3.9cqw, 12px);
+}
+
+.light .shoot-history-photo-card__schedule {
+  text-wrap: pretty;
 }
 
 .shoot-history-photo-card__badges {
@@ -230,51 +243,70 @@
 .light .shoot-history-photo-card__status,
 .light .shoot-history-photo-card__count,
 .light .shoot-history-photo-card__disclosure {
-  color: #334155;
+  color: #25364a;
   background: #f8fafc;
-  border-color: #cbd5e1;
+  border-color: #aab8c8;
+}
+
+.light .shoot-history-photo-card__status,
+.light .shoot-history-photo-card__count,
+.light .shoot-history-photo-card__disclosure,
+.light .shoot-history-photo-card__payment [data-payment-status] {
+  box-shadow: 0 1px 2px rgb(15 23 42 / .14);
+}
+
+.light .shoot-history-photo-card__status,
+.light .shoot-history-photo-card__count,
+.light .shoot-history-photo-card__payment [data-payment-status] {
+  font-weight: 650;
+}
+
+.light .shoot-history-photo-card__payment [data-payment-status] {
+  height: 22px;
+  padding-inline: 8px;
+  font-size: 11px;
 }
 
 .light .shoot-history-photo-card__disclosure:hover {
-  background: #e9f0f7;
+  background: #e8eff7;
 }
 
 .light .shoot-history-photo-card__status[data-tone='delivered'],
 .light .shoot-history-photo-card__payment [data-payment-status='paid'] {
-  color: #166534;
-  background: #e7f6ec;
-  border-color: #b6dfc4;
+  color: #14532d;
+  background: #e2f3e8;
+  border-color: #91c7a6;
 }
 
 .light .shoot-history-photo-card__status[data-tone='ready'] {
-  color: #854d0e;
-  background: #fef3c7;
-  border-color: #efd58a;
+  color: #754608;
+  background: #fff0cb;
+  border-color: #d9b66e;
 }
 
 .light .shoot-history-photo-card__status[data-tone='scheduled'],
 .light .shoot-history-photo-card__status[data-tone='progress'] {
-  color: #075985;
-  background: #e0f2fe;
-  border-color: #b9dfef;
+  color: #174c76;
+  background: #e4f1ff;
+  border-color: #a5c5e5;
 }
 
 .light .shoot-history-photo-card__status[data-tone='hold'] {
-  color: #5b21b6;
-  background: #ede9fe;
-  border-color: #d9c9f7;
+  color: #502f86;
+  background: #eee8fb;
+  border-color: #c4b2e4;
 }
 
 .light .shoot-history-photo-card__payment [data-payment-status='partial'] {
-  color: #9a3412;
-  background: #fff0e4;
-  border-color: #f4cfaf;
+  color: #86350e;
+  background: #fff0df;
+  border-color: #dda87d;
 }
 
 .light .shoot-history-photo-card__payment [data-payment-status='unpaid'] {
-  color: #991b1b;
-  background: #fff0ef;
-  border-color: #f1c5c2;
+  color: #881b26;
+  background: #fae8e9;
+  border-color: #e4a5ab;
 }
 
 .shoot-history-photo-card__address {
@@ -378,6 +410,14 @@
   height: 13px;
   margin-inline-end: 5px;
   vertical-align: -.2em;
+}
+
+.light .shoot-history-photo-card__notes {
+  color: #334155;
+}
+
+.light .shoot-history-photo-card__notes-label {
+  color: #185ba6;
 }
 
 @media (prefers-reduced-motion: reduce) {
