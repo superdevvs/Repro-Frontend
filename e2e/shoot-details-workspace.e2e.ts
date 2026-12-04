@@ -91,7 +91,12 @@ for (const { width, paymentLocked } of [{ width: 1440, paymentLocked: false }, {
 for (const width of [1440, 320]) {
   test(`staff upload their first attachment from Overview below Services at ${width}px`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width, height: 900 });
-    const state = await installShootDetailsWorkspaceFixture(page, baseURL, 'admin', 'light');
+    const state = await installShootDetailsWorkspaceFixture(page, baseURL, 'admin', width === 1440 ? 'dark' : 'light');
+    if (width === 1440) {
+      Object.assign(state.shoot, { files: [], raw_photo_count: 0, edited_photo_count: 0 });
+      await page.route(/\/api\/shoots\/156\/files(?:\?.*)?$/, route => route.fulfill({ json: { success: true, data: [] } }));
+      await page.route(/\/api\/shoots\/156\/upload-summaries(?:\?.*)?$/, route => route.fulfill({ json: { success: true, data: [] } }));
+    }
     const attachment = {
       id: 21, kind: 'commercial_release_pdf', filename: 'commercial-release.pdf', file_size: 200,
       released_at: null as string | null, uploaded_at: '2026-12-04T00:00:00Z', can_download: true,
@@ -121,6 +126,8 @@ for (const width of [1440, 320]) {
     const files = dialog.getByRole('region', { name: 'Delivery files', exact: true });
     const upload = files.getByRole('button', { name: 'Upload file', exact: true });
     await expect(upload).toBeVisible();
+    if (width === 1440) await expect(dialog.getByRole('heading', { name: 'No uploaded files yet', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Delivery attachments', exact: true })).toHaveCount(0);
     expect(listRequests).toBe(0);
     await files.scrollIntoViewIfNeeded();
     const servicesBounds = (await dialog.getByRole('region', { name: 'Booked services' }).boundingBox())!;
@@ -146,6 +153,10 @@ for (const width of [1440, 320]) {
     await page.keyboard.press('Escape');
     await expect(uploader).toBeHidden();
     await expect(files.getByRole('button', { name: `Download ${attachment.filename}`, exact: true })).toBeVisible();
+    await closeOverview(page);
+    const media = page.locator('.shoot-details-workspace .shoot-media-workspace');
+    await expect(media).toBeVisible();
+    await expect(media.getByRole('button', { name: 'Delivery attachments', exact: true })).toHaveCount(0);
     expect(state.businessWrites).toEqual([]);
     expect(state.pageErrors).toEqual([]);
   });

@@ -42,7 +42,7 @@ it('uploads a draft with its own retry key and requires an explicit release', as
     return { data: { attachment: attachments[0] } };
   });
   renderView(<DeliveryAttachmentsDialog shootId="42" />);
-  fireEvent.click(screen.getByRole('button', { name: 'Delivery attachments' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload file' }));
   const file = new File(['test drawing'], 'drawings.zip', { type: 'application/zip' });
   fireEvent.change(await screen.findByLabelText('File'), { target: { files: [file] } });
   fireEvent.click(screen.getByRole('button', { name: 'Upload draft' }));

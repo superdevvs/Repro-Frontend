@@ -974,7 +974,7 @@ function ShootDetailsOverviewTabContent({
 
       {!isEditMode && (hasReleasedDeliveryFiles || canUploadDeliveryFiles) && (
         <DeliveryAttachmentDownloads shootId={shoot.id} placement="overview" showReleasedFiles={hasReleasedDeliveryFiles}
-          manageAction={canUploadDeliveryFiles ? <DeliveryAttachmentsDialog key={shoot.id} shootId={shoot.id} placement="overview" /> : undefined}
+          manageAction={canUploadDeliveryFiles ? <DeliveryAttachmentsDialog key={shoot.id} shootId={shoot.id} /> : undefined}
           busy={downloadBusy} activeDownload={activeDownload} onDownload={runDownload} />
       )}
 

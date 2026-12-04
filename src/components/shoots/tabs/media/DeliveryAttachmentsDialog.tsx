@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { Download, Paperclip, Upload } from 'lucide-react';
+import { Download, Upload } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -15,14 +15,12 @@ import {
   type DeliveryAttachment, type DeliveryAttachmentKind,
 } from '../../details/shootDeliveryAttachments';
 
-export function DeliveryAttachmentsDialog({ shootId, placement = 'media' }: { shootId: string; placement?: 'overview' | 'media' }) {
+export function DeliveryAttachmentsDialog({ shootId }: { shootId: string }) {
   const [open, setOpen] = useState(false);
-  const inOverview = placement === 'overview';
-  const TriggerIcon = inOverview ? Upload : Paperclip;
   return <>
-    <Button type="button" size="sm" variant={inOverview ? 'outline' : 'ghost'} aria-haspopup="dialog"
-      className={inOverview ? 'h-11 gap-1.5 px-2 text-xs md:h-8' : 'h-8 gap-2'} onClick={() => setOpen(true)}>
-      <TriggerIcon className="h-4 w-4" aria-hidden="true" />{inOverview ? 'Upload file' : 'Delivery attachments'}
+    <Button type="button" size="sm" variant="outline" aria-haspopup="dialog"
+      className="h-11 gap-1.5 px-2 text-xs md:h-8" onClick={() => setOpen(true)}>
+      <Upload className="h-4 w-4" aria-hidden="true" />Upload file
     </Button>
     {open && <ManageDeliveryAttachments shootId={shootId} onClose={() => setOpen(false)} />}
   </>;
