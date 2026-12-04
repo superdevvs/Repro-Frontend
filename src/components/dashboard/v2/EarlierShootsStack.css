@@ -47,18 +47,18 @@
 
 .dark .earlier-shoots-stack--open {
   --earlier-open-surface:
-    radial-gradient(ellipse at 96% 107%, #155a79 0%, #104768 27%, transparent 64%),
-    radial-gradient(ellipse at 92% 1%, #173b71 0%, transparent 54%),
-    linear-gradient(108deg, #0b1b31, #102b43);
-  --earlier-open-border: #3c7997;
-  --earlier-open-shadow: 0 6px 16px #03152290, inset 0 1px #caefff24;
+    radial-gradient(ellipse at 96% 107%, #173b52 0%, #123049 27%, transparent 64%),
+    radial-gradient(ellipse at 92% 1%, #182a4b 0%, transparent 54%),
+    linear-gradient(108deg, #0b192b, #0d2337);
+  --earlier-open-border: #2d4a61;
+  --earlier-open-shadow: 0 6px 16px #03152290, inset 0 1px #caefff15;
   --earlier-open-text: #f2f8ff;
   --earlier-open-muted: #bdd5ed;
-  --earlier-open-accent: #9fddff;
-  --earlier-open-tint: #1f415a;
-  --earlier-open-button: #153b51;
-  --earlier-open-button-border: #628da7;
-  --earlier-open-button-text: #e4f9ff;
+  --earlier-open-accent: #a3c9e7;
+  --earlier-open-tint: #1b3248;
+  --earlier-open-button: #122b40;
+  --earlier-open-button-border: #4a6a83;
+  --earlier-open-button-text: #dcecfb;
 }
 
 .earlier-shoots-stack--open .earlier-shoots-stack__card {
