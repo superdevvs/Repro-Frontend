@@ -231,7 +231,8 @@
 .shoot-history-photo-card__metadata {
   display: flex;
   justify-content: space-between;
-  align-items: start;
+  align-items: end;
+  align-items: last baseline;
   gap: 9px;
   color: #cad8e4;
   font-size: 11px;
@@ -244,7 +245,6 @@
 }
 
 .shoot-history-photo-card__photographer {
-  align-self: end;
   margin-inline-start: auto;
   min-inline-size: 0;
   color: #eef5fa;
