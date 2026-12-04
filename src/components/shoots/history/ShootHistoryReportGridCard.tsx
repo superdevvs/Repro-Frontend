@@ -13,7 +13,7 @@ import { formatServiceCount, groupServiceItems } from '@/utils/groupServiceItems
 import { selectShootCardHeroUrls, type ShootCardHeroSource } from '@/utils/shootCardHero'
 import { formatWorkflowStatus } from '@/utils/status'
 import { ShootHistoryPhotoCard } from './ShootHistoryPhotoCard'
-import type { ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
+import { captureShootOverviewOrigin, type ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
 import { getShootHistoryPhotoLocation, ShootHistoryPhotoDetails } from './ShootHistoryPhotoDetails'
 import { formatCurrency, getShootStatusBadgeClass } from './shootHistoryUtils'
 
@@ -46,6 +46,7 @@ export function ShootHistoryReportGridCard({
   const { image, onImageError } = useShootCardPhoto(photoCandidates)
   const clientName = showClientDetails ? (record.client?.name ?? 'Unknown Client') : 'Shoot'
   const fullAddress = record.address?.full || 'No address'
+  const openOverview = (trigger: HTMLElement) => onSelect(record, captureShootOverviewOrigin(trigger))
   const dateLabel = formatDate(record.scheduledDate)
   const quoteLabel = showQuote && record.financials ? formatCurrency(record.financials.totalQuote) : null
   const deleteButton = onDelete && record.id ? (
@@ -76,7 +77,19 @@ export function ShootHistoryReportGridCard({
   ) : null
 
   if (!showPhotoCard) return (
-    <Card className="overflow-hidden border hover:border-primary/40 transition-colors cursor-pointer" onClick={() => onSelect(record)}>
+    <Card
+      data-shoot-id={record.id}
+      role="group"
+      aria-label={`Open shoot for ${fullAddress}`}
+      className="overflow-hidden border hover:border-primary/40 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-ring"
+      tabIndex={0}
+      onClick={(event) => openOverview(event.currentTarget)}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+        event.preventDefault()
+        openOverview(event.currentTarget)
+      }}
+    >
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-1">

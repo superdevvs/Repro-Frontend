@@ -1,7 +1,7 @@
 import { getShootDisplayStatus, getShootOperationalDate } from '@/utils/activeShootWork';
 import { formatWorkflowStatus } from '@/utils/status';
 import { canSendShootToEditing } from '@/utils/shootEditingEligibility';
-import React, { memo, useState } from 'react'
+import React, { memo, useRef, useState } from 'react'
 import { formatServiceCount, groupServiceItems } from '@/utils/groupServiceItems'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -14,6 +14,7 @@ import { Building2, Calendar as CalendarIcon, Camera, CheckCircle2, ChevronDown,
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 import { ShootData, ShootHistoryRecord, ShootHistoryServiceAggregate } from '@/types/shoots'
 import { canViewVideoEditorClientContext } from '@/utils/videoEditorClientContext'
+import { captureShootOverviewOrigin, type ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
 
 export const HistoryRow = memo(({
   record,
@@ -31,7 +32,7 @@ export const HistoryRow = memo(({
   shouldHideClientDetails = false,
 }: {
   record: ShootHistoryRecord
-  onViewRecord?: (record: ShootHistoryRecord) => void
+  onViewRecord?: (record: ShootHistoryRecord, photoOrigin?: ShootOverviewOrigin) => void
   isBusy?: boolean
   onPublishMls?: (record: ShootHistoryRecord) => void
   isSuperAdmin?: boolean
@@ -50,6 +51,7 @@ export const HistoryRow = memo(({
     try { return formatDatePref(new Date(value)) } catch { return value ?? '—' }
   }
   const [open, setOpen] = useState(false)
+  const headerRef = useRef<HTMLDivElement>(null)
   const [publishing, setPublishing] = useState(false)
   const [isSendingToEditing, setIsSendingToEditing] = useState(false)
   const services = groupServiceItems(record.services ?? [], name => name)
@@ -93,8 +95,8 @@ export const HistoryRow = memo(({
   }
 
   return (
-    <Card className="overflow-hidden border hover:border-primary/40 transition-colors">
-      <div className="cursor-pointer p-3 sm:p-4 hover:bg-muted/30 transition-colors" onClick={() => setOpen((prev) => !prev)}>
+    <Card data-shoot-id={record.id} className="overflow-hidden border hover:border-primary/40 transition-colors">
+      <div ref={headerRef} data-shoot-overview-preview className="cursor-pointer p-3 sm:p-4 hover:bg-muted/30 transition-colors" onClick={() => setOpen((prev) => !prev)}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3">
           <div className="flex items-center gap-3 flex-wrap">
             <div className="flex items-center gap-2">
@@ -158,7 +160,7 @@ export const HistoryRow = memo(({
                   variant="outline"
                   onClick={(event) => {
                     event.stopPropagation()
-                    onViewRecord(record)
+                    onViewRecord(record, captureShootOverviewOrigin(event.currentTarget, headerRef.current))
                   }}
                   disabled={isBusy}
                 >

@@ -141,7 +141,7 @@ export function ShootHistoryModalHost({
 }: ShootHistoryModalHostProps) {
   const [deleteMedia, setDeleteMedia] = useState(false);
   const detailOpenRef = useRef(isDetailOpen);
-  const photoTriggerRef = useRef<HTMLButtonElement>();
+  const photoTriggerRef = useRef<HTMLElement>();
   detailOpenRef.current = isDetailOpen;
   if (isDetailOpen) photoTriggerRef.current = photoOrigin?.trigger;
 
@@ -150,9 +150,11 @@ export function ShootHistoryModalHost({
       const trigger = photoTriggerRef.current;
       photoTriggerRef.current = undefined;
       if (trigger?.isConnected) {
-        event.preventDefault();
         trigger.focus({ preventScroll: true });
-        return;
+        if (trigger.ownerDocument.activeElement === trigger) {
+          event.preventDefault();
+          return;
+        }
       }
     }
     onDetailCloseAutoFocus?.(event);

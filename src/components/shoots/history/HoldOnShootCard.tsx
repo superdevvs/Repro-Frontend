@@ -31,7 +31,7 @@ import { getVisibleClientContact } from '@/utils/clientContactVisibility'
 import { selectShootCardHeroUrls } from '@/utils/shootCardHero'
 import { getEditingNotes, formatCurrency, getShootPlaceholderSrc, resolveShootThumbnail } from './shootHistoryUtils'
 import { ShootHistoryPhotoCard } from './ShootHistoryPhotoCard'
-import type { ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
+import { captureShootOverviewOrigin, type ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
 import { getShootHistoryPhotoLocation, ShootHistoryPhotoDetails } from './ShootHistoryPhotoDetails'
 import { AlertCircle, Calendar as CalendarIcon, Camera, Check, CheckCircle2, Clock, CreditCard, DollarSign, Download, Edit, FileText, Image, Layers, PauseCircle, Send, Trash2, User, X, XCircle } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
@@ -300,8 +300,17 @@ export const HoldOnShootCard = ({
 
   if (!showPhotoCard) return (
     <Card
-      className={cn('cursor-pointer border border-border/70 hover:border-primary/50 hover:shadow-lg transition-all bg-card/50 backdrop-blur-sm group', compact && 'shoot-glass-card')}
-      onClick={() => onSelect(shoot)}
+      data-shoot-id={shoot.id}
+      role="group"
+      aria-label={`Open shoot for ${shoot.location.address || shoot.location.fullAddress}`}
+      tabIndex={0}
+      className={cn('cursor-pointer border border-border/70 hover:border-primary/50 hover:shadow-lg transition-all bg-card/50 backdrop-blur-sm group focus-visible:ring-2 focus-visible:ring-ring', compact && 'shoot-glass-card')}
+      onClick={(event) => onSelect(shoot, captureShootOverviewOrigin(event.currentTarget))}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+        event.preventDefault()
+        event.currentTarget.click()
+      }}
     >
       <div className={compact ? 'shoot-glass-panel' : undefined}>
       <div className={compact ? 'p-3' : 'p-5'}>

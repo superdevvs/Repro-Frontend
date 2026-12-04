@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState, type HTMLAttributes, t
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
-import type { ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
+import { captureShootOverviewOrigin, type ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
 import './ShootHistoryPhotoCard.css'
 
 type StatusTone = 'delivered' | 'ready' | 'progress' | 'hold' | 'scheduled' | 'neutral'
@@ -99,14 +99,7 @@ export function ShootHistoryPhotoCard({
   const handleOpenShoot = () => {
     const trigger = triggerRef.current
     if (!trigger || !onOpenShoot) return
-
-    const { left, top, width, height } = trigger.getBoundingClientRect()
-    const image = trigger.querySelector('img')
-    onOpenShoot({
-      rect: { left, top, width, height },
-      imageUrl: image?.complete && image.naturalWidth > 0 ? image.currentSrc || image.src : undefined,
-      trigger,
-    })
+    onOpenShoot(captureShootOverviewOrigin(trigger, trigger))
   }
 
   const handleDetailsClick = (event: MouseEvent<HTMLDivElement>) => {

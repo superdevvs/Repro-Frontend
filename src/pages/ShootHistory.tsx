@@ -420,6 +420,7 @@ const ShootHistory: React.FC = () => {
         <ShootHistoryGrid columns={masonryColumnCount}>
           {filteredOperationalData.map((shoot) => (
                 <SharedShootCard
+                  animateOverview
                   compact={compactGrid}
                   key={shoot.id}
                   shoot={shoot}

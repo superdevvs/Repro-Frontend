@@ -29,6 +29,7 @@ import { normalizeShootPaymentSummary } from '@/utils/shootPaymentSummary'
 import { ShootPaymentBadge } from '@/components/shoots/ShootPaymentBadge'
 import { getVisibleClientContact } from '@/utils/clientContactVisibility'
 import { isSalesRepRole } from '@/utils/shootManagementAccess'
+import { captureShootOverviewOrigin, type ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
 import {
   getEditingNotes,
   formatCurrency,
@@ -164,7 +165,7 @@ export const CompletedShootListRow = ({
   viewerRole,
 }: {
   shoot: ShootData
-  onSelect: (shoot: ShootData) => void
+  onSelect: (shoot: ShootData, photoOrigin?: ShootOverviewOrigin) => void
   onDownload?: (shoot: ShootData, type: 'full' | 'web') => void | Promise<void>
   isDownloading?: boolean
   isSuperAdmin?: boolean
@@ -234,15 +235,23 @@ export const CompletedShootListRow = ({
   return (
     <Card
       data-shoot-id={shoot.id}
-      className="cursor-pointer overflow-hidden hover:border-primary/60 hover:shadow-md transition-all group"
+      role="group"
+      aria-label={`Open shoot for ${shoot.location.address}`}
+      tabIndex={0}
+      className="cursor-pointer overflow-hidden hover:border-primary/60 hover:shadow-md transition-all group focus-visible:ring-2 focus-visible:ring-ring"
       onClick={(event) => {
-        if (hasActiveTextSelection(event.currentTarget)) return;
-        onSelect(shoot);
+        if (!event.currentTarget.contains(event.target as Node) || hasActiveTextSelection(event.currentTarget)) return
+        onSelect(shoot, captureShootOverviewOrigin(event.currentTarget))
+      }}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+        event.preventDefault()
+        event.currentTarget.click()
       }}
     >
       <div className="sm:hidden">
         <div className="flex gap-3 px-3 pb-2.5 pt-3">
-          <div className="relative h-[115px] w-32 flex-shrink-0 overflow-hidden rounded-xl bg-muted shadow-sm">
+          <div data-shoot-overview-preview={heroImage ? '' : undefined} className="relative h-[115px] w-32 flex-shrink-0 overflow-hidden rounded-xl bg-muted shadow-sm">
             {heroImage ? <img
               src={heroImage}
               alt={shoot.location.address}
@@ -362,7 +371,7 @@ export const CompletedShootListRow = ({
       </div>
       <div className="hidden items-stretch gap-3 p-3 sm:flex sm:gap-4 sm:p-4">
         {/* Thumbnail - Small square on mobile, rectangular landscape on desktop */}
-        <div className="relative w-32 min-h-[80px] overflow-hidden rounded-lg flex-shrink-0 self-stretch bg-muted shadow-sm sm:w-48 min-[1180px]:w-56">
+        <div data-shoot-overview-preview={heroImage ? '' : undefined} className="relative w-32 min-h-[80px] overflow-hidden rounded-lg flex-shrink-0 self-stretch bg-muted shadow-sm sm:w-48 min-[1180px]:w-56">
           {heroImage ? <img
             src={heroImage}
             alt={shoot.location.address} 

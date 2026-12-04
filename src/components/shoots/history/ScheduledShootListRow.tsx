@@ -30,6 +30,7 @@ import { getCheckoutLaunchToastCopy, openCheckoutLink } from '@/utils/checkoutLa
 import { normalizeShootPaymentSummary } from '@/utils/shootPaymentSummary'
 import { ShootPaymentBadge } from '@/components/shoots/ShootPaymentBadge'
 import { ShootActionRequestBadges } from '@/components/shoots/ShootActionRequests'
+import { captureShootOverviewOrigin, type ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
 import { getApprovalNotes, getEditingNotes, formatCurrency, getShootPlaceholderSrc, getShootStatusBadgeClass, resolveShootThumbnail } from './shootHistoryUtils'
 import { AlertCircle, Calendar as CalendarIcon, Camera, Check, CheckCircle2, Clock, CloudSun, CreditCard, DollarSign, Download, Edit, FileText, Image, Layers, MoreHorizontal, PauseCircle, Send, Trash2, User, X, XCircle } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
@@ -143,7 +144,7 @@ export const ScheduledShootListRow = ({
   viewerRole,
 }: {
   shoot: ShootData
-  onSelect: (shoot: ShootData) => void
+  onSelect: (shoot: ShootData, photoOrigin?: ShootOverviewOrigin) => void
   isSuperAdmin?: boolean
   isAdmin?: boolean
   isClient?: boolean
@@ -308,10 +309,19 @@ export const ScheduledShootListRow = ({
 
   return (
     <Card
-      className="cursor-pointer border border-border/70 bg-card/50 hover:border-primary/50 hover:shadow-lg transition-all group backdrop-blur-sm flex flex-col"
+      data-shoot-id={shoot.id}
+      role="group"
+      aria-label={`Open shoot for ${shoot.location.address}`}
+      tabIndex={0}
+      className="cursor-pointer border border-border/70 bg-card/50 hover:border-primary/50 hover:shadow-lg transition-all group backdrop-blur-sm flex flex-col focus-visible:ring-2 focus-visible:ring-ring"
       onClick={(event) => {
-        if (hasActiveTextSelection(event.currentTarget)) return;
-        onSelect(shoot);
+        if (!event.currentTarget.contains(event.target as Node) || hasActiveTextSelection(event.currentTarget)) return
+        onSelect(shoot, captureShootOverviewOrigin(event.currentTarget))
+      }}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+        event.preventDefault()
+        event.currentTarget.click()
       }}
     >
       <div className="p-4 sm:p-4 flex flex-col flex-1">

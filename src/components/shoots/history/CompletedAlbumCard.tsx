@@ -32,7 +32,7 @@ import { HoverCopyValue } from '@/components/shoots/HoverCopyValue'
 import { getVisibleClientContact } from '@/utils/clientContactVisibility'
 import { isSalesRepRole } from '@/utils/shootManagementAccess'
 import { ShootHistoryPhotoCard } from './ShootHistoryPhotoCard'
-import type { ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
+import { captureShootOverviewOrigin, type ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
 import { getShootHistoryPhotoLocation, ShootHistoryPhotoDetails } from './ShootHistoryPhotoDetails'
 import {
   getEditingNotes,
@@ -351,12 +351,23 @@ export const CompletedAlbumCard = ({
   return (
     <Card
       data-shoot-id={shoot.id}
-      className={cn('overflow-hidden cursor-pointer border border-border/70 hover:border-primary/50 hover:shadow-xl transition-all group bg-card/50 backdrop-blur-sm', compact && 'shoot-glass-card')}
+      role="group"
+      aria-label={`Open shoot for ${shoot.location.address}`}
+      tabIndex={0}
+      className={cn('overflow-hidden cursor-pointer border border-border/70 hover:border-primary/50 hover:shadow-xl transition-all group bg-card/50 backdrop-blur-sm focus-visible:ring-2 focus-visible:ring-ring', compact && 'shoot-glass-card')}
       style={compact && heroImage ? { '--shoot-glass-image': `url(${JSON.stringify(heroImage)})` } as React.CSSProperties : undefined}
-      onClick={() => onSelect(shoot)}
+      onClick={(event) => onSelect(shoot, captureShootOverviewOrigin(event.currentTarget))}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+        event.preventDefault()
+        event.currentTarget.click()
+      }}
     >
       {/* Cover Image or Placeholder */}
-      <div className={cn('relative overflow-hidden', compact ? 'shoot-glass-hero' : 'h-64 bg-muted', showPlaceholder && 'min-h-56')}>
+      <div
+        data-shoot-overview-preview={heroImage ? '' : undefined}
+        className={cn('relative overflow-hidden', compact ? 'shoot-glass-hero' : 'h-64 bg-muted', showPlaceholder && 'min-h-56')}
+      >
         {heroImage ? <img
           src={heroImage}
           alt={shoot.location.address}

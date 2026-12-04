@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -89,5 +90,32 @@ describe('ScheduledShootListRow mobile list chrome', () => {
     )
 
     expect(container.textContent ?? '').not.toMatch(/Unpaid|Paid|Partial/)
+  })
+
+  it('opens a scheduled shoot from the focused row without treating the actions button as the row', async () => {
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+    render(
+      <UserPreferencesProvider>
+        <ScheduledShootListRow shoot={shoot} onSelect={onSelect} onViewInvoice={vi.fn()} />
+      </UserPreferencesProvider>,
+    )
+
+    const row = screen.getByRole('group', { name: `Open shoot for ${shoot.location.address}` })
+    const rect = new DOMRect(12, 34, 420, 140)
+    vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(rect)
+    await user.tab()
+    expect(row).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(shoot, expect.objectContaining({
+      rect: expect.objectContaining({ left: 12, top: 34, width: 420, height: 140 }),
+      trigger: row,
+    }))
+
+    await user.tab()
+    expect(screen.getAllByRole('button', { name: 'More actions' })[0]).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('menu')).toBeVisible()
+    expect(onSelect).toHaveBeenCalledTimes(1)
   })
 })

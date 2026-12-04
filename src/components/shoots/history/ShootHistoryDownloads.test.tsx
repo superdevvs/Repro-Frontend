@@ -84,6 +84,32 @@ describe('history download buttons', () => {
     expect(mocks.download).not.toHaveBeenCalled();
   });
 
+  it('keeps list downloads separate from opening the overview at the visible thumbnail', () => {
+    const heroImage = 'https://images.example.test/thumb.jpg';
+    const featuredShoot = { ...shoot, heroImage };
+    const onSelect = vi.fn();
+    const onDownload = vi.fn();
+    render(<CompletedShootListRow shoot={featuredShoot} onSelect={onSelect} onDownload={onDownload} viewerRole="admin" />);
+
+    const row = screen.getByRole('group', { name: `Open shoot for ${shoot.location.address}` });
+    const image = screen.getAllByAltText(shoot.location.address)[1] as HTMLImageElement;
+    const thumbnail = image.closest<HTMLElement>('[data-shoot-overview-preview]')!;
+    vi.spyOn(thumbnail, 'getBoundingClientRect').mockReturnValue(new DOMRect(24, 90, 192, 106));
+    vi.spyOn(image, 'complete', 'get').mockReturnValue(true);
+    vi.spyOn(image, 'naturalWidth', 'get').mockReturnValue(192);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Downloads' })[0]);
+    expect(onDownload).toHaveBeenCalledExactlyOnceWith(featuredShoot, 'full');
+    expect(onSelect).not.toHaveBeenCalled();
+
+    fireEvent.click(image);
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(featuredShoot, expect.objectContaining({
+      rect: expect.objectContaining({ left: 24, top: 90, width: 192, height: 106 }),
+      imageUrl: heroImage,
+      trigger: row,
+    }));
+  });
+
   it('keeps raw download unavailable to sales', async () => {
     await act(async () => { render(<QueryClientProvider client={new QueryClient()}><HistoryDownload layout="card" role="salesRep" /></QueryClientProvider>); });
     expect(screen.queryByRole('button', { name: 'Downloads' })).not.toBeInTheDocument();

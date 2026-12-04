@@ -126,6 +126,44 @@ describe('Shoot History glass cards', () => {
     expect(onSelect).not.toHaveBeenCalled()
   })
 
+  it('opens from the delivered grid cover and retains the card as the focus target', async () => {
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+    render(renderGlassCard(<CompletedAlbumCard shoot={glassShoot} onSelect={onSelect} />))
+    const card = screen.getByRole('group', { name: 'Open shoot for 123 Sample Street' })
+    const image = screen.getByAltText('123 Sample Street')
+    vi.spyOn(image.parentElement!, 'getBoundingClientRect').mockReturnValue(new DOMRect(31, 50, 240, 160))
+    Object.defineProperties(image, { complete: { value: true }, naturalWidth: { value: 1200 } })
+
+    await user.click(image)
+
+    expect(onSelect).toHaveBeenCalledWith(glassShoot, {
+      rect: { left: 31, top: 50, width: 240, height: 160 },
+      imageUrl: glassShoot.heroImage,
+      trigger: card,
+    })
+  })
+
+  it.each([
+    ['scheduled', (onSelect: (shoot: ShootData) => void) => <SharedShootCard shoot={glassShoot} role="admin" hideHeroImage animateOverview onSelect={onSelect} />],
+    ['on hold', (onSelect: (shoot: ShootData) => void) => <HoldOnShootCard shoot={glassShoot} onSelect={onSelect} />],
+  ] as const)('opens the %s overview from the card rectangle with no visible cover', async (_name, card) => {
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+    render(renderGlassCard(card(onSelect)))
+    const trigger = screen.getByRole('group', { name: 'Open shoot for 123 Sample Street' })
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(new DOMRect(18, 26, 200, 230))
+
+    await user.tab()
+    expect(trigger).toHaveFocus()
+    await user.keyboard('{Enter}')
+
+    expect(onSelect).toHaveBeenCalledWith(glassShoot, {
+      rect: { left: 18, top: 26, width: 200, height: 230 },
+      trigger,
+    })
+  })
+
   it('copies address and client contact from a completed card without opening it', async () => {
     const user = userEvent.setup()
     const onSelect = vi.fn()
