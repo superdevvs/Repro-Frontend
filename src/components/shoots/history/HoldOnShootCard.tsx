@@ -31,6 +31,7 @@ import { getVisibleClientContact } from '@/utils/clientContactVisibility'
 import { selectShootCardHeroUrls } from '@/utils/shootCardHero'
 import { getEditingNotes, formatCurrency, getShootPlaceholderSrc, resolveShootThumbnail } from './shootHistoryUtils'
 import { ShootHistoryPhotoCard } from './ShootHistoryPhotoCard'
+import type { ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
 import { getShootHistoryPhotoLocation, ShootHistoryPhotoDetails } from './ShootHistoryPhotoDetails'
 import { AlertCircle, Calendar as CalendarIcon, Camera, Check, CheckCircle2, Clock, CreditCard, DollarSign, Download, Edit, FileText, Image, Layers, PauseCircle, Send, Trash2, User, X, XCircle } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
@@ -166,7 +167,7 @@ export const HoldOnShootCard = ({
   photoGrid = false,
 }: {
   shoot: ShootData
-  onSelect: (shoot: ShootData) => void
+  onSelect: (shoot: ShootData, photoOrigin?: ShootOverviewOrigin) => void
   isSuperAdmin?: boolean
   isAdmin?: boolean
   isClient?: boolean
@@ -429,7 +430,7 @@ export const HoldOnShootCard = ({
       notes={canShowEditingNotes ? editingNotes : undefined}
       actions={photoActions}
       shootId={shoot.id}
-      onOpenShoot={() => onSelect(shoot)}
+      onOpenShoot={(photoOrigin) => onSelect(shoot, photoOrigin)}
       onImageError={onImageError}
     >
       <ShootHistoryPhotoDetails

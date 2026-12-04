@@ -244,7 +244,7 @@ export function ShootDetailsModalActionRail({
 
   return (
     <>
-      <div className="hidden shootDesktop:flex absolute top-4 z-[80] flex-col items-end right-16 max-w-[calc(100%-6rem)]">
+      <div className="shoot-details-overview-actions hidden shootDesktop:flex absolute top-4 z-[80] flex-col items-end right-16 max-w-[calc(100%-6rem)]">
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           {isEditMode ? (
             <>
@@ -815,6 +815,7 @@ interface ShootDetailsModalHeaderProps {
   handleTabChange: (value: string) => void;
   setIsMobileActionsOpen: (open: boolean) => void;
   onClose: () => void;
+  useDialogClose?: boolean;
 }
 
 export function ShootDetailsModalHeader({
@@ -831,6 +832,7 @@ export function ShootDetailsModalHeader({
   handleTabChange,
   setIsMobileActionsOpen,
   onClose,
+  useDialogClose = false,
 }: ShootDetailsModalHeaderProps) {
   const [isAddressCopied, setIsAddressCopied] = React.useState(false);
 
@@ -847,12 +849,12 @@ export function ShootDetailsModalHeader({
   };
 
   return (
-    <div className="z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 flex-shrink-0">
-      <div className="px-2 sm:px-4 pt-1.5 sm:pt-3 shootDesktop:pt-4 pb-1 sm:pb-1.5">
+    <div className="shoot-details-overview-header z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 flex-shrink-0">
+      <div className="shoot-details-overview-header__main px-2 sm:px-4 pt-1.5 sm:pt-3 shootDesktop:pt-4 pb-1 sm:pb-1.5">
         <div className="flex items-start justify-between gap-2 shootDesktop:gap-4">
           <div className="flex-1 min-w-0 w-full shootDesktop:w-auto">
-            <div className="flex min-w-0 items-center gap-1.5 shootDesktop:gap-3 mb-0.5 shootDesktop:mb-2">
-              <div className="group/address flex min-w-0 flex-1 items-center gap-1.5">
+            <div className="shoot-details-overview-header__title flex min-w-0 items-center gap-1.5 shootDesktop:gap-3 mb-0.5 shootDesktop:mb-2">
+              <div className="shoot-details-overview-header__address group/address flex min-w-0 flex-1 items-center gap-1.5">
                 <OverflowRevealAddressTitle
                   compactAddress={addressTitle}
                   fullAddress={fullAddress}
@@ -920,15 +922,17 @@ export function ShootDetailsModalHeader({
             >
               <MoreVertical className="h-4 w-4" />
             </Button>
-            <Button aria-label="Close" variant="ghost" size="icon" className="h-8 w-8 rounded-full sm:h-10 sm:w-10" onClick={onClose}>
-              <X className="h-4 w-4" />
-            </Button>
+            {!useDialogClose && (
+              <Button aria-label="Close" variant="ghost" size="icon" className="h-8 w-8 rounded-full sm:h-10 sm:w-10" onClick={onClose}>
+                <X className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         </div>
 
       </div>
 
-      <div className="shootDesktop:hidden px-2 sm:px-4 pb-0.5 overflow-x-auto scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+      <div className="shoot-details-overview-header__tabs shootDesktop:hidden px-2 sm:px-4 pb-0.5 overflow-x-auto scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
         <div className="flex gap-0.5 rounded-lg bg-muted/50 p-0.5 min-w-max" role="tablist" aria-label="Shoot sections">
           {[...visibleTabs.filter((tab) => tab.id !== 'media').slice(0, 1), { id: 'media', label: 'Media' }, ...visibleTabs.filter((tab) => tab.id !== 'media').slice(1)].map((tab) => {
             const TabIcon = getModalTabIcon(tab.id);

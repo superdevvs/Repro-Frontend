@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState, type HTMLAttributes, t
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
+import type { ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
 import './ShootHistoryPhotoCard.css'
 
 type StatusTone = 'delivered' | 'ready' | 'progress' | 'hold' | 'scheduled' | 'neutral'
@@ -26,7 +27,7 @@ interface ShootHistoryPhotoCardProps {
   children: ReactNode
   className?: string
   onImageError: () => void
-  onOpenShoot?: () => void
+  onOpenShoot?: (photoOrigin: ShootOverviewOrigin) => void
 }
 
 export function ShootHistoryPhotoCard({
@@ -95,6 +96,19 @@ export function ShootHistoryPhotoCard({
     setDismissed(open)
   }
 
+  const handleOpenShoot = () => {
+    const trigger = triggerRef.current
+    if (!trigger || !onOpenShoot) return
+
+    const { left, top, width, height } = trigger.getBoundingClientRect()
+    const image = trigger.querySelector('img')
+    onOpenShoot({
+      rect: { left, top, width, height },
+      imageUrl: image?.complete && image.naturalWidth > 0 ? image.currentSrc || image.src : undefined,
+      trigger,
+    })
+  }
+
   const handleDetailsClick = (event: MouseEvent<HTMLDivElement>) => {
     const { currentTarget, target } = event
     if (!open || !onOpenShoot || event.defaultPrevented || !(target instanceof Element) || !currentTarget.contains(target)) return
@@ -105,7 +119,7 @@ export function ShootHistoryPhotoCard({
     const selection = currentTarget.ownerDocument.getSelection()
     if (selection && !selection.isCollapsed && selection.rangeCount && selection.getRangeAt(0).intersectsNode(currentTarget)) return
 
-    onOpenShoot()
+    handleOpenShoot()
   }
 
   const handleFocus: HTMLAttributes<HTMLElement>['onFocus'] = (event) => {
@@ -172,7 +186,7 @@ export function ShootHistoryPhotoCard({
           aria-describedby={detailsDescription}
           aria-expanded={onOpenShoot ? undefined : open}
           aria-controls={onOpenShoot ? undefined : detailsId}
-          onClick={onOpenShoot ?? (() => toggleDetails())}
+          onClick={onOpenShoot ? handleOpenShoot : () => toggleDetails()}
         >
           {imageUrl && (
             <img

@@ -197,6 +197,7 @@ const ShootHistory: React.FC = () => {
     historyOptions,
     geoCache,
     selectedShoot,
+    photoOrigin,
     isDetailOpen,
     openDownloadDialog,
     isUploadDialogOpen,
@@ -940,6 +941,7 @@ const ShootHistory: React.FC = () => {
       </DashboardLayout>
       <ShootHistoryModalHost
         selectedShoot={selectedShoot}
+        photoOrigin={photoOrigin}
         isDetailOpen={isDetailOpen}
         openDownloadDialog={openDownloadDialog}
         onDetailClose={() => handleDetailDialogToggle(false)}

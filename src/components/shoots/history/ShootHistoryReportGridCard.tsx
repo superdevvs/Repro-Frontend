@@ -13,6 +13,7 @@ import { formatServiceCount, groupServiceItems } from '@/utils/groupServiceItems
 import { selectShootCardHeroUrls, type ShootCardHeroSource } from '@/utils/shootCardHero'
 import { formatWorkflowStatus } from '@/utils/status'
 import { ShootHistoryPhotoCard } from './ShootHistoryPhotoCard'
+import type { ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
 import { getShootHistoryPhotoLocation, ShootHistoryPhotoDetails } from './ShootHistoryPhotoDetails'
 import { formatCurrency, getShootStatusBadgeClass } from './shootHistoryUtils'
 
@@ -23,7 +24,7 @@ type ShootHistoryReportGridCardProps = {
   showClientDetails: boolean
   showQuote: boolean
   showEditingNotes: boolean
-  onSelect: (record: ShootHistoryRecord) => void
+  onSelect: (record: ShootHistoryRecord, photoOrigin?: ShootOverviewOrigin) => void
   onDelete?: (record: ShootHistoryRecord) => void
   formatDate: (value?: string | null) => string
   photoGrid?: boolean
@@ -133,7 +134,7 @@ export function ShootHistoryReportGridCard({
       statusTone={statusTone}
       notes={editingNotes}
       actions={photoActions}
-      onOpenShoot={() => onSelect(record)}
+      onOpenShoot={(photoOrigin) => onSelect(record, photoOrigin)}
       onImageError={onImageError}
     >
       <ShootHistoryPhotoDetails

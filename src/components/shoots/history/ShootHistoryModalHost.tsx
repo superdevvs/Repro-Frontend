@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarClock, Camera, Image as ImageIcon, Layers, MapPin, Trash2, User } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,7 @@ import { ShootData } from '@/types/shoots';
 import type { InvoiceViewDialogInvoice } from '@/types/invoice';
 import { formatWorkflowStatus } from '@/utils/status';
 import { parseLocalYmd } from '@/utils/shootLocalDate';
+import type { ShootOverviewOrigin } from '../modal/shootOverviewOrigin';
 
 const LazyInvoiceViewDialog = lazy(() =>
   import('@/components/invoices/InvoiceViewDialog').then((module) => ({
@@ -65,6 +66,7 @@ const resolveDeleteMediaCount = (shoot: ShootData | null) => {
 
 interface ShootHistoryModalHostProps {
   selectedShoot: ShootData | null;
+  photoOrigin?: ShootOverviewOrigin;
   isDetailOpen: boolean;
   openDownloadDialog: boolean;
   onDetailClose: () => void;
@@ -102,6 +104,7 @@ interface ShootHistoryModalHostProps {
 
 export function ShootHistoryModalHost({
   selectedShoot,
+  photoOrigin,
   isDetailOpen,
   openDownloadDialog,
   onDetailClose,
@@ -137,6 +140,23 @@ export function ShootHistoryModalHost({
   onBrightMlsRedirectUrlChange,
 }: ShootHistoryModalHostProps) {
   const [deleteMedia, setDeleteMedia] = useState(false);
+  const detailOpenRef = useRef(isDetailOpen);
+  const photoTriggerRef = useRef<HTMLButtonElement>();
+  detailOpenRef.current = isDetailOpen;
+  if (isDetailOpen) photoTriggerRef.current = photoOrigin?.trigger;
+
+  const restoreDetailFocus = useCallback((event: Event) => {
+    if (!detailOpenRef.current) {
+      const trigger = photoTriggerRef.current;
+      photoTriggerRef.current = undefined;
+      if (trigger?.isConnected) {
+        event.preventDefault();
+        trigger.focus({ preventScroll: true });
+        return;
+      }
+    }
+    onDetailCloseAutoFocus?.(event);
+  }, [onDetailCloseAutoFocus]);
 
   const mediaCount = useMemo(() => resolveDeleteMediaCount(deleteShootTarget), [deleteShootTarget]);
   const hasKnownMediaCount = typeof mediaCount === 'number';
@@ -168,7 +188,8 @@ export function ShootHistoryModalHost({
           shootId={selectedShoot.id}
           isOpen={isDetailOpen}
           onClose={onDetailClose}
-          onCloseAutoFocus={onDetailCloseAutoFocus}
+          onCloseAutoFocus={restoreDetailFocus}
+          photoOrigin={photoOrigin}
           onShootUpdate={onShootUpdate}
           openDownloadDialog={openDownloadDialog}
           shouldHideClientDetails={shouldHideClientDetails}

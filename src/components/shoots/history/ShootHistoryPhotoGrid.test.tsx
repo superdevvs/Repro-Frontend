@@ -117,8 +117,17 @@ describe('Shoot History photo grid', () => {
 
     await user.click(within(details).getByRole('button', { name: 'Copy address' }))
     expect(onSelect).not.toHaveBeenCalled()
+    vi.spyOn(photo, 'getBoundingClientRect').mockReturnValue(new DOMRect(24, 68, 284, 213))
+    Object.defineProperties(photo.querySelector('img')!, {
+      complete: { value: true },
+      naturalWidth: { value: 1280 },
+    })
     await user.click(photo)
-    expect(onSelect).toHaveBeenCalledExactlyOnceWith(shoot)
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(shoot, {
+      rect: { left: 24, top: 68, width: 284, height: 213 },
+      imageUrl: exterior,
+      trigger: photo,
+    })
   })
 
   it('expands and collapses an iGUIDE cover on hover', async () => {
@@ -152,14 +161,14 @@ describe('Shoot History photo grid', () => {
     const details = getDetails()
 
     await user.pointer({ keys: '[TouchA]', target: photo })
-    expect(onSelect).toHaveBeenCalledExactlyOnceWith(data)
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(data, expect.objectContaining({ trigger: photo }))
 
     await user.pointer({ keys: '[TouchA]', target: screen.getByRole('button', { name: showDetails }) })
     expect(screen.getByRole('button', { name: hideDetails })).toHaveAttribute('aria-expanded', 'true')
     expect(onSelect).toHaveBeenCalledTimes(1)
     await user.pointer({ keys: '[TouchA]', target: within(details).getByText('Riley Stone') })
     expect(onSelect).toHaveBeenCalledTimes(2)
-    expect(onSelect).toHaveBeenLastCalledWith(data)
+    expect(onSelect).toHaveBeenLastCalledWith(data, expect.objectContaining({ trigger: photo }))
 
     await user.pointer({ keys: '[TouchA]', target: document.body })
     expect(screen.getByRole('button', { name: showDetails })).toHaveAttribute('aria-expanded', 'false')
@@ -175,7 +184,7 @@ describe('Shoot History photo grid', () => {
     await user.tab()
     expect(photo).toHaveFocus()
     await user.keyboard('{Enter}')
-    expect(onSelect).toHaveBeenCalledExactlyOnceWith(data)
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(data, expect.objectContaining({ trigger: photo }))
 
     await user.tab()
     expect(screen.getByRole('button', { name: hideDetails })).toHaveFocus()
@@ -233,7 +242,7 @@ describe('Shoot History photo grid', () => {
     await user.hover(cover)
     expect(getDetails()).toHaveAttribute('aria-hidden', 'false')
     await user.click(cover)
-    expect(onSelect).toHaveBeenCalledWith(shoot)
+    expect(onSelect).toHaveBeenCalledWith(shoot, expect.objectContaining({ trigger: cover, imageUrl: undefined }))
   })
 
   it('expands an on-hold card without a photo', async () => {

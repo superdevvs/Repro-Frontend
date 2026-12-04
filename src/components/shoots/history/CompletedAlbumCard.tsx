@@ -32,6 +32,7 @@ import { HoverCopyValue } from '@/components/shoots/HoverCopyValue'
 import { getVisibleClientContact } from '@/utils/clientContactVisibility'
 import { isSalesRepRole } from '@/utils/shootManagementAccess'
 import { ShootHistoryPhotoCard } from './ShootHistoryPhotoCard'
+import type { ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
 import { getShootHistoryPhotoLocation, ShootHistoryPhotoDetails } from './ShootHistoryPhotoDetails'
 import {
   getEditingNotes,
@@ -178,7 +179,7 @@ export const CompletedAlbumCard = ({
   photoGrid = false,
 }: {
   shoot: ShootData
-  onSelect: (shoot: ShootData) => void
+  onSelect: (shoot: ShootData, photoOrigin?: ShootOverviewOrigin) => void
   onDownload?: (shoot: ShootData, type: 'full' | 'web') => void | Promise<void>
   isDownloading?: boolean
   isSuperAdmin?: boolean
@@ -274,7 +275,7 @@ export const CompletedAlbumCard = ({
         photoCount={heroImage || gridPhotoCount > 0 ? gridPhotoCount : undefined}
         payment={canShowPaymentStatus ? <ShootPaymentBadge shoot={shoot} size="sm" className="h-6 shrink-0 rounded-full leading-none" /> : null}
         notes={canShowEditingNotes ? editingNotes : undefined}
-        onOpenShoot={() => onSelect(shoot)}
+        onOpenShoot={(photoOrigin) => onSelect(shoot, photoOrigin)}
         actions={hasNonDeleteActions || canDelete ? (
           <>
             {canSendToEditing && (

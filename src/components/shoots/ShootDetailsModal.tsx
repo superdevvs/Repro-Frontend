@@ -35,7 +35,6 @@ import { getWeatherForLocation, WeatherInfo } from '@/services/weatherService';
 import { subscribeToWeatherProvider } from '@/state/weatherProviderStore';
 import { useUserPreferences } from '@/contexts/UserPreferencesContext';
 import { useUpload } from '@/context/UploadContext';
-import './shootDetailsMotion.css';
 import { useShootDetailsScreen } from './modal/useShootDetailsScreen';
 import { useShootDetailsModalActions } from './modal/useShootDetailsModalActions';
 import { useShootDetailsModalPayments } from './modal/useShootDetailsModalPayments';
@@ -55,6 +54,7 @@ import {
 import { PrivateImportReview } from './details/PrivateImportReview';
 import { ShootDetailsModalBody } from './details/ShootDetailsModalBody';
 import { ShootDetailsModalDialogs } from './details/ShootDetailsModalDialogs';
+import { ShootOverviewDialog } from './details/ShootOverviewDialog';
 import { getShootClientReleaseAccess } from './details/shootClientReleaseAccess';
 import { normalizeShootPaymentSummary } from '@/utils/shootPaymentSummary';
 import {
@@ -82,6 +82,7 @@ export function ShootDetailsModal({
   openDownloadDialog = false,
   shouldHideClientDetails: shouldHideClientDetailsProp = false,
   initialFocus,
+  photoOrigin,
 }: ShootDetailsModalProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -101,6 +102,7 @@ export function ShootDetailsModal({
   const [isMobileActionsOpen, setIsMobileActionsOpen] = useState(false);
   const [isManualNotificationOpen, setIsManualNotificationOpen] = useState(false);
   const { uploads: activeUploads } = useUpload();
+  const openedFromPhoto = Boolean(photoOrigin);
 
   const {
     shoot,
@@ -572,7 +574,7 @@ export function ShootDetailsModal({
   // Manual send does not mutate workflow status.
   const canSendManualNotification = canSendShootManualNotification({ isAdmin, isEditingManager, isRep });
 
-  if (loading) {
+  if (loading && !openedFromPhoto) {
     return (
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
         <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="w-[min(90vw,16rem)] sm:max-w-6xl max-h-[90vh] rounded-2xl sm:rounded-lg">
@@ -674,7 +676,7 @@ export function ShootDetailsModal({
     );
   }
 
-  if (!shoot) {
+  if (!shoot && !openedFromPhoto) {
     return (
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
         <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="max-w-6xl max-h-[90vh]">
@@ -690,25 +692,39 @@ export function ShootDetailsModal({
     );
   }
 
-  if (shoot.status === 'import_draft') {
+  if (shoot?.status === 'import_draft') {
     return <PrivateImportReview shoot={shoot} isOpen={isOpen} onClose={onClose} onCloseAutoFocus={onCloseAutoFocus} />;
   }
 
   return (
     <>
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="shoot-details-surface top-0 translate-y-0 w-screen h-[100dvh] max-w-none rounded-none overflow-hidden flex flex-col gap-0 p-0 sm:top-4 sm:w-[calc(100vw-2rem)] sm:max-w-none sm:max-h-[calc(100dvh-2rem)] sm:h-[calc(100dvh-2rem)] sm:rounded-lg [&>button.absolute]:hidden [&>button.absolute]:shootDesktop:flex">
-        {/* DialogHeader for accessibility - must be first child */}
-        <DialogHeader className="sr-only">
-            <DialogTitle>
-              {shoot ? `#${shoot.id} · ${shoot.location?.address || shoot.location?.fullAddress || 'Shoot Details'}` : 'Shoot Details'}
-            </DialogTitle>
-          <DialogDescription>
-            View and manage shoot details including media, notes, issues, and settings
-          </DialogDescription>
-        </DialogHeader>
-        
+    <ShootOverviewDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      onCloseAutoFocus={onCloseAutoFocus}
+      title={shoot ? `#${shoot.id} · ${shoot.location?.address || shoot.location?.fullAddress || 'Shoot Details'}` : 'Shoot Details'}
+      loading={loading}
+      hasShoot={Boolean(shoot)}
+      photoOrigin={photoOrigin}
+    >
+        {!loading && shoot && (
         <ShootSaveConflictPanel review={conflictReview} saving={isSavingChanges}>
+        <div className={openedFromPhoto ? 'shoot-details-photo-overview__header' : 'contents'}>
+        <ShootDetailsModalHeader
+          shoot={isEditMode ? undefined : shoot}
+          addressTitle={addressTitle} fullAddress={weatherLocationQuery || addressTitle}
+          createdByLabel={createdByLabel}
+          statusBadge={statusBadge}
+          paymentBadge={paymentBadge}
+          needsRawSubmission={isPhotographer && canSubmitRawAction}
+          onOpenRawSubmission={handleOpenRawSubmission}
+          activeTab={activeTab}
+          visibleTabs={visibleTabs}
+          handleTabChange={handleTabChange}
+          setIsMobileActionsOpen={setIsMobileActionsOpen}
+          onClose={onClose}
+          useDialogClose={openedFromPhoto}
+        />
         <ShootDetailsModalActionRail
           shoot={shoot}
           shootAddress={shoot.location?.address || 'Shoot'}
@@ -782,21 +798,7 @@ export function ShootDetailsModal({
           handleGenerateShareLink={handleGenerateShareLink}
           onClose={onClose}
         />
-        
-        <ShootDetailsModalHeader
-          shoot={isEditMode ? undefined : shoot}
-          addressTitle={addressTitle} fullAddress={weatherLocationQuery || addressTitle}
-          createdByLabel={createdByLabel}
-          statusBadge={statusBadge}
-          paymentBadge={paymentBadge}
-          needsRawSubmission={isPhotographer && canSubmitRawAction}
-          onOpenRawSubmission={handleOpenRawSubmission}
-          activeTab={activeTab}
-          visibleTabs={visibleTabs}
-          handleTabChange={handleTabChange}
-          setIsMobileActionsOpen={setIsMobileActionsOpen}
-          onClose={onClose}
-        />
+        </div>
 
         <ShootDetailsModalBody
           requestMediaFocus={initialMediaDisplayTab !== undefined}
@@ -874,9 +876,10 @@ export function ShootDetailsModal({
           refreshShootAndParent={refreshShootAndParent}
         />
         </ShootSaveConflictPanel>
-      </DialogContent>
-    </Dialog>
+        )}
+    </ShootOverviewDialog>
 
+      {!loading && shoot && <>
       <ShootDetailsModalDialogs
         shoot={shoot}
         shouldHideClientDetails={shouldHideClientDetails}
@@ -981,6 +984,7 @@ export function ShootDetailsModal({
         onResumeScheduleOpenChange={setIsResumeScheduleDialogOpen}
         onConfirmResumeSchedule={handleConfirmResumeSchedule}
       />
+      </>}
     </>
   );
 }

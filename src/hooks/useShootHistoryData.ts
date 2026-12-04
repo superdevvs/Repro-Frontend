@@ -45,8 +45,9 @@ import {
 import { useShootHistoryCalendarData } from './useShootHistoryCalendarData'
 import { useShootHistoryListControls } from './useShootHistoryListControls'
 import { calendarRangeParams, type ShootCalendarRange } from './shootHistoryCalendarData'
+import { useShootHistorySelection, type ShootHistoryToast } from './useShootHistorySelection'
+import type { ShootOverviewOrigin } from '@/components/shoots/modal/shootOverviewOrigin'
 
-type ToastFn = (args: { title: string; description?: string; variant?: 'default' | 'destructive' }) => void
 type InvoicePayload = Record<string, unknown>
 type ApiErrorResponse = { message?: string; error?: string }
 type OperationalMeta = { current_page: number; per_page: number; total: number }
@@ -82,7 +83,7 @@ const toPhotographerOption = (value: unknown): PhotographerOption | null => {
 }
 
 export interface UseShootHistoryDataArgs {
-  toast: ToastFn
+  toast: ShootHistoryToast
   navigate: (path: string) => void
   role: string | null | undefined
   user: UserData | null | undefined
@@ -180,7 +181,6 @@ export function useShootHistoryData({
   const [pageSize, setPageSize] = useState<ShootHistoryPageSize>(() => readShootHistoryPageSize(user?.id))
   const [operationalMeta, setOperationalMeta] = useState<{ current_page: number; per_page: number; total: number } | null>(null)
   const [loading, setLoading] = useState(false)
-  const [detailLoading, setDetailLoading] = useState(false)
   const [operationalFiltersOpen, setOperationalFiltersOpen] = useState(false)
   const [historyFiltersOpen, setHistoryFiltersOpen] = useState(false)
   const [operationalOptions, setOperationalOptions] = useState<FilterCollections>(EMPTY_FILTER_COLLECTION)
@@ -192,10 +192,11 @@ export function useShootHistoryData({
     viewMode: viewMode === 'calendar' ? 'list' : viewMode,
     operationalData,
   })
-  const [selectedShoot, setSelectedShoot] = useState<ShootData | null>(null)
-  const [isDetailOpen, setIsDetailOpen] = useState(false)
-  const [openDownloadDialog, setOpenDownloadDialog] = useState(false)
-  const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false)
+  const {
+    detailLoading, setDetailLoading, selectedShoot, setSelectedShoot, photoOrigin, isDetailOpen, setIsDetailOpen,
+    openDownloadDialog, isUploadDialogOpen, setIsUploadDialogOpen, handleDetailDialogToggle, handleUploadDialogToggle,
+    handleShootSelect, handleUploadMedia, loadShootById, openShootDownloads,
+  } = useShootHistorySelection(toast)
   const [isBulkActionsOpen, setIsBulkActionsOpen] = useState(false)
   const [bulkShoots, setBulkShoots] = useState<ShootData[]>([])
   const [bulkShootsLoading, setBulkShootsLoading] = useState(false)
@@ -285,67 +286,8 @@ export function useShootHistoryData({
     }
   }, [deleteShootId])
 
-  const handleDetailDialogToggle = useCallback((open: boolean) => {
-    setIsDetailOpen(open)
-    if (!open) {
-      setOpenDownloadDialog(false)
-    }
-    if (!open && !isUploadDialogOpen) {
-      setSelectedShoot(null)
-    }
-  }, [isUploadDialogOpen])
-
-  const handleUploadDialogToggle = useCallback((open: boolean) => {
-    setIsUploadDialogOpen(open)
-    if (!open && !isDetailOpen) {
-      setSelectedShoot(null)
-    }
-  }, [isDetailOpen])
-
-  const handleShootSelect = useCallback((shoot: ShootData) => {
-    setSelectedShoot(shoot)
-    setOpenDownloadDialog(false)
-    setIsDetailOpen(true)
-  }, [])
-
-  const handleUploadMedia = useCallback((shoot: ShootData) => {
-    setSelectedShoot(shoot)
-    setIsUploadDialogOpen(true)
-  }, [])
-
-  const loadShootById = useCallback(
-    async (shootId: string | number, options: { openDetail?: boolean; quiet?: boolean } = {}) => {
-      setDetailLoading(true)
-      try {
-        const response = await apiClient.get(`/shoots/${shootId}`)
-        const payload = response.data?.data ?? response.data
-        if (!payload) {
-          throw new Error('Shoot not found')
-        }
-        const mapped = mapShootApiToShootData(payload as Record<string, unknown>)
-        setSelectedShoot(mapped)
-        if (options.openDetail) {
-          setIsDetailOpen(true)
-        }
-        return mapped
-      } catch (error) {
-        if (!options.quiet) {
-          toast({
-            title: 'Unable to load shoot',
-            description: 'Please try again.',
-            variant: 'destructive',
-          })
-        }
-        return null
-      } finally {
-        setDetailLoading(false)
-      }
-    },
-    [toast],
-  )
-
   const handleHistoryRecordSelect = useCallback(
-    (record: ShootHistoryRecord) => {
+    (record: ShootHistoryRecord, origin?: ShootOverviewOrigin) => {
       if (!record?.id) {
         toast({
           title: 'Shoot unavailable',
@@ -354,7 +296,7 @@ export function useShootHistoryData({
         })
         return
       }
-      loadShootById(record.id, { openDetail: true })
+      void loadShootById(record.id, { openDetail: true, photoOrigin: origin })
     },
     [loadShootById, toast],
   )
@@ -873,7 +815,7 @@ export function useShootHistoryData({
 
       if (selectedShoot?.id && String(selectedShoot.id) === String(deleteShootId)) {
         setSelectedShoot(null)
-        setIsDetailOpen(false)
+        handleDetailDialogToggle(false)
       }
 
       const deletedId = String(deleteShootId)
@@ -890,7 +832,7 @@ export function useShootHistoryData({
       setIsDeleting(false)
       setDeleteShootId(null)
     }
-  }, [deleteShootId, toast, selectedShoot, refreshActiveTabData])
+  }, [deleteShootId, toast, selectedShoot, setSelectedShoot, handleDetailDialogToggle, refreshActiveTabData])
 
   const handleUploadComplete = useCallback(async () => {
     setIsUploadDialogOpen(false)
@@ -898,7 +840,7 @@ export function useShootHistoryData({
     if (selectedShoot?.id) {
       await loadShootById(selectedShoot.id, { openDetail: isDetailOpen, quiet: true })
     }
-  }, [refreshActiveTabData, selectedShoot, loadShootById, isDetailOpen])
+  }, [refreshActiveTabData, selectedShoot, loadShootById, isDetailOpen, setIsUploadDialogOpen])
 
   const handlePageSizeChange = useCallback((size: ShootHistoryPageSize) => {
     if (!isShootHistoryPageSize(size) || size === pageSizeRef.current) return
@@ -1045,9 +987,7 @@ export function useShootHistoryData({
     const downloadMode = getHistoryDownloadMode(shoot, activeTab)
 
     if (downloadMode === 'delivered' && !isEditor) {
-      setSelectedShoot(shoot)
-      setOpenDownloadDialog(true)
-      setIsDetailOpen(true)
+      openShootDownloads(shoot)
       return
     }
 
@@ -1082,7 +1022,7 @@ export function useShootHistoryData({
       downloadingShootIdsRef.current.delete(shootId)
       setDownloadingShootIds(new Set(downloadingShootIdsRef.current))
     }
-  }, [activeTab, canDownloadHistoryShoot, isEditor, isPhotographer, toast])
+  }, [activeTab, canDownloadHistoryShoot, isEditor, isPhotographer, openShootDownloads, toast])
 
   const handlePublishMls = useCallback(
     async (record: ShootHistoryRecord) => {
@@ -1177,6 +1117,7 @@ export function useShootHistoryData({
     setGeoCache,
     gridContainerRef,
     selectedShoot,
+    photoOrigin,
     setSelectedShoot,
     isDetailOpen,
     setIsDetailOpen,
