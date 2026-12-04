@@ -26,5 +26,10 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": "off",
       "@typescript-eslint/no-unused-expressions": "off",
     },
+  },
+  {
+    // Remotion video compositions are rendered frame by frame, never hot-reloaded by Vite.
+    files: ["src/features/studio-video/compositions/**/*.{ts,tsx}"],
+    rules: { "react-refresh/only-export-components": "off" },
   }
 );
