@@ -24,7 +24,7 @@ import { registerShootDetailRefresh } from '@/realtime/realtimeRefreshBus';
 import { getCheckoutLaunchToastCopy, openCheckoutLink } from '@/utils/checkoutLaunch';
 import { useShootDetailsScreen } from '@/components/shoots/modal/useShootDetailsScreen';
 import { getShootDetailsPaymentBadge, getShootDetailsServiceNames, getShootDetailsWorkflowBadge } from '@/components/shoots/details/shootDetailsPresentation';
-import { getShootClientReleaseAccess } from '@/components/shoots/details/shootClientReleaseAccess';
+import { getShootClientReleaseAccess, hasPayableShootBalance } from '@/components/shoots/details/shootClientReleaseAccess';
 import { ShootDetailsPageHeader } from '@/components/shoots/details/ShootDetailsPageHeader';
 import { useShootPageOverview } from '@/components/shoots/details/useShootPageOverview';
 import { useOpenShootMlsVideoLinks } from '@/components/shoots/details/useOpenShootMlsVideoLinks';
@@ -419,8 +419,8 @@ const ShootDetails: React.FC = () => {
 
   const handleMarkPaidConfirm = async (payload: MarkAsPaidPayload) => {
     if (!shoot) return;
-    const outstandingAmount = Math.max((shoot.payment?.totalQuote ?? 0) - (shoot.payment?.totalPaid ?? 0), 0);
-    if (outstandingAmount <= 0.01) {
+    const outstandingAmount = amountDue;
+    if (!hasPayableShootBalance(shoot, outstandingAmount)) {
       toast({ title: 'Already Paid', description: 'This shoot is already fully paid.' });
       return;
     }
@@ -544,11 +544,12 @@ const ShootDetails: React.FC = () => {
   );
   const hasRawDownloadSelection = rawFileCount > 0 || selectedFileIds.length > 0;
   const canOpenDeliveredDownloadDialog =
-    isDeliveredShoot &&
     !isEditor &&
     !isPhotographer &&
-    (!isClient || clientReleaseAccess.canClientDownload);
+    (shoot?.has_released_delivery_attachments === true ||
+      (isDeliveredShoot && (!isClient || clientReleaseAccess.canClientDownload)));
   const canPrivilegedProgressDownload =
+    !canOpenDeliveredDownloadDialog &&
     !isDeliveredShoot &&
     isAdminOrSuperAdmin &&
     !isEditor &&
@@ -686,7 +687,7 @@ const ShootDetails: React.FC = () => {
           onSendToEditing={handleSendToEditing}
           onFinalise={handleFinalise}
           onProcessPayment={handleProcessPayment}
-          canProcessPayment={amountDue > 0.01}
+          canProcessPayment={hasPayableShootBalance(shoot, amountDue)}
           canShowDownloadButton={canShowDownloadButton}
           onDownload={handlePageDownload}
           isDownloadDisabled={isDownloadDisabled}

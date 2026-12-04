@@ -18,6 +18,8 @@ import { filterUnitFiles } from '@/features/shoot-units/unitMutations';
 import { buildShootDownloadCenterModel, type LinkDownload } from './shootDownloadCenterModel';
 import { normalizeShootDetailsStatus } from '../modal/shootDetailsCapabilities';
 import { ListingStudioDeliveryOffer } from '@/components/listing-studio/ListingStudioDeliveryOffer';
+import { DeliveryAttachmentDownloads } from './DeliveryAttachmentDownloads';
+import { isFullPaymentDownloadLocked } from './shootClientReleaseAccess';
 
 export type DownloadTarget = {
   shootServiceId?: string | number | null;
@@ -40,7 +42,7 @@ interface ShootDownloadCenterDialogProps {
 
 const PHOTO_SIZE_OPTIONS: Array<{ size: ShootMediaDownloadSize; label: string; description: string }> = [
   { size: 'original', label: 'High res', description: 'Full resolution' },
-  { size: 'small', label: 'MLS / small', description: 'Smaller files' },
+  { size: 'small', label: 'MLS Photos ZIP', description: 'Extract the ZIP to upload the photos individually' },
 ];
 
 export function ShootDownloadCenterDialog({
@@ -72,7 +74,8 @@ export function ShootDownloadCenterDialog({
   };
   const downloadModel = useMemo(() => buildShootDownloadCenterModel(shoot, {
     isClient, isSalesRep, canDownloadWholeShoot,
-    canAccessTours: !isClient || (scope.isMultiUnit ? Number(scope.unit?.ready_service_count) > 0 : canAccessTours),
+    canAccessTours: !isClient || (!isFullPaymentDownloadLocked(shoot) &&
+      (scope.isMultiUnit ? Number(scope.unit?.ready_service_count) > 0 : canAccessTours)),
     baseUrl: window.location.origin, unitId: scope.activeUnitId,
   }), [canAccessTours, canDownloadWholeShoot, isClient, isSalesRep, shoot, scope.isMultiUnit, scope.unit?.ready_service_count, scope.activeUnitId]);
 
@@ -148,7 +151,8 @@ export function ShootDownloadCenterDialog({
   const hasPhotos = downloadModel.wholeShootPhotoCount > 0 || downloadModel.services.length > 0;
   const photoServices = downloadModel.services.filter(service =>
     downloadModel.services.length > 1 || service.photoCount !== downloadModel.wholeShootPhotoCount);
-  const hasDownloads = hasPhotos || sections.some(section => section.items.length > 0);
+  const hasAttachments = sourceShoot?.has_released_delivery_attachments === true && (isClient || !isSalesRep);
+  const hasDownloads = hasPhotos || hasAttachments || sections.some(section => section.items.length > 0);
   const isDelivered = [shoot?.workflowStatus, shoot?.status].some(status => normalizeShootDetailsStatus(status) === 'delivered');
 
   return <Dialog open={open} onOpenChange={onOpenChange}>
@@ -180,6 +184,8 @@ export function ShootDownloadCenterDialog({
                 {renderArchiveButtons({ shootServiceId: service.shootServiceId, label: service.name })}
               </div>)}
             </section>}
+            {open && hasAttachments && sourceShoot && <DeliveryAttachmentDownloads shootId={sourceShoot.id}
+              busy={downloadBusy} activeDownload={activeDownload} onDownload={(key, action) => void runDownload(key, action)} />}
             {sections.filter(section => section.items.length > 0).map(section => <section key={section.title} aria-label={section.title} className="min-w-0 rounded-lg border border-border bg-muted/20 p-3">
               <h3 className="mb-3 font-semibold">{section.title}</h3>
               <div className="space-y-2 md:max-h-80 md:overflow-y-auto md:pr-1">{section.items.map(renderDownload)}</div>

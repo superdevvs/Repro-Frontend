@@ -8,6 +8,7 @@ import { blurActiveElement } from '../dialogFocusUtils';
 import type { PaymentDetails } from '@/utils/paymentUtils';
 import type { InvoicePricingBreakdown } from '@/types/invoice';
 import { useShootMutationRefresh } from '@/hooks/useShootMutationRefresh';
+import { hasPayableShootBalance } from '../details/shootClientReleaseAccess';
 
 interface ToastApi {
   toast: (options: {
@@ -76,7 +77,7 @@ export function useShootDetailsModalPayments({
   const amountDue = shoot
     ? Math.max((shoot.payment?.totalQuote || 0) - (shoot.payment?.totalPaid || 0), 0)
     : 0;
-  const isPaid = amountDue <= 0.01;
+  const isPaid = !hasPayableShootBalance(shoot, amountDue);
 
   const handleProcessPayment = () => {
     blurActiveElement();
@@ -87,8 +88,8 @@ export function useShootDetailsModalPayments({
     if (!shoot) return;
 
     const token = localStorage.getItem('authToken') || localStorage.getItem('token');
-    const outstandingAmount = Math.max((shoot.payment?.totalQuote ?? 0) - (shoot.payment?.totalPaid ?? 0), 0);
-    if (outstandingAmount <= 0.01) {
+    const outstandingAmount = amountDue;
+    if (!hasPayableShootBalance(shoot, outstandingAmount)) {
       toast({ title: 'Already Paid', description: 'This shoot is already fully paid.' });
       return;
     }

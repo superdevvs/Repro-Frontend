@@ -725,6 +725,9 @@ export const transformShootFromApi = (shoot: ApiShoot): ShootData => {
   return {
     id: String(shoot.id),
     ...shootAutoDeliveryFields(shoot),
+    require_full_payment_before_downloads: toOptionalBoolean(shoot.require_full_payment_before_downloads, shoot.requireFullPaymentBeforeDownloads),
+    full_payment_downloads_locked: toOptionalBoolean(shoot.full_payment_downloads_locked, shoot.fullPaymentDownloadsLocked),
+    has_released_delivery_attachments: toOptionalBoolean(shoot.has_released_delivery_attachments),
     scheduledDate: schedule.date,
     time: schedule.time,
     timezone: typeof shoot.timezone === 'string' ? shoot.timezone : null,

@@ -608,6 +608,10 @@ export const mapShootApiToShootData = (item: Record<string, unknown>): ShootData
     payment_status: paymentSummary.paymentStatus,
     bypassPaywall: toBooleanValue(item.bypass_paywall ?? item.bypassPaywall),
     bypass_paywall: toBooleanValue(item.bypass_paywall ?? item.bypassPaywall),
+    require_full_payment_before_downloads: toBooleanValue(item.require_full_payment_before_downloads ?? item.requireFullPaymentBeforeDownloads),
+    full_payment_downloads_locked: typeof (item.full_payment_downloads_locked ?? item.fullPaymentDownloadsLocked) === 'boolean'
+      ? toBooleanValue(item.full_payment_downloads_locked ?? item.fullPaymentDownloadsLocked) : undefined,
+    has_released_delivery_attachments: toBooleanValue(item.has_released_delivery_attachments),
     status: (() => {
       const status = toStringValue(item.status)
       return status === 'hold_on' ? 'on_hold' : status

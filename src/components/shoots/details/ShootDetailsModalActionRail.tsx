@@ -219,8 +219,8 @@ export function ShootDetailsModalActionRail({
   const canOpenDeliveredDownloadDialog =
     !isEditor &&
     !isPhotographer &&
-    (isDelivered || (isClient && canClientDownload) || (!isClient && editedMediaCount > 0)) &&
-    (!isClient || canClientDownload);
+    (shoot?.has_released_delivery_attachments === true ||
+      ((isDelivered || (isClient && canClientDownload) || (!isClient && editedMediaCount > 0)) && (!isClient || canClientDownload)));
   const canPrivilegedProgressDownload =
     !canOpenDeliveredDownloadDialog &&
     !isDelivered &&
