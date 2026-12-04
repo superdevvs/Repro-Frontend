@@ -1,0 +1,118 @@
+/** Listing Studio video timeline, schema version 2. Mirrors the backend TimelineValidator. */
+export type VideoFormat = 'landscape' | 'portrait';
+export type VideoBranding = 'unbranded' | 'branded' | 'both';
+export type VideoResolution = '720p' | '1080p' | '4K';
+export type EffectCategory = 'exterior_vfx' | 'interior_vfx' | 'motion';
+export type SceneType = 'interior' | 'exterior' | 'any';
+
+export type ClipEffect = { preset: string } | { prompt: string };
+
+export interface ClipCrop { x: number; y: number; width: number; height: number }
+
+export interface TimelineClip {
+  id: string;
+  mediaId: string;
+  duration: number;
+  crop?: ClipCrop | null;
+  effect?: ClipEffect | null;
+  linkedToNext?: boolean;
+}
+
+export interface TimelineTransition { afterClipId: string; type: string; duration: number }
+
+export interface TimelineText {
+  id: string;
+  content: string;
+  start: number;
+  duration: number;
+  style: string;
+  position: string;
+}
+
+export interface TimelineAudio {
+  trackId?: string | null;
+  uploadId?: string | null;
+  volume: number;
+  fadeIn: boolean;
+  fadeOut: boolean;
+  beatSync: boolean;
+}
+
+export interface TimelineVariant {
+  name: string;
+  clips: TimelineClip[];
+  transitions: TimelineTransition[];
+  text: TimelineText[];
+  audio: TimelineAudio | null;
+}
+
+export interface VideoTimeline {
+  version: 2;
+  format: VideoFormat;
+  branding: VideoBranding;
+  resolution: VideoResolution;
+  variants: TimelineVariant[];
+}
+
+export interface VideoEffectPreset {
+  slug: string;
+  name: string;
+  category: EffectCategory;
+  description: string;
+  sceneTypes: SceneType[];
+  blocksLinking: boolean;
+  hasSample: boolean;
+}
+
+export interface MusicTrack {
+  slug: string;
+  name: string;
+  mood: string;
+  durationSeconds: number;
+  bpm: number | null;
+  beatCount: number;
+}
+
+export interface AvatarTemplateSummary {
+  slug: string;
+  name: string;
+  category: 'education' | 'listings' | 'personal-brand';
+  recommended: boolean;
+  runtimeSeconds: number;
+  aspect: string;
+  priceKey: string;
+  hasSample: boolean;
+}
+
+export interface VideoLimits {
+  variants: number;
+  clips: number;
+  clip_seconds: { min: number; max: number };
+  total_seconds: { min: number; max: number };
+  text_items: number;
+  text_chars: number;
+  motion_prompt_chars: number;
+  transition_seconds: { min: number; max: number };
+}
+
+export interface VideoCatalog {
+  version: number;
+  effects: VideoEffectPreset[];
+  music: MusicTrack[];
+  avatarTemplates: AvatarTemplateSummary[];
+  limits: VideoLimits;
+  formats: VideoFormat[];
+  branding: VideoBranding[];
+  resolutions: VideoResolution[];
+  transitions: string[];
+  textStyles: string[];
+  textPositions: string[];
+}
+
+/** A photo the editor can place, with whatever scene knowledge we have. */
+export interface ScenePhoto {
+  mediaId: string;
+  scene: 'interior' | 'exterior' | 'unknown';
+  room?: string | null;
+  isFront?: boolean;
+}
