@@ -68,3 +68,99 @@ it('clears a transient failure on load and preserves supplied image event handle
   expect(onLoad).toHaveBeenCalledTimes(1);
   expect(onError).toHaveBeenCalledTimes(1);
 });
+
+const grid = (expires: number, signature: string, query = '') =>
+  '/api/public/shoot-media/file/shoots/6032/grids/photo.jpg?expires=' + expires + '&signature=' + signature.repeat(64) + query;
+const small = (url: string) => url.replace('/grids/', '/thumbnails/');
+
+it('keeps the loaded DOM node and both image sources when only signatures change', () => {
+  const initial = grid(1900000000, 'a');
+  const newer = grid(1900000900, 'b');
+  const common = { alt: 'Edited photo', fallback, sizes: '180px', assetRevision: '3' };
+  const { rerender } = render(<MediaThumbnailImage {...common} src={initial} srcSet={small(initial) + ' 300w, ' + initial + ' 600w'} />);
+  const image = screen.getByAltText('Edited photo');
+  fireEvent.load(image);
+
+  rerender(<MediaThumbnailImage {...common} src={newer} srcSet={small(newer) + ' 300w, ' + newer + ' 600w'} />);
+
+  expect(screen.getByAltText('Edited photo')).toBe(image);
+  expect(image.getAttribute('src')).toBe(initial);
+  expect(image.getAttribute('srcset')).toBe(small(initial) + ' 300w, ' + initial + ' 600w');
+});
+
+it('switches an in-flight source to the newest URL immediately upon error', () => {
+  const initial = grid(1900000000, 'a');
+  const newer = grid(1900000900, 'b');
+  const common = { alt: 'Edited photo', fallback };
+  const { rerender } = render(<MediaThumbnailImage {...common} src={initial} />);
+  const inFlight = screen.getByAltText('Edited photo');
+  rerender(<MediaThumbnailImage {...common} src={newer} />);
+  expect(screen.getByAltText('Edited photo')).toBe(inFlight);
+
+  fireEvent.error(inFlight);
+  const image = screen.getByAltText('Edited photo');
+  expect(image.getAttribute('src')).toBe(newer);
+  expect(screen.queryByTestId('fallback')).toBeNull();
+  fireEvent.error(image);
+  expect(screen.getByTestId('fallback')).toBeTruthy();
+
+  const latest = grid(1900001800, 'c');
+  rerender(<MediaThumbnailImage {...common} src={latest} />);
+  expect(screen.getByAltText('Edited photo').getAttribute('src')).toBe(latest);
+  expect(screen.queryByTestId('fallback')).toBeNull();
+});
+
+it('adopts the latest URL when the retained URL expires', () => {
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1900000000 * 1000);
+  try {
+    const initial = grid(1900000010, 'a');
+    const newer = grid(1900000900, 'b');
+    const common = { alt: 'Edited photo', fallback };
+    const { rerender } = render(<MediaThumbnailImage {...common} src={initial} />);
+    rerender(<MediaThumbnailImage {...common} src={newer} />);
+    expect(screen.getByAltText('Edited photo').getAttribute('src')).toBe(initial);
+
+    now.mockReturnValue(1900000010 * 1000);
+    rerender(<MediaThumbnailImage {...common} src={newer} />);
+    expect(screen.getByAltText('Edited photo').getAttribute('src')).toBe(newer);
+  } finally {
+    now.mockRestore();
+  }
+});
+
+it.each([
+  ['a shorter-lived URL', grid(1899999900, 'b'), '1', '600w'],
+  ['another staff viewer', grid(1900000900, 'b', '&staff_viewer=9'), '1', '600w'],
+  ['another URL version', grid(1900000900, 'b', '&v=2'), '1', '600w'],
+  ['another asset revision', grid(1900000900, 'b'), '2', '600w'],
+  ['another responsive rendition', grid(1900000900, 'b'), '1', '640w'],
+  ['another file', grid(1900000900, 'b').replace('/photo.jpg', '/other.jpg'), '1', '600w'],
+])('swaps immediately for %s', (_label, newer, assetRevision, width) => {
+  const initial = grid(1900000000, 'a');
+  const common = { alt: 'Edited photo', fallback, sizes: '180px' };
+  const { rerender } = render(<MediaThumbnailImage {...common} src={initial} srcSet={initial + ' 600w'} assetRevision="1" />);
+  rerender(<MediaThumbnailImage {...common} src={newer} srcSet={newer + ' ' + width} assetRevision={assetRevision} />);
+  expect(screen.getByAltText('Edited photo').getAttribute('src')).toBe(newer);
+});
+
+it.each([
+  '/api/public/shoot-media/curation-preview/6022/12/2479',
+  '/api/public/shoot-media/file/shoots/6032/completed/photos/photo.jpg',
+  'https://unrelated.test/api/public/shoot-media/file/shoots/6032/grids/photo.jpg',
+])('does not retain an old signature for %s', path => {
+  const initial = grid(1900000000, 'a').replace(/^[^?]+/, path);
+  const newer = grid(1900000900, 'b').replace(/^[^?]+/, path);
+  const common = { alt: 'Photo', fallback };
+  const { rerender } = render(<MediaThumbnailImage {...common} src={initial} />);
+  rerender(<MediaThumbnailImage {...common} src={newer} />);
+  expect(screen.getByAltText('Photo').getAttribute('src')).toBe(newer);
+});
+
+it('leaves an inactive viewport placeholder without any image request', () => {
+  const current = grid(1900000000, 'a');
+  const common = { alt: 'Photo', fallback };
+  const { rerender } = render(<MediaThumbnailImage {...common} />);
+  expect(screen.getByAltText('Photo').getAttribute('src')).toBeNull();
+  rerender(<MediaThumbnailImage {...common} src={current} />);
+  expect(screen.getByAltText('Photo').getAttribute('src')).toBe(current);
+});

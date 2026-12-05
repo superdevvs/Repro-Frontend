@@ -24,7 +24,7 @@ import {
 import { HiddenMediaOverlay } from './HiddenMediaOverlay';
 import { MediaGridLayout } from './MediaGridLayout';
 import { MediaListRow } from './MediaListRow';
-import { MediaThumbnailImage } from './MediaThumbnailImage';
+import { VisibleMediaThumbnail } from './VisibleMediaThumbnail';
 
 const imageFallback = (isVideo: boolean, extension?: string) => (
   <div className="file-fallback w-full h-full items-center justify-center bg-muted absolute inset-0" style={{ display: 'flex' }}>
@@ -254,7 +254,7 @@ export function MediaGrid({
                 className="absolute inset-0 z-[1] flex h-full will-change-transform transition-transform duration-500 ease-in-out"
                 style={{ transform: `translateX(-${stackFileIndex * 100}%)` }}
               >
-                {stackFiles.map((stackFile) => {
+                {stackFiles.map((stackFile, frameIndex) => {
                   const stackIsRaw = isRawFile(stackFile.filename);
                   const stackIsVid = isVideo?.(stackFile) ?? false;
                   const stackThumbSrc = getThumbnailUrl(stackFile, 'thumb', stackIsVid);
@@ -265,7 +265,9 @@ export function MediaGrid({
                   return (
                     <div key={stackFile.id} className="relative h-full min-w-full bg-muted/40">
                       {hasDisplayableStackImage ? (
-                        <MediaThumbnailImage
+                        <VisibleMediaThumbnail
+                          active={frameIndex === stackFileIndex}
+                          assetRevision={JSON.stringify([stackFile.content_version, stackFile.media_revision, stackFile.processed_at])}
                           src={stackThumbSrc}
                           alt={stackDisplayFilename}
                           className={`h-full w-full object-cover transition-all duration-200 ${getHiddenMediaClassName(stackFile)}`}
@@ -286,7 +288,8 @@ export function MediaGrid({
           }
 
           return hasDisplayableImage ? (
-            <MediaThumbnailImage
+            <VisibleMediaThumbnail
+              assetRevision={JSON.stringify([file.content_version, file.media_revision, file.processed_at])}
               src={thumbSrc}
               srcSet={isVid ? undefined : getSrcSet(file) || undefined}
               sizes={MEDIA_GRID_SIZES_ATTR}
@@ -413,7 +416,8 @@ export function MediaGrid({
           >
             <div className="relative aspect-[4/3] bg-muted/40">
             {hasDisplayableImage ? (
-                <MediaThumbnailImage
+                <VisibleMediaThumbnail
+                  assetRevision={JSON.stringify([file.content_version, file.media_revision, file.processed_at])}
                   src={thumbSrc}
                   srcSet={isVid ? undefined : getSrcSet(file) || undefined}
                   sizes={MEDIA_GRID_SIZES_ATTR}

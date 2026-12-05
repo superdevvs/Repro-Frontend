@@ -28,6 +28,7 @@ import { getShootClientReleaseAccess, hasPayableShootBalance } from '@/component
 import { ShootDetailsPageHeader } from '@/components/shoots/details/ShootDetailsPageHeader';
 import { useShootPageOverview } from '@/components/shoots/details/useShootPageOverview';
 import { useOpenShootMlsVideoLinks } from '@/components/shoots/details/useOpenShootMlsVideoLinks';
+import { useShootMediaCollection } from '@/components/shoots/details/useShootMediaCollection';
 import './shootDetailsWorkspace.css';
 import { ShootUnitScopeProvider } from '@/features/shoot-units/ShootUnitScope';
 import { ShootDetailsPanelUnitChrome } from '@/features/shoot-units/ShootDetailsPanelUnitChrome';
@@ -52,7 +53,7 @@ import { AddServiceDialog } from '@/components/shoots/AddServiceDialog';
 import { ShootDetailsModal as ShootOverviewModal } from '@/components/shoots/ShootDetailsModal';
 import { MarkAsPaidDialog, MarkAsPaidPayload } from '@/components/payments/MarkAsPaidDialog';
 import { RescheduleDialog } from '@/components/dashboard/RescheduleDialog';
-import { getLegacyEditedPhotoCount, getShootDetailsErrorMessage } from './shootDetailsPageUtils';
+import { getShootDetailsErrorMessage } from './shootDetailsPageUtils';
 
 const LazyShootDetailsTourTab = React.lazy(() =>
   import('@/components/shoots/tabs/ShootDetailsTourTab').then((module) => ({
@@ -66,7 +67,6 @@ const ShootDetails: React.FC = () => {
   const { user, role: authRole } = useAuth();
   const { formatTemperature, formatTime, formatDate } = useUserPreferences();
   const [activeTab, setActiveTab] = useState('media');
-  useEffect(() => { const lane = new URLSearchParams(location.search).get('requestMedia'); if (lane === 'edited' || lane === 'uploaded') setActiveMediaDisplayTab(lane); }, [location.search]);
   const [isLoadingInvoice, setIsLoadingInvoice] = useState(false);
   const [isSendingToEditing, setIsSendingToEditing] = useState(false);
   const [isFinalising, setIsFinalising] = useState(false);
@@ -78,7 +78,6 @@ const ShootDetails: React.FC = () => {
   const [isHoldApprovalDialogOpen, setIsHoldApprovalDialogOpen] = useState(false);
   const [holdProcessing, setHoldProcessing] = useState(false);
   const [isRescheduleDialogOpen, setIsRescheduleDialogOpen] = useState(false);
-  const [activeMediaDisplayTab, setActiveMediaDisplayTab] = useState<'uploaded' | 'edited'>('uploaded');
   const {
     shoot,
     shootLoading: loading,
@@ -98,6 +97,7 @@ const ShootDetails: React.FC = () => {
     visibleTabs,
     capabilities: {
       normalizedStatus: workflowStatusKey,
+      editedMediaCount,
       hasEditedWithoutRaw,
       canFinalise,
       isFastForwardFinalise,
@@ -117,6 +117,13 @@ const ShootDetails: React.FC = () => {
     authRole: authRole || user?.role,
     userId: user?.id,
     editorUser: user,
+  });
+  const requestedLane = new URLSearchParams(location.search).get('requestMedia');
+  const requestedCollection = requestedLane === 'uploaded' || requestedLane === 'edited' ? requestedLane : undefined;
+  const canReviewDelivery = isAdmin || isEditingManager || isRep;
+  const [activeMediaDisplayTab, setActiveMediaDisplayTab] = useShootMediaCollection({
+    shootId: id, isClient, canReviewDelivery, requested: requestedCollection,
+    status: workflowStatusKey, editedCount: editedMediaCount,
   });
   const { openVideoLinks, tourPanelRef } = useOpenShootMlsVideoLinks(shoot, activeTab === 'tour', () => {
     setActiveTab('tour');
@@ -205,9 +212,6 @@ const ShootDetails: React.FC = () => {
       setActiveTab(mappedTab);
     }
   }, [location.hash, visibleTabs]);
-  useEffect(() => {
-    setActiveMediaDisplayTab(isClient ? 'edited' : 'uploaded');
-  }, [isClient, id]);
   const handleCreatePaymentLink = async () => {
     if (!shoot) return;
     setCreatingPayment(true);
@@ -536,12 +540,6 @@ const ShootDetails: React.FC = () => {
     'finalized',
   ]);
   const isDeliveredShoot = deliveredDownloadStatuses.has(workflowStatusKey);
-  const editedMediaCount = Number(
-    shoot?.editedPhotoCount ??
-      getLegacyEditedPhotoCount(shoot) ??
-      shoot?.mediaSummary?.editedUploaded ??
-      0,
-  );
   const hasRawDownloadSelection = rawFileCount > 0 || selectedFileIds.length > 0;
   const canOpenDeliveredDownloadDialog =
     !isEditor &&
@@ -902,6 +900,7 @@ const ShootDetails: React.FC = () => {
           currentRole={role}
           onShootUpdate={loadShoot}
           initialTab="overview"
+            initialMediaDisplayTab={canReviewDelivery ? requestedCollection : undefined}
           shouldHideClientDetails={isEditor}
         />
       )}

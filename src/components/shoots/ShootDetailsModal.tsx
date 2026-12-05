@@ -67,6 +67,7 @@ import {
 import type { ShootDetailsModalProps } from './modal/shootDetailsTypes';
 import { ShootDetailsModalTransientDialogs } from './details/ShootDetailsModalTransientDialogs';
 import { useShootDetailsModalTabs } from './details/useOpenShootMlsVideoLinks';
+import { useShootMediaCollection } from './details/useShootMediaCollection';
 export function ShootDetailsModal({
   shootId, 
   isOpen, 
@@ -94,7 +95,6 @@ export function ShootDetailsModal({
   const [weather, setWeather] = useState<WeatherInfo | null>(null);
   const [providerVersion, setProviderVersion] = useState(0);
   const [isMediaExpanded, setIsMediaExpanded] = useState(false);
-  const [activeMediaDisplayTab, setActiveMediaDisplayTab] = useState<'uploaded' | 'edited'>('uploaded');
   const [isEditMode, setIsEditMode] = useState(false);
   const [editActions, setEditActions] = useState<{ save: () => void; cancel: () => void } | null>(null);
   const [isApprovalModalOpen, setIsApprovalModalOpen] = useState(false);
@@ -251,13 +251,10 @@ export function ShootDetailsModal({
     };
   }, [initialWeather, isOpen, providerVersion, weatherDateTime, weatherLocationQuery]);
 
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    setActiveMediaDisplayTab(initialMediaDisplayTab ?? (isClient ? 'edited' : 'uploaded'));
-  }, [isClient, isOpen, shootId, initialMediaDisplayTab]);
+  const [activeMediaDisplayTab, setActiveMediaDisplayTab] = useShootMediaCollection({
+    shootId, open: isOpen, requested: initialMediaDisplayTab, isClient,
+    canReviewDelivery: isAdmin || isEditingManager || isRep, status: normalizedStatus, editedCount: editedMediaCount,
+  });
 
   const clientReleaseAccess = useMemo(
     () => getShootClientReleaseAccess(shoot, isClient),
@@ -463,7 +460,7 @@ export function ShootDetailsModal({
         detail: { shootId: shoot.id, displayTab },
       }));
     }, 0);
-  }, [shoot?.id]);
+  }, [setActiveMediaDisplayTab, setActiveTab, shoot?.id]);
   const handleUploadEdits = useCallback(() => handleOpenUpload('edited'), [handleOpenUpload]);
   const handleOpenRawSubmission = useCallback(() => handleOpenUpload('uploaded'), [handleOpenUpload]);
   const handleProgressMediaDownload = useCallback(() => activeMediaDisplayTab === 'edited'

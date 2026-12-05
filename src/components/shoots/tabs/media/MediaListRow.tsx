@@ -5,7 +5,7 @@ import { HiddenMediaOverlay } from './HiddenMediaOverlay';
 import { MediaTileBadges } from './MediaTileBadges';
 import { formatMediaDateTime, formatMediaFileSize, getHiddenMediaClassName, getMediaResolution } from './mediaGridPresentation';
 import { getDisplayMediaFilename } from './mediaPreviewUtils';
-import { MediaThumbnailImage } from './MediaThumbnailImage';
+import { VisibleMediaThumbnail } from './VisibleMediaThumbnail';
 
 interface MediaListRowProps {
   file: MediaFile;
@@ -53,7 +53,8 @@ export function MediaListRow({ file, shootAddress, selected, canSelect, onSelect
     >
       <div className="shoot-media-list-preview relative overflow-hidden rounded-lg bg-muted">
         {hasStillPreview ? (
-          <MediaThumbnailImage src={previewUrl} srcSet={srcSet || undefined} sizes="(max-width: 639px) 30vw, 180px" alt={filename}
+          <VisibleMediaThumbnail assetRevision={JSON.stringify([file.content_version, file.media_revision, file.processed_at])}
+            src={previewUrl} srcSet={srcSet || undefined} sizes="(max-width: 639px) 30vw, 180px" alt={filename}
             className={`absolute inset-0 h-full w-full object-cover ${getHiddenMediaClassName(file)}`}
             loading="lazy" draggable={false} fallback={fallback} />
         ) : fallback}
