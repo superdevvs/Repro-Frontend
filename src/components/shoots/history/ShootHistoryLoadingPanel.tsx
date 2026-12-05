@@ -20,11 +20,11 @@ function ShootListSkeleton({ hasThumbnail }: { hasThumbnail: boolean }) {
       </div>
       {Array.from({ length: 5 }, (_, index) => (
         <div key={index} className={cn('flex gap-3 rounded-xl border border-border/70 bg-card p-3 sm:gap-4 sm:p-4',
-          !hasThumbnail && 'max-sm:flex-col')}>
+          !hasThumbnail && 'flex-col sm:flex-row')}>
           {hasThumbnail ? (
-            <Skeleton className="h-[115px] w-32 shrink-0 rounded-lg sm:h-auto sm:min-h-[100px] sm:w-48 min-[1180px]:w-56" />
+            <Skeleton className="h-[115px] min-h-[100px] w-32 shrink-0 rounded-lg sm:h-auto sm:w-48 min-[1180px]:w-56" />
           ) : (
-            <div className="flex w-32 shrink-0 items-start gap-2 sm:flex-col sm:pt-0.5">
+            <div className="flex w-32 shrink-0 items-start gap-2 pt-0.5 sm:flex-col">
               <Skeleton className="h-4 w-20" />
               <Skeleton className="h-3 w-12" />
             </div>
@@ -33,7 +33,7 @@ function ShootListSkeleton({ hasThumbnail }: { hasThumbnail: boolean }) {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1 space-y-2">
                 <Skeleton className="h-4 w-3/4 max-w-56" />
-                <Skeleton className="h-3 w-1/2 max-w-40" />
+                <Skeleton className="h-3 w-1/2 max-w-32" />
               </div>
               <Skeleton className="hidden h-5 w-20 shrink-0 rounded-full sm:block" />
             </div>
@@ -41,7 +41,7 @@ function ShootListSkeleton({ hasThumbnail }: { hasThumbnail: boolean }) {
               <Skeleton className="h-5 w-16 rounded-full" />
               <Skeleton className="h-5 w-12 rounded-full sm:w-24" />
             </div>
-            <Skeleton className="h-3 w-2/3 max-w-48" />
+            <Skeleton className="h-3 w-2/3 max-w-52" />
           </div>
           <Skeleton className="hidden h-7 w-7 shrink-0 rounded-lg sm:block" />
         </div>
@@ -52,21 +52,25 @@ function ShootListSkeleton({ hasThumbnail }: { hasThumbnail: boolean }) {
 
 function ShootGridSkeleton({ columns, style }: { columns: number; style: 'details' | 'standard' | 'compact' | 'photos' }) {
   const photoOnly = style === 'photos'
+  const relativeCoverHeight = photoOnly ? 'min(11.375rem, 74cqw)' : style === 'compact' ? 'min(50cqw, 190px)' : undefined
   return (
     <div aria-hidden="true">
       <ShootHistoryGrid columns={columns}>
         {Array.from({ length: columns * 2 }, (_, index) => (
-          <div key={index} className="relative min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card [container-type:inline-size]">
+          <div
+            key={index}
+            className="relative min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card"
+            style={relativeCoverHeight ? { containerType: 'inline-size' } : undefined}
+          >
             {style !== 'details' && (
-              <Skeleton className={cn('w-full rounded-none', photoOnly ? 'h-[min(11.375rem,74cqw)]'
-                : style === 'compact' ? 'h-[min(50cqw,190px)]' : 'h-64')} />
+              <Skeleton className="h-64 w-full rounded-none" style={relativeCoverHeight ? { height: relativeCoverHeight } : undefined} />
             )}
             <div className={cn('space-y-3', photoOnly ? 'absolute inset-x-0 bottom-0 p-4' : style === 'compact' ? 'p-3' : 'p-4')}>
               <div className="flex items-center justify-between gap-3">
-                <Skeleton className={cn('h-4 w-3/5', photoOnly && 'bg-background/75')} />
-                <Skeleton className={cn('h-5 w-16 shrink-0 rounded-full', photoOnly && 'bg-background/75')} />
+                <Skeleton className={cn('h-4 w-3/5', photoOnly && 'bg-background/80')} />
+                <Skeleton className={cn('h-5 w-16 shrink-0 rounded-full', photoOnly && 'bg-background/80')} />
               </div>
-              <Skeleton className={cn('h-3 w-2/5', photoOnly && 'bg-background/65')} />
+              <Skeleton className={cn('h-3 w-1/3', photoOnly && 'bg-background/70')} />
               {!photoOnly && (
                 <div className="flex gap-2 border-t border-border/50 pt-3">
                   <Skeleton className="h-5 w-20 rounded-full" />
