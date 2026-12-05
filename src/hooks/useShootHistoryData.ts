@@ -180,7 +180,7 @@ export function useShootHistoryData({
   const [historyMeta, setHistoryMeta] = useState<HistoryMeta | null>(null)
   const [pageSize, setPageSize] = useState<ShootHistoryPageSize>(() => readShootHistoryPageSize(user?.id))
   const [operationalMeta, setOperationalMeta] = useState<{ current_page: number; per_page: number; total: number } | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [operationalFiltersOpen, setOperationalFiltersOpen] = useState(false)
   const [historyFiltersOpen, setHistoryFiltersOpen] = useState(false)
   const [operationalOptions, setOperationalOptions] = useState<FilterCollections>(EMPTY_FILTER_COLLECTION)

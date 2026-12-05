@@ -394,7 +394,7 @@ const ShootHistory: React.FC = () => {
   // Scheduled shoots content
   const scheduledContent = useMemo(() => {
     if (loading && activeTab === 'scheduled') {
-      return <ShootHistoryLoadingPanel />
+      return <ShootHistoryLoadingPanel view={viewMode} tab={activeTab} columns={masonryColumnCount} compact={compactGrid} />
     }
 
     if (!filteredOperationalData.length) {
@@ -487,7 +487,7 @@ const ShootHistory: React.FC = () => {
           : 'completed'
     
     if (loading && (activeTab === 'completed' || activeTab === 'delivered' || activeTab === 'editing' || activeTab === 'edited')) {
-      return <ShootHistoryLoadingPanel />
+      return <ShootHistoryLoadingPanel view={viewMode} tab={activeTab} columns={masonryColumnCount} compact={compactGrid} />
     }
 
     if (!filteredOperationalData.length) {
@@ -588,7 +588,7 @@ const ShootHistory: React.FC = () => {
   // Hold-on shoots content
   const holdOnContent = useMemo(() => {
     if (loading && activeTab === 'hold') {
-      return <ShootHistoryLoadingPanel />
+      return <ShootHistoryLoadingPanel view={viewMode} tab={activeTab} columns={masonryColumnCount} compact={compactGrid} />
     }
 
     if (!filteredOperationalData.length) {
@@ -668,7 +668,7 @@ const ShootHistory: React.FC = () => {
 
   const featuredContent = useMemo(() => {
     if (loading && activeTab === 'featured') {
-      return <ShootHistoryLoadingPanel />
+      return <ShootHistoryLoadingPanel view={viewMode} tab={activeTab} columns={masonryColumnCount} compact={compactGrid} />
     }
 
     if (!filteredOperationalData.length) {
@@ -763,7 +763,7 @@ const ShootHistory: React.FC = () => {
     }
 
     if (loading && activeTab === 'history') {
-      return <ShootHistoryLoadingPanel />
+      return <ShootHistoryLoadingPanel view={historyFilters.groupBy === 'shoot' ? historyFilters.viewAs : undefined} tab="history" columns={masonryColumnCount} />
     }
 
     if (historyFilters.groupBy === 'services') {

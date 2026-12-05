@@ -158,7 +158,7 @@ const DashboardRouteFallback = () => {
     return null;
   }
 
-  return <DashboardRouteSkeleton pathname={location.pathname} />;
+  return <DashboardRouteSkeleton pathname={location.pathname} search={location.search} />;
 };
 
 const getDashboardLayoutClassName = (
