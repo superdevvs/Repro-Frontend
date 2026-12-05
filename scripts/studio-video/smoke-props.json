@@ -1,0 +1,38 @@
+{
+  "variant": {
+    "name": "Smoke",
+    "clips": [
+      {
+        "id": "c1",
+        "mediaId": "m1",
+        "duration": 2,
+        "crop": null,
+        "effect": null,
+        "linkedToNext": false
+      }
+    ],
+    "transitions": [],
+    "text": [
+      {
+        "id": "t1",
+        "content": "Renderer check",
+        "start": 0.2,
+        "duration": 1.6,
+        "style": "kinetic-rise",
+        "position": "center"
+      }
+    ],
+    "audio": null
+  },
+  "format": "landscape",
+  "media": {
+    "m1": {
+      "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAAAE0lEQVR4nGNIyKshCTGMahgUGgDdmrmhUQ5MFgAAAABJRU5ErkJggg==",
+      "kind": "image"
+    }
+  },
+  "clipMedia": {},
+  "musicSrc": null,
+  "branded": false,
+  "brand": null
+}

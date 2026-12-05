@@ -1,0 +1,8 @@
+{
+  "name": "repro-studio-video-runtime",
+  "private": true,
+  "description": "Server runtime for scripts/studio-video/render.mjs. Keep the version equal to remotion in the main package.json.",
+  "dependencies": {
+    "@remotion/renderer": "4.0.548"
+  }
+}

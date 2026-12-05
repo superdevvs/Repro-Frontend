@@ -12,6 +12,14 @@ DEPLOY_COMMIT="${DEPLOY_COMMIT:-unknown}"
 PREVIOUS_DIST_TARGET=""
 ACTIVATED=0
 VERIFIED=0
+# Listing Studio video renderer (scripts/studio-video/prepare-release.sh). Built into the release
+# only once the server is set up for it, i.e. when $STUDIO_VIDEO_HOME/enabled exists. The backend
+# renders through the stable link $APP_DIR/studio-video (the deploy wrapper leaves it in place).
+STUDIO_VIDEO_HOME="${STUDIO_VIDEO_HOME:-$HOME/.local/share/repro-studio-video}"
+STUDIO_VIDEO_PATH="$APP_DIR/studio-video"
+STUDIO_VIDEO_RELEASE=0
+STUDIO_VIDEO_SWITCHED=0
+PREVIOUS_STUDIO_VIDEO_TARGET=""
 
 rollback_release() {
   if [ "$ACTIVATED" -ne 1 ] || [ "$VERIFIED" -eq 1 ]; then
@@ -26,6 +34,15 @@ rollback_release() {
   else
     rm -f "$DIST_PATH"
     echo "No previous frontend release was available to restore." >&2
+  fi
+  if [ "$STUDIO_VIDEO_SWITCHED" -eq 1 ]; then
+    if [ -n "$PREVIOUS_STUDIO_VIDEO_TARGET" ] && [ -d "$PREVIOUS_STUDIO_VIDEO_TARGET" ]; then
+      ln -sfn "$PREVIOUS_STUDIO_VIDEO_TARGET" "$APP_DIR/studio-video.rollback"
+      mv -Tf "$APP_DIR/studio-video.rollback" "$STUDIO_VIDEO_PATH"
+    else
+      rm -f "$STUDIO_VIDEO_PATH"
+    fi
+    echo "studio_video_rollback_complete:${PREVIOUS_STUDIO_VIDEO_TARGET:-none}" >&2
   fi
 }
 
@@ -80,6 +97,7 @@ rsync -rltD --delete --omit-dir-times --no-owner --no-group --no-perms \
   --exclude='node_modules/' \
   --exclude='/dist' \
   --exclude='/releases' \
+  --exclude='/studio-video' \
   --exclude='.env*' \
   "$APP_DIR/" "$BUILD_DIR/"
 # Belt and braces: whatever the exclude patterns do, the build must never write
@@ -134,6 +152,11 @@ printf '{"release":"%s","commit":"%s","asset":"%s"}\n' \
 
 mkdir -p "$RELEASE_DIR/dist"
 rsync -rltD --delete --omit-dir-times --no-owner --no-group --no-perms "$BUILD_DIR/dist/" "$RELEASE_DIR/dist/"
+
+if [ -f "$STUDIO_VIDEO_HOME/enabled" ]; then
+  STUDIO_VIDEO_HOME="$STUDIO_VIDEO_HOME" bash "$BUILD_DIR/scripts/studio-video/prepare-release.sh" "$BUILD_DIR" "$RELEASE_DIR" "$APP_DIR"
+  STUDIO_VIDEO_RELEASE=1
+fi
 
 # Record this release's own asset filenames before anything is merged in, so a
 # later deploy can tell this build's files from ones it adopted. Without the
@@ -209,6 +232,14 @@ fi
 ln -sfn "$RELEASE_DIR/dist" "$APP_DIR/dist.next"
 mv -Tf "$APP_DIR/dist.next" "$DIST_PATH"
 ACTIVATED=1
+
+# The renderer switches with the site, so new renders use the compositions the new editor previews.
+if [ "$STUDIO_VIDEO_RELEASE" -eq 1 ]; then
+  PREVIOUS_STUDIO_VIDEO_TARGET="$(readlink -f "$STUDIO_VIDEO_PATH" 2>/dev/null || true)"
+  ln -sfn "$RELEASE_DIR/studio-video" "$APP_DIR/studio-video.next"
+  mv -Tf "$APP_DIR/studio-video.next" "$STUDIO_VIDEO_PATH"
+  STUDIO_VIDEO_SWITCHED=1
+fi
 
 verify_deployment() {
   local attempt marker
