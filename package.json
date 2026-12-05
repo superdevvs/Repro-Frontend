@@ -117,6 +117,12 @@
     "zod": "^4.6.7"
   },
   "overrides": {
+    "@electron/asar@3.4.1": {
+      "glob": "file:../../../scripts/packaging-glob-compat"
+    },
+    "rimraf@2.6.3": {
+      "glob": "file:../../scripts/packaging-glob-compat"
+    },
     "@electron/universal": {
       "minimatch@^9.0.3": "11.0.10"
     },

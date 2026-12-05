@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { promisify } from 'node:util';
 import { assertRuntimeSource, reviewedBuildGlobGuard } from './build-glob-review.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -22,6 +26,35 @@ test('the lock keeps glob out of Sucrase and uses the patched follow-redirects',
   const lock = JSON.parse(readFileSync(new URL('package-lock.json', root), 'utf8'));
   assert.equal(lock.packages['node_modules/sucrase'].dependencies.glob, undefined);
   assert.equal(lock.packages['node_modules/follow-redirects'].version, '1.16.2');
+});
+
+test('legacy packaging tools use patched glob and retain archive and cleanup behavior', async t => {
+  const require = createRequire(import.meta.url);
+  const fromTemp = createRequire(require.resolve('temp'));
+  for (const ownerPath of [require.resolve('@electron/asar'), fromTemp.resolve('rimraf')]) {
+    const globPath = createRequire(ownerPath).resolve('glob');
+    assert.match(globPath, /packaging-glob-compat/);
+    assert.equal(createRequire(globPath)('glob/package.json').version, '14.0.6');
+  }
+
+  const directory = await mkdtemp(join(tmpdir(), 'repro-packaging-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const input = join(directory, 'files');
+  const output = join(directory, 'files.asar');
+  await mkdir(input);
+  await writeFile(join(input, 'entry.txt'), 'fixture');
+  const asar = require('@electron/asar');
+  await asar.createPackage(input, output);
+  assert.equal(asar.extractFile(output, 'entry.txt').toString(), 'fixture');
+
+  const temp = require('temp').track();
+  t.after(() => temp.track(false));
+  const scratch = temp.mkdirSync({ dir: directory, prefix: 'scratch-' });
+  await promisify(temp.cleanup)();
+  assert.equal(existsSync(scratch), false);
+  const syncScratch = temp.mkdirSync({ dir: directory, prefix: 'scratch-sync-' });
+  temp.cleanupSync();
+  assert.equal(existsSync(syncScratch), false);
 });
 
 test('static, dynamic, CJS, side effect, subpath and parent-tool runtime imports are refused', () => {
