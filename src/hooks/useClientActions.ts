@@ -181,7 +181,7 @@ export const useClientActions = ({ clientsData, setClientsData }: UseClientActio
     });
   };
 
-  const handleBookShoot = (client: Client, e: React.MouseEvent) => {
+  const handleBookShoot = (client: Pick<Client, 'id' | 'name' | 'company'>, e: React.MouseEvent) => {
     e.stopPropagation();
     
     if (clientDetailsOpen) {

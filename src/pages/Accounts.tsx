@@ -65,6 +65,7 @@ import { HorizontalLoader } from '@/components/ui/horizontal-loader';
 import { usePermission } from '@/hooks/usePermission';
 import { useResendVerificationEmail } from '@/hooks/useResendVerificationEmail';
 import { useAccountImpersonation } from '@/hooks/useAccountImpersonation';
+import { canImpersonateAccount } from '@/utils/impersonation';
 
 type UserType = UserData & {
   role: Role;
@@ -90,7 +91,7 @@ export default function Accounts() {
   const [repFilter, setRepFilter] = useState<'all' | 'unassigned' | string>('all');
   const [accountSort, setAccountSort] = useState<AccountSort>(null);
   const { toast } = useToast();
-  const { user: currentUser, role: currentUserRole, logout } = useAuth();
+  const { user: currentUser, role: currentUserRole, logout, isImpersonating } = useAuth();
   const handleImpersonate = useAccountImpersonation();
   const { can } = usePermission();
   const [isNewAccountOpen, setIsNewAccountOpen] = useState(false);
@@ -438,7 +439,7 @@ export default function Accounts() {
   };
 
   const shouldComputeShootSummaries =
-    activeTab === 'accounts' || activeTab === 'insights' || Boolean(selectedUser) || userProfileDialogOpen;
+    activeTab === 'accounts' || activeTab === 'insights';
 
   const userShootSummaryById = React.useMemo(() => {
     if (!shouldComputeShootSummaries || users.length === 0 || shoots.length === 0) {
@@ -470,28 +471,7 @@ export default function Accounts() {
     const getUniqueShoots = (list: ShootData[]) =>
       Array.from(new Map(list.map((shoot) => [String(shoot.id), shoot])).values());
 
-    const getRecentShoots = (list: ShootData[], type: 'scheduled' | 'completed') =>
-      list
-        .filter((shoot) => (type === 'completed' ? isCompletedShoot(shoot) : !isCompletedShoot(shoot)))
-        .sort((a, b) => {
-          const aDate = new Date(type === 'completed' ? (a.completedDate || a.scheduledDate) : a.scheduledDate).getTime();
-          const bDate = new Date(type === 'completed' ? (b.completedDate || b.scheduledDate) : b.scheduledDate).getTime();
-          return bDate - aDate;
-        })
-        .slice(0, 3);
-
-    const summaryById = new Map<string, {
-      shoots: ShootData[];
-      stats: {
-        totalShoots: number;
-        completedShoots: number;
-        upcomingShoots: number;
-        lastShootDate?: string;
-      };
-      lastShootDate?: string;
-      recentScheduled: ShootData[];
-      recentCompleted: ShootData[];
-    }>();
+    const summaryById = new Map<string, { shoots: ShootData[]; lastShootDate?: string }>();
 
     users.forEach((user) => {
       const normalizedEmail = normalize(user.email);
@@ -515,8 +495,6 @@ export default function Accounts() {
       }
 
       const uniqueShoots = getUniqueShoots(candidateShoots);
-      const completedShoots = uniqueShoots.filter(isCompletedShoot);
-      const upcomingShoots = uniqueShoots.filter((shoot) => !isCompletedShoot(shoot));
 
       let lastShootDate = user.lastShootDate;
       let latestTimestamp = -Infinity;
@@ -531,18 +509,7 @@ export default function Accounts() {
         }
       });
 
-      summaryById.set(String(user.id), {
-        shoots: uniqueShoots,
-        stats: {
-          totalShoots: uniqueShoots.length,
-          completedShoots: completedShoots.length,
-          upcomingShoots: upcomingShoots.length,
-          lastShootDate,
-        },
-        lastShootDate,
-        recentScheduled: getRecentShoots(uniqueShoots, 'scheduled'),
-        recentCompleted: getRecentShoots(uniqueShoots, 'completed'),
-      });
+      summaryById.set(String(user.id), { shoots: uniqueShoots, lastShootDate });
     });
 
     return summaryById;
@@ -560,20 +527,6 @@ export default function Accounts() {
 
   const getLastShootDateForUser = useCallback(
     (user: UserType) => getShootSummaryForUser(user)?.lastShootDate ?? user.lastShootDate,
-    [getShootSummaryForUser],
-  );
-
-  const getRecentShootsForUser = useCallback(
-    (user: UserType, type: 'scheduled' | 'completed') => {
-      const summary = getShootSummaryForUser(user);
-      if (!summary) return [];
-      return type === 'completed' ? summary.recentCompleted : summary.recentScheduled;
-    },
-    [getShootSummaryForUser],
-  );
-
-  const getShootStatsForUser = useCallback(
-    (user: UserType) => getShootSummaryForUser(user)?.stats,
     [getShootSummaryForUser],
   );
 
@@ -1239,14 +1192,29 @@ export default function Accounts() {
   };
 
   const selectedUserAccountRep = selectedUser ? (getAccountRep(selectedUser) || 'Unassigned') : undefined;
-  const selectedUserLastShootDate = selectedUser ? getLastShootDateForUser(selectedUser) : undefined;
-  const selectedUserStats = selectedUser ? getShootStatsForUser(selectedUser) : undefined;
-  const recentScheduledShoots = selectedUser && selectedUser.role === 'client'
-    ? getRecentShootsForUser(selectedUser, 'scheduled')
-    : [];
-  const recentCompletedShoots = selectedUser && selectedUser.role === 'photographer'
-    ? getRecentShootsForUser(selectedUser, 'completed')
-    : [];
+  const canEditProfile = isAdminOrSuperAdmin || (isSalesRep && selectedUser?.role === 'client');
+  const canBookProfile = selectedUser?.role === 'client' && can('book-shoot', 'create');
+  const canImpersonateProfile = selectedUser && !isImpersonating
+    && String(selectedUser.id) !== String(currentUser?.id)
+    && selectedUser.can_impersonate !== false
+    && canImpersonateAccount(currentUserRole, selectedUser);
+
+  const changeProfileOpen = (open: boolean) => {
+    setUserProfileDialogOpen(open);
+    if (!open && accountParam) {
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        next.delete('account');
+        return next;
+      }, { replace: true });
+    }
+  };
+
+  const runProfileAction = (action: (user: UserType) => void) => {
+    if (!selectedUser) return;
+    changeProfileOpen(false);
+    action(selectedUser);
+  };
 
   const handleImportAccounts = (_file?: File) => {
     // File parameter ignored - dialog handles file selection
@@ -1556,21 +1524,25 @@ export default function Accounts() {
 
       {selectedUser && (
         <>
-            <UserProfileDialog
-              open={userProfileDialogOpen}
-              onOpenChange={open => { setUserProfileDialogOpen(open); if (!open && accountParam) setSearchParams(current => { const next = new URLSearchParams(current); next.delete('account'); return next; }, { replace: true }); }}
-              user={selectedUser}
-              onEdit={() => handleEditUser(selectedUser)}
-              onResendVerification={selectedUser ? handleResendVerification : undefined}
-              onReviewAddressChange={selectedUser ? reviewAddressChange : undefined}
-              isResendingVerification={selectedUser?.id === resendingUserId}
-              resendFeedback={String(resendFeedback?.user?.id ?? '') === String(selectedUser?.id) ? resendFeedback : null}
-              isReviewingAddress={selectedUser?.id === reviewingAddressUserId}
-              accountRep={selectedUserAccountRep}
-              lastShootDate={selectedUserLastShootDate}
-              shootStats={selectedUserStats}
-            recentScheduledShoots={recentScheduledShoots}
-            recentCompletedShoots={recentCompletedShoots}
+          <UserProfileDialog
+            key={selectedUser.id}
+            open={userProfileDialogOpen}
+            onOpenChange={changeProfileOpen}
+            user={selectedUser}
+            onEdit={canEditProfile ? () => runProfileAction(handleEditUser) : undefined}
+            onImpersonate={canImpersonateProfile ? () => handleImpersonate(selectedUser) : undefined}
+            onBookShoot={canBookProfile ? (event) => runProfileAction((account) => handleBookShoot(
+              { id: String(account.id), name: account.name, company: account.company ?? '' }, event,
+            )) : undefined}
+            onManageNotifications={isAdminOrSuperAdmin ? () => runProfileAction(handleManageNotifications) : undefined}
+            onResetPassword={isAdminOrSuperAdmin ? () => runProfileAction(handleResetPassword) : undefined}
+            canOpenShoot={can('shoots', 'view')}
+            onResendVerification={handleResendVerification}
+            onReviewAddressChange={reviewAddressChange}
+            isResendingVerification={selectedUser.id === resendingUserId}
+            resendFeedback={String(resendFeedback?.user?.id ?? '') === String(selectedUser.id) ? resendFeedback : null}
+            isReviewingAddress={selectedUser.id === reviewingAddressUserId}
+            accountRep={selectedUserAccountRep}
           />
 
           <ResetPasswordDialog
