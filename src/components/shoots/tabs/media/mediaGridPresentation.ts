@@ -1,7 +1,4 @@
 import type { MediaFile } from '@/hooks/useShootFiles';
-import { normalizeImageUrl } from '@/utils/imageUrl';
-
-const VIDEO_URL_EXTENSION_REGEX = /\.(mp4|mov|m4v|avi|mkv|wmv|webm|mpg|mpeg|3gp)(?:$|[?#])/i;
 
 export function formatMediaFileSize(bytes?: number): string {
   if (!bytes) return '-';
@@ -29,14 +26,3 @@ export const getHiddenMediaClassName = (file: MediaFile) =>
 
 export const getGridPreviewMediaClassName = (file: MediaFile) =>
   `absolute inset-0 h-full w-full object-cover transition-all duration-200 ${getHiddenMediaClassName(file)}`;
-
-export function hasDisplayableStillThumbnail(
-  thumbSrc: string,
-  videoSrc: string,
-  isVideo: boolean,
-  hasProcessedThumb: boolean,
-): boolean {
-  if (!hasProcessedThumb || !thumbSrc) return false;
-  if (!isVideo) return true;
-  return normalizeImageUrl(thumbSrc) !== normalizeImageUrl(videoSrc) && !VIDEO_URL_EXTENSION_REGEX.test(thumbSrc);
-}

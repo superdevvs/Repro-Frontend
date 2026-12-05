@@ -4,5 +4,10 @@
   "description": "Server runtime for scripts/studio-video/render.mjs. Keep the version equal to remotion in the main package.json.",
   "dependencies": {
     "@remotion/renderer": "4.0.548"
+  },
+  "overrides": {
+    "@remotion/renderer": {
+      "ws@8.21.0": "8.23.1"
+    }
   }
 }

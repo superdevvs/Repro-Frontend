@@ -39,8 +39,10 @@ describe('service covers across Shoot History roles and layouts', () => {
     fireEvent.click(screen.getByTitle('View Invoice'));
     expect(onInvoice).toHaveBeenCalledWith(shoot);
     expect(onSelect).not.toHaveBeenCalled();
-    fireEvent.click(container.querySelector('[data-shoot-id="5930"]')!);
-    expect(onSelect).toHaveBeenCalledWith(shoot);
+    const card = container.querySelector('[data-shoot-id="5930"]')!;
+    fireEvent.click(card);
+    expect(onSelect).toHaveBeenCalledWith(shoot, expect.objectContaining({ trigger: card }));
+    expect(onSelect.mock.calls[0][1].imageUrl).toBeUndefined();
   });
 
   it.each([CompletedAlbumCard, CompletedShootListRow])('retains real photos, retries another preview, then uses services on load failure', Component => {

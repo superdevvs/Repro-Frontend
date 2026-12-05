@@ -1,7 +1,5 @@
-import { EmptyState } from '@/components/ui/empty-state';
-
 import { useEffect, useState } from "react";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, Bell, Camera, KeyRound, LogIn, Pencil, RefreshCw } from "lucide-react";
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 import { User } from "@/components/auth/AuthProvider";
 import { readOfficePhone, readShowOfficePhoneOnTour } from "@/utils/officePhone";
@@ -13,18 +11,16 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Avatar, 
-  AvatarFallback, 
+  Avatar,
+  AvatarFallback,
   AvatarImage
 } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { format } from "date-fns";
-import { ShootData } from "@/types/shoots";
 import type { RepDetails } from "@/types/auth";
 import { EmailHealthBadge } from "@/components/accounts/EmailHealthBadge";
 import { BrokerageLogoCard } from "@/components/profile/BrokerageLogoCard";
@@ -33,6 +29,10 @@ import { photographerAddressVisibility } from "@/utils/photographerAddressVisibi
 import type { ResendVerificationResult } from "@/hooks/useResendVerificationEmail";
 import { apiClient } from "@/services/api";
 import { formatUserRoleLabel } from "@/utils/userRoleLabels";
+import { AccountProfileShootsPanel, AccountProfileShootStats } from "@/components/accounts/AccountProfileShootsPanel";
+import { useAccountProfileShoots } from "@/hooks/useAccountProfileShoots";
+import { cn } from "@/lib/utils";
+import styles from "./UserProfileDialog.module.css";
 
 interface UserActivity {
   id: string;
@@ -55,40 +55,39 @@ interface UserProfileDialogProps {
   onOpenChange: (open: boolean) => void;
   user: User | null;
   onEdit?: () => void;
+  onImpersonate?: () => Promise<void>;
+  onBookShoot?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  onManageNotifications?: () => void;
+  onResetPassword?: () => void;
+  canOpenShoot?: boolean;
   onResendVerification?: (user: UserProfileDialogUser) => Promise<unknown> | void;
   onReviewAddressChange?: (user: UserProfileDialogUser, decision: 'approve' | 'reject') => Promise<void> | void;
   isResendingVerification?: boolean;
   resendFeedback?: ResendVerificationResult | null;
   isReviewingAddress?: boolean;
   accountRep?: string;
-  lastShootDate?: string;
-  shootStats?: {
-    totalShoots: number;
-    completedShoots: number;
-    upcomingShoots: number;
-    lastShootDate?: string;
-  };
-  recentScheduledShoots?: ShootData[];
-  recentCompletedShoots?: ShootData[];
 }
 
 export function UserProfileDialog({
   open,
   onOpenChange,
   user,
-  onEdit = () => {},
+  onEdit,
+  onImpersonate,
+  onBookShoot,
+  onManageNotifications,
+  onResetPassword,
+  canOpenShoot = false,
   onResendVerification,
   onReviewAddressChange,
   isResendingVerification = false,
   resendFeedback = null,
   isReviewingAddress = false,
   accountRep = 'Unassigned',
-  lastShootDate,
-  shootStats,
-  recentScheduledShoots = [],
-  recentCompletedShoots = [],
 }: UserProfileDialogProps) {
   const { role: viewerRole } = useAuth();
+  const shootsQuery = useAccountProfileShoots(user, open);
+  const [isStartingImpersonation, setIsStartingImpersonation] = useState(false);
   const [activities, setActivities] = useState<UserActivity[]>([]);
   const [isLoadingActivity, setIsLoadingActivity] = useState(false);
   const [activityError, setActivityError] = useState<string | null>(null);
@@ -181,27 +180,6 @@ export function UserProfileDialog({
       .substring(0, 2);
   };
 
-  const formatDate = (dateString?: string) => {
-    if (!dateString) return '—';
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return '—';
-    return format(date, "MMM d, yyyy");
-  };
-
-  const formatDateTime = (dateString?: string) => {
-    if (!dateString) return '—';
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return '—';
-    return format(date, "MMM d, yyyy 'at' h:mm a");
-  };
-
-  const stats = shootStats || {
-    totalShoots: 0,
-    completedShoots: 0,
-    upcomingShoots: 0,
-    lastShootDate,
-  };
-
   const secondaryRoles = Array.isArray(profileUser.secondaryRoles)
     ? profileUser.secondaryRoles
     : Array.isArray(profileUser.secondary_roles)
@@ -211,45 +189,89 @@ export function UserProfileDialog({
     .filter((role: string) => role && role !== user.role)
     .filter((role: string, index: number, list: string[]) => list.indexOf(role) === index);
 
+  const startImpersonation = async () => {
+    if (!onImpersonate || isStartingImpersonation) return;
+    setIsStartingImpersonation(true);
+    try {
+      await onImpersonate();
+    } finally {
+      setIsStartingImpersonation(false);
+    }
+  };
+
+  const actions = [
+    { label: 'Login as User', icon: LogIn, onClick: onImpersonate ? startImpersonation : undefined },
+    { label: 'Book Shoot', icon: Camera, onClick: onBookShoot },
+    { label: 'Notification Settings', text: 'Notifications', icon: Bell, onClick: onManageNotifications },
+    { label: 'Reset Password', icon: KeyRound, onClick: onResetPassword },
+  ].filter((action) => action.onClick);
+  const tabClass = 'h-11 min-w-0 rounded-lg px-2 text-xs sm:text-sm';
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[calc(100dvh-0.75rem)] w-[calc(100vw-0.75rem)] max-w-[760px] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:h-auto sm:max-h-[85vh] sm:w-full sm:gap-4 sm:rounded-xl sm:p-6">
-        <DialogHeader className="border-b px-4 py-3 pr-12 text-left sm:border-0 sm:px-0 sm:py-0 sm:pr-0">
-          <DialogTitle className="text-left">User Profile</DialogTitle>
+      <DialogContent className={cn(styles.dialog, "flex max-w-2xl flex-col gap-0 overflow-hidden rounded-2xl border border-border/75 p-0 shadow-2xl")}>
+        <DialogHeader className="mt-0 flex min-h-16 shrink-0 flex-row items-center justify-between gap-2 space-y-0 border-b border-border/70 px-4 pr-16 text-left sm:pl-6">
+          <DialogTitle className="text-base leading-tight">User Profile</DialogTitle>
+          <DialogDescription className="sr-only">Account details, actions, and shoot history for {user.name}.</DialogDescription>
+          {onEdit && (
+            <Button type="button" variant="ghost" size="sm" className="min-h-11 gap-1.5 px-2 text-primary" onClick={onEdit}>
+              <Pencil aria-hidden="true" className="h-4 w-4" /> Edit Profile
+            </Button>
+          )}
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-0 sm:py-0">
-          <div className="flex flex-col gap-5 md:flex-row md:gap-6">
-          <div className="flex flex-col items-center space-y-3">
-            <Avatar className="h-24 w-24">
-              <AvatarImage src={getAvatarUrl(user.avatar, user.role, user.gender, user.id)} alt={user.name} />
-              <AvatarFallback className="text-lg">{getInitials(user.name)}</AvatarFallback>
-            </Avatar>
-            <div className="text-center">
-              <h2 className="text-xl font-bold">{user.name}</h2>
-              <p className="text-sm text-muted-foreground">{user.email}</p>
-              <div className="mt-2 flex flex-wrap justify-center gap-1">
-                <Badge>{formatUserRoleLabel(user.role, roleLabelUser)}</Badge>
-                {secondaryRoleList.map((role: string) => (
-                  <Badge key={`${user.id}-${role}`} variant="outline" className="text-xs px-2 py-0.5 opacity-80">
-                    {formatUserRoleLabel(role)}
-                  </Badge>
-                ))}
+        <div className={cn(styles.body, "min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 sm:px-6 sm:pt-5")}>
+          <div className="space-y-3 sm:space-y-4">
+            <div className="flex min-w-0 items-center gap-3 rounded-xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-3 sm:gap-4 sm:p-4">
+              <Avatar className="h-12 w-12 shrink-0 ring-2 ring-background sm:h-14 sm:w-14">
+                <AvatarImage src={getAvatarUrl(user.avatar, user.role, user.gender, user.id)} alt="" />
+                <AvatarFallback className="bg-primary/10 font-semibold text-primary">{getInitials(user.name)}</AvatarFallback>
+              </Avatar>
+              <div className="min-w-0">
+                <h2 className="break-words text-lg font-semibold leading-tight tracking-tight sm:text-xl">{user.name}</h2>
+                <p className="mt-0.5 break-words text-xs text-muted-foreground sm:text-sm">{user.email}</p>
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  <Badge className="rounded-md border-primary/20 bg-primary/10 px-1.5 py-0 text-[11px] text-primary hover:bg-primary/10">{formatUserRoleLabel(user.role, roleLabelUser)}</Badge>
+                  {secondaryRoleList.map((role) => (
+                    <Badge key={role} variant="outline" className="rounded-md px-1.5 py-0 text-[11px]">{formatUserRoleLabel(role)}</Badge>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="flex-1">
+            <AccountProfileShootStats query={shootsQuery} />
+
+            {actions.length > 0 && (
+              <div role="group" aria-label="Account actions" className={cn(styles.actions, "grid grid-cols-2 gap-2")}>
+                {actions.map(({ label, text, icon: Icon, onClick }) => (
+                  <Button
+                    key={label}
+                    type="button"
+                    aria-label={text ? label : undefined}
+                    variant={label === 'Login as User' ? 'secondary' : 'outline'}
+                    className={cn('h-auto min-h-11 min-w-0 gap-1.5 whitespace-normal rounded-lg px-1.5 py-1.5 text-center text-xs leading-tight', label === 'Login as User' && 'border border-primary/20 bg-primary/10 text-primary hover:bg-primary/15')}
+                    disabled={isStartingImpersonation}
+                    onClick={onClick}
+                  >
+                    {label === 'Login as User' && isStartingImpersonation
+                      ? <Loader2 aria-hidden="true" className="h-4 w-4" />
+                      : <Icon aria-hidden="true" className="h-4 w-4" />}
+                    {label === 'Login as User' && isStartingImpersonation ? 'Signing in…' : (text ?? label)}
+                  </Button>
+                ))}
+              </div>
+            )}
+
             <Tabs defaultValue="info">
-              <TabsList className={`grid h-12 rounded-xl p-1 ${canSeeActivityLog ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                <TabsTrigger value="info">Profile Info</TabsTrigger>
-                {canSeeActivityLog && <TabsTrigger value="activity">Activity Log</TabsTrigger>}
-                <TabsTrigger value="stats">Stats</TabsTrigger>
+              <TabsList aria-label="Account profile sections" className={cn('grid h-auto w-full rounded-xl p-1', canSeeActivityLog ? 'grid-cols-3' : 'grid-cols-2')}>
+                <TabsTrigger value="info" className={tabClass}>Profile Info</TabsTrigger>
+                {canSeeActivityLog && <TabsTrigger value="activity" className={tabClass}>Activity Log</TabsTrigger>}
+                <TabsTrigger value="shoots" className={tabClass}>Shoots</TabsTrigger>
               </TabsList>
-              
-              <TabsContent value="info" className="space-y-4 pt-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  
+
+              <TabsContent value="info" className="mt-2.5 space-y-4 rounded-xl border border-border/70 bg-card p-3 sm:p-4">
+                <div className="grid min-w-0 grid-cols-2 gap-4 break-words">
+
                   {user.phone && (
                     <div>
                       <p className="text-sm text-muted-foreground">Phone</p>
@@ -267,7 +289,7 @@ export function UserProfileDialog({
                       )}
                     </div>
                   )}
-                  
+
                   {(user.company || user.role === 'client') && (
                     <div>
                       <p className="text-sm text-muted-foreground">Company</p>
@@ -279,7 +301,7 @@ export function UserProfileDialog({
                   )}
 
                   {(user.email_health?.status || canResendVerification) && (
-                    <div className="md:col-span-2 rounded-lg border border-border/70 p-3">
+                    <div className="col-span-2 rounded-lg border border-border/70 p-3">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-sm text-muted-foreground">Email Health</p>
@@ -300,7 +322,7 @@ export function UserProfileDialog({
                         )}
                       </div>
                       {resendFeedback && (
-                        <p className={`mt-2 text-sm ${resendFeedback.ok ? 'text-emerald-700' : 'text-destructive'}`}>
+                        <p className={`mt-2 text-sm ${resendFeedback.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive'}`}>
                           {resendFeedback.message}
                         </p>
                       )}
@@ -316,7 +338,7 @@ export function UserProfileDialog({
                   )}
 
                   {user.role === 'photographer' && addressVisibility !== 'hidden' && (user.address || user.city || user.state || user.zipcode || user.zip) && (
-                    <div className="md:col-span-2">
+                    <div className="col-span-2">
                       <p className="text-sm text-muted-foreground">
                         {addressVisibility === 'full' ? 'Location' : 'Location (city / state / ZIP)'}
                       </p>
@@ -332,7 +354,7 @@ export function UserProfileDialog({
                   )}
 
                   {user.role === 'photographer' && user.pending_address_change?.status === 'pending' && (
-                    <div className="md:col-span-2 rounded-lg border border-amber-300/70 bg-amber-50 p-3">
+                    <div className="col-span-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
                       <p className="text-sm font-medium">Pending address change</p>
                       <p className="mt-1 text-sm">
                         {[
@@ -378,11 +400,7 @@ export function UserProfileDialog({
                     </div>
                   )}
 
-                  <div>
-                    <p className="text-sm text-muted-foreground">Last Shoot</p>
-                    <p className="font-medium">{formatDate(lastShootDate)}</p>
-                  </div>
-                  
+
                   {user.createdAt && (
                     <div>
                       <p className="text-sm text-muted-foreground">Account Created</p>
@@ -391,7 +409,7 @@ export function UserProfileDialog({
                       </p>
                     </div>
                   )}
-                  
+
                   {user.lastLogin && (
                     <div>
                       <p className="text-sm text-muted-foreground">Last Login</p>
@@ -401,7 +419,7 @@ export function UserProfileDialog({
                     </div>
                   )}
                   {user.role === 'salesRep' && repDetails && (
-                    <div className="md:col-span-2 rounded-lg border border-dashed border-border/70 p-3 space-y-2">
+                    <div className="col-span-2 rounded-lg border border-dashed border-border/70 p-3 space-y-2">
                       <div>
                         <p className="text-sm text-muted-foreground">Payout Email</p>
                         <p className="font-medium">{repDetails.payoutEmail || "—"}</p>
@@ -457,7 +475,7 @@ export function UserProfileDialog({
                     </div>
                   )}
                 </div>
-                
+
                 {user.companyNotes && (
                   <div className="mt-4">
                     <p className="text-sm text-muted-foreground">Company Notes</p>
@@ -465,51 +483,11 @@ export function UserProfileDialog({
                   </div>
                 )}
 
-                {user.role === 'client' && (
-                  <div className="mt-6 space-y-2">
-                    <p className="text-sm font-medium">Recent Scheduled Shoots</p>
-                    {recentScheduledShoots.length ? (
-                      <div className="space-y-3">
-                        {recentScheduledShoots.map((shoot) => (
-                          <div key={shoot.id} className="rounded-lg border border-border/70 p-3">
-                            <p className="font-medium">{shoot.location.address}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {formatDateTime(shoot.scheduledDate)} · {shoot.status}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <EmptyState icon="shoots" title={<>No scheduled shoots yet.</>} size="compact" />
-                    )}
-                  </div>
-                )}
-
-                {user.role === 'photographer' && (
-                  <div className="mt-6 space-y-2">
-                    <p className="text-sm font-medium">Recent Completed Shoots</p>
-                    {recentCompletedShoots.length ? (
-                      <div className="space-y-3">
-                        {recentCompletedShoots.map((shoot) => (
-                          <div key={shoot.id} className="rounded-lg border border-border/70 p-3">
-                            <p className="font-medium">{shoot.client.name}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {formatDateTime(shoot.completedDate || shoot.scheduledDate)} · {shoot.status}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <EmptyState icon="completed" title={<>No completed shoots yet.</>} size="compact" />
-                    )}
-                  </div>
-                )}
               </TabsContent>
-              
+
               {canSeeActivityLog && (
-                <TabsContent value="activity" className="pt-4">
+                <TabsContent value="activity" className="mt-2.5 rounded-xl border border-border/70 bg-card p-3 sm:p-4">
                   <div className="space-y-4">
-                    <h3 className="font-medium">Recent Activity</h3>
                     {isLoadingActivity ? (
                       <div className="flex min-h-32 items-center justify-center text-sm text-muted-foreground">
                         <Loader2 className="mr-2 h-4 w-4" /> Loading activity…
@@ -546,48 +524,13 @@ export function UserProfileDialog({
                   </div>
                 </TabsContent>
               )}
-              
-              <TabsContent value="stats" className="pt-4">
-                <div className="space-y-4">
-                  <h3 className="font-medium">Account Statistics</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="border rounded-lg p-4">
-                      <p className="text-sm text-muted-foreground">Total Shoots</p>
-                      <p className="text-2xl font-bold">{stats.totalShoots}</p>
-                    </div>
-                    
-                    <div className="border rounded-lg p-4">
-                      <p className="text-sm text-muted-foreground">Completed Shoots</p>
-                      <p className="text-2xl font-bold">{stats.completedShoots}</p>
-                    </div>
 
-                    <div className="border rounded-lg p-4">
-                      <p className="text-sm text-muted-foreground">Upcoming Shoots</p>
-                      <p className="text-2xl font-bold">{stats.upcomingShoots}</p>
-                    </div>
-
-                    <div className="border rounded-lg p-4">
-                      <p className="text-sm text-muted-foreground">Last Shoot Date</p>
-                      <p className="text-2xl font-bold">{formatDate(stats.lastShootDate)}</p>
-                    </div>
-                  </div>
-                </div>
+              <TabsContent value="shoots" className="mt-2.5">
+                <AccountProfileShootsPanel query={shootsQuery} canOpenShoot={canOpenShoot} />
               </TabsContent>
             </Tabs>
           </div>
         </div>
-        </div>
-
-        <Separator className="my-0" />
-
-        <DialogFooter className="flex-col-reverse gap-2 border-t bg-background px-4 py-3 sm:flex-row sm:justify-end sm:gap-0 sm:space-x-2 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 [padding-bottom:calc(0.75rem+env(safe-area-inset-bottom))] sm:[padding-bottom:0]">
-          <Button variant="outline" className="w-full sm:w-auto" onClick={() => onOpenChange(false)}>
-            Close
-          </Button>
-          <Button className="w-full sm:w-auto" onClick={onEdit}>
-            Edit Profile
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

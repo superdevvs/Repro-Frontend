@@ -57,18 +57,19 @@ export const canStreamArchiveToDisk = (): boolean =>
   typeof window !== 'undefined'
   && typeof (window as SaveFilePickerWindow).showSaveFilePicker === 'function';
 
+export const chooseDownloadStreamFile = (suggestedName: string, types?: Array<{ description: string; accept: Record<string, string[]> }>) => {
+  const picker = (window as SaveFilePickerWindow).showSaveFilePicker;
+  if (!picker) throw new Error('Streaming save is not available in this browser.');
+  return picker.call(window, { suggestedName, types });
+};
+
 /** Stream an authenticated ZIP body to disk without building a multi-hundred-MB Blob. */
 export const streamArchiveResponseToDisk = async (
   response: Response,
   suggestedFilename: string,
 ): Promise<string> => {
   if (!response.body) throw new Error('Archive stream unavailable.');
-  const picker = (window as SaveFilePickerWindow).showSaveFilePicker;
-  if (!picker) throw new Error('Streaming save is not available in this browser.');
-  const handle = await picker({
-    suggestedName: suggestedFilename,
-    types: [{ description: 'ZIP archive', accept: { 'application/zip': ['.zip'] } }],
-  });
+  const handle = await chooseDownloadStreamFile(suggestedFilename, [{ description: 'ZIP archive', accept: { 'application/zip': ['.zip'] } }]);
   const writable = await handle.createWritable();
   await response.body.pipeTo(writable);
   return suggestedFilename;

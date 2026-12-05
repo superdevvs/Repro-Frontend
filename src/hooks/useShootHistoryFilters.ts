@@ -14,17 +14,15 @@ import {
   OperationalFiltersState,
   ShootHistoryDisplayMode,
 } from '@/components/shoots/history/shootHistoryUtils'
+import {
+  initialShootReportView, operationalShootHistoryView, parseShootHistoryView, readPinnedShootHistoryTabs,
+  readStoredShootHistoryView, SHOOT_HISTORY_PINNED_TABS_KEY, SHOOT_HISTORY_VIEW_KEY,
+} from '@/components/shoots/history/shootHistoryViewPreference'
 
 type UseShootHistoryFiltersArgs = {
   role: string | null | undefined
   isEditor: boolean
   canViewHistory: boolean
-}
-
-const VIEW_PREFERENCE_KEY = 'shootHistory_viewMode'
-
-function parseViewMode(value: string | null): ShootHistoryDisplayMode | null {
-  return value === 'grid' || value === 'photos' || value === 'list' || value === 'map' || value === 'calendar' ? value : null
 }
 
 export const useShootHistoryFilters = ({
@@ -73,34 +71,12 @@ export const useShootHistoryFilters = ({
   const [holdSubTab, setHoldSubTab] = useState<'all' | 'on_hold' | 'cancelled'>('all')
   const [historySubTab, setHistorySubTab] = useState<'all' | 'mls-queue'>('all')
   const [scheduledSubTab, setScheduledSubTab] = useState<'all' | 'requested' | 'scheduled'>('all')
-  const initialView = parseViewMode(searchParams.get('view'))
-  const [preferredViewMode, setViewMode] = useState<ShootHistoryDisplayMode>(() => {
-    if (initialView) return initialView
-    if (typeof window === 'undefined') return 'list'
-    return parseViewMode(localStorage.getItem(VIEW_PREFERENCE_KEY)) ?? 'list'
-  })
+  const initialView = parseShootHistoryView(searchParams.get('view'))
+  const [preferredViewMode, setViewMode] = useState<ShootHistoryDisplayMode>(() => initialView ?? readStoredShootHistoryView())
   // Holds may have no date, or a date outside the visible calendar range.
   // Scheduled hides heroes. Keep preferences available when switching tabs.
-  const viewMode = activeTab === 'scheduled' && preferredViewMode === 'photos'
-    ? 'grid'
-    : activeTab === 'hold' && preferredViewMode === 'calendar' ? 'list' : preferredViewMode
-  const [pinnedTabs, setPinnedTabs] = useState<Set<AvailableTab>>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('shootHistory_pinnedTabs')
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved)
-          const parsedTabs = Array.isArray(parsed)
-            ? parsed.filter((tab): tab is AvailableTab => typeof tab === 'string')
-            : []
-          return new Set<AvailableTab>(parsedTabs)
-        } catch {
-          return new Set<AvailableTab>()
-        }
-      }
-    }
-    return new Set<AvailableTab>()
-  })
+  const viewMode = operationalShootHistoryView(activeTab, preferredViewMode)
+  const [pinnedTabs, setPinnedTabs] = useState(() => new Set(readPinnedShootHistoryTabs()))
   const [operationalFilters, setOperationalFilters] = useState<OperationalFiltersState>(DEFAULT_OPERATIONAL_FILTERS)
 
   const defaultHistoryDateRange = isEditor ? 'all' : DEFAULT_HISTORY_FILTERS.dateRange
@@ -110,7 +86,7 @@ export const useShootHistoryFilters = ({
   )
   const [historyFilters, setHistoryFilters] = useState<HistoryFiltersState>(() => ({
     ...defaultHistoryFilters,
-    viewAs: initialView ?? (viewMode === 'calendar' ? 'calendar' : defaultHistoryFilters.viewAs),
+    viewAs: initialShootReportView(initialView, viewMode),
   }))
 
   const hasAppliedPinnedTab = useRef(false)
@@ -172,13 +148,13 @@ export const useShootHistoryFilters = ({
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      localStorage.setItem(VIEW_PREFERENCE_KEY, preferredViewMode)
+      localStorage.setItem(SHOOT_HISTORY_VIEW_KEY, preferredViewMode)
     }
   }, [preferredViewMode])
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      localStorage.setItem('shootHistory_pinnedTabs', JSON.stringify(Array.from(pinnedTabs)))
+      localStorage.setItem(SHOOT_HISTORY_PINNED_TABS_KEY, JSON.stringify(Array.from(pinnedTabs)))
     }
   }, [pinnedTabs])
 

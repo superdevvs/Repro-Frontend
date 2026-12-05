@@ -3,6 +3,7 @@ import { getShootServiceItems, type NormalizedShootServiceItem } from '@/utils/s
 import { buildTourUrl } from '@/features/shoot-units/unitTourData';
 import { getServiceUnitId } from '@/features/shoot-units/shootUnitData';
 import { serviceHasReleasedContent } from '@/utils/shootDeliveryProgress';
+import { isFullPaymentDownloadLocked } from './shootClientReleaseAccess';
 
 type RecordData = Record<string, unknown>;
 export type ShootDownloadItem = {
@@ -130,6 +131,7 @@ export function buildShootDownloadCenterModel(shoot: ShootData | null | undefine
   };
   if (!shoot) return model;
   const { isClient, isSalesRep = false, canDownloadWholeShoot, canAccessTours, baseUrl, unitId } = options;
+  if (isClient && isFullPaymentDownloadLocked(shoot)) return model;
   const wholeAccess = !isClient || canDownloadWholeShoot;
   const source = record(shoot);
   const allServices = getShootServiceItems(shoot).filter(service => unitId == null || getServiceUnitId(service.source) === String(unitId));

@@ -7,8 +7,11 @@
   scrollbar-width: thin;
 }
 .ai-detected-items button { flex: none; }
-.ai-region-photo .ai-detected-polygon { cursor: pointer; fill: transparent; stroke: transparent; }
+.ai-detected-items small { color: #e6c8f7; font-size: .8em; }
+.ai-region-photo .ai-detected-polygon { cursor: pointer; }
+.ai-region-photo .ai-detected-polygon[data-selected=true][data-approximate=true] { stroke-dasharray: 7 4; }
 .ai-region-photo .ai-detected-polygon[data-selected=false] {
+  fill: transparent;
   stroke: #fff9;
   stroke-dasharray: 4 4;
   stroke-width: 1;

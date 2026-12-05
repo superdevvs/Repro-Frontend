@@ -119,6 +119,11 @@ export type ApiServiceRecord = {
 };
 
 export type ApiShoot = ActiveShootWorkFields & {
+  require_full_payment_before_downloads?: boolean;
+  requireFullPaymentBeforeDownloads?: boolean;
+  full_payment_downloads_locked?: boolean;
+  fullPaymentDownloadsLocked?: boolean;
+  has_released_delivery_attachments?: boolean;
   can_manage_zillow_visibility?: boolean;
   can_manage_tour_visibility?: boolean;
   auto_delivery?: ShootAutoDelivery | null;

@@ -1,0 +1,30 @@
+.dialog {
+  height: min(42rem, calc(100dvh - 1rem));
+  width: calc(100% - 1rem);
+}
+
+.dialog > button:last-child {
+  top: 0.625rem;
+  right: 0.75rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  box-shadow: none;
+}
+
+.body {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+@media (min-width: 640px) {
+  .dialog {
+    height: min(42rem, 85dvh);
+  }
+
+  .body {
+    padding-bottom: 1.5rem;
+  }
+
+  .actions {
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  }
+}

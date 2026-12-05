@@ -45,7 +45,6 @@ import {
   isPreviewableImage,
   buildMediaFilesFingerprint,
 } from './mediaPreviewUtils';
-import VideoThumbnail from '../../VideoThumbnail';
 
 import { EditedUploadSection, RawUploadSection } from './MediaUploadSections';
 import { useShootMediaSelectionState } from './useShootMediaSelectionState';
@@ -65,7 +64,7 @@ import { useShootMediaRailEvents } from './useShootMediaRailEvents';
 import { MEDIA_BATCH_RENAME_API_ENABLED } from '@/features/media-filename-rename/featureFlag';
 import { getShootServiceItems } from '@/utils/shootServiceItems';
 import { getShootDeliveryProgress, serviceHasReleasedContent } from '@/utils/shootDeliveryProgress';
-import { getShootClientReleaseAccess } from '../../details/shootClientReleaseAccess';
+import { getShootClientReleaseAccess, isFullPaymentDownloadLocked } from '../../details/shootClientReleaseAccess';
 import { canShowIguideMedia } from './iguideMediaVisibility';
 import { useShootFileScanStatusRenderer } from './useShootFileScanStatusRenderer';
 import { useUnitMediaScope, useScopedShootFiles } from '@/features/shoot-units/useUnitMediaScope';
@@ -235,7 +234,7 @@ export function useShootDetailsMediaTab({
   const mediaRequirements = useMemo(() => getShootMediaRequirements(shoot, rawFiles,
     isPhotographer ? { id: authUser?.id, role: 'photographer' } : undefined), [shoot, rawFiles, isPhotographer, authUser?.id]);
   const clientUnlockedServiceIds = useMemo(() => {
-    if (!isClient) return new Set<string>();
+    if (!isClient || isFullPaymentDownloadLocked(shoot)) return new Set<string>();
 
     return new Set(
       getShootServiceItems(shoot)
@@ -255,6 +254,7 @@ export function useShootDetailsMediaTab({
   }, [isClient, shoot]);
   const hasClientUnlockedServiceDelivery = isClient && clientUnlockedServiceIds.size > 0;
   const effectiveClientReleaseLocked = isClientReleaseLocked;
+  const fullPaymentLocked = isClient && isFullPaymentDownloadLocked(shoot);
   // The API supplies released, role-scoped previews and per-file entitlements.
   // One paid service must not hide other delivered watermarked previews.
   const clientVisibleEditedFiles = editedFiles;
@@ -277,7 +277,7 @@ export function useShootDetailsMediaTab({
     iguideFloorplans,
     iguideSync,
     shootHasVideoService,
-    canDownload,
+    canDownload: tabCanDownload,
     showUploadTab,
     currentDisplayedFiles,
     isVideoFile,
@@ -295,6 +295,7 @@ export function useShootDetailsMediaTab({
     isClientReleaseLocked: effectiveClientReleaseLocked,
     role,
   });
+  const canDownload = tabCanDownload && !fullPaymentLocked;
   const showIguideMedia = canShowIguideMedia({
     iguideUrl,
     isAdmin,
@@ -873,7 +874,7 @@ export function useShootDetailsMediaTab({
   const { allowedInTab: canDownloadSingleMediaInActiveTab, canDownloadFile: canDownloadMediaFileInActiveTab,
     canDownloadViewer: canDownloadViewerSingleMedia, canViewFullSize: canViewFullSizeMedia } = getMediaDownloadPermissions({
     role, presentationRole, isAdmin, isPhotographer, isEditor, isClient, releaseLocked: effectiveClientReleaseLocked,
-    displayTab, viewerSourceTab, viewerFile: viewerFiles[viewerIndex],
+    fullPaymentLocked, displayTab, viewerSourceTab, viewerFile: viewerFiles[viewerIndex],
   });
 
   const canViewScanStatus =

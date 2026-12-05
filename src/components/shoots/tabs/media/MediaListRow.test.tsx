@@ -9,7 +9,7 @@ afterEach(cleanup);
 const props = (): ComponentProps<typeof MediaListRow> => ({
   file: { id: '1', filename: 'DSC_0172.jpg', shoot_service_id: 10, fileSize: 204800, width: 4000, height: 3000 },
   selected: false, canSelect: true, onSelect: vi.fn(), onOpen: vi.fn(),
-  previewUrl: '/photo.jpg', hasStillPreview: true, isVideo: false, videoUrl: '', isClient: false,
+  previewUrl: '/photo.jpg', hasStillPreview: true, isVideo: false, isClient: false,
   actions: <button type="button">Media actions</button>,
 });
 

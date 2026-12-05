@@ -25,11 +25,12 @@ import { getApprovalNotes, getEditingNotes } from '@/components/shoots/history/s
 import { ShootPaymentBadge } from '@/components/shoots/ShootPaymentBadge';
 import { normalizeShootPaymentSummary } from '@/utils/shootPaymentSummary';
 import { ShootActionRequestBadges } from '@/components/shoots/ShootActionRequests';
+import { captureShootOverviewOrigin, type ShootOverviewOrigin } from '@/components/shoots/modal/shootOverviewOrigin';
 
 interface SharedShootCardProps {
   shoot: ShootData;
   role: Role;
-  onSelect?: (shoot: ShootData) => void;
+  onSelect?: (shoot: ShootData, origin?: ShootOverviewOrigin) => void;
   onPrimaryAction?: (action: ShootAction, shoot: ShootData) => void;
   onOpenWorkflow?: (shoot: ShootData) => void;
   onApprove?: (shoot: ShootData) => void;
@@ -41,6 +42,7 @@ interface SharedShootCardProps {
   shouldHideClientDetails?: boolean;
   hideHeroImage?: boolean;
   compact?: boolean;
+  animateOverview?: boolean;
 }
 
 const statusColors: Record<string, string> = {
@@ -94,6 +96,7 @@ export const SharedShootCard: React.FC<SharedShootCardProps> = ({
   shouldHideClientDetails = false,
   hideHeroImage = false,
   compact = false,
+  animateOverview = false,
 }) => {
   const { formatTemperature, formatTime, formatDate } = useUserPreferences();
   const normalizedStatus = getShootDisplayStatus(shoot).toLowerCase();
@@ -172,16 +175,32 @@ export const SharedShootCard: React.FC<SharedShootCardProps> = ({
   const formattedDate = shootLocalDate
     ? formatDate(shootLocalDate)
     : 'Not scheduled';
+  const canAnimateOverview = animateOverview && Boolean(onSelect);
 
   return (
     <Card
-      className={cn('overflow-hidden border border-border/70 hover:border-primary/50 transition-all hover:shadow-xl cursor-pointer bg-card/50 backdrop-blur-sm group flex flex-col', compact && 'shoot-glass-card')}
+      data-shoot-id={canAnimateOverview ? shoot.id : undefined}
+      role={canAnimateOverview ? 'group' : undefined}
+      aria-label={canAnimateOverview ? `Open shoot for ${shoot.location.address}` : undefined}
+      tabIndex={canAnimateOverview ? 0 : undefined}
+      className={cn('overflow-hidden border border-border/70 hover:border-primary/50 transition-all hover:shadow-xl cursor-pointer bg-card/50 backdrop-blur-sm group flex flex-col', compact && 'shoot-glass-card', canAnimateOverview && 'focus-visible:ring-2 focus-visible:ring-ring')}
       style={compact && heroImage ? { '--shoot-glass-image': `url(${JSON.stringify(heroImage)})` } as React.CSSProperties : undefined}
-      onClick={() => onSelect?.(shoot)}
+      onClick={(event) => {
+        if (canAnimateOverview) onSelect?.(shoot, captureShootOverviewOrigin(event.currentTarget));
+        else onSelect?.(shoot);
+      }}
+      onKeyDown={canAnimateOverview ? (event) => {
+        if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+        event.preventDefault();
+        event.currentTarget.click();
+      } : undefined}
     >
       {/* Hero Image */}
       {heroImage && (
-        <div className={cn('relative w-full overflow-hidden', compact ? 'shoot-glass-hero' : 'h-56')}>
+        <div
+          data-shoot-overview-preview={canAnimateOverview && heroImage !== '/placeholder.svg' ? '' : undefined}
+          className={cn('relative w-full overflow-hidden', compact ? 'shoot-glass-hero' : 'h-56')}
+        >
           <img src={heroImage} alt={shoot.location.address} className={compact ? 'shoot-glass-card-image' : 'h-full w-full object-cover'} loading="lazy" />
         
         {/* Status Badge - Left */}

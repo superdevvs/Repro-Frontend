@@ -121,6 +121,12 @@
     "zod": "^4.6.7"
   },
   "overrides": {
+    "@electron/asar@3.4.1": {
+      "glob": "file:../../../scripts/packaging-glob-compat"
+    },
+    "rimraf@2.6.3": {
+      "glob": "file:../../scripts/packaging-glob-compat"
+    },
     "@electron/universal": {
       "minimatch@^9.0.3": "11.0.10"
     },
@@ -136,6 +142,9 @@
     },
     "engine.io-client": {
       "ws@~8.21.0": "8.23.1"
+    },
+    "@remotion/renderer": {
+      "ws@8.21.0": "8.23.1"
     },
     "@telnyx/webrtc": {
       "uuid": "11.1.1"

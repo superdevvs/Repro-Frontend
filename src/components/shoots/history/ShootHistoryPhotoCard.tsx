@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState, type HTMLAttributes, t
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
+import { captureShootOverviewOrigin, type ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
 import './ShootHistoryPhotoCard.css'
 
 type StatusTone = 'delivered' | 'ready' | 'progress' | 'hold' | 'scheduled' | 'neutral'
@@ -11,7 +12,8 @@ const interactiveDetails = 'button, a, input, select, textarea, label, summary, 
 
 interface ShootHistoryPhotoCardProps {
   shootId?: string | number
-  imageUrl: string
+  imageUrl?: string
+  cover: ReactNode
   address: string
   dateLabel?: string | null
   timeLabel?: string | null
@@ -23,15 +25,15 @@ interface ShootHistoryPhotoCardProps {
   notes?: ReactNode
   actions?: ReactNode
   children: ReactNode
-  fallback?: ReactNode
   className?: string
-  onImageError?: () => void
-  onOpenShoot?: () => void
+  onImageError: () => void
+  onOpenShoot?: (photoOrigin: ShootOverviewOrigin) => void
 }
 
 export function ShootHistoryPhotoCard({
   shootId,
   imageUrl,
+  cover,
   address,
   dateLabel,
   timeLabel,
@@ -43,7 +45,6 @@ export function ShootHistoryPhotoCard({
   notes,
   actions,
   children,
-  fallback,
   className,
   onImageError,
   onOpenShoot,
@@ -59,7 +60,6 @@ export function ShootHistoryPhotoCard({
   const [pinned, setPinned] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [dismissed, setDismissed] = useState(false)
-  const [failedImage, setFailedImage] = useState<string | null>(null)
   const [loadedImage, setLoadedImage] = useState<{ url: string; ratio: number } | null>(null)
   const open = menuOpen || (!dismissed && (hovered || keyboardFocused || pinned))
 
@@ -96,6 +96,12 @@ export function ShootHistoryPhotoCard({
     setDismissed(open)
   }
 
+  const handleOpenShoot = () => {
+    const trigger = triggerRef.current
+    if (!trigger || !onOpenShoot) return
+    onOpenShoot(captureShootOverviewOrigin(trigger, trigger))
+  }
+
   const handleDetailsClick = (event: MouseEvent<HTMLDivElement>) => {
     const { currentTarget, target } = event
     if (!open || !onOpenShoot || event.defaultPrevented || !(target instanceof Element) || !currentTarget.contains(target)) return
@@ -106,7 +112,7 @@ export function ShootHistoryPhotoCard({
     const selection = currentTarget.ownerDocument.getSelection()
     if (selection && !selection.isCollapsed && selection.rangeCount && selection.getRangeAt(0).intersectsNode(currentTarget)) return
 
-    onOpenShoot()
+    handleOpenShoot()
   }
 
   const handleFocus: HTMLAttributes<HTMLElement>['onFocus'] = (event) => {
@@ -116,13 +122,15 @@ export function ShootHistoryPhotoCard({
     }
   }
 
-  if (!imageUrl || failedImage === imageUrl) return <>{fallback}</>
-
   const schedule = [dateLabel, timeLabel].filter(Boolean).join(' · ')
   const detailsId = `${id}-details`
-  const detailsDescription = [`${id}-status`, payment ? `${id}-payment` : null, !open && (schedule || photographerName) ? `${id}-metadata` : null]
-    .filter(Boolean).join(' ')
-  const ratio = loadedImage?.url === imageUrl ? loadedImage.ratio : 4 / 3
+  const detailsDescription = [
+    `${id}-status`,
+    payment && `${id}-payment`,
+    !open && schedule && `${id}-schedule`,
+    !open && photographerName && `${id}-photographer`,
+  ].filter(Boolean).join(' ')
+  const ratio = loadedImage && loadedImage.url === imageUrl ? loadedImage.ratio : 4 / 3
 
   return (
     <article
@@ -166,6 +174,7 @@ export function ShootHistoryPhotoCard({
           }
         }}
       >
+        {!imageUrl && <div className="shoot-history-photo-card__cover" aria-hidden="true">{cover}</div>}
         <button
           ref={triggerRef}
           type="button"
@@ -174,25 +183,24 @@ export function ShootHistoryPhotoCard({
           aria-describedby={detailsDescription}
           aria-expanded={onOpenShoot ? undefined : open}
           aria-controls={onOpenShoot ? undefined : detailsId}
-          onClick={onOpenShoot ?? (() => toggleDetails())}
+          onClick={onOpenShoot ? handleOpenShoot : () => toggleDetails()}
         >
-          <img
-            key={imageUrl}
-            src={imageUrl}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            onLoad={(event) => {
-              const { naturalWidth, naturalHeight } = event.currentTarget
-              if (naturalWidth && naturalHeight) {
-                setLoadedImage({ url: imageUrl, ratio: Math.min(8 / 5, Math.max(6 / 5, naturalWidth / naturalHeight)) })
-              }
-            }}
-            onError={() => {
-              setFailedImage(imageUrl)
-              onImageError?.()
-            }}
-          />
+          {imageUrl && (
+            <img
+              key={imageUrl}
+              src={imageUrl}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              onLoad={(event) => {
+                const { naturalWidth, naturalHeight } = event.currentTarget
+                if (naturalWidth && naturalHeight) {
+                  setLoadedImage({ url: imageUrl, ratio: Math.min(8 / 5, Math.max(6 / 5, naturalWidth / naturalHeight)) })
+                }
+              }}
+              onError={onImageError}
+            />
+          )}
         </button>
         <span className="shoot-history-photo-card__overlay">
           <span className="shoot-history-photo-card__badges">
@@ -221,20 +229,20 @@ export function ShootHistoryPhotoCard({
             )}
           </span>
           {!open && (
-            <>
-              <span className="shoot-history-photo-card__address">{address}</span>
-              {(schedule || photographerName) && (
-                <span id={`${id}-metadata`} className="shoot-history-photo-card__metadata">
-                  {schedule && <span>{schedule}</span>}
-                  {photographerName && (
-                    <span className="shoot-history-photo-card__photographer">
-                      <Camera aria-hidden="true" size={12} />
-                      <span className="sr-only">Photographer </span>{photographerName}
-                    </span>
-                  )}
+            <span className="shoot-history-photo-card__metadata">
+              <span className="shoot-history-photo-card__caption-copy">
+                <span className="shoot-history-photo-card__address">{address}</span>
+                {schedule && (
+                  <span id={`${id}-schedule`} className="shoot-history-photo-card__schedule">{schedule}</span>
+                )}
+              </span>
+              {photographerName && (
+                <span id={`${id}-photographer`} className="shoot-history-photo-card__photographer">
+                  <span className="sr-only">Photographer </span>
+                  <Camera aria-hidden="true" size={12} />{'\u00a0'}{photographerName}
                 </span>
               )}
-            </>
+            </span>
           )}
         </span>
       </div>

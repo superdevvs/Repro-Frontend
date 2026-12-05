@@ -59,6 +59,7 @@ export function ShootPaymentBadge({
 
   return (
     <Badge
+      data-payment-status={status}
       className={cn(
         STATUS_STYLES[status],
         size === 'sm' ? 'px-1.5 py-0 text-[10px]' : 'px-2 py-0.5 text-xs',

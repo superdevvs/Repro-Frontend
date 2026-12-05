@@ -18,6 +18,35 @@
   to { opacity: 0; transform: translate(-50%, 0) scale(0.985); }
 }
 
+.shoot-details-surface.shoot-details-photo-overview {
+  transform: none;
+  transform-origin: top left;
+}
+
+.shoot-details-surface.shoot-details-photo-overview[data-state='open'] {
+  animation: none !important;
+}
+
+.shoot-details-surface.shoot-details-photo-overview[data-state='closed'] {
+  animation: shoot-photo-overview-close 140ms ease-in both !important;
+}
+
+.shoot-details-photo-overview__preview {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 90;
+  max-width: none;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: top left;
+}
+
+@keyframes shoot-photo-overview-close {
+  to { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .shoot-details-surface[data-state] { animation: none !important; }
+  .shoot-details-surface[data-state],
+  .shoot-details-surface.shoot-details-photo-overview[data-state] { animation: none !important; }
 }

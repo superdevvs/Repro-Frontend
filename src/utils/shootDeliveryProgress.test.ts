@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { transformShootFromApi } from '@/context/shootNormalization';
-import { canClientOpenIguide, getShootClientReleaseAccess } from '@/components/shoots/details/shootClientReleaseAccess';
+import { canClientOpenIguide, getShootClientReleaseAccess, hasPayableShootBalance } from '@/components/shoots/details/shootClientReleaseAccess';
 import { hasClientVisibleDeliveredService } from './dashboardDerivedUtils';
 import { clientServicePaymentText, getShootDeliveryProgress } from './shootDeliveryProgress';
 import { getShootServiceItems } from './shootServiceItems';
@@ -32,6 +32,18 @@ describe('partial delivery and payment access', () => {
     expect(getShootClientReleaseAccess(shoot, true)).toMatchObject({ canClientDownload: true,
       canClientAccessTours: true, canClientDownloadWholeShoot: false, isClientReleaseLocked: true });
     expect(clientServicePaymentText(getShootServiceItems(shoot)[0])).toBe('Paid');
+  });
+  it('uses the current order balance for a strict download policy even when a paid line or a bypass exists', () => {
+    const shoot = { ...fixture(300), bypass_paywall: true, require_full_payment_before_downloads: true, full_payment_downloads_locked: true };
+    expect(getShootClientReleaseAccess(shoot, true)).toMatchObject({
+      canClientDownload: false, canClientDownloadWholeShoot: false, hasUnlockedServiceDownloads: false,
+    });
+    expect(canClientOpenIguide(shoot)).toBe(false);
+    expect(getShootClientReleaseAccess({ ...shoot, full_payment_downloads_locked: false }, true)).toMatchObject({
+      canClientDownload: true, canClientDownloadWholeShoot: true,
+    });
+    expect(hasPayableShootBalance(shoot, 0.01)).toBe(true);
+    expect(hasPayableShootBalance(fixture(300), 0.01)).toBe(false);
   });
   it('a half payment does not unlock the bundle', () => {
     const shoot = fixture(150);

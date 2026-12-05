@@ -1,5 +1,6 @@
 import { ShootData } from '@/types/shoots';
 import type { WeatherInfo } from '@/services/weatherService';
+import type { ShootOverviewOrigin } from './shootOverviewOrigin';
 
 export type ShootDetailsTabId =
   | 'overview'
@@ -17,6 +18,7 @@ export interface ShootDetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCloseAutoFocus?: (event: Event) => void;
+  photoOrigin?: ShootOverviewOrigin;
   currentRole?: string;
   onShootUpdate?: () => void;
   initialWeather?: WeatherInfo | null;

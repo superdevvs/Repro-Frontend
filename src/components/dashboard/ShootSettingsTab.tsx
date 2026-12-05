@@ -23,6 +23,7 @@ import { API_BASE_URL } from '@/config/env';
 import { PaymentDialog, type InvoicePaymentCompletePayload } from "@/components/invoices/PaymentDialog";
 import { ShootAutoEditSettings } from '@/components/dashboard/ShootAutoEditSettings';
 import { ShootAutoDeliverySettings } from '@/components/dashboard/ShootAutoDeliverySettings';
+import { ShootDownloadPaymentSetting } from '@/components/dashboard/ShootDownloadPaymentSetting';
 import { finalizeShootWithProgressToast } from "@/components/shoots/finalize/finalizeShootWithProgressToast";
 import { formatPaymentMethod } from '@/utils/paymentUtils';
 import { getImageUrl, normalizeImageUrl } from '@/utils/imageUrl';
@@ -1159,6 +1160,9 @@ export function ShootSettingsTab({
                 </ToggleGroup>
               </div>
             </div>
+
+            {canApproveFeaturedShoot && typeof shoot.require_full_payment_before_downloads === 'boolean' &&
+              <ShootDownloadPaymentSetting key={`${shoot.id}:${auth.user?.id ?? ''}`} shoot={shoot} onUpdate={onUpdate} />}
 
             {/* Property Details */}
             <div className="border rounded-lg p-3.5 space-y-3">

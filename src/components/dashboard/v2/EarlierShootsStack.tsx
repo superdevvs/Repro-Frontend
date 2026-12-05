@@ -161,7 +161,7 @@ function EarlierShootsCarousel({ shoots, role, onSelect, className }: EarlierSho
   return (
     <section
       ref={rootRef}
-      className={cn('earlier-shoots-stack', className)}
+      className={cn('earlier-shoots-stack', !editor && 'earlier-shoots-stack--open', className)}
       role="region"
       aria-roledescription="carousel"
       aria-labelledby={headingId}

@@ -1,5 +1,6 @@
 import { Calendar as CalendarIcon, CheckCircle2, Trash2 } from 'lucide-react'
 
+import { DeliverySpotlight } from '@/components/dashboard/v2/DeliverySpotlight'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,6 +13,7 @@ import { formatServiceCount, groupServiceItems } from '@/utils/groupServiceItems
 import { selectShootCardHeroUrls, type ShootCardHeroSource } from '@/utils/shootCardHero'
 import { formatWorkflowStatus } from '@/utils/status'
 import { ShootHistoryPhotoCard } from './ShootHistoryPhotoCard'
+import { captureShootOverviewOrigin, type ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
 import { getShootHistoryPhotoLocation, ShootHistoryPhotoDetails } from './ShootHistoryPhotoDetails'
 import { formatCurrency, getShootStatusBadgeClass } from './shootHistoryUtils'
 
@@ -22,7 +24,7 @@ type ShootHistoryReportGridCardProps = {
   showClientDetails: boolean
   showQuote: boolean
   showEditingNotes: boolean
-  onSelect: (record: ShootHistoryRecord) => void
+  onSelect: (record: ShootHistoryRecord, photoOrigin?: ShootOverviewOrigin) => void
   onDelete?: (record: ShootHistoryRecord) => void
   formatDate: (value?: string | null) => string
   photoGrid?: boolean
@@ -37,12 +39,14 @@ export function ShootHistoryReportGridCard({
 }: ShootHistoryReportGridCardProps) {
   const { hero_image, heroImage, previewImages, preview_images } = record as ShootHistoryRecordWithMedia
   const status = (record.status ?? '').trim().toLowerCase()
-  const photoCandidates = photoGrid && !photoFallbackStatuses.has(status)
+  const showPhotoCard = photoGrid && !photoFallbackStatuses.has(status)
+  const photoCandidates = showPhotoCard
     ? selectShootCardHeroUrls({ heroImage: heroImage || hero_image, previewImages, preview_images })
     : []
   const { image, onImageError } = useShootCardPhoto(photoCandidates)
   const clientName = showClientDetails ? (record.client?.name ?? 'Unknown Client') : 'Shoot'
   const fullAddress = record.address?.full || 'No address'
+  const openOverview = (trigger: HTMLElement) => onSelect(record, captureShootOverviewOrigin(trigger))
   const dateLabel = formatDate(record.scheduledDate)
   const quoteLabel = showQuote && record.financials ? formatCurrency(record.financials.totalQuote) : null
   const deleteButton = onDelete && record.id ? (
@@ -72,8 +76,20 @@ export function ShootHistoryReportGridCard({
     </div>
   ) : null
 
-  const standardCard = (
-    <Card className="overflow-hidden border hover:border-primary/40 transition-colors cursor-pointer" onClick={() => onSelect(record)}>
+  if (!showPhotoCard) return (
+    <Card
+      data-shoot-id={record.id}
+      role="group"
+      aria-label={`Open shoot for ${fullAddress}`}
+      className="overflow-hidden border hover:border-primary/40 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-ring"
+      tabIndex={0}
+      onClick={(event) => openOverview(event.currentTarget)}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+        event.preventDefault()
+        openOverview(event.currentTarget)
+      }}
+    >
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-1">
@@ -99,8 +115,6 @@ export function ShootHistoryReportGridCard({
     </Card>
   )
 
-  if (!image) return standardCard
-
   const address = record.address?.street || fullAddress
   const timeLabel = record.time && record.time !== 'TBD' ? formatTimeForDisplay(record.time) : undefined
   const photographerName = record.photographer?.name
@@ -124,6 +138,7 @@ export function ShootHistoryReportGridCard({
     <ShootHistoryPhotoCard
       shootId={record.id}
       imageUrl={image}
+      cover={<DeliverySpotlight services={services.map(label => ({ label, type: 'service' }))} layout="cover" />}
       address={address}
       dateLabel={dateLabel}
       timeLabel={timeLabel}
@@ -132,8 +147,7 @@ export function ShootHistoryReportGridCard({
       statusTone={statusTone}
       notes={editingNotes}
       actions={photoActions}
-      fallback={standardCard}
-      onOpenShoot={() => onSelect(record)}
+      onOpenShoot={(photoOrigin) => onSelect(record, photoOrigin)}
       onImageError={onImageError}
     >
       <ShootHistoryPhotoDetails

@@ -82,6 +82,10 @@ import { HistoricalImportSummary } from '@/components/shoots/details/HistoricalI
 import { StandingEditorNotesCard } from '@/components/dashboard/StandingEditorNotesCard';
 import { CompReshootOverviewStrip } from '@/features/complimentary-reshoots/CompReshootOverviewStrip';
 import { ClientDeliveryNotice } from './media/ClientDeliveryNotice';
+import { DeliveryAttachmentDownloads } from '../details/DeliveryAttachmentDownloads';
+import { DeliveryAttachmentsDialog } from './media/DeliveryAttachmentsDialog';
+import { canManageDeliveryAttachments } from '../details/shootDeliveryAttachments';
+import { useShootDownloadAction } from '../details/useShootDownloadAction';
 import { isComplimentaryReshootEnabled } from '@/features/complimentary-reshoots/featureFlag';
 
 const serviceCurrencyFormatter = new Intl.NumberFormat('en-US', {
@@ -374,6 +378,9 @@ function ShootDetailsOverviewTabContent({
   const canAccessVideoTourEmbeds = canEditVideoTours(shoot, { ...user, role }, tourScope.unit?.id);
   const videoLinksShoot = tourScope.unit ? projectUnitTour(shoot, tourScope.unit) : shoot;
   const { toast } = useToast();
+  const { activeDownload, downloadBusy, runDownload } = useShootDownloadAction();
+  const hasReleasedDeliveryFiles = shoot.has_released_delivery_attachments === true;
+  const canUploadDeliveryFiles = shoot.canManageShootActions === true && canManageDeliveryAttachments(role, isClient);
   const shootRecord = asRecord(shoot);
   const { formatTemperature, formatTime: formatTimePreference, formatDate: formatDatePreference } = useUserPreferences();
   const [featuredShootState, setFeaturedShootState] = useState<FeaturedShootState>(() => resolveFeaturedShootState(shoot));
@@ -964,6 +971,12 @@ function ShootDetailsOverviewTabContent({
           applyServiceScheduleToAll: applyCompServiceScheduleToAll,
         } : undefined}
       />
+
+      {!isEditMode && (hasReleasedDeliveryFiles || canUploadDeliveryFiles) && (
+        <DeliveryAttachmentDownloads shootId={shoot.id} placement="overview" showReleasedFiles={hasReleasedDeliveryFiles}
+          manageAction={canUploadDeliveryFiles ? <DeliveryAttachmentsDialog key={shoot.id} shootId={shoot.id} /> : undefined}
+          busy={downloadBusy} activeDownload={activeDownload} onDownload={runDownload} />
+      )}
 
       {isEditMode && canEditAppointments && <TravelFeasibilityPanel travel={travel} />}
 

@@ -80,3 +80,22 @@ it('keeps video playback and thumbnail navigation available after submission and
   expect(rail.queryByRole('button', { name: 'Select Kitchen.jpg' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Select' })).toBeEnabled();
 });
+
+it('shows a still poster or placeholder without requesting filmstrip videos', async () => {
+  const { props, model } = setup();
+  const original = 'https://media.test/playback/1';
+  const poster = 'https://media.test/frame.jpg';
+  const files = [
+    ...props.model.files.slice(0, 2),
+    { ...props.model.files[2], shoot_id: 23, original_url: original },
+    { id: '4', filename: 'Posted video.mov', shoot_id: 23, original_url: original, thumb_url: poster },
+  ];
+  const stage = { ...props.model, files, isVideoFile: (file: typeof files[number]) => file.id === '3' || file.id === '4' };
+  const { container } = render(<MediaViewerCanvas {...props} model={stage} />);
+  const unposted = screen.getByRole('button', { name: 'View Walkthrough.mp4' });
+  expect(unposted.querySelector('img')).toBeNull();
+  expect(container.querySelector('video')).toBeNull();
+  expect(screen.getByRole('button', { name: 'View Posted video.mov' }).querySelector('img')).toHaveAttribute('src', poster);
+  await userEvent.click(unposted);
+  expect(model.onIndexChange).toHaveBeenCalledExactlyOnceWith(2);
+});

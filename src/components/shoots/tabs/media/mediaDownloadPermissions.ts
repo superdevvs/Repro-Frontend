@@ -2,11 +2,15 @@ import type { MediaFile } from '@/hooks/useShootFiles';
 import { canUseMediaDownload } from './mediaPresentationPermissions';
 import { isSalesRepRole } from '@/utils/shootManagementAccess';
 
-export function getMediaDownloadPermissions({ role, presentationRole = role, isAdmin, isPhotographer, isEditor, isClient, releaseLocked, displayTab, viewerSourceTab, viewerFile }: {
+export function getMediaDownloadPermissions({ role, presentationRole = role, isAdmin, isPhotographer, isEditor, isClient, releaseLocked, fullPaymentLocked, displayTab, viewerSourceTab, viewerFile }: {
   role: string; isAdmin: boolean; isPhotographer: boolean; isEditor: boolean; isClient: boolean;
   releaseLocked: boolean; displayTab: string; viewerSourceTab: string; viewerFile?: MediaFile | null;
+  fullPaymentLocked?: boolean;
   presentationRole?: string;
 }) {
+  if (isClient && fullPaymentLocked) {
+    return { allowedInTab: false, canDownloadFile: () => false, canDownloadViewer: false, canViewFullSize: false };
+  }
   const allowedInTab = isAdmin || isPhotographer || isEditor
     || (isClient && !releaseLocked) || (isSalesRepRole(role) && displayTab === 'edited');
   const canDownloadFile = (file: MediaFile) => canUseMediaDownload(file, presentationRole)

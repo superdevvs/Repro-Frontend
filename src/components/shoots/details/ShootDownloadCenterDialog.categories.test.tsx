@@ -48,7 +48,7 @@ describe('Download Center delivery categories', () => {
     ]);
     const photos = within(screen.getByRole('region', { name: 'Photos' })).getAllByRole('button');
     expect(photos[0]).toHaveTextContent('High res');
-    expect(photos[1]).toHaveTextContent('MLS / small');
+    expect(photos[1]).toHaveTextContent('MLS Photos ZIP');
   });
 
   it('omits empty categories and shows the empty state when no deliverables exist', () => {

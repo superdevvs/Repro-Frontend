@@ -407,6 +407,19 @@ export const getMediaVideoUrl = (file: MediaFile): string => {
   return getMediaVideoUrlCandidates(file)[0] || getMediaVideoPreviewUrl(file);
 };
 
+const VIDEO_URL_EXTENSION_REGEX = /\.(mp4|mov|m4v|avi|mkv|wmv|webm|mpg|mpeg|3gp)(?:$|[?#])/i;
+const STILL_URL_EXTENSION_REGEX = /\.(jpe?g|png|gif|webp|avif|bmp|svg)(?:$|[?#])/i;
+
+export const getMediaVideoPosterUrl = (file: MediaFile, size: 'thumb' | 'grid'): string => {
+  const videoUrl = getMediaVideoUrl(file);
+  const previewUrl = getMediaVideoPreviewUrl(file);
+  // Older payloads can put the playable original in their thumbnail fields.
+  return getMediaImageUrlCandidates(file, size).find(url =>
+    url !== previewUrl && !VIDEO_URL_EXTENSION_REGEX.test(url)
+    && (url !== videoUrl || STILL_URL_EXTENSION_REGEX.test(url)),
+  ) || '';
+};
+
 export const getDisplayMediaFilename = (file: Pick<MediaFile, 'filename'>): string => String(file.filename || '').trim();
 
 /**

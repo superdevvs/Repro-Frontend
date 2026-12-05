@@ -13,6 +13,7 @@ type Props = {
   detectItemsOnOpen?: boolean;
 };
 const round = (n: number) => Math.round(Math.max(0, Math.min(1, n)) * 100000) / 100000;
+const approximateHint = 'Approximate outline. Deselect this item and trace around it manually for a closer fit.';
 function location(event: PointerEvent<SVGSVGElement>): RegionPoint {
   const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
   return [round((event.clientX - left) / width), round((event.clientY - top) / height)];
@@ -93,6 +94,7 @@ export function EditRegionSelector({ tool, path, signature, parentId, stack, reg
   }
   function cancelStroke() { drawing.current = undefined; setStroke([]); }
   const selected = new Set(draft.map(regionKey));
+  const detectedKeys = new Set(detected.items?.map(item => regionKey(item.region)));
   function toggleItem(item: DetectedItem) {
     const key = regionKey(item.region);
     if (selected.has(key)) setDraft(current => current.filter(region => regionKey(region) !== key));
@@ -117,11 +119,11 @@ export function EditRegionSelector({ tool, path, signature, parentId, stack, reg
                 points={polygon.map(point => point.join(',')).join(' ')} style={{ fill: 'white', stroke: 'none' }} />)}
             </mask></defs>
             <rect width="1" height="1" fill="#c37bff" opacity=".55" mask={'url(#' + maskId + ')'} />
-          </> : [...draft, ...(stroke.length ? [stroke] : [])].map((polygon, i) => <polygon key={i} points={polygon.map(point => point.join(',')).join(' ')} vectorEffect="non-scaling-stroke" />)}
+          </> : [...draft.filter(region => !detectedKeys.has(regionKey(region))), ...(stroke.length ? [stroke] : [])].map((polygon, i) => <polygon key={i} points={polygon.map(point => point.join(',')).join(' ')} vectorEffect="non-scaling-stroke" />)}
           {clutter && detected.items?.map((item, i) => <polygon key={i} className="ai-detected-polygon" data-selected={selected.has(regionKey(item.region))}
-            points={regionKey(item.region)} vectorEffect="non-scaling-stroke"
+            data-approximate={item.approximate || undefined} points={regionKey(item.region)} vectorEffect="non-scaling-stroke"
             onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); toggleItem(item); }}>
-            <title>{item.label}</title>
+            <title>{item.approximate ? item.label + '. ' + approximateHint : item.label}</title>
           </polygon>)}
         </svg>}
       </div>}
@@ -130,8 +132,9 @@ export function EditRegionSelector({ tool, path, signature, parentId, stack, reg
     </div>
     <div className="ai-region-controls">
       {clutter && detected.items && detected.items.length > 0 && <div className="ai-detected-items" role="group" aria-label="Detected items to remove">
-        {detected.items.map((item, i) => <button key={i} type="button" aria-pressed={selected.has(regionKey(item.region))} onClick={() => toggleItem(item)}>
-          {selected.has(regionKey(item.region)) && <Check aria-hidden />}{item.label}
+        {detected.items.map((item, i) => <button key={i} type="button" aria-pressed={selected.has(regionKey(item.region))} onClick={() => toggleItem(item)}
+          title={item.approximate ? approximateHint : undefined} aria-description={item.approximate ? approximateHint : undefined}>
+          {selected.has(regionKey(item.region)) && <Check aria-hidden />}{item.label}{item.approximate && <small aria-hidden="true">Approx.</small>}
         </button>)}
       </div>}
       {clutter && !detected.items && <button type="button" disabled={!ready || !signature || detected.running} onClick={detected.detect}>

@@ -1,11 +1,18 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
+import { ShootHistoryLoadingPanel } from '@/components/shoots/history/ShootHistoryLoadingPanel';
+import {
+  initialShootReportView, operationalShootHistoryView, parseShootHistoryView, readPinnedShootHistoryTabs, readStoredShootHistoryView,
+} from '@/components/shoots/history/shootHistoryViewPreference';
+import type { AvailableTab } from '@/components/shoots/history/shootHistoryUtils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { usePageLoading } from '@/hooks/use-page-loading';
+import { useShootHistoryGridColumns } from '@/hooks/useShootHistoryGridColumns';
 import { PageLoadingOverlay } from './PageLoadingOverlay';
 
 type DashboardRouteSkeletonProps = {
   pathname: string;
+  search?: string;
 };
 
 const Panel = ({ className, children }: { className?: string; children: ReactNode }) => (
@@ -257,31 +264,43 @@ const BookShootSkeleton = () => (
   </div>
 );
 
-const ShootHistorySkeleton = () => (
-  <div className="space-y-5 px-0 py-4 sm:p-6">
-    <HeaderSkeleton />
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      <TabStrip count={4} />
-      <div className="flex gap-2">
-        <Skeleton className="h-10 w-44" />
-        <Skeleton className="h-10 w-28" />
+const ShootHistorySkeleton = ({ search }: { search?: string }) => {
+  const container = useRef<HTMLDivElement>(null);
+  const columns = useShootHistoryGridColumns(container, 4);
+  const query = new URLSearchParams(search);
+  const tab = (query.get('tab') as AvailableTab | null) ?? readPinnedShootHistoryTabs()[0] ?? 'scheduled';
+  const requested = parseShootHistoryView(query.get('view'));
+  const preferred = requested ?? readStoredShootHistoryView();
+  const view = tab === 'history' ? initialShootReportView(requested, preferred) : operationalShootHistoryView(tab, preferred);
+
+  return (
+    <div ref={container} className="space-y-5 px-0 py-4 sm:p-6">
+      <HeaderSkeleton />
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <TabStrip count={4} />
+        <div className="flex gap-2">
+          <Skeleton className="h-10 w-44" />
+          <Skeleton className="h-10 w-28" />
+        </div>
       </div>
+      {search !== undefined ? <ShootHistoryLoadingPanel view={view} tab={tab} columns={columns} /> : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <Panel key={index} className="space-y-4">
+              <Skeleton className="h-44 w-full rounded-xl" />
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="h-4 w-36" />
+              <div className="flex gap-2">
+                <Skeleton className="h-8 w-20" />
+                <Skeleton className="h-8 w-24" />
+              </div>
+            </Panel>
+          ))}
+        </div>
+      )}
     </div>
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {Array.from({ length: 6 }).map((_, index) => (
-        <Panel key={index} className="space-y-4">
-          <Skeleton className="h-44 w-full rounded-xl" />
-          <Skeleton className="h-5 w-48" />
-          <Skeleton className="h-4 w-36" />
-          <div className="flex gap-2">
-            <Skeleton className="h-8 w-20" />
-            <Skeleton className="h-8 w-24" />
-          </div>
-        </Panel>
-      ))}
-    </div>
-  </div>
-);
+  );
+};
 
 const AccountsSkeleton = () => (
   <div className="space-y-4 px-0 py-4 sm:p-6">
@@ -520,10 +539,11 @@ const PanelPageSkeleton = () => (
   </div>
 );
 
-const RouteSkeletonContent = ({ pathname }: DashboardRouteSkeletonProps) => {
+const RouteSkeletonContent = ({ pathname, search }: DashboardRouteSkeletonProps) => {
   if (pathname === '/dashboard') return <DashboardSkeleton />;
   if (pathname === '/book-shoot' || pathname === '/book-shoot-enhanced') return <BookShootSkeleton />;
-  if (pathname === '/shoot-history' || pathname === '/photographer-history') return <ShootHistorySkeleton />;
+  if (pathname === '/shoot-history') return <ShootHistorySkeleton search={search ?? ''} />;
+  if (pathname === '/photographer-history') return <ShootHistorySkeleton />;
   if (pathname === '/accounts') return <AccountsSkeleton />;
   if (pathname === '/accounting' || pathname === '/invoices') return <AccountingSkeleton />;
   if (pathname === '/availability' || pathname === '/photographer-availability') return <AvailabilitySkeleton />;
@@ -543,7 +563,7 @@ export const DashboardRouteSkeleton = (props: DashboardRouteSkeletonProps) => {
   return (
     <div className="relative min-h-full">
       <RouteSkeletonContent {...props} />
-      {!hasBoundary && <PageLoadingOverlay />}
+      {!hasBoundary && props.pathname !== '/shoot-history' && <PageLoadingOverlay />}
     </div>
   );
 };

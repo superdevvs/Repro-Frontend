@@ -3,13 +3,12 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ChevronLeft, ChevronRight, GripVertical, Image as ImageIcon, MessageSquare, Play } from 'lucide-react';
 import { type MediaFile } from '@/hooks/useShootFiles';
 import { isRawFile } from '@/services/rawPreviewService';
-import VideoThumbnail from '../../VideoThumbnail';
 import { sortMediaFiles } from './mediaSort';
 import { MediaTileBadges } from './MediaTileBadges';
 import {
   MEDIA_GRID_SIZES_ATTR,
   getDisplayMediaFilename,
-  getMediaVideoUrl,
+  getMediaVideoPosterUrl,
   getMediaImageUrl, getMediaSrcSet, isCustomerRestoreRow,
 } from './mediaPreviewUtils';
 import { visibleMediaStacks } from './rawPhotoStacks';
@@ -21,12 +20,11 @@ import { useMediaGridActions } from './useMediaGridActions';
 import {
   getGridPreviewMediaClassName,
   getHiddenMediaClassName,
-  hasDisplayableStillThumbnail,
 } from './mediaGridPresentation';
 import { HiddenMediaOverlay } from './HiddenMediaOverlay';
 import { MediaGridLayout } from './MediaGridLayout';
 import { MediaListRow } from './MediaListRow';
-import { MediaThumbnailImage } from './MediaThumbnailImage';
+import { VisibleMediaThumbnail } from './VisibleMediaThumbnail';
 
 const imageFallback = (isVideo: boolean, extension?: string) => (
   <div className="file-fallback w-full h-full items-center justify-center bg-muted absolute inset-0" style={{ display: 'flex' }}>
@@ -72,7 +70,10 @@ export function MediaGrid({
   const getImageUrl: MediaGridProps['getImageUrl'] = (file, size) => isCustomerRestoreRow(file)
     ? getMediaImageUrl(file, size) : getImageUrlProp(file, size);
   const getSrcSet = (file: MediaFile) => isCustomerRestoreRow(file) ? getMediaSrcSet(file) : getSrcSetProp?.(file) || '';
-  const getLegacyThumb = (file: MediaFile) => isCustomerRestoreRow(file) ? '' : file.thumb || '';
+  const getThumbnailUrl = (file: MediaFile, size: 'thumb' | 'grid', isVideo: boolean) => {
+    if (isVideo) return getMediaVideoPosterUrl(file, size);
+    return getImageUrl(file, size) || (!isCustomerRestoreRow(file) ? file.thumb || '' : '');
+  };
   // Choosing Manual in the sort menu arms this in one action - there is no second
   // toggle to find. It can then be switched off while the grid stays in manual
   // order, so stopping a drag session does not discard the arrangement.
@@ -182,10 +183,10 @@ export function MediaGrid({
     // Tiles are 4:3 and render well above 300px, so they take the tuned 600px
     // grid rendition. `srcSet` still offers the 300px file to low-density
     // screens; this is the src a browser without srcSet support falls back to.
-    const thumbUrl = getImageUrl(file, 'grid');
+    const thumbSrc = getThumbnailUrl(file, 'grid', isVid);
+    const hasDisplayableImage = Boolean(thumbSrc) && (!isRaw || Boolean(file.thumbnail_path || file.web_path));
     const ext = file.filename.split('.').pop()?.toUpperCase();
     const displayFilename = getDisplayMediaFilename(file) || file.filename;
-    const videoThumbSrc = isVid ? (getMediaVideoUrl(file) || getImageUrl(file, 'original')) : '';
     
     // Find the actual index in the full sorted array for viewer
     const actualIndex = sortedFiles.findIndex(f => f.id === file.id);
@@ -246,8 +247,6 @@ export function MediaGrid({
         }}
       >
         <div className="relative aspect-[4/3] bg-muted/40">
-        {/* Grid thumbnails use the smallest available size (thumb/placeholder) */}
-        {/* No srcSet — avoids browser loading medium/web images for small grid cells */}
         {(() => {
           if (hasStack) {
             return (
@@ -255,33 +254,20 @@ export function MediaGrid({
                 className="absolute inset-0 z-[1] flex h-full will-change-transform transition-transform duration-500 ease-in-out"
                 style={{ transform: `translateX(-${stackFileIndex * 100}%)` }}
               >
-                {stackFiles.map((stackFile) => {
+                {stackFiles.map((stackFile, frameIndex) => {
                   const stackIsRaw = isRawFile(stackFile.filename);
                   const stackIsVid = isVideo?.(stackFile) ?? false;
-                  const stackThumbUrl = getImageUrl(stackFile, 'thumb');
+                  const stackThumbSrc = getThumbnailUrl(stackFile, 'thumb', stackIsVid);
                   const stackDisplayFilename = getDisplayMediaFilename(stackFile) || stackFile.filename;
-                  const stackVideoSrc = stackIsVid ? (getMediaVideoUrl(stackFile) || getImageUrl(stackFile, 'original')) : '';
-                  const stackThumbSrc = stackThumbUrl || getLegacyThumb(stackFile);
-                  const hasProcessedStackThumb = stackIsRaw
-                    ? !!(stackFile.thumbnail_path || stackFile.web_path)
-                    : true;
-                  const hasDisplayableStackImage = hasDisplayableStillThumbnail(
-                    stackThumbSrc,
-                    stackVideoSrc,
-                    stackIsVid,
-                    hasProcessedStackThumb,
-                  );
+                  const hasDisplayableStackImage = Boolean(stackThumbSrc)
+                    && (!stackIsRaw || Boolean(stackFile.thumbnail_path || stackFile.web_path));
 
                   return (
                     <div key={stackFile.id} className="relative h-full min-w-full bg-muted/40">
-                      {stackIsVid && !hasDisplayableStackImage && stackVideoSrc ? (
-                        <VideoThumbnail
-                          src={stackVideoSrc}
-                          alt={stackDisplayFilename}
-                          className={`h-full w-full object-cover transition-all duration-200 ${getHiddenMediaClassName(stackFile)}`}
-                        />
-                      ) : hasDisplayableStackImage ? (
-                        <MediaThumbnailImage
+                      {hasDisplayableStackImage ? (
+                        <VisibleMediaThumbnail
+                          active={frameIndex === stackFileIndex}
+                          assetRevision={JSON.stringify([stackFile.content_version, stackFile.media_revision, stackFile.processed_at])}
                           src={stackThumbSrc}
                           alt={stackDisplayFilename}
                           className={`h-full w-full object-cover transition-all duration-200 ${getHiddenMediaClassName(stackFile)}`}
@@ -301,38 +287,17 @@ export function MediaGrid({
             );
           }
 
-          const hasProcessedThumb = isRaw 
-            ? !!(file.thumbnail_path || file.web_path)
-            : true;
-          const thumbSrc = thumbUrl || getLegacyThumb(file);
-          const hasDisplayableImage = hasDisplayableStillThumbnail(
-            thumbSrc,
-            videoThumbSrc,
-            isVid,
-            hasProcessedThumb,
-          );
-          
-          // For videos without a backend thumbnail, generate one client-side
-          if (isVid && !hasDisplayableImage) {
-            return <>{videoThumbSrc ? (
-              <VideoThumbnail
-                src={videoThumbSrc}
-                alt={file.filename}
-                className={`${getGridPreviewMediaClassName(file)} z-[1]`}
-              />
-            ) : null}{imageFallback(isVid, ext)}</>;
-          }
-          
-            return hasDisplayableImage ? (
-              <MediaThumbnailImage
-                src={thumbSrc}
-                srcSet={getSrcSet?.(file) || undefined}
-                sizes={MEDIA_GRID_SIZES_ATTR}
-                alt={displayFilename}
-                className={getGridPreviewMediaClassName(file)}
-                loading="lazy"
-                draggable={false}
-                fallback={imageFallback(isVid, ext)}
+          return hasDisplayableImage ? (
+            <VisibleMediaThumbnail
+              assetRevision={JSON.stringify([file.content_version, file.media_revision, file.processed_at])}
+              src={thumbSrc}
+              srcSet={isVid ? undefined : getSrcSet(file) || undefined}
+              sizes={MEDIA_GRID_SIZES_ATTR}
+              alt={displayFilename}
+              className={getGridPreviewMediaClassName(file)}
+              loading="lazy"
+              draggable={false}
+              fallback={imageFallback(isVid, ext)}
             />
           ) : imageFallback(isVid, ext);
         })()}
@@ -433,10 +398,10 @@ export function MediaGrid({
     const isVid = isVideo?.(file) ?? false;
     const isRaw = isRawFile(file.filename);
     // Same tile geometry as renderFileCard: 600px rendition, 300px via srcSet.
-    const thumbUrl = getImageUrl(file, 'grid');
+    const thumbSrc = getThumbnailUrl(file, 'grid', isVid);
+    const hasDisplayableImage = Boolean(thumbSrc) && (!isRaw || Boolean(file.thumbnail_path || file.web_path));
     const ext = file.filename.split('.').pop()?.toUpperCase();
     const displayFilename = getDisplayMediaFilename(file) || file.filename;
-    const videoThumbSrc = isVid ? (getMediaVideoUrl(file) || getImageUrl(file, 'original')) : '';
     const actualIndex = sortedFiles.findIndex(f => f.id === file.id);
     const latestCommentText = getLatestCommentText(file);
 
@@ -450,30 +415,11 @@ export function MediaGrid({
             onClick={() => openFile(actualIndex)}
           >
             <div className="relative aspect-[4/3] bg-muted/40">
-            {(() => {
-              const hasProcessedThumb = isRaw ? !!(file.thumbnail_path || file.web_path) : true;
-              const thumbSrc = thumbUrl || getLegacyThumb(file);
-              const hasDisplayableImage = hasDisplayableStillThumbnail(
-                thumbSrc,
-                videoThumbSrc,
-                isVid,
-                hasProcessedThumb,
-              );
-
-              if (isVid && !hasDisplayableImage) {
-                return <>{videoThumbSrc ? (
-                  <VideoThumbnail
-                    src={videoThumbSrc}
-                    alt={file.filename}
-                    className={`${getGridPreviewMediaClassName(file)} z-[1]`}
-                  />
-                ) : null}{imageFallback(isVid, ext)}</>;
-              }
-
-              return hasDisplayableImage ? (
-                <MediaThumbnailImage
+            {hasDisplayableImage ? (
+                <VisibleMediaThumbnail
+                  assetRevision={JSON.stringify([file.content_version, file.media_revision, file.processed_at])}
                   src={thumbSrc}
-                  srcSet={getSrcSet?.(file) || undefined}
+                  srcSet={isVid ? undefined : getSrcSet(file) || undefined}
                   sizes={MEDIA_GRID_SIZES_ATTR}
                   alt={displayFilename}
                   className={getGridPreviewMediaClassName(file)}
@@ -482,8 +428,7 @@ export function MediaGrid({
                   onDoubleClick={() => openFile(actualIndex)}
                   fallback={imageFallback(isVid, ext)}
                 />
-              ) : imageFallback(isVid, ext);
-            })()}
+              ) : imageFallback(isVid, ext)}
 
             {isVid && (
               <div className="absolute inset-0 z-[2] flex items-center justify-center pointer-events-none">
@@ -551,17 +496,16 @@ export function MediaGrid({
 
   const renderListFileRow = (file: MediaFile, isExtraSection = false, dragHandle?: React.ReactNode, sorting = false) => {
     const isVid = isVideo?.(file) ?? false;
-    const thumbSrc = getImageUrl(file, 'grid') || getLegacyThumb(file);
-    const videoThumbSrc = isVid ? (getMediaVideoUrl(file) || getImageUrl(file, 'original')) : '';
+    const thumbSrc = getThumbnailUrl(file, 'grid', isVid);
     const hasProcessedThumb = !isRawFile(file.filename) || Boolean(file.thumbnail_path || file.web_path);
-    const hasStillPreview = hasDisplayableStillThumbnail(thumbSrc, videoThumbSrc, isVid, hasProcessedThumb);
+    const hasStillPreview = Boolean(thumbSrc) && hasProcessedThumb;
     const actualIndex = sortedFiles.findIndex(candidate => candidate.id === file.id);
 
     return <MediaListRow key={file.id} file={file} shootAddress={shootAddress}
       selected={selectedFiles.has(file.id)} canSelect={canSelect && canSelectFile?.(file) !== false}
       onSelect={() => onSelectionChange(file.id)} onOpen={() => openFile(actualIndex)}
-      previewUrl={thumbSrc} srcSet={getSrcSet(file)} hasStillPreview={hasStillPreview}
-      isVideo={isVid} videoUrl={videoThumbSrc} isClient={isClient}
+      previewUrl={thumbSrc} srcSet={isVid ? undefined : getSrcSet(file)} hasStillPreview={hasStillPreview}
+      isVideo={isVid} isClient={isClient}
       latestComment={getLatestCommentText(file)} scanStatus={renderScanStatus?.(file)}
       actions={renderListMediaActions(file, hasStillPreview ? thumbSrc : undefined)}
       dragHandle={dragHandle} isDragging={sorting} isExtra={isExtraSection} />;

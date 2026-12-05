@@ -49,7 +49,7 @@ export const RoleMetricTilesCard: React.FC<RoleMetricTilesCardProps> = ({
             onClick={tile.onClick}
             className={cn(
               styles.tile,
-              "group relative isolate overflow-hidden rounded-lg min-[1025px]:rounded-2xl border-x border-t border-b-0 border-border/60 p-1.5 min-[1025px]:p-3 text-left transition duration-300 hover:-translate-y-0.5 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 dark:border-white/10",
+              "group relative isolate overflow-hidden rounded-lg min-[1025px]:flex min-[1025px]:flex-col min-[1025px]:rounded-2xl border-x border-t border-b-0 border-border/60 p-1.5 min-[1025px]:p-3 text-left transition duration-300 hover:-translate-y-0.5 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 dark:border-white/10",
               tile.accent
                 ? `bg-gradient-to-tr ${tile.accent}`
                 : "bg-muted/50 text-foreground dark:bg-secondary",
@@ -104,7 +104,7 @@ export const RoleMetricTilesCard: React.FC<RoleMetricTilesCardProps> = ({
                 <p className="text-2xl font-bold tracking-tight text-foreground dark:text-white leading-tight">
                   {typeof tile.value === "number" ? tile.value.toLocaleString() : tile.value}
                 </p>
-                <p className="overflow-hidden text-ellipsis whitespace-nowrap text-sm font-semibold leading-tight text-foreground dark:text-white">
+                <p className="break-words text-sm font-semibold leading-tight text-foreground dark:text-white">
                   {tile.label}
                 </p>
                 {tile.subtitle ? (

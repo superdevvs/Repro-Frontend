@@ -3,6 +3,7 @@ import { getShootPhotographerDisplayName } from '@/utils/shootPhotographerAssign
 import { getShootDetailsServiceNames } from '@/components/shoots/details/shootDetailsPresentation';
 import React, { memo, useState } from 'react'
 import axios from 'axios'
+import { DeliverySpotlight } from '@/components/dashboard/v2/DeliverySpotlight'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -30,6 +31,7 @@ import { getVisibleClientContact } from '@/utils/clientContactVisibility'
 import { selectShootCardHeroUrls } from '@/utils/shootCardHero'
 import { getEditingNotes, formatCurrency, getShootPlaceholderSrc, resolveShootThumbnail } from './shootHistoryUtils'
 import { ShootHistoryPhotoCard } from './ShootHistoryPhotoCard'
+import { captureShootOverviewOrigin, type ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
 import { getShootHistoryPhotoLocation, ShootHistoryPhotoDetails } from './ShootHistoryPhotoDetails'
 import { AlertCircle, Calendar as CalendarIcon, Camera, Check, CheckCircle2, Clock, CreditCard, DollarSign, Download, Edit, FileText, Image, Layers, PauseCircle, Send, Trash2, User, X, XCircle } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
@@ -165,7 +167,7 @@ export const HoldOnShootCard = ({
   photoGrid = false,
 }: {
   shoot: ShootData
-  onSelect: (shoot: ShootData) => void
+  onSelect: (shoot: ShootData, photoOrigin?: ShootOverviewOrigin) => void
   isSuperAdmin?: boolean
   isAdmin?: boolean
   isClient?: boolean
@@ -221,9 +223,9 @@ export const HoldOnShootCard = ({
   const services = getShootDetailsServiceNames(shoot)
   const assignedPhotographer = getShootPhotographerDisplayName(shoot)
   const photographerName = !isEditor && assignedPhotographer !== 'Unassigned' ? assignedPhotographer : null
-  const canShowPhoto = photoGrid && !isCancelledStatus && rawShootStatus !== 'requested'
+  const showPhotoCard = photoGrid && !isCancelledStatus && rawShootStatus !== 'requested'
     && !['cancelled', 'canceled', 'requested', 'scheduled', 'awaiting_date'].includes(holdStatusKey)
-  const { image: heroImage, onImageError } = useShootCardPhoto(canShowPhoto ? [
+  const { image: heroImage, onImageError } = useShootCardPhoto(showPhotoCard ? [
     resolveShootThumbnail(shoot, 'thumb'), ...selectShootCardHeroUrls(shoot),
   ] : [])
   const paymentBadge = canShowPaymentStatus ? (
@@ -296,10 +298,19 @@ export const HoldOnShootCard = ({
     )
   }
 
-  const standardCard = (
+  if (!showPhotoCard) return (
     <Card
-      className={cn('cursor-pointer border border-border/70 hover:border-primary/50 hover:shadow-lg transition-all bg-card/50 backdrop-blur-sm group', compact && 'shoot-glass-card')}
-      onClick={() => onSelect(shoot)}
+      data-shoot-id={shoot.id}
+      role="group"
+      aria-label={`Open shoot for ${shoot.location.address || shoot.location.fullAddress}`}
+      tabIndex={0}
+      className={cn('cursor-pointer border border-border/70 hover:border-primary/50 hover:shadow-lg transition-all bg-card/50 backdrop-blur-sm group focus-visible:ring-2 focus-visible:ring-ring', compact && 'shoot-glass-card')}
+      onClick={(event) => onSelect(shoot, captureShootOverviewOrigin(event.currentTarget))}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+        event.preventDefault()
+        event.currentTarget.click()
+      }}
     >
       <div className={compact ? 'shoot-glass-panel' : undefined}>
       <div className={compact ? 'p-3' : 'p-5'}>
@@ -386,8 +397,6 @@ export const HoldOnShootCard = ({
     </Card>
   )
 
-  if (!heroImage) return standardCard
-
   const address = shoot.location.address || shoot.location.fullAddress
   const photoCount = shoot.editedPhotoCount || shoot.media?.images?.length || shoot.rawPhotoCount
   const photoActions = canSendToEditing || onViewInvoice || canPayNow || canDelete ? (
@@ -418,6 +427,7 @@ export const HoldOnShootCard = ({
   return (
     <ShootHistoryPhotoCard
       imageUrl={heroImage}
+      cover={<DeliverySpotlight services={services.map(label => ({ label, type: 'service' }))} layout="cover" />}
       address={address}
       dateLabel={displayDate}
       timeLabel={displayTime}
@@ -429,9 +439,8 @@ export const HoldOnShootCard = ({
       notes={canShowEditingNotes ? editingNotes : undefined}
       actions={photoActions}
       shootId={shoot.id}
-      onOpenShoot={() => onSelect(shoot)}
+      onOpenShoot={(photoOrigin) => onSelect(shoot, photoOrigin)}
       onImageError={onImageError}
-      fallback={standardCard}
     >
       <ShootHistoryPhotoDetails
         shootId={shoot.id}

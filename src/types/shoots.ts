@@ -533,6 +533,9 @@ export interface ShootData extends ActiveShootWorkFields {
   payment_status?: 'paid' | 'unpaid' | 'partial' | 'partially_paid' | string | null;
   bypassPaywall?: boolean;
   bypass_paywall?: boolean;
+  require_full_payment_before_downloads?: boolean;
+  full_payment_downloads_locked?: boolean;
+  has_released_delivery_attachments?: boolean;
   overpaymentAmount?: number;
   overpayment_amount?: number;
   payment: {

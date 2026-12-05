@@ -197,6 +197,7 @@ const ShootHistory: React.FC = () => {
     historyOptions,
     geoCache,
     selectedShoot,
+    photoOrigin,
     isDetailOpen,
     openDownloadDialog,
     isUploadDialogOpen,
@@ -393,7 +394,7 @@ const ShootHistory: React.FC = () => {
   // Scheduled shoots content
   const scheduledContent = useMemo(() => {
     if (loading && activeTab === 'scheduled') {
-      return <ShootHistoryLoadingPanel />
+      return <ShootHistoryLoadingPanel view={viewMode} tab={activeTab} columns={masonryColumnCount} compact={compactGrid} />
     }
 
     if (!filteredOperationalData.length) {
@@ -419,6 +420,7 @@ const ShootHistory: React.FC = () => {
         <ShootHistoryGrid columns={masonryColumnCount}>
           {filteredOperationalData.map((shoot) => (
                 <SharedShootCard
+                  animateOverview
                   compact={compactGrid}
                   key={shoot.id}
                   shoot={shoot}
@@ -485,7 +487,7 @@ const ShootHistory: React.FC = () => {
           : 'completed'
     
     if (loading && (activeTab === 'completed' || activeTab === 'delivered' || activeTab === 'editing' || activeTab === 'edited')) {
-      return <ShootHistoryLoadingPanel />
+      return <ShootHistoryLoadingPanel view={viewMode} tab={activeTab} columns={masonryColumnCount} compact={compactGrid} />
     }
 
     if (!filteredOperationalData.length) {
@@ -586,7 +588,7 @@ const ShootHistory: React.FC = () => {
   // Hold-on shoots content
   const holdOnContent = useMemo(() => {
     if (loading && activeTab === 'hold') {
-      return <ShootHistoryLoadingPanel />
+      return <ShootHistoryLoadingPanel view={viewMode} tab={activeTab} columns={masonryColumnCount} compact={compactGrid} />
     }
 
     if (!filteredOperationalData.length) {
@@ -666,7 +668,7 @@ const ShootHistory: React.FC = () => {
 
   const featuredContent = useMemo(() => {
     if (loading && activeTab === 'featured') {
-      return <ShootHistoryLoadingPanel />
+      return <ShootHistoryLoadingPanel view={viewMode} tab={activeTab} columns={masonryColumnCount} compact={compactGrid} />
     }
 
     if (!filteredOperationalData.length) {
@@ -761,7 +763,7 @@ const ShootHistory: React.FC = () => {
     }
 
     if (loading && activeTab === 'history') {
-      return <ShootHistoryLoadingPanel />
+      return <ShootHistoryLoadingPanel view={historyFilters.groupBy === 'shoot' ? historyFilters.viewAs : undefined} tab="history" columns={masonryColumnCount} />
     }
 
     if (historyFilters.groupBy === 'services') {
@@ -940,6 +942,7 @@ const ShootHistory: React.FC = () => {
       </DashboardLayout>
       <ShootHistoryModalHost
         selectedShoot={selectedShoot}
+        photoOrigin={photoOrigin}
         isDetailOpen={isDetailOpen}
         openDownloadDialog={openDownloadDialog}
         onDetailClose={() => handleDetailDialogToggle(false)}

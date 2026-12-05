@@ -32,6 +32,7 @@ import { HoverCopyValue } from '@/components/shoots/HoverCopyValue'
 import { getVisibleClientContact } from '@/utils/clientContactVisibility'
 import { isSalesRepRole } from '@/utils/shootManagementAccess'
 import { ShootHistoryPhotoCard } from './ShootHistoryPhotoCard'
+import { captureShootOverviewOrigin, type ShootOverviewOrigin } from '../modal/shootOverviewOrigin'
 import { getShootHistoryPhotoLocation, ShootHistoryPhotoDetails } from './ShootHistoryPhotoDetails'
 import {
   getEditingNotes,
@@ -178,7 +179,7 @@ export const CompletedAlbumCard = ({
   photoGrid = false,
 }: {
   shoot: ShootData
-  onSelect: (shoot: ShootData) => void
+  onSelect: (shoot: ShootData, photoOrigin?: ShootOverviewOrigin) => void
   onDownload?: (shoot: ShootData, type: 'full' | 'web') => void | Promise<void>
   isDownloading?: boolean
   isSuperAdmin?: boolean
@@ -208,7 +209,8 @@ export const CompletedAlbumCard = ({
   const { image: heroImage, onImageError } = useShootCardPhoto([
     resolveShootThumbnail(shoot, 'thumb'), ...selectShootCardHeroUrls(shoot),
   ])
-  const spotlightServices = getShootDetailsServiceNames(shoot).map(label => ({ label, type: 'service' }))
+  const services = getShootDetailsServiceNames(shoot)
+  const serviceCover = <DeliverySpotlight services={services.map(label => ({ label, type: 'service' }))} layout="cover" />
   const isInProgress = (shoot.status === 'in_progress' || shoot.workflowStatus === 'in_progress' || 
                         shoot.status === 'uploaded' || shoot.workflowStatus === 'uploaded' ||
                         shoot.status === 'editing' || shoot.workflowStatus === 'editing')
@@ -245,7 +247,7 @@ export const CompletedAlbumCard = ({
   const timeLabel = operationalTime && operationalTime !== 'TBD' ? formatTime(operationalTime) : null
   const photographerName = !isEditor ? getShootPhotographerDisplayName(shoot) : null
 
-  if (photoGrid && heroImage) {
+  if (photoGrid) {
     const awaitingFinalize = isAwaitingFinalizeShoot(shoot)
     const gridPhotoCount = (isInProgress ? shoot.rawPhotoCount : shoot.editedPhotoCount) || photoCount
     const canDownload = Boolean(onDownload) && viewerRole !== 'photographer'
@@ -262,6 +264,7 @@ export const CompletedAlbumCard = ({
       <ShootHistoryPhotoCard
         shootId={shoot.id}
         imageUrl={heroImage}
+        cover={serviceCover}
         onImageError={onImageError}
         address={shoot.location.address}
         dateLabel={dateLabel}
@@ -269,10 +272,10 @@ export const CompletedAlbumCard = ({
         photographerName={photographerName}
         statusLabel={awaitingFinalize ? 'Awaiting Finalize' : statusLabel}
         statusTone={statusLabel === 'Delivered' ? 'delivered' : awaitingFinalize ? 'ready' : 'progress'}
-        photoCount={gridPhotoCount}
+        photoCount={heroImage || gridPhotoCount > 0 ? gridPhotoCount : undefined}
         payment={canShowPaymentStatus ? <ShootPaymentBadge shoot={shoot} size="sm" className="h-6 shrink-0 rounded-full leading-none" /> : null}
         notes={canShowEditingNotes ? editingNotes : undefined}
-        onOpenShoot={() => onSelect(shoot)}
+        onOpenShoot={(photoOrigin) => onSelect(shoot, photoOrigin)}
         actions={hasNonDeleteActions || canDelete ? (
           <>
             {canSendToEditing && (
@@ -329,7 +332,7 @@ export const CompletedAlbumCard = ({
           location={getShootHistoryPhotoLocation(shoot.location)}
           dateLabel={dateLabel}
           timeLabel={timeLabel}
-          services={getShootDetailsServiceNames(shoot)}
+          services={services}
           photographerName={photographerName}
           client={visibleClient.canShowName && visibleClient.name ? <HoverCopyValue value={visibleClient.name} label="client name" textClassName="truncate" /> : null}
           indicators={(
@@ -348,19 +351,30 @@ export const CompletedAlbumCard = ({
   return (
     <Card
       data-shoot-id={shoot.id}
-      className={cn('overflow-hidden cursor-pointer border border-border/70 hover:border-primary/50 hover:shadow-xl transition-all group bg-card/50 backdrop-blur-sm', compact && 'shoot-glass-card')}
+      role="group"
+      aria-label={`Open shoot for ${shoot.location.address}`}
+      tabIndex={0}
+      className={cn('overflow-hidden cursor-pointer border border-border/70 hover:border-primary/50 hover:shadow-xl transition-all group bg-card/50 backdrop-blur-sm focus-visible:ring-2 focus-visible:ring-ring', compact && 'shoot-glass-card')}
       style={compact && heroImage ? { '--shoot-glass-image': `url(${JSON.stringify(heroImage)})` } as React.CSSProperties : undefined}
-      onClick={() => onSelect(shoot)}
+      onClick={(event) => onSelect(shoot, captureShootOverviewOrigin(event.currentTarget))}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+        event.preventDefault()
+        event.currentTarget.click()
+      }}
     >
       {/* Cover Image or Placeholder */}
-      <div className={cn('relative overflow-hidden', compact ? 'shoot-glass-hero' : 'h-64 bg-muted', showPlaceholder && 'min-h-56')}>
+      <div
+        data-shoot-overview-preview={heroImage ? '' : undefined}
+        className={cn('relative overflow-hidden', compact ? 'shoot-glass-hero' : 'h-64 bg-muted', showPlaceholder && 'min-h-56')}
+      >
         {heroImage ? <img
           src={heroImage}
           alt={shoot.location.address}
           className={compact ? 'shoot-glass-card-image' : 'h-full w-full object-cover group-hover:scale-105 transition-transform duration-300'}
           loading="lazy"
           onError={onImageError}
-        /> : <DeliverySpotlight services={spotlightServices} layout="cover" />}
+        /> : serviceCover}
         {!showPlaceholder && !compact ? (
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
         ) : null}
@@ -542,7 +556,7 @@ export const CompletedAlbumCard = ({
           </div>
           {shoot.services && shoot.services.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
-              {getShootDetailsServiceNames(shoot).map((service, idx) => (
+              {services.map((service, idx) => (
                 <Badge
                   key={idx}
                   variant="secondary"

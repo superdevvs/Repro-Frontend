@@ -79,8 +79,9 @@ export const EditorDashboardView = ({
     upcomingShoots: freshEditorUpcomingShoots,
     upcomingSummaries: legacyEditorUpcoming,
     deliveredSummaries: effectiveEditorDelivered,
-    isLoading: freshEditorQueueLoading,
-    isError: freshEditorQueueError,
+    isActiveLoading: freshEditorQueueLoading,
+    isActiveError: freshEditorQueueError,
+    isDeliveredLoading,
   } = useEditorDashboardQueue(userId ?? null, Boolean(userId));
   const taskQueue = useEditorEditingTasks(userId, user?.role === 'editor');
   usePageLoading(freshEditorQueueLoading || taskQueue.isLoading);
@@ -141,6 +142,22 @@ export const EditorDashboardView = ({
     </div>
   );
 
+  const renderDeliveredCard = (stretch = false) => isDeliveredLoading ? (
+    <div className="w-full" role="status" aria-label="Loading delivered edits"><CompletedShootsCardSkeleton /></div>
+  ) : (
+    <DashboardSectionSuspense fallback={<CompletedShootsCardSkeleton />}>
+      <LazyCompletedShootsCard
+        shoots={effectiveEditorDelivered}
+        title="Delivered edits"
+        subtitle="Recently published"
+        emptyStateText="No delivered edits yet."
+        onSelect={onSelectShoot}
+        onViewAll={() => navigate("/shoot-history?tab=delivered")}
+        stretch={stretch}
+      />
+    </DashboardSectionSuspense>
+  );
+
   const editorMobileTabs = [
     {
       id: "queue",
@@ -172,16 +189,7 @@ export const EditorDashboardView = ({
       icon: CheckCircle2,
       content: (
         <div data-onboarding-target="editor-delivered">
-          <DashboardSectionSuspense fallback={<CompletedShootsCardSkeleton />}>
-            <LazyCompletedShootsCard
-              shoots={effectiveEditorDelivered}
-              title="Delivered edits"
-              subtitle="Recently published"
-              emptyStateText="No delivered edits yet."
-              onSelect={onSelectShoot}
-              onViewAll={() => navigate("/shoot-history?tab=delivered")}
-            />
-          </DashboardSectionSuspense>
+          {renderDeliveredCard()}
         </div>
       ),
     },
@@ -198,17 +206,7 @@ export const EditorDashboardView = ({
         leftColumnCard={editorRawLinksCard}
         rightColumnCards={[
           <div key="delivered-edits" data-onboarding-target="editor-delivered" className="flex flex-1 min-h-0">
-            <DashboardSectionSuspense fallback={<CompletedShootsCardSkeleton />}>
-              <LazyCompletedShootsCard
-                shoots={effectiveEditorDelivered}
-                title="Delivered edits"
-                subtitle="Recently published"
-                emptyStateText="No delivered edits yet."
-                onSelect={onSelectShoot}
-                onViewAll={() => navigate("/shoot-history?tab=delivered")}
-                stretch
-              />
-            </DashboardSectionSuspense>
+            {renderDeliveredCard(true)}
           </div>,
           null,
         ]}
