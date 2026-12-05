@@ -45,7 +45,6 @@ import {
   isPreviewableImage,
   buildMediaFilesFingerprint,
 } from './mediaPreviewUtils';
-import VideoThumbnail from '../../VideoThumbnail';
 
 import { EditedUploadSection, RawUploadSection } from './MediaUploadSections';
 import { useShootMediaSelectionState } from './useShootMediaSelectionState';

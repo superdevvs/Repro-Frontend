@@ -2,8 +2,7 @@ import { Check, CheckSquare, ChevronLeft, ChevronRight, FileIcon, Play } from 'l
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { isRawFile } from '@/services/rawPreviewService';
-import VideoThumbnail from '../../VideoThumbnail';
-import { getMediaVideoPreviewUrl, getMediaVideoUrl } from './mediaPreviewUtils';
+import { getMediaVideoPosterUrl } from './mediaPreviewUtils';
 import { MediaViewerPhoto } from './MediaViewerPhoto';
 import { PhotoProcessingAnimation } from './PhotoProcessingAnimation';
 import { MediaViewerImageStatus } from './MediaViewerImageStatus';
@@ -78,15 +77,14 @@ export function MediaViewerCanvas({ model, controlsInHeader = false, reviewing =
       </div>
       <div className="media-viewer-thumbnails" role="group" aria-label="Choose media">
         {files.map((file, index) => {
-          const imageUrl = model.getImageUrl(file, 'thumb');
           const isVideo = model.isVideoFile(file);
-          const videoThumbUrl = isVideo ? getMediaVideoUrl(file) || getMediaVideoPreviewUrl(file) : '';
+          const imageUrl = isVideo ? getMediaVideoPosterUrl(file, 'thumb') : model.getImageUrl(file, 'thumb');
           const hasThumb = isRawFile(file.filename) ? Boolean(file.thumbnail_path || file.web_path) : Boolean(imageUrl && (model.isImageFile(file) || isVideo));
           return <div key={file.id} className="media-viewer-thumbnail-slot">
             <button type="button" className="media-viewer-thumbnail-open" aria-label={'View ' + file.filename}
               aria-current={index === currentIndex ? 'true' : undefined} ref={index === currentIndex ? activeThumbnail : undefined}
               onClick={() => { model.onIndexChange(index); model.setZoom(1); }}>
-              {hasThumb && imageUrl ? <img src={imageUrl} loading="lazy" decoding="async" alt="" onError={event => { event.currentTarget.style.visibility = 'hidden'; }} /> : isVideo && videoThumbUrl ? <VideoThumbnail src={videoThumbUrl} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <FileIcon className="h-5 w-5 text-white/45" />}
+              {hasThumb && imageUrl ? <img src={imageUrl} loading="lazy" decoding="async" alt="" onError={event => { event.currentTarget.style.visibility = 'hidden'; }} /> : <FileIcon className="h-5 w-5 text-white/45" />}
               {isVideo && <Play className="absolute h-4 w-4 fill-white text-white drop-shadow-lg" />}
               <span>{String(index + 1).padStart(2, '0')}</span>
             </button>

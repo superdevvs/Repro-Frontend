@@ -1,5 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useAuth } from '@/components/auth/AuthProvider'
+import { EDITOR_DASHBOARD_QUEUE_QUERY_KEY, editorDashboardAccessScope } from '@/features/dashboard/editorDashboardQueueCache'
 import { apiClient } from '@/services/api'
 import { mapShootApiToShootData } from '@/components/shoots/history/shootHistoryTransforms'
 import type { ShootData } from '@/types/shoots'
@@ -21,6 +23,7 @@ type EditorDashboardQueueData = {
 }
 
 const DEDICATED_EDITOR_QUEUE_PER_PAGE = 50
+const EDITOR_QUEUE_STALE_TIME = 30_000
 const DELIVERED_EDITOR_LANE_STATUSES = new Set([
   'delivered', 'ready_for_client', 'admin_verified', 'client_delivered',
   'workflow_completed', 'delivered_to_client', 'finalized',
@@ -40,7 +43,6 @@ const fetchEditorDashboardShoots = async (tab: 'completed' | 'delivered', signal
         include_files: 'false',
         include_filters: 'false',
         view: 'card',
-        no_cache: 'true',
         ...(tab === 'completed' ? { dashboard_open: true } : {}),
       },
     })
@@ -63,17 +65,23 @@ export const useEditorDashboardQueue = (
   editorId: number | string | null | undefined,
   enabled: boolean,
 ) => {
-  const completed = useQuery({
-    queryKey: ['editor-dashboard-queue', editorId ?? null, 'completed'],
+  const { role, isImpersonating, originalUser } = useAuth()
+  const scope = editorDashboardAccessScope(editorId, role, isImpersonating, originalUser?.id)
+  const queryScope = [...EDITOR_DASHBOARD_QUEUE_QUERY_KEY, scope]
+  const queryOptions = {
     enabled: enabled && Boolean(editorId),
+    staleTime: EDITOR_QUEUE_STALE_TIME,
+    refetchOnWindowFocus: true,
+  }
+  const completed = useQuery({
+    ...queryOptions,
+    queryKey: [...queryScope, 'completed'],
     queryFn: ({ signal }) => fetchEditorDashboardShoots('completed', signal),
-    staleTime: 0, refetchOnWindowFocus: true,
   })
   const delivered = useQuery({
-    queryKey: ['editor-dashboard-queue', editorId ?? null, 'delivered'],
-    enabled: enabled && Boolean(editorId),
+    ...queryOptions,
+    queryKey: [...queryScope, 'delivered'],
     queryFn: ({ signal }) => fetchEditorDashboardShoots('delivered', signal),
-    staleTime: 0, refetchOnWindowFocus: true,
   })
   const refetchCompleted = completed.refetch
   const refetchDelivered = delivered.refetch
@@ -109,6 +117,8 @@ export const useEditorDashboardQueue = (
   return {
     ...data,
     isLoading: completed.isLoading || delivered.isLoading,
+    isActiveLoading: completed.isLoading,
+    isActiveError: completed.isError,
     isDeliveredLoading: delivered.isLoading,
     isFetching: completed.isFetching || delivered.isFetching,
     isError: completed.isError || delivered.isError,

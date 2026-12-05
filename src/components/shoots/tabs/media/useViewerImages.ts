@@ -27,7 +27,11 @@ export function useViewerImages(files: MediaFile[], index: number, mode: 'web' |
   if (enabled) {
     const add = (offset: number, original: boolean) => {
       const file = files[index + offset];
-      if (file && isPreviewableImage(file) && !isVideoFile(file)) requests.push(request(file, original, offset === 0));
+      if (!file || !isPreviewableImage(file) || isVideoFile(file)) return;
+      const image = request(file, original, offset === 0);
+      // Keep decoded originals for nearby photos without starting full-size transfers before navigation.
+      if (original && offset !== 0 && buffer.entries.get(image.key)?.state !== 'ready') return;
+      requests.push(image);
     };
     add(0, false);
     if (mode === 'full' && canViewFullSize) add(0, true);

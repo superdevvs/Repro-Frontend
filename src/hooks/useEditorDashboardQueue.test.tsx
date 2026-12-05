@@ -1,6 +1,8 @@
 import React from 'react';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { registerEditorDashboardQueueRefresh } from '@/features/dashboard/editorDashboardQueueCache';
+import { triggerShootListRefresh } from '@/realtime/realtimeRefreshBus';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEditorDashboardQueue } from './useEditorDashboardQueue';
 
@@ -10,9 +12,13 @@ vi.mock('@/services/api', () => ({ apiClient: { get: mocks.get } }));
 const record = (id: number, status = 'editing') => ({
   id, status, workflow_status: status, scheduled_date: '2026-08-01', address: `Property ${id}`,
 });
-const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider
-  client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
->{children}</QueryClientProvider>;
+const createClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const wrapClient = (client: QueryClient) => ({ children }: { children: React.ReactNode }) => (
+  <QueryClientProvider client={client}>{children}</QueryClientProvider>
+);
+const wrapper = ({ children }: { children: React.ReactNode }) => (
+  <QueryClientProvider client={createClient()}>{children}</QueryClientProvider>
+);
 
 beforeEach(() => { mocks.get.mockReset(); });
 afterEach(cleanup);
@@ -30,6 +36,53 @@ describe('editor dashboard operational pagination', () => {
     expect(mocks.get.mock.calls.every(([, { params }]) => params.view === 'card' && params.include_filters === 'false' && params.per_page === 50)).toBe(true);
     await act(async () => finishHistory({ data: { data: [record(2, 'delivered')], meta: { last_page: 1 } } }));
     await waitFor(() => expect(result.current.deliveredShoots.map(shoot => shoot.id)).toEqual(['2']));
+  });
+
+  it('reuses recent cards on a remount or focus change and honors explicit refresh', async () => {
+    const client = createClient();
+    const queryWrapper = wrapClient(client);
+    mocks.get.mockResolvedValue({ data: { data: [record(1)] } });
+    const first = renderHook(() => useEditorDashboardQueue(7, true), { wrapper: queryWrapper });
+    await waitFor(() => expect(first.result.current.isLoading).toBe(false));
+    first.unmount();
+
+    const next = renderHook(() => useEditorDashboardQueue(7, true), { wrapper: queryWrapper });
+    expect(next.result.current.upcomingShoots.map(shoot => shoot.id)).toEqual(['1']);
+    expect(next.result.current.isLoading).toBe(false);
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    focusManager.setFocused(undefined);
+    expect(mocks.get).toHaveBeenCalledTimes(2);
+
+    mocks.get.mockResolvedValue({ data: { data: [record(2)] } });
+    await act(async () => { await next.result.current.refetch(); });
+    await waitFor(() => expect(next.result.current.upcomingShoots.map(shoot => shoot.id)).toEqual(['2']));
+    expect(mocks.get).toHaveBeenCalledTimes(4);
+  });
+
+  it('restarts in-flight queue requests when a shoot mutation or realtime change arrives', async () => {
+    const client = createClient();
+    const unregister = registerEditorDashboardQueueRefresh(client);
+    const firstResponses = new Promise(() => {});
+    mocks.get.mockImplementation(() => firstResponses);
+    try {
+      const { result } = renderHook(() => useEditorDashboardQueue(7, true), { wrapper: wrapClient(client) });
+      await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2));
+      const firstSignals = mocks.get.mock.calls.map(([, config]) => config.signal as AbortSignal);
+      mocks.get.mockImplementation(async (_path, { params }) => ({ data: {
+        data: params.tab === 'completed' ? [record(9)] : [record(10, 'delivered')],
+      } }));
+
+      act(() => triggerShootListRefresh());
+      await waitFor(() => expect(result.current.upcomingShoots.map(shoot => shoot.id)).toEqual(['9']));
+      expect(result.current.deliveredShoots.map(shoot => shoot.id)).toEqual(['10']);
+      expect(mocks.get).toHaveBeenCalledTimes(4);
+      expect(firstSignals.every(signal => signal.aborted)).toBe(true);
+    } finally {
+      unregister();
+    }
   });
 
   it('carries authorized standing instructions from the shoot list to the editor card', async () => {

@@ -60,6 +60,41 @@ it('does not use originals for missing Web derivatives or unsupported originals'
   expect(result.current.ready).toBe(true);
 });
 
+it('waits until a photo is shown to fetch its original and reuses a decoded original when navigating back', async () => {
+  const files = ['1', '2', '3'].map(id => ({
+    ...photo,
+    id,
+    filename: id + '.jpg',
+    web_url: '/web-' + id + '.jpg',
+    original_url: '/original-' + id + '.jpg',
+  }));
+  const { result, rerender } = renderHook(({ index, mode }: { index: number; mode: 'web' | 'full' }) =>
+    useViewerImages(files, index, mode, true, true, 'user1'), { initialProps: { index: 1, mode: 'web' } });
+  const originalRequests = () => ImageStub.images.map(image => image.src).filter(url => url.startsWith('/original-'));
+  const settlePendingImages = () => act(async () => {
+    ImageStub.images.forEach(image => image.onload?.());
+  });
+
+  await settlePendingImages();
+  await settlePendingImages();
+  expect(ImageStub.images.map(image => image.src)).toEqual(['/web-2.jpg', '/web-3.jpg', '/web-1.jpg']);
+  expect(originalRequests()).toEqual([]);
+
+  rerender({ index: 1, mode: 'full' });
+  expect(result.current.url).toBe('/web-2.jpg');
+  await settlePendingImages();
+  expect(result.current.url).toBe('/original-2.jpg');
+  expect(originalRequests()).toEqual(['/original-2.jpg']);
+
+  rerender({ index: 2, mode: 'full' });
+  expect(result.current.url).toBe('/web-3.jpg');
+  await settlePendingImages();
+  expect(result.current.url).toBe('/original-3.jpg');
+  rerender({ index: 1, mode: 'full' });
+  expect(result.current.url).toBe('/original-2.jpg');
+  expect(originalRequests()).toEqual(['/original-2.jpg', '/original-3.jpg']);
+});
+
 it('drops original transfers on access revocation and prevents late callbacks restoring them', async () => {
   const { result, rerender } = renderHook(({ allowed }) => useViewerImages([photo], 0, 'full', true, allowed, 'user1'), { initialProps: { allowed: true } });
   const original = ImageStub.images.find(i => i.src === '/original.jpg')!;

@@ -7,6 +7,7 @@ import { AppPreloader } from '@/app/AppPreloader';
 import { DashboardStartupBoundary } from '@/features/dashboard/components/DashboardStartupBoundary';
 import { usePageLoading } from '@/hooks/use-page-loading';
 
+import { EDITOR_DASHBOARD_QUEUE_QUERY_KEY, editorDashboardAccessScope, registerEditorDashboardQueueRefresh } from '@/features/dashboard/editorDashboardQueueCache';
 import { registerShootHistoryRefresh, registerShootListRefresh, registerInvoicesRefresh } from '@/realtime/realtimeRefreshBus';
 import React, { Suspense, lazy, useEffect, useRef } from 'react'
 import { AnimatePresence } from 'framer-motion';
@@ -323,12 +324,17 @@ const DashboardWrapper = ({ children }: { children: React.ReactNode }) => {
 function PerformanceCacheScope() {
   const { user, role, isImpersonating, originalUser } = useAuth();
   const client = useQueryClient();
-  const scope = `${user?.id ?? ''}:${role}:${isImpersonating}:${originalUser?.id ?? ''}`;
+  const scope = editorDashboardAccessScope(user?.id, role, isImpersonating, originalUser?.id);
   const prior = useRef(scope);
   useEffect(() => {
     const invalidateShoots = () => { void client.invalidateQueries({ queryKey: ['shoot-history'], refetchType: 'none' }); };
     const invalidateInvoices = () => { void client.invalidateQueries({ queryKey: ['accounting-performance'], refetchType: 'none' }); invalidateShoots(); };
-    const dispose = [registerShootHistoryRefresh(invalidateShoots), registerShootListRefresh(invalidateShoots), registerInvoicesRefresh(invalidateInvoices)];
+    const dispose = [
+      registerShootHistoryRefresh(invalidateShoots),
+      registerShootListRefresh(invalidateShoots),
+      registerEditorDashboardQueueRefresh(client),
+      registerInvoicesRefresh(invalidateInvoices),
+    ];
     return () => dispose.forEach(fn => fn());
   }, [client]);
   useEffect(() => {
@@ -337,6 +343,9 @@ function PerformanceCacheScope() {
         void client.cancelQueries({ queryKey: [key] });
         client.removeQueries({ queryKey: [key] });
       }
+      const previousEditorQueue = { queryKey: [...EDITOR_DASHBOARD_QUEUE_QUERY_KEY, prior.current] };
+      void client.cancelQueries(previousEditorQueue);
+      client.removeQueries(previousEditorQueue);
       prior.current = scope;
     }
   }, [client, scope]);
