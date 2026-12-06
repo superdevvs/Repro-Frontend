@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Flame, Home, Sofa, Sparkles } from 'lucide-react';
 import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import type { VideoEffectPreset } from '@/features/studio-video/types';
+import { EffectThumb } from '@/features/studio-video/EffectThumb';
+import { hasEffectSample } from '@/features/studio-video/effectSamples';
 
 const GROUPS: { id: VideoEffectPreset['category']; name: string; icon: typeof Home }[] = [
   { id: 'exterior_vfx', name: 'Exterior', icon: Home },
@@ -60,6 +62,21 @@ export function VideoEffectsShelf({ search, busy, expanded, onPick }: { search: 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {ordered.slice(0, limit).map((effect) => {
             const Icon = GROUPS.find((g) => g.id === effect.category)?.icon ?? Sparkles;
+            const groupName = GROUPS.find((g) => g.id === effect.category)?.name ?? 'Effect';
+            if (hasEffectSample(effect.slug)) return (
+              <button key={effect.slug} type="button" disabled={busy} onClick={() => onPick(effect.slug)} title={effect.description}
+                style={{ aspectRatio: '4 / 5' }}
+                className="v4-effect-card group relative block overflow-hidden rounded-2xl border border-border/60 bg-card text-left transition hover:-translate-y-0.5 hover:border-primary/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+                <EffectThumb slug={effect.slug} className="absolute inset-0 h-full w-full" />
+                <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/10" />
+                <span className="absolute left-3 top-3 flex items-center gap-1 rounded-md bg-black/60 px-2 py-1 text-[10px] font-medium text-white"><Icon size={11} />{groupName}</span>
+                <span className="absolute right-3 top-3 rounded-full bg-white/90 p-2 text-slate-900 opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"><ArrowRight size={12} /></span>
+                <span className="absolute bottom-3 left-3 right-3 block">
+                  <span className="block text-sm font-medium leading-snug text-white">{effect.name}</span>
+                  <span className="mt-1 block text-[11px] leading-snug text-white" style={{ opacity: 0.82 }}>{effect.description}</span>
+                </span>
+              </button>
+            );
             return (
               <button key={effect.slug} type="button" disabled={busy} onClick={() => onPick(effect.slug)}
                 className="v4-effect-card group flex min-h-[104px] flex-col rounded-2xl border border-border/60 bg-card p-3.5 text-left transition hover:-translate-y-0.5 hover:border-primary/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:hover:translate-y-0">

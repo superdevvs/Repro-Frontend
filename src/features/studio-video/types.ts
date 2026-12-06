@@ -49,6 +49,8 @@ export interface TimelineVariant {
 export interface VideoTimeline {
   version: 2;
   format: VideoFormat;
+  /** Reels only: 'full' keeps the photo's whole width (AI extends it above and below); 'fill' cuts the sides. Default 'full'. */
+  framing?: 'full' | 'fill';
   branding: VideoBranding;
   resolution: VideoResolution;
   variants: TimelineVariant[];

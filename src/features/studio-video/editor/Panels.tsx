@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { StudioImage } from '@/components/studio/v4/StudioImage';
 import type { V4Media } from '@/components/studio/v4/types';
 import { addClips, duplicateClip, effectBlockReason, linkBlockReason, moveClip, removeClip, setClipDuration, setEffect, setLinked, setTransition, snapToBeats } from '../timeline';
+import { EffectThumb } from '../EffectThumb';
 import { removeText, setAudio, updateText } from '../editorOps';
 import { TextItem, type BrandCard } from '../compositions/textStyles';
 import type { MusicTrack, PhotoScene, TimelineVariant, VideoBranding, VideoCatalog, VideoFormat, VideoResolution, VideoTimeline } from '../types';
@@ -187,7 +188,7 @@ export function EffectsPanel(ctx: PanelContext & { clipId: string | null }) {
                 return (
                   <button key={p.slug} type="button" className="sv-effect" aria-pressed={active} disabled={Boolean(reason)} title={reason ?? p.description}
                     onClick={() => ctx.change((v) => setEffect(v, clip.id, active ? null : { preset: p.slug }, presets))}>
-                    <span className="sv-effect-art" aria-hidden="true"><Sparkles /></span>
+                    <EffectThumb slug={p.slug} className="sv-effect-thumb" fallback={<span className="sv-effect-art" aria-hidden="true"><Sparkles /></span>} />
                     <b>{p.name}</b>
                     <small>{reason ?? p.description}</small>
                     {p.blocksLinking && !reason ? <i>Sets the clip’s first or last frame</i> : null}
@@ -388,6 +389,11 @@ const BRANDING: { id: VideoBranding; name: string; hint: string }[] = [
   { id: 'both', name: 'Both', hint: 'One of each from the same clips' },
 ];
 
+const FRAMINGS: { id: 'full' | 'fill'; name: string; hint: string }[] = [
+  { id: 'full', name: 'Full width', hint: 'Whole photo, extended above and below' },
+  { id: 'fill', name: 'Fill frame', hint: 'Centre of the photo, sides cut off' },
+];
+
 export function VideoPanel(ctx: PanelContext) {
   const t = ctx.timeline;
   const resolutions = ctx.catalog?.resolutions ?? ['720p', '1080p', '4K'];
@@ -404,6 +410,19 @@ export function VideoPanel(ctx: PanelContext) {
           ))}
         </div>
       </div>
+      {t.format === 'portrait' ? (
+        <div className="sv-field">
+          <span className="sv-field-label">Photo framing in AI clips</span>
+          <div className="sv-format-row">
+            {FRAMINGS.map((f) => (
+              <button key={f.id} type="button" aria-pressed={(t.framing ?? 'full') === f.id} className="sv-format" onClick={() => ctx.changeTimeline((x) => ({ ...x, framing: f.id }))}>
+                <b>{f.name}</b><small>{f.hint}</small>
+              </button>
+            ))}
+          </div>
+          <small className="sv-field-note">Full width asks AI to add sky and ground, or ceiling and floor, that are not in the photo. Clips you crop yourself are never extended.</small>
+        </div>
+      ) : null}
       <div className="sv-field">
         <span className="sv-field-label">Branding</span>
         <div className="sv-option-list" role="radiogroup" aria-label="Branding">
