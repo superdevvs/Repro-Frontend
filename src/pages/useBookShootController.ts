@@ -352,16 +352,13 @@ export const useBookShootController = () => {
     if (isSubmitting) return;
     setFormErrors({});
     if (step === finalBookingStep) {
-      if (!isCompReshootMode && checkingExistingBookings) {
-        toast({ title: 'Checking for existing bookings', description: 'Try again once the address check finishes.' });
-        return;
-      }
       setSubmissionError('');
       if (unitBooking.enabled && !unitBooking.valid) { toast({ title: 'Review all units', description: Object.values(unitBooking.errors).flat()[0] || unitBooking.schedule.errors[0], variant: 'destructive' }); return; }
       setIsSubmitting(true);
       const preflightIssue = getBookingSubmissionPreflightIssue({
         isClientAccount, client, address, city, state, zip, date: unitBooking.enabled ? bookingDate : date, time: unitBooking.enabled ? bookingTime : time, selectedServices: unitBooking.enabled ? selectedServices.map(service => ({ ...service, photographer_required: false })) : selectedServices,
         sqft: selectedServiceSqft, photographer, servicePhotographers, serviceSchedules: unitBooking.enabled ? undefined : serviceSchedules, isCompReshootMode, canCreateNoProductShoot,
+        checkingExistingBookings,
       });
       if (preflightIssue) {
         const { errors, ...notice } = preflightIssue;
