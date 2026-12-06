@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Plan3dTourSettings } from './Plan3dTourSettings';
 import { usePublicTourVisibility } from './usePublicTourVisibility';
@@ -28,7 +28,29 @@ describe('3D Plan Tour Settings', () => {
     }));
   });
 
-  it('fetches a staff preview only when opened and renders it in a sandboxed frame', async () => {
+  it('picks up a newly imported plan while a visible staff pane stays mounted', async () => {
+    vi.useFakeTimers();
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ enabled: true, data: null }))
+      .mockResolvedValueOnce(Response.json({ enabled: true, data: { status: 'processing', error_code: null, can_retry: false } }))
+      .mockResolvedValueOnce(Response.json({ enabled: true, data: { status: 'ready', error_code: null, can_retry: false } }));
+    vi.stubGlobal('fetch', request);
+
+    try {
+      render(<Settings showStatus />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(screen.getByRole('status')).toHaveTextContent('Awaiting a floor plan');
+      await act(async () => { await vi.advanceTimersByTimeAsync(30000); });
+      expect(screen.getByRole('status')).toHaveTextContent('Generating');
+      await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
+      expect(screen.getByRole('status')).toHaveTextContent('Ready');
+      expect(request).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('uses a sandboxed staff preview and clears it when the revision or authorization changes', async () => {
     vi.stubGlobal('ResizeObserver', class {
       constructor(private readonly callback: ResizeObserverCallback) {}
       observe() { this.callback([{ contentRect: new DOMRectReadOnly(0, 0, 800, 600) } as ResizeObserverEntry], this as unknown as ResizeObserver); }
@@ -37,8 +59,10 @@ describe('3D Plan Tour Settings', () => {
     const path = '/api/shoots/42/3d-plan/preview';
     const html = '<!doctype html><title>Reviewed viewer shell</title>';
     const request = vi.fn()
-      .mockResolvedValueOnce(Response.json({ data: { status: 'ready', error_code: null, can_retry: false, preview_url: path } }))
-      .mockResolvedValueOnce(new Response(html, { headers: { 'Content-Type': 'text/html' } }));
+      .mockResolvedValueOnce(Response.json({ data: { status: 'ready', error_code: null, can_retry: false, preview_url: path, revision: 'first' } }))
+      .mockResolvedValueOnce(new Response(html, { headers: { 'Content-Type': 'text/html' } }))
+      .mockResolvedValueOnce(Response.json({ data: { status: 'ready', error_code: null, can_retry: false, preview_url: path, revision: 'replacement' } }))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }));
     vi.stubGlobal('fetch', request);
 
     render(<Settings showStatus />);
@@ -54,5 +78,14 @@ describe('3D Plan Tour Settings', () => {
     expect(request).toHaveBeenNthCalledWith(2, expect.stringContaining(path), expect.objectContaining({
       headers: expect.objectContaining({ Accept: 'text/html' }),
     }));
+
+    fireEvent(window, new Event('focus'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Preview 3D Plan' })).toBeInTheDocument();
+
+    fireEvent(window, new Event('focus'));
+    await waitFor(() => expect(screen.queryByRole('region', { name: '3D Plan status' })).not.toBeInTheDocument());
+    expect(request).toHaveBeenCalledTimes(4);
+
   });
 });

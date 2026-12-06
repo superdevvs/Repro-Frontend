@@ -5,7 +5,14 @@ import { getApiHeaders } from '@/services/api';
 import { Plan3dDialog } from './Plan3dDialog';
 
 type PlanStatus = 'queued' | 'processing' | 'ready' | 'failed' | 'unsupported';
-type PlanDiagnostic = { status: PlanStatus; error_code: string | null; can_retry: boolean; preview_url?: string };
+type PlanDiagnostic = {
+  status: PlanStatus;
+  error_code: string | null;
+  can_retry: boolean;
+  preview_url?: string | null;
+  revision?: string | null;
+};
+type PlanStatusResponse = { enabled?: boolean; data: PlanDiagnostic | null };
 
 const statusLabels: Record<PlanStatus, string> = {
   queued: 'Queued',
@@ -49,24 +56,55 @@ export function Plan3dStatusPanel({ shootId, className, showTitle = true }: {
   useEffect(() => {
     const controller = new AbortController();
     let timer: number | undefined;
+    let loading = false;
+
     async function load() {
+      if (document.hidden || loading || controller.signal.aborted) return;
+      window.clearTimeout(timer);
+      loading = true;
+      let nextCheck: number | undefined = 30000;
       try {
         const response = await fetch(endpoint, { headers: getApiHeaders(), signal: controller.signal, cache: 'no-store' });
-        if (!response.ok) throw new Error('Unable to load 3D Plan status.');
-        const { enabled: featureEnabled, data } = await response.json() as { enabled?: boolean; data: PlanDiagnostic | null };
         if (controller.signal.aborted) return;
-        setEnabled(featureEnabled !== false);
-        setPlan(featureEnabled === false ? null : data);
-        setError('');
-        if (featureEnabled !== false && (data?.status === 'queued' || data?.status === 'processing')) {
-          timer = window.setTimeout(load, 15000);
+        if (response.status === 401 || response.status === 403) {
+          nextCheck = undefined;
+          setEnabled(false);
+          setPlan(undefined);
+          setError('');
+          return;
         }
+        if (!response.ok) throw new Error('Unable to load 3D Plan status.');
+        const { enabled: featureEnabled, data } = await response.json() as PlanStatusResponse;
+        if (controller.signal.aborted) return;
+
+        const enabled = featureEnabled !== false;
+        setEnabled(enabled);
+        setPlan(enabled ? data : undefined);
+        setError('');
+        if (!enabled) nextCheck = undefined;
+        else if (data?.status === 'queued' || data?.status === 'processing') nextCheck = 15000;
       } catch {
-        if (!controller.signal.aborted) setError('Unable to load 3D Plan status.');
+        if (!controller.signal.aborted) {
+          setPlan(undefined);
+          setError('Unable to load 3D Plan status.');
+        }
+      } finally {
+        loading = false;
+        if (!controller.signal.aborted && nextCheck !== undefined) {
+          timer = window.setTimeout(load, nextCheck);
+        }
       }
     }
+
     void load();
-    return () => { controller.abort(); window.clearTimeout(timer); };
+    window.addEventListener('focus', load);
+    document.addEventListener('visibilitychange', load);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', load);
+      document.removeEventListener('visibilitychange', load);
+    };
   }, [endpoint, refresh]);
 
   async function retry() {
@@ -75,7 +113,9 @@ export function Plan3dStatusPanel({ shootId, className, showTitle = true }: {
     try {
       const response = await fetch(`${endpoint}/retry`, { headers: getApiHeaders(), method: 'POST' });
       if (!response.ok) throw new Error('Unable to retry generation.');
-      setPlan((await response.json()).data as PlanDiagnostic | null);
+      const { enabled: featureEnabled, data } = await response.json() as PlanStatusResponse;
+      setEnabled(featureEnabled !== false);
+      setPlan(featureEnabled === false ? undefined : data);
       setRefresh((current) => current + 1);
     } catch {
       setError('Unable to retry generation.');
@@ -102,7 +142,7 @@ export function Plan3dStatusPanel({ shootId, className, showTitle = true }: {
         {retrying ? 'Retrying…' : 'Retry generation'}
       </Button>}
       {plan?.status === 'ready' && plan.preview_url === `${path}/preview` && <Plan3dDialog
-        loadHtml={loadPreview} trigger={<Button size="sm" variant="outline">Preview 3D Plan</Button>}
+        key={plan.revision || plan.preview_url} loadHtml={loadPreview} trigger={<Button size="sm" variant="outline">Preview 3D Plan</Button>}
       />}
     </div>
   </section>;

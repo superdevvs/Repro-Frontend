@@ -415,6 +415,8 @@ const RealtimeBridge = () => {
 // Routes wrapper with auth provider
 const AppRoutes = () => {
   const location = useLocation();
+  // A property or unit search change needs a fresh tour manifest and viewer.
+  const propertyTourKey = location.pathname + location.search;
 
   return (
     <Suspense fallback={<AppPreloader />}>
@@ -433,25 +435,25 @@ const AppRoutes = () => {
 
       {/* Legacy paths preserve client bookmarks; source IDs resolve on the server. */}
       <Route path="/tour/MLS/:legacyTourFile" caseSensitive element={
-        <PageTransition><MlsCompliant key={location.pathname} legacyPath /></PageTransition>
+        <PageTransition><MlsCompliant key={propertyTourKey} legacyPath /></PageTransition>
       } />
       <Route path="/tour/:legacyTourFile" caseSensitive element={
-        <PageTransition><BrandedPage key={location.pathname} legacyPath /></PageTransition>
+        <PageTransition><BrandedPage key={propertyTourKey} legacyPath /></PageTransition>
       } />
       {/* Public client-facing tour pages (accept ?shootId=) */}
       <Route path="/tour/branded" element={
         <PageTransition>
-          <BrandedPage />
+          <BrandedPage key={propertyTourKey} />
         </PageTransition>
       } />
       <Route path="/tour/mls" element={
         <PageTransition>
-          <MlsCompliant />
+          <MlsCompliant key={propertyTourKey} />
         </PageTransition>
       } />
       <Route path="/tour/g-mls" element={
         <PageTransition>
-          <GenericMLS />
+          <GenericMLS key={propertyTourKey} />
         </PageTransition>
       } />
       <Route path="/tour/video/branded" element={
@@ -538,7 +540,7 @@ const AppRoutes = () => {
        <Route path="/tours/branded" element={
         // <ProtectedRoute>
           <PageTransition>
-            <BrandedPage />
+            <BrandedPage key={propertyTourKey} />
           </PageTransition>
         // </ProtectedRoute>
       } />
@@ -546,7 +548,7 @@ const AppRoutes = () => {
        <Route path="/tours/mls" element={
         // <ProtectedRoute>
           <PageTransition>
-            <MlsCompliant />
+            <MlsCompliant key={propertyTourKey} />
           </PageTransition>
         // </ProtectedRoute>
       } />
@@ -554,7 +556,7 @@ const AppRoutes = () => {
        <Route path="/tours/g-mls" element={
         // <ProtectedRoute>
           <PageTransition>
-            <GenericMLS />
+            <GenericMLS key={propertyTourKey} />
           </PageTransition>
         // </ProtectedRoute>
        } />
