@@ -6,6 +6,7 @@ import GuestShootOverview from './GuestShootOverview';
 
 const unverified = { verified: false, recipient: 'g***@example.com', sender_name: 'Alex Morgan', data: null };
 const overview = { property: { address: '1211 Ripple Court', city: 'Pasadena', state: 'MD', zip: '21122', beds: 3, baths: 2, sqft: 1748 }, services: [], files: [], tours: [], expires_at: '2026-12-14T00:00:00Z' };
+const plan_3d = { url: '/api/public/guest-shares/first/3d-plan' };
 function SwitchInvitation() { const navigate = useNavigate(); return <button onClick={() => navigate('/guest/shoot/second')}>Next invitation</button>; }
 function show() { return render(<MemoryRouter initialEntries={['/guest/shoot/first']}><SwitchInvitation /><Routes><Route path="/guest/shoot/:token" element={<GuestShootOverview />} /></Routes></MemoryRouter>); }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -38,6 +39,52 @@ describe('guest Magic Link overview', () => {
     await screen.findByRole('heading', { name: '1211 Ripple Court' });
     expect(fetchMock.mock.calls[2][1]).toMatchObject({ credentials: 'include', method: 'POST', body: JSON.stringify({ code: '123456' }) });
     expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty('Authorization');
+  });
+
+  it('keeps the 3D Plan within its verified guest session', async () => {
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe() { this.callback([{ contentRect: new DOMRectReadOnly(0, 0, 800, 600) } as ResizeObserverEntry], this as unknown as ResizeObserver); }
+      disconnect() {}
+    });
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(Response.json({ ...unverified, verified: true, data: { ...overview, plan_3d } }))
+      .mockResolvedValue(Response.json({ ...unverified, verified: true, data: overview })));
+    show();
+    const card = await screen.findByRole('button', { name: /3D Plan/ });
+    const title = 'Interactive 3D floor plan for 1211 Ripple Court';
+    expect(screen.queryByTitle(title)).not.toBeInTheDocument();
+    fireEvent.click(card);
+    const frame = await screen.findByTitle<HTMLIFrameElement>(title);
+    expect(frame).toHaveAttribute('src', plan_3d.url);
+    expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
+    expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer');
+    expect(frame.contentWindow).toBeTruthy();
+    const escape = 'repro-3d-plan:escape';
+    fireEvent(window, new MessageEvent('message', { origin: 'null', source: window, data: escape }));
+    fireEvent(window, new MessageEvent('message', { origin: window.location.origin, source: frame.contentWindow, data: escape }));
+    fireEvent(window, new MessageEvent('message', { origin: 'null', source: frame.contentWindow, data: 'other' }));
+    expect(screen.getByRole('dialog', { name: '3D Plan' })).toBeInTheDocument();
+    fireEvent(window, new MessageEvent('message', { origin: 'null', source: frame.contentWindow, data: escape }));
+    expect(screen.queryByTitle(title)).not.toBeInTheDocument();
+
+    fireEvent.click(card);
+    await screen.findByTitle(title);
+    fireEvent(window, new Event('focus'));
+    await waitFor(() => expect(screen.queryByTitle(title)).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /3D Plan/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [false, plan_3d.url],
+    [true, '/api/public/guest-shares/second/3d-plan'],
+    [true, 'https://example.com/api/public/guest-shares/first/3d-plan'],
+  ])('omits the 3D Plan for a response outside the verified session (%s, %s)', async (verified, url) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ ...unverified, verified, data: { ...overview, plan_3d: { url } } })));
+    show();
+    if (verified) await screen.findByRole('heading', { name: '1211 Ripple Court' });
+    else await screen.findByText(/Verify g\*\*\*@example.com/);
+    expect(screen.queryByRole('button', { name: /3D Plan/ })).not.toBeInTheDocument();
   });
 
   it('aborts an old verification and resets code entry when another Magic Link opens', async () => {
