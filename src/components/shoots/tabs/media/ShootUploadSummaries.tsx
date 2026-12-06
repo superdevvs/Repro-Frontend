@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Upload, X } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useUpload } from '@/context/UploadContext';
 import { API_BASE_URL } from '@/config/env';
-import { getApiHeaders } from '@/services/api';
+import { getApiHeaders, getImpersonatedUserId } from '@/services/api';
 import { Button } from '@/components/ui/button';
 import { formatUploadFileSize } from './mediaUploadUtils';
 import { canSeeUploadSummaries, uploadedAgo, type ShootMediaRequirements } from './shootMediaRequirements';
@@ -62,7 +62,7 @@ function StaffUploadSummaries({ shootId, unitId, uploadType, requirements, onUpl
   const shootUploads = uploads.filter(upload => upload.shootId === String(shootId));
   const confirmationKey = shootUploads.filter(upload => upload.status === 'succeeded').map(upload => upload.id).join(',');
   const { data = [], refetch } = useQuery<UploadCompletionSummary[]>({
-    queryKey: ['shootUploadSummaries', shootId, unitId ?? '', userId],
+    queryKey: ['shootUploadSummaries', String(shootId), unitId ?? 'property', userId, getImpersonatedUserId()],
     queryFn: async ({ signal }) => {
       const params = `?unit_id=${encodeURIComponent(unitId ?? 'property')}`;
       const response = await fetch(`${API_BASE_URL}/api/shoots/${shootId}/upload-summaries${params}`, { headers: getApiHeaders(), signal });
@@ -71,9 +71,10 @@ function StaffUploadSummaries({ shootId, unitId, uploadType, requirements, onUpl
       return Array.isArray(payload.data) ? payload.data : [];
     },
     refetchInterval: shootUploads.some(upload => upload.status === 'uploading') ? 2000 : 30000,
+    staleTime: 2000,
     retry: 1,
   });
-  useEffect(() => { if (confirmationKey) void refetch(); }, [confirmationKey, refetch]);
+  useEffect(() => { if (confirmationKey) void refetch({ cancelRefetch: false }); }, [confirmationKey, refetch]);
   const lane = data.filter(summary => summary.uploadType === uploadType)
     .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt));
   const newestId = lane[0]?.id;

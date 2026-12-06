@@ -17,10 +17,12 @@ beforeEach(() => { mocks.broken = true; mocks.telemetry.mockReset(); vi.spyOn(co
 afterEach(() => { cleanup(); window.removeEventListener('error', suppressExpectedRenderError); vi.restoreAllMocks(); });
 
 describe('media subtree containment', () => {
-  it('contains the real media entrypoint inside the surrounding shoot and dashboard controls', () => {
+  it('keeps the surrounding controls usable while loading the media entrypoint and after it throws', async () => {
     const props = { shoot: { id: '98' } as ShootData, isAdmin: false, isPhotographer: true, isEditor: false, isClient: false, role: 'photographer', onShootUpdate: vi.fn() };
     render(<><nav>Dashboard navigation</nav><button>Close shoot</button><ShootDetailsMediaTab {...props} /></>);
-    expect(screen.getByRole('alert')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading media');
+    expect(screen.getByRole('button', { name: 'Close shoot' })).toBeEnabled();
+    expect(await screen.findByRole('alert')).toBeVisible();
     expect(screen.getByText('Dashboard navigation')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Close shoot' })).toBeEnabled();
     expect(mocks.telemetry).toHaveBeenCalledWith('A view could not render.', 'ReactRenderError', { code: 'shoot_media_render_error', kind: 'ReactRenderError' });
@@ -47,6 +49,7 @@ describe('media subtree containment', () => {
     const app = () => <UploadProvider><DashboardControls /><ShootDetailsMediaTab {...props} /></UploadProvider>;
     mocks.broken = false;
     const rendered = render(app());
+    expect(await screen.findByText('Media controls')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Start upload' }));
     await waitFor(() => expect(screen.getByText('uploading')).toBeVisible());
     mocks.broken = true;

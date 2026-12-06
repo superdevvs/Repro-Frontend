@@ -21,6 +21,7 @@ import { ListingStudioDeliveryOffer } from '@/components/listing-studio/ListingS
 import { DeliveryAttachmentDownloads } from './DeliveryAttachmentDownloads';
 import { isFullPaymentDownloadLocked } from './shootClientReleaseAccess';
 import { useShootDownloadAction } from './useShootDownloadAction';
+import { useShoot } from '@/hooks/useShoot';
 
 export type DownloadTarget = {
   shootServiceId?: string | number | null;
@@ -46,10 +47,25 @@ const PHOTO_SIZE_OPTIONS: Array<{ size: ShootMediaDownloadSize; label: string; d
   { size: 'small', label: 'MLS Photos ZIP', description: 'Extract the ZIP to upload the photos individually' },
 ];
 
-export function ShootDownloadCenterDialog({
+export function ShootDownloadCenterDialog(props: ShootDownloadCenterDialogProps) {
+  // Summary responses leave the list out; fetch download capabilities only as needed.
+  if (props.open && props.shoot?.rawDownloadCount != null && props.shoot.files == null) {
+    return <ShootDownloadCenterWithFiles {...props} shoot={props.shoot} />;
+  }
+  return <ShootDownloadCenterContent {...props} />;
+}
+
+function ShootDownloadCenterWithFiles(props: ShootDownloadCenterDialogProps & { shoot: ShootData }) {
+  const details = useShoot(props.shoot.id);
+  return <ShootDownloadCenterContent {...props}
+    shoot={details.data ? { ...props.shoot, files: details.data.files } : props.shoot}
+    loadingFiles={details.isPending} filesError={details.isError ? () => { void details.refetch(); } : undefined} />;
+}
+
+function ShootDownloadCenterContent({
   shoot: sourceShoot, open, isDownloading, downloadStatusMessage, isClient = false,
-  canDownloadWholeShoot = true, canAccessTours = true, onOpenChange, onDownloadArchive, onDownloadFile,
-}: ShootDownloadCenterDialogProps) {
+  canDownloadWholeShoot = true, canAccessTours = true, onOpenChange, onDownloadArchive, onDownloadFile, loadingFiles, filesError,
+}: ShootDownloadCenterDialogProps & { loadingFiles?: boolean; filesError?: () => void }) {
   const { toast } = useToast();
   const { user, role } = useAuth();
   const isSalesRep = hasRestrictedSalesRepRole({ role: role || user?.role, secondary_roles: user?.secondary_roles });
@@ -156,7 +172,11 @@ export function ShootDownloadCenterDialog({
           {(downloadModel.pendingReviewCount ?? 0) > 0 && <p role="status" className="mb-4 rounded-md border bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
             {downloadModel.pendingReviewCount === 1 ? 'One file is' : `${downloadModel.pendingReviewCount} files are`} awaiting review and will be available to download after approval.
           </p>}
-          {!hasDownloads ? <div className="rounded-lg border border-dashed border-border px-4 py-8 text-center">
+          {loadingFiles ? <p role="status" className="px-4 py-8 text-center text-sm text-muted-foreground">Loading available downloads…</p>
+            : filesError ? <div className="flex items-center justify-center gap-3 py-8 text-sm" role="alert">
+              Could not load available downloads. <Button variant="outline" onClick={filesError}>Retry</Button>
+            </div>
+            : !hasDownloads ? <div className="rounded-lg border border-dashed border-border px-4 py-8 text-center">
             <EmptyState icon="downloads" title={<>No downloads available yet</>} size="compact" />
             <div className="mt-1 text-sm text-muted-foreground">Delivered photos, videos, floorplans, and links will appear here.</div>
           </div> : <div className="grid items-start gap-4 md:grid-cols-2 lg:grid-cols-3">

@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadPublicTourData, usePublicTourData } from './usePublicTourData';
+import { preparePublicTourManifest } from './publicTourManifest';
 import { trackPageView } from '@/lib/tourTracking';
 
 vi.mock('@/lib/tourTracking', () => ({ trackPageView: vi.fn() }));
@@ -8,6 +9,17 @@ vi.mock('@/lib/tourTracking', () => ({ trackPageView: vi.fn() }));
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 describe('public tour loader', () => {
+  it('starts the public manifest before mounting the route and uses that request once', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ shoot: { id: 12 } }) });
+    vi.stubGlobal('fetch', fetchMock);
+    preparePublicTourManifest('/tours/mls', '?shootId=12&unitId=5');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/12\/mls\?unitId=5$/);
+    const { result } = renderHook(() => usePublicTourData({ variant: 'mls', search: '?shootId=12&unitId=5' }));
+    await waitFor(() => expect(result.current.data?.shoot?.id).toBe(12));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects HTTP failures before accepting error JSON as tour content', async () => {
     const json = vi.fn();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404, json }));

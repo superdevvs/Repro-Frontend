@@ -84,6 +84,11 @@ describe('getBookingSubmissionPreflightIssue', () => {
     expect(getBookingSubmissionPreflightIssue(validBooking)).toBeNull();
   });
 
+  it('waits for the duplicate-address check before confirming a regular booking', () => {
+    expect(getBookingSubmissionPreflightIssue({ ...validBooking, checkingExistingBookings: true }))
+      .toMatchObject({ title: 'Checking for existing bookings' });
+  });
+
   it.each(['admin', 'editing_manager', 'salesRep', 'rep', 'representative', 'client'])(
     'blocks an otherwise complete new empty booking for %s before submission', (role) => {
       expect(getBookingSubmissionPreflightIssue({

@@ -664,6 +664,7 @@ export interface ShootData extends ActiveShootWorkFields {
   expectedFinalCount?: number;
   expectedRawCount?: number;
   rawPhotoCount?: number;
+  rawDownloadCount?: number;
   editedPhotoCount?: number;
   extraPhotoCount?: number;
   totalPhotographerPay?: number;

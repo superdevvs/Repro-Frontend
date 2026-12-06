@@ -1,5 +1,5 @@
 import React, { lazy, useEffect, useState } from "react";
-import { DashboardSectionSuspense } from "@/features/dashboard/components/DashboardStartupBoundary";
+import { DashboardSectionSuspense } from "@/features/dashboard/components/DashboardSectionSuspense";
 import { useNavigate } from "react-router-dom";
 import { Camera, CheckCircle2, MessageCircle } from "lucide-react";
 

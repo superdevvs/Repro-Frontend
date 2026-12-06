@@ -1,5 +1,5 @@
 import type { HoldRequestsState } from "@/features/dashboard/hooks/useHoldRequests";
-import { DashboardSectionSuspense } from "@/features/dashboard/components/DashboardStartupBoundary";
+import { DashboardSectionSuspense } from "@/features/dashboard/components/DashboardSectionSuspense";
 import type { RescheduleRequestsState } from "@/features/dashboard/hooks/useRescheduleRequests";
 import type { OverdueClientsState } from "@/features/dashboard/hooks/useOverdueClients";
 import type { AryeoRequestsState } from '@/features/dashboard/hooks/useAryeoRequests';

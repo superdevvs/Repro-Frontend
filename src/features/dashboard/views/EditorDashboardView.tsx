@@ -1,5 +1,5 @@
 import React, { lazy, useState } from "react";
-import { DashboardSectionSuspense } from "@/features/dashboard/components/DashboardStartupBoundary";
+import { DashboardSectionSuspense } from "@/features/dashboard/components/DashboardSectionSuspense";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle2, ListChecks, MessageCircle } from "lucide-react";
 
@@ -18,7 +18,6 @@ import { useEditorEditingTasks } from "@/hooks/useEditorEditingTasks";
 import { mergeEditorShootQueue } from "@/utils/mergeEditorShootQueue";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { usePageLoading } from "@/hooks/use-page-loading";
 
 import { RoleDashboardLayout } from "../components/RoleDashboardLayout";
 import { DashboardOnboarding } from "../components/DashboardOnboarding";
@@ -84,7 +83,6 @@ export const EditorDashboardView = ({
     isDeliveredLoading,
   } = useEditorDashboardQueue(userId ?? null, Boolean(userId));
   const taskQueue = useEditorEditingTasks(userId, user?.role === 'editor');
-  usePageLoading(freshEditorQueueLoading || taskQueue.isLoading);
   const taskShootIds = React.useMemo(() => [...new Set((taskQueue.data ?? []).map(task => String(task.shoot_id)))], [taskQueue.data]);
   const effectiveEditorUpcoming = React.useMemo(() => mergeEditorShootQueue(legacyEditorUpcoming, taskQueue.data ?? []), [legacyEditorUpcoming, taskQueue.data]);
   const selectEditorShoot = (shoot: DashboardShootSummary, weather?: WeatherInfo | null) => {

@@ -4,9 +4,19 @@ import type { PhotoEditRecipe, PhotoEditTarget, V4Config, V4Feedback, V4Media, V
 
 const base = '/studio/workspaces';
 const path = (id: string) => `${base}/${encodeURIComponent(id)}`;
+type WorkspaceCardFields = Pick<V4Workspace, 'id' | 'shootId' | 'parentWorkspaceId' | 'name' | 'presetId' | 'status' | 'progress' | 'updatedAt'>;
+export type StudioWorkspaceSummary = WorkspaceCardFields & { mediaCount: number; thumbnailUrl?: string | null };
 export const sourceMedia = (m: SourceMedia): V4Media => ({ id: `file:${m.id}`, fileId: m.id, shootId: m.shootId, name: m.filename, kind: m.mediaType === 'video' ? 'video' : m.mediaType === 'raw' ? 'raw' : 'image', url: m.previewUrl || m.thumbnailUrl || '', thumbnailUrl: m.thumbnailUrl || m.previewUrl || '' });
 export const studioWorkspaceService = {
-  async list(search?: string): Promise<V4Workspace[]> { return (await apiClient.get(base, search ? { params: { search } } : undefined)).data.data; },
+  async list(search?: string): Promise<StudioWorkspaceSummary[]> {
+    const response = await apiClient.get<{ data: Array<StudioWorkspaceSummary | V4Workspace> }>(base, { params: { view: 'summary', search: search || undefined } });
+    return response.data.data.map(workspace => 'mediaCount' in workspace ? workspace : {
+      id: workspace.id, shootId: workspace.shootId, parentWorkspaceId: workspace.parentWorkspaceId,
+      name: workspace.name, presetId: workspace.presetId, status: workspace.status,
+      progress: workspace.progress, updatedAt: workspace.updatedAt, mediaCount: workspace.media.length,
+      thumbnailUrl: workspace.outputs.find(output => output.kind === 'image')?.url || workspace.media[0]?.thumbnailUrl,
+    });
+  },
   async get(id: string): Promise<V4Workspace> { return (await apiClient.get(path(id))).data.data; },
   async create(input: { name: string; presetId: string; media: V4Media[]; config: V4Config }, requestId: string): Promise<V4Workspace> {
     return (await apiClient.post(base, { ...input, requestId })).data.data;

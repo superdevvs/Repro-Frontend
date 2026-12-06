@@ -43,7 +43,8 @@ const normalizeLocationKey = (value: string) => sanitizeSegment(value).toLowerCa
 const resolveTargetTimestamp = (dateTime?: string | null) => {
   if (!dateTime) return 'now';
   const parsed = new Date(dateTime).getTime();
-  return Number.isNaN(parsed) ? 'now' : String(parsed);
+  // The provider cache returns one forecast per UTC hour.
+  return Number.isNaN(parsed) ? 'now' : String(Math.floor(parsed / (60 * 60 * 1000)));
 };
 
 const buildCacheKey = (params: {
@@ -58,7 +59,7 @@ const buildCacheKey = (params: {
   }
 
   if (params.coords) {
-    return `coords:${params.coords.latitude.toFixed(4)},${params.coords.longitude.toFixed(4)}|${target}`;
+    return `coords:${params.coords.latitude.toFixed(3)},${params.coords.longitude.toFixed(3)}|${target}`;
   }
 
   return `weather:${target}`;

@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Camera, Check, Cloud, CloudRain, Edit, Eye, Flag, MapPin, Snowflake, Sun, Upload, X } from 'lucide-react';
 import { getIconComponent } from '@/components/scheduling/IconPicker';
 import { getWeatherForLocation, type WeatherInfo } from '@/services/weatherService';
+import { openShootMediaUpload } from '@/services/shootMediaUploadIntent';
 import { subscribeToWeatherProvider } from '@/state/weatherProviderStore';
 import { formatWorkflowStatus } from '@/utils/status';
 import { ShootActionRequestBadges } from '@/components/shoots/ShootActionRequests';
@@ -507,11 +508,7 @@ export function useShootsTabsCardController({
     const openRawSubmission = (event: React.MouseEvent<HTMLButtonElement>) => {
       event.stopPropagation();
       onSelect(shoot, weather);
-      window.setTimeout(() => {
-        window.dispatchEvent(new CustomEvent('shoot-media-open-upload', {
-          detail: { shootId: shoot.id, displayTab: 'uploaded' },
-        }));
-      }, 0);
+      openShootMediaUpload(shoot.id, 'uploaded');
     };
     return (
       <div

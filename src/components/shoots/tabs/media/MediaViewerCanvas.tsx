@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { isRawFile } from '@/services/rawPreviewService';
 import { getMediaVideoPosterUrl } from './mediaPreviewUtils';
 import { MediaViewerPhoto } from './MediaViewerPhoto';
+import { VisibleMediaThumbnail } from './VisibleMediaThumbnail';
 import { PhotoProcessingAnimation } from './PhotoProcessingAnimation';
 import { MediaViewerImageStatus } from './MediaViewerImageStatus';
 import { canFillPhotoFrame } from './mediaViewerPresentation';
@@ -84,7 +85,8 @@ export function MediaViewerCanvas({ model, controlsInHeader = false, reviewing =
             <button type="button" className="media-viewer-thumbnail-open" aria-label={'View ' + file.filename}
               aria-current={index === currentIndex ? 'true' : undefined} ref={index === currentIndex ? activeThumbnail : undefined}
               onClick={() => { model.onIndexChange(index); model.setZoom(1); }}>
-              {hasThumb && imageUrl ? <img src={imageUrl} loading="lazy" decoding="async" alt="" onError={event => { event.currentTarget.style.visibility = 'hidden'; }} /> : <FileIcon className="h-5 w-5 text-white/45" />}
+              {hasThumb && imageUrl ? <VisibleMediaThumbnail viewport="filmstrip" src={imageUrl} loading="lazy" decoding="async" alt=""
+                fallback={<FileIcon className="h-5 w-5 text-white/45" />} assetRevision={file.content_version} /> : <FileIcon className="h-5 w-5 text-white/45" />}
               {isVideo && <Play className="absolute h-4 w-4 fill-white text-white drop-shadow-lg" />}
               <span>{String(index + 1).padStart(2, '0')}</span>
             </button>

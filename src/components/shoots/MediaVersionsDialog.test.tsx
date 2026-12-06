@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { MediaVersionsDialogHost } from './MediaVersionsDialog';
+import { MediaVersionsDialogHost } from '@/app/AppMediaDialogHosts';
 import { openMediaVersions } from '@/services/mediaVersions';
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), refresh: vi.fn() }));
 vi.mock('@/services/api', () => ({ apiClient: api }));

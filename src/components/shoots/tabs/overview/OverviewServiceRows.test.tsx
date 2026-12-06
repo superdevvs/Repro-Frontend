@@ -131,7 +131,7 @@ describe('compact service rows', () => {
   it('shows required/raw and avoids requesting edited files for photographers', () => {
     mount('photographer');
     expect(screen.queryByText('Edited')).not.toBeInTheDocument();
-    expect(mocks.files).toHaveBeenCalledWith('42', 'edited', { enabled: false });
+    expect(mocks.files).toHaveBeenCalledWith('42', 'edited', expect.objectContaining({ enabled: false }));
     expect(screen.getByLabelText('Pay $275.00')).toBeVisible();
   });
   it('hides internal counts for clients even when staff role flags conflict', () => {

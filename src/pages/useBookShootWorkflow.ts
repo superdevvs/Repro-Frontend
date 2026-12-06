@@ -145,6 +145,9 @@ export const useBookShootWorkflow = ({
   const [bookingNotifications, setBookingNotifications] = useState<{ client: boolean; photographer: boolean } | undefined>();
   const [adjustedTotalInput, setAdjustedTotalInput] = useState('');
   const [step, setStep] = useState(1);
+  const needsBookingOptions = Boolean(editShootId) || step > 1;
+  const needsPhotographerRoster = needsBookingOptions || Boolean(photographer) || Object.keys(servicePhotographers).length > 0;
+  const needsServiceCatalogue = needsBookingOptions || selectedServices.length > 0;
   const [isComplete, setIsComplete] = useState(false);
   const [completedBooking, setCompletedBooking] = useState<CompletedBookingSnapshot | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -153,7 +156,11 @@ export const useBookShootWorkflow = ({
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [clientPropertyFormKey, setClientPropertyFormKey] = useState(0);
   const { toast } = useToast();
-  const { addShoot, shoots } = useShoots();
+  const { addShoot, shoots, fetchShoots, isInitialLoading: checkingExistingBookings, ensureShootsHydrated } = useShoots();
+  const hasCompleteAddress = Boolean(address.trim() && city.trim() && state.trim() && zip.trim());
+  useEffect(() => {
+    if (hasCompleteAddress && user?.id) ensureShootsHydrated();
+  }, [ensureShootsHydrated, hasCompleteAddress, user?.id]);
   const navigate = useNavigate();
   const [photographers, setPhotographersList] = useState<Array<{ id: string; name: string; avatar?: string }>>([]);
   const to12Hour = (hhmm: string) => {
@@ -162,7 +169,6 @@ export const useBookShootWorkflow = ({
     const dh = h % 12 === 0 ? 12 : h % 12;
     return `${dh}:${String(m).padStart(2, '0')} ${mer}`;
   };
-  const { fetchShoots } = useShoots();
   const shouldCacheForm = !editShootId && Boolean(user);
   const CACHE_KEY = bookingDraftCacheKey(user?.id, isClientAccount, draftScope);
   const hasRestoredRef = useRef(false);
@@ -381,6 +387,8 @@ export const useBookShootWorkflow = ({
     propertySqft,
   ]);
   useEffect(() => {
+    if (isClientAccount) return;
+    const controller = new AbortController();
     const fetchClients = async () => {
       try {
         const token = localStorage.getItem('authToken');
@@ -388,6 +396,7 @@ export const useBookShootWorkflow = ({
           throw new Error("No auth token found in localStorage");
         }
         const response = await axios.get(`${API_BASE_URL}/api/admin/clients`, {
+          signal: controller.signal,
           headers: {
             Authorization: `Bearer ${token}`
           }
@@ -450,8 +459,9 @@ export const useBookShootWorkflow = ({
             repObject: client.rep,
           };
         });
-        setClients(clientsData);
+        if (!controller.signal.aborted) setClients(clientsData);
       } catch (error) {
+        if (controller.signal.aborted) return;
         console.error("Error fetching clients:", error);
         toast({
           title: "Failed to load clients",
@@ -460,17 +470,19 @@ export const useBookShootWorkflow = ({
         });
       }
     };
-    if (!isClientAccount) {
-      fetchClients();
-    }
-  }, [isClientAccount, toast]);
+    void fetchClients();
+    return () => controller.abort();
+  }, [isClientAccount, toast, user?.id]);
   useEffect(() => {
+    if (!needsPhotographerRoster || photographers.length > 0) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     const fetchPhotographers = async () => {
-      try {
+      if (!isClientAccount) try {
         const token = localStorage.getItem('authToken') || localStorage.getItem('token');
         const headers: Record<string, string> = {};
         if (token) headers['Authorization'] = `Bearer ${token}`;
-        const response = await axios.get(API_ROUTES.people.adminPhotographers, { headers });
+        const response = await axios.get(API_ROUTES.people.adminPhotographers, { headers, signal });
         const data = response.data?.data || response.data || [];
         const formatted = Array.isArray(data) ? data.map((value: unknown) => {
           const photographer = asRecord(value);
@@ -482,15 +494,16 @@ export const useBookShootWorkflow = ({
           };
         }) : [];
         if (formatted.length > 0) {
-          setPhotographersList(formatted);
+          if (!signal.aborted) setPhotographersList(formatted);
           console.debug('[BookShoot] Loaded photographers from admin endpoint:', formatted.length);
           return;
         }
       } catch (error) {
+        if (signal.aborted) return;
         console.warn('Admin photographers endpoint failed, falling back to public list:', error);
       }
       try {
-        const res2 = await axios.get(API_ROUTES.people.photographers);
+        const res2 = await axios.get(API_ROUTES.people.photographers, { signal });
         const data2 = res2.data?.data || res2.data || [];
         const formatted2 = Array.isArray(data2) ? data2.map((value: unknown) => {
           const photographer = asRecord(value);
@@ -501,21 +514,26 @@ export const useBookShootWorkflow = ({
             avatar: String(photographer.avatar || photographer.profile_image || photographer.profile_photo_url || ''),
           };
         }) : [];
-        setPhotographersList(formatted2);
+        if (!signal.aborted) setPhotographersList(formatted2);
         console.debug('[BookShoot] Loaded photographers from public endpoint:', formatted2.length);
       } catch (err2) {
+        if (signal.aborted) return;
         console.error('Public photographers endpoint also failed:', err2);
         setPhotographersList([]);
       }
     };
-    fetchPhotographers();
-  }, []);
+    void fetchPhotographers();
+    return () => controller.abort();
+  }, [isClientAccount, needsPhotographerRoster, photographers.length]);
   useEffect(() => {
+    if (!needsServiceCatalogue || packages.length > 0) return;
+    const controller = new AbortController();
     const fetchPackages = async () => {
       try {
         setPackagesLoading(true);
         const token = localStorage.getItem('authToken') || localStorage.getItem('token');
         const response = await axios.get(`${API_BASE_URL}/api/services`, {
+          signal: controller.signal,
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         });
         const packageData: ServicePackage[] = (Array.isArray(response.data?.data) ? response.data.data : []).map((value: unknown) => {
@@ -562,8 +580,9 @@ export const useBookShootWorkflow = ({
               : [],
           };
         });
-        setPackages(packageData);
+        if (!controller.signal.aborted) setPackages(packageData);
       } catch (error) {
+        if (controller.signal.aborted) return;
         console.error("Error fetching packages:", error);
         toast({
           title: "Failed to load packages",
@@ -571,11 +590,12 @@ export const useBookShootWorkflow = ({
           variant: "destructive"
         });
       } finally {
-        setPackagesLoading(false);
+        if (!controller.signal.aborted) setPackagesLoading(false);
       }
     };
-    fetchPackages();
-  }, [toast]);
+    void fetchPackages();
+    return () => controller.abort();
+  }, [needsServiceCatalogue, packages.length, toast]);
   useEffect(() => {
     if (clientIdFromUrl && clientNameFromUrl) {
       setClient(clientIdFromUrl);
@@ -700,7 +720,7 @@ export const useBookShootWorkflow = ({
     duplicateLocationDialogOpen, setDuplicateLocationDialogOpen, createdShootId,
     setCreatedShootId, formErrors, setFormErrors, clientPropertyFormKey,
     setClientPropertyFormKey, toast, addShoot, shoots, navigate, photographers,
-    setPhotographersList, to12Hour, fetchShoots, shouldCacheForm,
+    setPhotographersList, to12Hour, fetchShoots, shouldCacheForm, checkingExistingBookings,
     CACHE_KEY, hasCachedData, clearBookingDraftState,
     setHasCachedData,
   };

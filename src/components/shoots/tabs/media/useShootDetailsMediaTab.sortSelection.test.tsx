@@ -1,6 +1,7 @@
-import { Children, isValidElement, type ComponentProps, type ReactElement } from 'react';
+import { Children, isValidElement, type ComponentProps, type PropsWithChildren, type ReactElement } from 'react';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { MediaFile } from '@/hooks/useShootFiles';
 import type { ShootData } from '@/types/shoots';
 import type { ShootDetailsMediaTabViewProps } from './shootDetailsMediaTabViewTypes';
@@ -52,7 +53,9 @@ const success = () => new Response('{}', { status: 200 });
 const failure = () => new Response('{"message":"Offline"}', { status: 503 });
 
 function setup() {
-  const hook = renderHook(supplied => useShootDetailsMediaTab(supplied), { initialProps: options });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: PropsWithChildren) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  const hook = renderHook(supplied => useShootDetailsMediaTab(supplied), { initialProps: options, wrapper });
   const controls = () => {
     const view = Children.toArray(hook.result.current.props.children)
       .find(child => isValidElement(child) && 'changeSortOrder' in (child.props as object));

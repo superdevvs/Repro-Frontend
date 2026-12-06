@@ -6,11 +6,12 @@ import { GuestMediaGallery } from './GuestMediaGallery';
 import { GuestMediaLightbox } from './GuestMediaLightbox';
 import { GuestDownloadDialog } from './GuestDownloadDialog';
 import { GuestTourCards } from './GuestTourCards';
+import { Guest3dPlanCard } from './Guest3dPlanCard';
 import type { GuestFile, GuestOverview, GuestRequest } from './guestOverviewTypes';
 
 const sectionTabClass = 'h-8 rounded-none px-3 text-xs data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none';
 
-function GuestPropertyDetails({ overview }: { overview: GuestOverview }) {
+function GuestPropertyDetails({ overview, plan3dUrl }: { overview: GuestOverview; plan3dUrl?: string }) {
   const { property, services } = overview;
   const metrics = [
     { icon: BedDouble, value: property.beds, label: 'Beds' },
@@ -43,6 +44,7 @@ function GuestPropertyDetails({ overview }: { overview: GuestOverview }) {
         </div>;
       })}</div> : <p className="text-xs text-muted-foreground">Shared property media</p>}
     </section>
+    {plan3dUrl && <Guest3dPlanCard key={plan3dUrl} url={plan3dUrl} address={property.address} />}
     <section className="rounded-lg border bg-card p-2.5">
       <h2 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5" />Shared access</h2>
       <p className="text-xs text-muted-foreground">New deliveries appear here automatically.</p>
@@ -51,8 +53,8 @@ function GuestPropertyDetails({ overview }: { overview: GuestOverview }) {
   </div>;
 }
 
-export function GuestOverviewView({ overview, selected, onSelect, request, onRefreshAccess }: {
-  overview: GuestOverview; selected: GuestFile | null; onSelect: (file: GuestFile | null) => void;
+export function GuestOverviewView({ overview, plan3dUrl, selected, onSelect, request, onRefreshAccess }: {
+  overview: GuestOverview; plan3dUrl?: string; selected: GuestFile | null; onSelect: (file: GuestFile | null) => void;
   request: GuestRequest; onRefreshAccess: () => Promise<void>;
 }) {
   const panelId = useId();
@@ -109,7 +111,7 @@ export function GuestOverviewView({ overview, selected, onSelect, request, onRef
               </TabsList>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5 shootDesktop:px-4">
-              <TabsContent value="overview" id={`${panelId}-overview`} aria-labelledby={undefined} aria-label="Overview" className="mt-0"><GuestPropertyDetails overview={overview} /></TabsContent>
+              <TabsContent value="overview" id={`${panelId}-overview`} aria-labelledby={undefined} aria-label="Overview" className="mt-0"><GuestPropertyDetails overview={overview} plan3dUrl={plan3dUrl} /></TabsContent>
               <TabsContent value="tours" id={`${panelId}-tours`} aria-labelledby={undefined} aria-label="Tours" className="mt-0"><GuestTourCards tours={overview.tours} files={overview.files} onPreview={onSelect} /></TabsContent>
             </div>
           </Tabs>

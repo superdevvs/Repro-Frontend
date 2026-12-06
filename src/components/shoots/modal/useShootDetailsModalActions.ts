@@ -1,6 +1,8 @@
 import { getShootDownloadAddress } from '@/utils/shootDownloadFilename';
 import { useRef, useState } from 'react';
 import axios from 'axios';
+import { useAuth } from '@/components/auth/AuthProvider';
+import { fetchShoot } from '@/hooks/useShoot';
 import { ShootData } from '@/types/shoots';
 import { API_BASE_URL } from '@/config/env';
 import { getApiHeaders } from '@/services/api';
@@ -69,6 +71,7 @@ export function useShootDetailsModalActions({
   refreshShoot,
   toast,
 }: UseShootDetailsModalActionsOptions) {
+  const { session } = useAuth();
   const { activeUnitId, isMultiUnit } = useShootUnitScope(shoot ?? undefined);
   const [isPublishingToBrightMls, setIsPublishingToBrightMls] = useState(false);
   const [brightMlsRedirectUrl, setBrightMlsRedirectUrl] = useState<string | null>(null);
@@ -84,10 +87,14 @@ export function useShootDetailsModalActions({
   const [selectedFileIds, setSelectedFileIds] = useState<string[]>([]);
   const unitFileIds = () => {
     if (!shoot || !isMultiUnit) return selectedFileIds;
-    const allowed = filterUnitFiles(shoot.files ?? [], shoot, activeUnitId).map(file => String(file.id));
-    const ids = selectedFileIds.length ? selectedFileIds.filter(id => allowed.includes(id)) : allowed;
-    if (!ids.length) throw new Error('This unit has no files available. Select a unit with files.');
-    return ids;
+    const scopedIds = (files: NonNullable<ShootData['files']>) => {
+      const allowed = new Set(filterUnitFiles(files, shoot, activeUnitId).map(file => String(file.id)));
+      const ids = selectedFileIds.length ? selectedFileIds.filter(id => allowed.has(id)) : [...allowed];
+      if (!ids.length) throw new Error('This unit has no files available. Select a unit with files.');
+      return ids;
+    };
+    return shoot.files ? scopedIds(shoot.files)
+      : fetchShoot(shoot.id, session?.accessToken ?? undefined).then(details => scopedIds(details.files ?? []));
   };
 
   const handleSendToBrightMls = async () => {
@@ -159,9 +166,10 @@ export function useShootDetailsModalActions({
 
     try {
       setIsDownloading(true);
+      const ids = unitFileIds();
       const result = await downloadShootRawFiles({
         shootId: shoot.id,
-        fileIds: unitFileIds(),
+        fileIds: Array.isArray(ids) ? ids : await ids,
         address: getShootDownloadAddress(shoot),
       });
 
@@ -196,7 +204,7 @@ export function useShootDetailsModalActions({
         method: 'POST',
         headers,
         body: JSON.stringify({
-          file_ids: unitFileIds(),
+          file_ids: await unitFileIds(),
           media_stage: 'raw',
         }),
       });
@@ -257,7 +265,7 @@ export function useShootDetailsModalActions({
       );
       const downloadType = isPhotographer ? 'raw' : 'edited';
       const result = isEditor && selectedFileIds.length > 0
-        ? await downloadShootSelectedMedia({ shootId: shoot.id, fileIds: unitFileIds(), size, address: getShootDownloadAddress(shoot) })
+        ? await downloadShootSelectedMedia({ shootId: shoot.id, fileIds: await unitFileIds(), size, address: getShootDownloadAddress(shoot) })
         : await downloadShootMediaArchive({
         shootId: shoot.id,
         type: downloadType,

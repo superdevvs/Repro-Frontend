@@ -38,6 +38,7 @@ export async function installDashboardMobileFixtures(
   role: 'admin' | 'superadmin' | 'salesRep' | 'editing_manager' = 'admin',
   completeProfile = false,
   extraPermissionResources: readonly string[] = [],
+  options: { scheduledTwoPages?: boolean } = {},
 ): Promise<DashboardMobileFixtures> {
   if (!baseURL || !['localhost', '127.0.0.1', '[::1]'].includes(new URL(baseURL).hostname)) {
     throw new Error('Dashboard fixtures require a loopback E2E_BASE_URL; they must never target a deployed app.');
@@ -155,8 +156,11 @@ export async function installDashboardMobileFixtures(
     }
     if (path === '/shoots' && method === 'GET') {
       const rows = ['completed', 'delivered'].includes(url.searchParams.get('tab') || '') ? [] : scheduledShoots;
-      return reply(route, { success: true, data: rows, meta: {
-        current_page: 1, last_page: 1, per_page: 25, total: rows.length, count: rows.length,
+      const page = Number(url.searchParams.get('page')) || 1;
+      const paginate = Boolean(rows.length && options.scheduledTwoPages);
+      const data = paginate ? (page === 1 ? rows.slice(0, 9) : rows.slice(9)) : rows;
+      return reply(route, { success: true, data, meta: {
+        current_page: page, last_page: paginate ? 2 : 1, per_page: 25, total: rows.length, count: rows.length,
       } });
     }
     if (path === '/photographer/availability/available-photographers' && method === 'POST') {

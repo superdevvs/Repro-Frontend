@@ -24,8 +24,8 @@ import type { VoiceBrowserCallState } from '@/types/voiceBrowser';
 export const getVoiceDirectory = async (params: { q?: string; role?: string; page?: number; per_page?: number } = {}): Promise<VoiceDirectoryResponse> =>
   (await apiClient.get('/voice/directory', { params })).data;
 
-export const getIncomingVoiceOffers = async (): Promise<VoiceIncomingOffer[]> =>
-  (await apiClient.get('/voice/incoming-offers')).data.data ?? [];
+export const getIncomingVoiceOffers = async (signal?: AbortSignal): Promise<VoiceIncomingOffer[]> =>
+  (await apiClient.get('/voice/incoming-offers', { signal })).data.data ?? [];
 
 export const sendIncomingCallToRobbie = async (id: string, idempotency_key: string): Promise<{ status: string; voice_call_id: number }> =>
   (await apiClient.post(`/voice/incoming-offers/${encodeURIComponent(id)}/robbie`, { idempotency_key })).data;

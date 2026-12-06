@@ -191,7 +191,14 @@ export const getBookingSubmissionPreflightIssue = (input: {
   serviceSchedules?: ServiceScheduleMap;
   isCompReshootMode: boolean;
   canCreateNoProductShoot: boolean;
+  checkingExistingBookings?: boolean;
 }): { title: string; description: string; errors?: Record<string, string> } | null => {
+  if (input.checkingExistingBookings && !input.isCompReshootMode) {
+    return {
+      title: 'Checking for existing bookings',
+      description: 'Try again once the address check finishes.',
+    };
+  }
   const schedulingErrors = getSchedulingStepErrors(input);
   if (schedulingErrors.photographer) {
     return {

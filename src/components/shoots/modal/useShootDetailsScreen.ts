@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ShootData } from '@/types/shoots';
 import { useShoot } from '@/hooks/useShoot';
 import { useShootDetailsController } from './useShootDetailsController';
-import { useShootRawFileCount } from './useShootRawFileCount';
+import { useShootFiles } from '@/hooks/useShootFiles';
+import { getShootFilesCacheKey } from '@/utils/shootFilesCacheKey';
 import { registerShootDetailRefresh } from '@/realtime/realtimeRefreshBus';
 import type { VideoTourEditor } from '../tabs/tours/videoTourAccess';
 
@@ -31,7 +32,7 @@ export function useShootDetailsScreen({
     isLoading: shootLoading,
     error: shootError,
     refetch: refetchShoot,
-  } = useShoot(enabled ? shootId : null, { enabled });
+  } = useShoot(enabled ? shootId : null, { enabled, includeFiles: false });
 
   useEffect(() => {
     if (shootData) {
@@ -57,7 +58,7 @@ export function useShootDetailsScreen({
         const fresh = await refetchShoot({ throwOnError: true, cancelRefetch: false });
         return fresh.isSuccess ? fresh.data : null;
       }
-      const result = await refetchShoot();
+      const result = await refetchShoot({ cancelRefetch: false });
       if (result.data) {
         setShoot(result.data);
         return result.data;
@@ -78,11 +79,13 @@ export function useShootDetailsScreen({
     });
   }, [enabled, refreshShoot, shootId]);
 
-  const rawFileCount = useShootRawFileCount(
-    shoot?.id ?? shootId,
-    controller.roleFlags.isEditor || controller.roleFlags.isAdmin || controller.roleFlags.isPhotographer,
-    shoot,
-  );
+  // Older servers omit the workflow count. Share that fallback with the RAW gallery.
+  const rawFiles = useShootFiles(shoot?.id, 'raw', {
+    enabled: enabled && shoot?.rawDownloadCount == null
+      && (controller.roleFlags.isEditor || controller.roleFlags.isAdmin || controller.roleFlags.isPhotographer),
+    cacheKey: shoot ? getShootFilesCacheKey(shoot) : undefined,
+  }).data;
+  const rawFileCount = shoot?.rawDownloadCount ?? rawFiles?.length ?? shoot?.rawPhotoCount ?? shoot?.mediaSummary?.rawUploaded ?? 0;
 
   return {
     shoot,

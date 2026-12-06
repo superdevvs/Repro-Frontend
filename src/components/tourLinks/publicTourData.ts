@@ -1,6 +1,4 @@
-import { withTourUnit } from '@/features/shoot-units/unitTourData';
 import { brandedTourOfficePhone } from '@/utils/officePhone';
-import { API_BASE_URL } from '@/config/env';
 import type { TourFloorplan } from './FloorplanSection';
 import {
   normalizePublicTourUrl,
@@ -11,6 +9,7 @@ import {
 } from './publicIguideModel';
 import { filterVirtualTourEmbeds, uniqueTourMediaUrls } from './tourMediaEmbedUrl';
 import { resolvePublicZillowSources } from './publicZillowTour';
+export { buildPublicTourEndpoint } from './publicTourManifest';
 
 type RecordValue = Record<string, unknown>;
 type PropertyValue = string | number | null;
@@ -161,24 +160,6 @@ export function normalizePublicPhotoRenditions(payload: unknown, photos: string[
       ...(value.disclosure === 'Virtually staged' || value.disclosure === 'AI edited' ? { disclosure: value.disclosure } : {}),
     }]];
   }));
-}
-
-/** Address lookup matches existing tour URLs and selects the most recent matching shoot. */
-export function buildPublicTourEndpoint(search: string | URLSearchParams, variant: PublicTourVariant): string | null {
-  const params = new URLSearchParams(search);
-  const endpoint = variant === 'generic-mls' ? 'g-mls' : variant;
-  const base = `${API_BASE_URL.replace(/\/$/, '')}/api/public/shoots`;
-  const address = text(params.get('address'));
-  const city = text(params.get('city'));
-  const state = text(params.get('state'));
-  if (address && city && state) {
-    const query = new URLSearchParams({ address, city, state });
-    const zip = text(params.get('zip'));
-    if (zip) query.set('zip', zip);
-    return withTourUnit(`${base}/${endpoint}?${query.toString()}`, params.get('unitId'));
-  }
-  const shootId = text(params.get('shootId'));
-  return shootId ? withTourUnit(`${base}/${encodeURIComponent(shootId)}/${endpoint}`, params.get('unitId')) : null;
 }
 
 /** A presentation model shared by layouts; branding never escapes into MLS variants. */

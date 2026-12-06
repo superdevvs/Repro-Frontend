@@ -99,7 +99,7 @@ export const useBookShootController = () => {
     setIsSubmitting, duplicateLocationDialogOpen, setDuplicateLocationDialogOpen,
     createdShootId, setCreatedShootId, formErrors, setFormErrors, clientPropertyFormKey,
     setClientPropertyFormKey, toast, addShoot, shoots, navigate, photographers,
-    setPhotographersList, to12Hour, fetchShoots, shouldCacheForm,
+    setPhotographersList, to12Hour, fetchShoots, shouldCacheForm, checkingExistingBookings,
     CACHE_KEY, hasCachedData, setHasCachedData, clearBookingDraftState,
   } = useBookShootWorkflow({
     user, isClientAccount, clientIdFromUrl, clientNameFromUrl, clientCompanyFromUrl,
@@ -358,6 +358,7 @@ export const useBookShootController = () => {
       const preflightIssue = getBookingSubmissionPreflightIssue({
         isClientAccount, client, address, city, state, zip, date: unitBooking.enabled ? bookingDate : date, time: unitBooking.enabled ? bookingTime : time, selectedServices: unitBooking.enabled ? selectedServices.map(service => ({ ...service, photographer_required: false })) : selectedServices,
         sqft: selectedServiceSqft, photographer, servicePhotographers, serviceSchedules: unitBooking.enabled ? undefined : serviceSchedules, isCompReshootMode, canCreateNoProductShoot,
+        checkingExistingBookings,
       });
       if (preflightIssue) {
         const { errors, ...notice } = preflightIssue;

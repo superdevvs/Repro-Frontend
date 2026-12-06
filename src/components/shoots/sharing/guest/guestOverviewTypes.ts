@@ -37,5 +37,6 @@ export type GuestOverview = {
   services: Array<{ name: string; components: Array<{ label: string; status: string }> }>;
   files: GuestFile[];
   tours: GuestTour[];
+  plan_3d?: { url: string };
   expires_at: string;
 };

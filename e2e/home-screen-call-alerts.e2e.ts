@@ -6,7 +6,7 @@ const user = { id: '900501', name: 'Review Admin', email: 'review@example.test',
 const permissions = ['view', 'operate', 'manage', 'supervise'].map(action => ({ resource: 'voice-calls', action }))
   .concat(['dashboard', 'shoots', 'accounts', 'settings', 'support'].map(resource => ({ resource, action: 'view' })));
 
-async function fixture(page: Page, installed = false, registered = false) {
+async function fixture(page: Page, installed = false, registered = false, getIncomingCaller = () => 'Local Caller') {
   const mutations: string[] = [];
   let phone = { available: true, phone_enabled: false, phone_number: registered ? '+13016375700' : null, phone_verified_at: registered ? '2026-10-01' : null, pending_phone: null as string | null };
   await page.addInitScript(({ user, installed, registered }) => {
@@ -40,7 +40,10 @@ async function fixture(page: Page, installed = false, registered = false) {
     if (p === '/voice/settings') body = { enabled: true, outbound_mode: 'none', provider: 'telnyx', tool_allowlist: [], automation_toggles: {}, business_hours: { timezone: 'America/New_York', weekly: {} }, holidays: [] };
     if (p === '/voice/llm-usage') body = { spend_usd: 0, budget_usd: 50, by_model: [] };
     if (p === '/voice/schedule/state') body = { state: { label: 'Team hours' } };
-    if (p === '/voice/incoming-offers') body = { data: [{ id: '00000000-0000-4000-8000-000000000001', voice_call_id: 1, status: 'waiting', expires_at: '2099-01-01T00:00:00Z', caller_name: 'Local Caller', remote_phone: '+12025550111', can_claim: true, phone_available: false }] };
+    if (p === '/voice/incoming-offers') {
+      const caller = getIncomingCaller();
+      body = { data: [{ id: '00000000-0000-4000-8000-000000000001', voice_call_id: 1, status: 'waiting', expires_at: '2099-01-01T00:00:00Z', caller_name: caller, remote_phone: '+12025550111', can_claim: true, phone_available: false }] };
+    }
     if (p === '/voice/calls') body = { data: [], total: 0, current_page: 1, last_page: 1 };
     if (p === '/notifications') body = { data: { activity_log: [], unread_count: 0 } };
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
@@ -146,4 +149,36 @@ test('shows and dismisses the mobile dashboard install suggestion', async ({ pag
   await expect(page.getByRole('complementary', { name: 'Add dashboard to Home Screen' })).toHaveCount(0);
   await page.goto('/calls/settings');
   await expect(page.getByRole('button', { name: 'Add to Home Screen' })).toBeVisible();
+});
+
+
+test('checks incoming calls once per session and keeps the last hidden tab ringing', async ({ page, context, baseURL }) => {
+  if (!baseURL || !['localhost', '127.0.0.1'].includes(new URL(baseURL).hostname)) throw new Error('Local fixtures only');
+  const queue = await context.newPage();
+  await queue.addInitScript(() => {
+    Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' });
+    Object.defineProperty(document, 'hidden', { get: () => true });
+  });
+
+  let caller = 'First Caller';
+  let polls = 0;
+  const getIncomingCaller = () => {
+    polls++;
+    return caller;
+  };
+  await Promise.all([fixture(page, false, false, getIncomingCaller), fixture(queue, false, false, getIncomingCaller)]);
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: caller })).toBeVisible();
+  await queue.goto('/calls/live');
+  await expect(queue.getByRole('heading', { name: caller })).toBeVisible();
+
+  const before = polls;
+  caller = 'Second Caller';
+  await expect(page.getByRole('heading', { name: caller })).toBeVisible({ timeout: 5000 });
+  await expect(queue.getByRole('heading', { name: caller })).toBeVisible({ timeout: 5000 });
+  expect(polls - before).toBe(1);
+
+  await page.close();
+  caller = 'Third Caller';
+  await expect(queue.getByRole('heading', { name: caller })).toBeVisible({ timeout: 5000 });
 });

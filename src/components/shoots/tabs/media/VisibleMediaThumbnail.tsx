@@ -8,8 +8,9 @@ interface ThumbnailViewport {
 
 const viewports = new Map<Element | null, ThumbnailViewport>();
 
-function observeThumbnail(marker: HTMLElement, onVisible: () => void) {
-  const root = marker.closest('.overflow-y-auto');
+function observeThumbnail(marker: HTMLElement, onVisible: () => void, viewportType: 'gallery' | 'filmstrip') {
+  const isFilmstrip = viewportType === 'filmstrip';
+  const root = marker.closest(isFilmstrip ? '.media-viewer-thumbnails' : '.overflow-y-auto');
   let viewport = viewports.get(root);
   if (!viewport) {
     const activate = new Map<Element, () => void>();
@@ -17,7 +18,7 @@ function observeThumbnail(marker: HTMLElement, onVisible: () => void) {
       for (const entry of entries) {
         if (entry.isIntersecting) activate.get(entry.target)?.();
       }
-    }, { root, rootMargin: '160px 0px' });
+    }, { root, rootMargin: isFilmstrip ? '0px 100px' : '160px 0px' });
     viewport = { observer, activate };
     viewports.set(root, viewport);
   }
@@ -35,10 +36,13 @@ function observeThumbnail(marker: HTMLElement, onVisible: () => void) {
   };
 }
 
-type VisibleMediaThumbnailProps = ComponentProps<typeof MediaThumbnailImage> & { active?: boolean };
+type VisibleMediaThumbnailProps = ComponentProps<typeof MediaThumbnailImage> & {
+  active?: boolean;
+  viewport?: 'gallery' | 'filmstrip';
+};
 
 /** Start image requests near the gallery viewport and keep decoded frames for navigation. */
-export function VisibleMediaThumbnail({ active = true, src, srcSet, loading, style, ...props }: VisibleMediaThumbnailProps) {
+export function VisibleMediaThumbnail({ active = true, viewport = 'gallery', src, srcSet, loading, style, ...props }: VisibleMediaThumbnailProps) {
   const marker = useRef<HTMLSpanElement>(null);
   const [started, setStarted] = useState(false);
   const supportsObserver = typeof IntersectionObserver !== 'undefined';
@@ -46,8 +50,8 @@ export function VisibleMediaThumbnail({ active = true, src, srcSet, loading, sty
 
   useEffect(() => {
     if (!active || canRequest || !marker.current) return;
-    return observeThumbnail(marker.current, () => setStarted(true));
-  }, [active, canRequest]);
+    return observeThumbnail(marker.current, () => setStarted(true), viewport);
+  }, [active, canRequest, viewport]);
 
   return <>
     {!canRequest && <span ref={marker} className="pointer-events-none absolute inset-0" aria-hidden="true" />}

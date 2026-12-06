@@ -4,7 +4,7 @@ import { PageSearch } from '@/components/search/PageSearch';
 import { pageSearchResults } from '@/components/search/pageSearchResults';
 import { useContextualSearch } from '@/components/search/searchContext';
 import { accountMatchesSearch } from '@/components/search/accountMatchesSearch';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, getApiHeaders } from '@/services/api';
 import { INSIGHT_ROLE_OPTIONS, INSIGHT_ROLE_VALUES, type InsightRole } from '@/components/accounts/accountInsightRoles';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -16,7 +16,6 @@ import { AccountList } from "@/components/accounts/AccountList";
 import { AccountsHeader } from "@/components/accounts/AccountsHeader";
 import { AccountsSectionSelect, AccountsSectionTabs } from '@/components/accounts/AccountsSectionNavigation';
 import { getNextAccountSort, sortAccounts, type AccountSort, type AccountSortKey } from '@/components/accounts/accountSorting';
-import { AccountForm } from "@/components/accounts/AccountForm";
 import { UserProfileDialog } from '@/components/accounts/UserProfileDialog';
 import { ResetPasswordDialog } from '@/components/accounts/ResetPasswordDialog';
 import { RoleChangeDialog } from '@/components/accounts/RoleChangeDialog';
@@ -51,7 +50,7 @@ import { UsersIcon, PlusCircle, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { ClientDetails } from '@/components/clients/ClientDetails';
 import { ClientForm } from '@/components/clients/ClientForm';
-import { useClientsData } from '@/hooks/useClientsData';
+import type { Client } from '@/types/clients';
 import { useClientActions } from '@/hooks/useClientActions';
 import { useShoots } from '@/context/shootsContextState';
 import { ShootData } from '@/types/shoots';
@@ -70,6 +69,7 @@ import { canImpersonateAccount } from '@/utils/impersonation';
 type UserType = UserData & {
   role: Role;
   accountRep?: string;
+  directory_rep_name?: string | null;
   lastShootDate?: string;
   created_by_name?: string;
   createdBy?: string;
@@ -79,10 +79,19 @@ type UserType = UserData & {
   [key: string]: unknown;
 };
 
-export default function Accounts() {
-  const [users, setUsers] = useState<UserType[]>([]);
-  const [loading, setLoading] = useState(true);
+type DirectoryPage = {
+  users: UserType[];
+  meta: {
+    total: number;
+    last_page: number;
+    role_counts?: Record<string, number>;
+    representatives?: string[];
+  };
+};
+const NO_ACCOUNTS: UserType[] = [];
+const AccountForm = React.lazy(() => import('@/components/accounts/AccountForm').then(module => ({ default: module.AccountForm })));
 
+export default function Accounts() {
   const [filterRole, setFilterRole] = useState<Role | "all">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<'grid' | 'list'>(() =>
@@ -91,7 +100,7 @@ export default function Accounts() {
   const [repFilter, setRepFilter] = useState<'all' | 'unassigned' | string>('all');
   const [accountSort, setAccountSort] = useState<AccountSort>(null);
   const { toast } = useToast();
-  const { user: currentUser, role: currentUserRole, logout, isImpersonating } = useAuth();
+  const { user: currentUser, role: currentUserRole, logout, isImpersonating, originalUser } = useAuth();
   const handleImpersonate = useAccountImpersonation();
   const { can } = usePermission();
   const [isNewAccountOpen, setIsNewAccountOpen] = useState(false);
@@ -116,14 +125,7 @@ export default function Accounts() {
   const [isDeletingUser, setIsDeletingUser] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
 
-  const {
-    clientsData,
-    setClientsData,
-    totalClients,
-    activeClients,
-    totalShoots,
-    averageShootsPerClient
-  } = useClientsData();
+  const [clientsData, setClientsData] = useState<Client[]>([]);
 
   const {
     selectedClient,
@@ -148,25 +150,51 @@ export default function Accounts() {
     setClientsData
   });
 
-  const { shoots, isInitialLoading: shootsLoading } = useShoots();
-  usePageLoading(loading || shootsLoading);
+  const { shoots, isInitialLoading: shootsLoading, ensureShootsHydrated } = useShoots();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const contextualSearch = useContextualSearch();
-  const useServerSearch = !!contextualSearch?.enabled && activeTab === 'accounts' && !!searchQuery.trim()
-    && (!accountSort || accountSort.key === 'name');
+  const queryClient = useQueryClient();
+  const identity = contextualSearch?.identity
+    ?? `${currentUser?.id ?? 'anonymous'}:${currentUserRole}:${isImpersonating ? originalUser?.id : ''}`;
+  const useServerSearch = activeTab === 'accounts' && (!accountSort || accountSort.key === 'name');
+  const useLegacyDirectory = activeTab === 'insights' || (activeTab === 'accounts' && !useServerSearch);
+  const needsShootSummaries = activeTab === 'insights' || (activeTab === 'accounts' && accountSort?.key === 'lastShootDate');
+  useEffect(() => {
+    if (needsShootSummaries) ensureShootsHydrated();
+  }, [ensureShootsHydrated, needsShootSummaries]);
+  const legacyKey = React.useMemo(() => ['account-directory-full', identity], [identity]);
+  const legacyDirectory = useQuery({
+    queryKey: legacyKey,
+    queryFn: async ({ signal }) => (await apiClient.get<{ users: UserType[] }>('/admin/users', {
+      params: { light: true, include_shoot_activity: true }, signal,
+    })).data.users,
+    enabled: !!currentUser?.id && useLegacyDirectory,
+    staleTime: 30_000,
+  });
+  const users = legacyDirectory.data ?? NO_ACCOUNTS;
+  const setUsers = useCallback((update: React.SetStateAction<UserType[]>) => {
+    queryClient.setQueryData<UserType[]>(legacyKey, previous => {
+      if (!previous) return undefined;
+      return typeof update === 'function' ? update(previous) : update;
+    });
+    void queryClient.invalidateQueries({ queryKey: ['account-directory-search', identity] });
+  }, [identity, legacyKey, queryClient]);
   const [debouncedAccountQuery, setDebouncedAccountQuery] = useState(searchQuery.trim());
   useEffect(() => { const timer = setTimeout(() => setDebouncedAccountQuery(searchQuery.trim()), 250); return () => clearTimeout(timer); }, [searchQuery]);
   const accountSearch = useQuery({
-    queryKey: ['account-directory-search', contextualSearch?.identity, debouncedAccountQuery, filterRole, repFilter, accountSort, currentPage, itemsPerPage],
-    queryFn: async ({ signal }) => (await apiClient.get<{ users: UserType[]; meta: { total: number; last_page: number } }>('/admin/users/search', {
-      params: { search: debouncedAccountQuery, role: filterRole, rep: repFilter, page: currentPage, per_page: itemsPerPage, sort: accountSort?.key ?? 'default', direction: accountSort?.direction }, signal,
+    queryKey: ['account-directory-search', identity, debouncedAccountQuery, filterRole, repFilter, accountSort, currentPage, itemsPerPage],
+    queryFn: async ({ signal }) => (await apiClient.get<DirectoryPage>('/admin/users/search', {
+      params: { search: debouncedAccountQuery, role: filterRole, rep: repFilter, page: currentPage, per_page: itemsPerPage, sort: accountSort?.key ?? 'default', direction: accountSort?.direction, include_directory_meta: true }, signal,
     })).data,
-    enabled: useServerSearch && debouncedAccountQuery === searchQuery.trim(), retry: false,
+    enabled: !!currentUser?.id && useServerSearch && debouncedAccountQuery === searchQuery.trim(),
+    staleTime: 30_000, retry: false,
   });
+  const loading = (useLegacyDirectory && legacyDirectory.isPending) || (needsShootSummaries && shootsLoading);
+  usePageLoading(loading);
   const accountParam = searchParams.get('account');
   const linkedAccount = useQuery({
-    queryKey: ['account-search-detail', contextualSearch?.identity, accountParam],
+    queryKey: ['account-search-detail', identity, accountParam],
     queryFn: async ({ signal }) => (await apiClient.get<{ user: UserType }>(`/admin/users/${encodeURIComponent(accountParam!)}`, { signal })).data.user,
     enabled: !!accountParam && can('accounts', 'view'), retry: false,
   });
@@ -230,71 +258,16 @@ export default function Accounts() {
     [logout, navigate, toast, currentUser],
   );
   const { reviewingAddressUserId, reviewAddressChange } = useListedUserAddressReview<UserType>({ onSessionExpired: handleSessionExpired, setUsers, setSelectedUser });
-  const handleSessionExpiredRef = useRef(handleSessionExpired);
-  handleSessionExpiredRef.current = handleSessionExpired;
   useEffect(() => {
-    let cancelled = false;
-    const controller = new AbortController();
-    setUsers([]);
     setSelectedUser(null);
     setUserProfileDialogOpen(false);
-    const fetchUsers = async () => {
-      setLoading(true);
-      try {
-        const token = localStorage.getItem('authToken') || localStorage.getItem('token');
-        if (!token) {
-          handleSessionExpiredRef.current("Please log in to view accounts.");
-          setLoading(false);
-          return;
-        }
-        const res = await fetch(`${API_BASE_URL}/api/admin/users?light=1`, {
-          headers: { ...getApiHeaders(), Accept: 'application/json' },
-          signal: controller.signal,
-        });
-
-        if (cancelled) return;
-
-        if (res.status === 401 || res.status === 419) {
-          handleSessionExpiredRef.current();
-          setLoading(false);
-          return;
-        }
-
-        if (res.status === 403) {
-          toast({
-            title: "Access denied",
-            description: "You do not have permission to view accounts.",
-            variant: "destructive",
-          });
-          setLoading(false);
-          return;
-        }
-
-        if (!res.ok) throw new Error('Failed to fetch users');
-
-        const data = await res.json();
-        if (!cancelled) setUsers(data.users || []);
-      } catch (err) {
-        if (cancelled || sessionExpiredRef.current) {
-          setLoading(false);
-          return;
-        }
-        console.error(err);
-        toast({
-          title: "Error loading users",
-          description: "Unable to fetch user data from server.",
-          variant: "destructive",
-        });
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    fetchUsers();
-    return () => { cancelled = true; controller.abort(); };
-  }, [toast, contextualSearch?.identity]);
+    setClientsData([]);
+  }, [identity]);
 
   const getAccountRepInfo = useCallback((user: UserType) => {
+    if (user.directory_rep_name !== undefined) {
+      return user.directory_rep_name ? { name: user.directory_rep_name } : undefined;
+    }
     const metadata = user.metadata || {};
     const explicitRepId = metadata.accountRepId || metadata.account_rep_id || metadata.repId || metadata.rep_id || user.account_rep_id || user.rep_id;
     const createdById = user.created_by_id;
@@ -345,6 +318,7 @@ export default function Accounts() {
   // Build rep options from recorded account reps / creators (e.g. "User Account Created By")
   // so that the Rep filter reflects whoever actually owns or created the account.
   const repOptions = React.useMemo(() => {
+    if (useServerSearch) return (accountSearch.data?.meta.representatives ?? []).map(label => ({ value: label.toLowerCase(), label }));
     const map = new Map<string, string>();
 
     users.forEach((user) => {
@@ -363,16 +337,7 @@ export default function Accounts() {
       value,
       label,
     }));
-  }, [users, getAccountRepInfo]);
-
-  // Keep current repFilter value in sync with available options
-  useEffect(() => {
-    if (repFilter === 'all' || repFilter === 'unassigned') return;
-    const exists = repOptions.some((option) => option.value === repFilter);
-    if (!exists) {
-      setRepFilter('all');
-    }
-  }, [repOptions, repFilter]);
+  }, [users, getAccountRepInfo, useServerSearch, accountSearch.data]);
 
   // Calculate role stats for AccountsStatsCards
   const roleStats = React.useMemo(() => {
@@ -386,6 +351,14 @@ export default function Accounts() {
       client: 0,
       salesRep: 0,
     };
+    if (useServerSearch) {
+      const counts = accountSearch.data?.meta.role_counts ?? {};
+      for (const key of Object.keys(stats) as Array<keyof typeof stats>) {
+        if (key !== 'total') stats[key] = counts[key] ?? 0;
+      }
+      stats.total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+      return stats;
+    }
     users.forEach((user) => {
       const role = user.role as keyof typeof stats;
       if (role in stats && role !== 'total') {
@@ -393,7 +366,7 @@ export default function Accounts() {
       }
     });
     return stats;
-  }, [users]);
+  }, [users, useServerSearch, accountSearch.data]);
 
   const filteredUsers = React.useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -438,8 +411,7 @@ export default function Accounts() {
     return Boolean(shoot.completedDate) || status === 'completed' || status === 'delivered' || status === 'finalized';
   };
 
-  const shouldComputeShootSummaries =
-    activeTab === 'accounts' || activeTab === 'insights';
+  const shouldComputeShootSummaries = needsShootSummaries;
 
   const userShootSummaryById = React.useMemo(() => {
     if (!shouldComputeShootSummaries || users.length === 0 || shoots.length === 0) {
@@ -539,10 +511,12 @@ export default function Accounts() {
     accountSort,
   ), [filteredUsers, getAccountRep, getLastShootDateForUser, accountSort]);
 
-  const accountListUsers = React.useMemo(() => useServerSearch ? accountSearch.data?.users ?? [] : sortedUsers.slice(
+  const accountListUsers = React.useMemo(() => useServerSearch ? accountSearch.data?.users.map(user => ({
+    ...user, accountRep: getAccountRep(user) || 'Unassigned',
+  })) ?? [] : sortedUsers.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage,
-  ), [useServerSearch, accountSearch.data, sortedUsers, currentPage, itemsPerPage]);
+  ), [useServerSearch, accountSearch.data, sortedUsers, currentPage, itemsPerPage, getAccountRep]);
 
   const insightAccountsByRole = React.useMemo<Record<InsightRole, InteractionCloudAccount[]>>(() => {
     const buckets: Record<InsightRole, InteractionCloudAccount[]> = {
@@ -666,8 +640,21 @@ export default function Accounts() {
     setUsers(prev => [newUser, ...prev]);
   };
 
-  const handleExport = (format: 'csv' | 'print' | 'copy' = 'csv') => {
-    if (!users.length) {
+  const handleExport = async (format: 'csv' | 'print' | 'copy' = 'csv') => {
+    const printWindow = format === 'print' ? window.open('', '_blank') : null;
+    let exportUsers: UserType[];
+    try {
+      const { data } = await apiClient.get<{ users: UserType[] }>('/admin/users', {
+        params: { light: true, include_shoot_activity: true },
+      });
+      exportUsers = data.users;
+    } catch {
+      printWindow?.close();
+      toast({ title: 'Export failed', description: 'Could not load accounts for export.', variant: 'destructive' });
+      return;
+    }
+    if (!exportUsers.length) {
+      printWindow?.close();
       toast({
         title: "No users to export",
         description: "Please add users before exporting.",
@@ -688,8 +675,7 @@ export default function Accounts() {
       "Active",
     ];
 
-    const rows = users.map((user) => {
-      const userShoots = getShootsForUser(user);
+    const rows = exportUsers.map((user) => {
       return [
         user.id,
         user.name,
@@ -697,7 +683,7 @@ export default function Accounts() {
         user.role,
         user.phone || "",
         user.company || "",
-        userShoots.length.toString(),
+        String(user.totalShoots ?? 0),
         user.role,
         user.lastLogin || "",
         user.active ? "Yes" : "No",
@@ -705,9 +691,9 @@ export default function Accounts() {
     });
 
     if (format === 'print') {
-      // Create printable HTML table
-      const printWindow = window.open('', '_blank');
       if (printWindow) {
+        const escapeText = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, character =>
+          ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] ?? character);
         const tableHtml = `
           <html>
             <head>
@@ -728,7 +714,7 @@ export default function Accounts() {
                   <tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr>
                 </thead>
                 <tbody>
-                  ${rows.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}
+                  ${rows.map(row => `<tr>${row.map(cell => `<td>${escapeText(cell)}</td>`).join('')}</tr>`).join('')}
                 </tbody>
               </table>
             </body>
@@ -1180,10 +1166,14 @@ export default function Accounts() {
   const showDeletedAccounts = isAdminOrSuperAdmin;
 
   const getClientMenuHandlers = (user: UserType) => {
+    if (user.role !== 'client') return undefined;
     const client = clientsData.find(
       (c) => c.id === String(user.id) || c.email === user.email
-    );
-    if (!client) return undefined;
+    ) ?? {
+      id: String(user.id), name: user.name, email: user.email, company: user.company,
+      phone: user.phone, address: user.address || '', status: 'active' as const,
+      shootsCount: user.totalShoots ?? 0, lastActivity: user.lastShootDate || '',
+    };
     return {
       onBookShoot: (e: React.MouseEvent) => handleBookShoot(client, e),
       onClientPortal: (e: React.MouseEvent) => handleClientPortal(client, e),
@@ -1221,27 +1211,10 @@ export default function Accounts() {
     setIsImportDialogOpen(true);
   };
 
-  const handleImportComplete = async () => {
-    // Refresh users list after successful import
-    try {
-      const token = localStorage.getItem('authToken') || localStorage.getItem('token');
-      if (!token) return;
-      
-      const res = await fetch(`${API_BASE_URL}/api/admin/users?light=1`, {
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      
-      if (res.ok) {
-        const data = await res.json();
-        setUsers(data.users || []);
-      }
-    } catch (err) {
-      console.error('Failed to refresh users after import:', err);
-    }
-  };
+  const handleImportComplete = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: legacyKey }),
+    queryClient.invalidateQueries({ queryKey: ['account-directory-search', identity] }),
+  ]);
 
   const paginationListRef = usePaginationScrollReset(currentPage, { pageSize: itemsPerPage, isLoading: loading || (useServerSearch && accountSearch.isFetching) });
   return (
@@ -1371,7 +1344,7 @@ export default function Accounts() {
 
             {loading || (useServerSearch && (accountSearch.isLoading || debouncedAccountQuery !== searchQuery.trim())) ? (
               <HorizontalLoader message="Loading accounts..." />
-            ) : accountSearch.isError && useServerSearch ? (<div role="alert">Account search could not load. <Button variant="outline" onClick={() => void accountSearch.refetch()}>Retry</Button></div>) : accountTotal === 0 ? (
+            ) : (useServerSearch ? accountSearch.isError : legacyDirectory.isError) ? (<div role="alert">Accounts could not load. <Button variant="outline" onClick={() => void (useServerSearch ? accountSearch.refetch() : legacyDirectory.refetch())}>Retry</Button></div>) : accountTotal === 0 ? (
               <EmptyState icon={searchQuery || filterRole !== 'all' || repFilter !== 'all' ? 'search' : 'accounts'} title={searchQuery || filterRole !== 'all' || repFilter !== 'all' ? 'No matching accounts' : 'No accounts yet'} description="Accounts will appear here when they are added and match your filters." className="rounded-lg bg-muted/30" action={searchQuery || filterRole !== 'all' || repFilter !== 'all' ? <Button variant="outline" onClick={() => { setSearchQuery(''); setFilterRole('all'); setRepFilter('all'); }}>Clear Filters</Button> : can('accounts', 'create') ? <Button onClick={handleAddAccount}>Add Account</Button> : undefined} />
             ) : viewMode === 'grid' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6">
@@ -1592,17 +1565,21 @@ export default function Accounts() {
         </>
       )}
 
-      <AccountForm
-        open={isNewAccountOpen || editUserDialogOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            setIsNewAccountOpen(false);
-            setEditUserDialogOpen(false);
-          }
-        }}
-        onSubmit={editUserDialogOpen ? handleUpdateUser : handleNewAccount}
-        initialData={editUserDialogOpen ? selectedUser : undefined}
-      />
+      {(isNewAccountOpen || editUserDialogOpen) && (
+        <React.Suspense fallback={null}>
+          <AccountForm
+            open
+            onOpenChange={(open) => {
+              if (!open) {
+                setIsNewAccountOpen(false);
+                setEditUserDialogOpen(false);
+              }
+            }}
+            onSubmit={editUserDialogOpen ? handleUpdateUser : handleNewAccount}
+            initialData={editUserDialogOpen ? selectedUser : undefined}
+          />
+        </React.Suspense>
+      )}
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>

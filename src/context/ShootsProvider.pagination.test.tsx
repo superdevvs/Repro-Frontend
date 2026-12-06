@@ -19,9 +19,10 @@ const response = (payload: unknown, status = 200) => ({
 }) as Response;
 
 const Probe = () => {
-  const { shoots, isInitialLoading, fetchShoots, refreshIssue, updateShoot, deleteShoot } = useShoots();
+  const { shoots, isInitialLoading, ensureShootsHydrated, fetchShoots, refreshIssue, updateShoot, deleteShoot } = useShoots();
   return <>
     <DashboardRefreshNotice />
+    <button onClick={ensureShootsHydrated}>Load account insights</button>
     <button onClick={() => void fetchShoots()}>Refresh</button>
     <button onClick={() => void fetchShoots(undefined, 1, 25, { includeFiles: true })}>Refresh with files</button>
     <button onClick={() => void updateShoot('101', { workflowStatus: 'ready' }, { skipApi: true })}>Commit submission</button>
@@ -248,18 +249,31 @@ describe('complete scheduled shoot hydration', () => {
     expect(fetchMock.mock.calls.every(([url]) => String(url).includes('include_filters=false') && String(url).includes('view=card'))).toBe(true);
   });
 
-  it('keeps detailed file refreshes and non-dashboard editing-manager reads on their full payload contract', async () => {
+  it('loads Accounts shoot data only on demand and keeps its full payload contract', async () => {
     auth.user.role = 'editing_manager';
     const fetchMock = vi.fn(async (_input: RequestInfo | URL) => response({ data: [] }));
     vi.stubGlobal('fetch', fetchMock);
     showProbe('/accounts');
+    expect(screen.getByTestId('loading').textContent).toBe('false');
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Load account insights' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('false'));
+    fireEvent.click(screen.getByRole('button', { name: 'Load account insights' }));
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls.every(([url]) => !String(url).includes('view=card'))).toBe(true);
     fetchMock.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh with files' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     expect(fetchMock.mock.calls.every(([url]) => String(url).includes('include_files=true') && !String(url).includes('view=card'))).toBe(true);
+  });
+
+  it.each(['/shoots/6032', '/invoices'])('does not preload all dashboard lanes on %s', path => {
+    const fetchMock = vi.fn(async () => response({ data: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    showProbe(path);
+    expect(screen.getByTestId('loading').textContent).toBe('false');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('retries failed editing-manager dashboard sections with compact cards and no unused filter catalog', async () => {

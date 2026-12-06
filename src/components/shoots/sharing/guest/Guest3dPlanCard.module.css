@@ -1,0 +1,14 @@
+.trigger:hover {
+  border-color: hsl(var(--primary) / 0.45);
+}
+
+.dialog[role="dialog"][data-state] {
+  width: calc(100vw - 20px);
+  max-width: 1180px;
+  height: min(88dvh, 820px);
+  animation: none;
+}
+
+.viewport {
+  background-color: #071526;
+}

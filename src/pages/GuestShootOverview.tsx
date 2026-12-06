@@ -89,5 +89,7 @@ function GuestShootOverviewContent({ token }: { token: string }) {
   if (!overview) return <GuestVerificationCard recipient={result?.recipient} senderName={result?.sender_name} error={error} message={message}
     busy={busy} code={code} codeSent={codeSent} onCodeChange={setCode} onSendCode={() => void sendCode()}
     onVerify={event => void verify(event)} onRetry={() => void retry()} />;
-  return <GuestOverviewView overview={overview} selected={selected} onSelect={setSelected} request={request} onRefreshAccess={load} />;
+  const planUrl = overview.plan_3d?.url;
+  const verifiedPlanUrl = planUrl === `/api/public/guest-shares/${encodeURIComponent(token)}/3d-plan` ? planUrl : undefined;
+  return <GuestOverviewView overview={overview} plan3dUrl={verifiedPlanUrl} selected={selected} onSelect={setSelected} request={request} onRefreshAccess={load} />;
 }

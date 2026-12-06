@@ -98,6 +98,27 @@ describe('useNotifications', () => {
     vi.unstubAllGlobals();
   });
 
+  it('uses only the compact badge response while closed and loads feed rows when opened', async () => {
+    serverState.lastSeenAt = Date.now() - 3_600_000;
+    activityLog = [{ ...activityLog[0], id: 'support-20', timestamp: new Date().toISOString() }];
+    const { result, rerender } = renderHook(({ open }) => useNotifications(open), {
+      wrapper, initialProps: { open: false },
+    });
+
+    await waitFor(() => expect(result.current.unreadCount).toBe(1));
+    const requestUrls = () => vi.mocked(fetch).mock.calls.map(([input]) => String(input));
+    expect(requestUrls().filter(url => url.includes('/api/notifications?'))).toEqual([
+      expect.stringContaining('?view=badge'),
+    ]);
+    expect(result.current.notifications).toEqual([]);
+
+    rerender({ open: true });
+    await waitFor(() => expect(result.current.notifications).toHaveLength(1));
+    expect(requestUrls()).toContainEqual(expect.stringContaining('?limit=100&offset=0'));
+    act(() => result.current.markAsRead('support-20'));
+    expect(result.current.unreadCount).toBe(0);
+  });
+
   it('seeds a last-seen watermark so the historical 50 do not badge, then tracks new activity', async () => {
     const { result } = renderHook(() => useNotifications(), { wrapper });
 

@@ -65,7 +65,7 @@ const resolveDeleteMediaCount = (shoot: ShootData | null) => {
 };
 
 interface ShootHistoryModalHostProps {
-  selectedShoot: ShootData | null;
+  detailShootId: string | number | null;
   photoOrigin?: ShootOverviewOrigin;
   isDetailOpen: boolean;
   openDownloadDialog: boolean;
@@ -103,7 +103,7 @@ interface ShootHistoryModalHostProps {
 }
 
 export function ShootHistoryModalHost({
-  selectedShoot,
+  detailShootId,
   photoOrigin,
   isDetailOpen,
   openDownloadDialog,
@@ -185,9 +185,9 @@ export function ShootHistoryModalHost({
 
   return (
     <>
-      {selectedShoot?.id && (
+      {detailShootId !== null && (
         <ShootDetailsModal
-          shootId={selectedShoot.id}
+          shootId={detailShootId}
           isOpen={isDetailOpen}
           onClose={onDetailClose}
           onCloseAutoFocus={restoreDetailFocus}

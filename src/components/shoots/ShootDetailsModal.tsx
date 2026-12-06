@@ -68,6 +68,7 @@ import type { ShootDetailsModalProps } from './modal/shootDetailsTypes';
 import { ShootDetailsModalTransientDialogs } from './details/ShootDetailsModalTransientDialogs';
 import { useShootDetailsModalTabs } from './details/useOpenShootMlsVideoLinks';
 import { useShootMediaCollection } from './details/useShootMediaCollection';
+import { openShootMediaUpload } from '@/services/shootMediaUploadIntent';
 export function ShootDetailsModal({
   shootId, 
   isOpen, 
@@ -341,7 +342,7 @@ export function ShootDetailsModal({
     userRole: currentUserRole,
     userId: user?.id ?? null,
     onActivity: () => {
-      queryClient.invalidateQueries({ queryKey: ['shoot', shootId] });
+      queryClient.invalidateQueries({ queryKey: ['shoot', String(shootId)] });
       queryClient.invalidateQueries({ queryKey: ['shootFiles', shootId] });
       refreshShootAndParent().catch((error) => {
         console.error('Failed to refresh shoot after realtime activity:', error);
@@ -455,11 +456,7 @@ export function ShootDetailsModal({
     if (!shoot?.id) return;
     setActiveTab('media');
     setActiveMediaDisplayTab(displayTab);
-    window.setTimeout(() => {
-      window.dispatchEvent(new CustomEvent('shoot-media-open-upload', {
-        detail: { shootId: shoot.id, displayTab },
-      }));
-    }, 0);
+    openShootMediaUpload(shoot.id, displayTab);
   }, [setActiveMediaDisplayTab, setActiveTab, shoot?.id]);
   const handleUploadEdits = useCallback(() => handleOpenUpload('edited'), [handleOpenUpload]);
   const handleOpenRawSubmission = useCallback(() => handleOpenUpload('uploaded'), [handleOpenUpload]);

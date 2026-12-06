@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { trackPageView } from '@/lib/tourTracking';
 import { resolvePublicTourVariantFromPath, type PublicTourVariant } from './publicIguideModel';
-import { buildPublicTourEndpoint, normalizePublicTourData, type PublicTourData } from './publicTourData';
+import { normalizePublicTourData, type PublicTourData } from './publicTourData';
+import { buildPublicTourEndpoint, loadPublicTourResponse } from './publicTourManifest';
 
 export interface UsePublicTourDataOptions {
   variant?: PublicTourVariant;
@@ -15,9 +16,7 @@ export async function loadPublicTourData(
   variant: PublicTourVariant,
   signal?: AbortSignal,
 ): Promise<PublicTourData> {
-  const response = await fetch(endpoint, {
-    signal, cache: 'no-cache', headers: { Accept: 'application/json' },
-  });
+  const response = await loadPublicTourResponse(endpoint, signal);
   if (!response.ok) {
     if (response.status === 404) throw new Error('This property tour could not be found.');
     throw new Error('The property tour could not be loaded. Please try again.');

@@ -6,7 +6,7 @@ const { refetch } = vi.hoisted(() => ({ refetch: vi.fn() }));
 const cached = { id: '6022', editVersion: 'cached' };
 vi.mock('@/hooks/useShoot', () => ({ useShoot: () => ({ data: cached, refetch }) }));
 vi.mock('./useShootDetailsController', () => ({ useShootDetailsController: () => ({ roleFlags: {} }) }));
-vi.mock('./useShootRawFileCount', () => ({ useShootRawFileCount: () => 0 }));
+vi.mock('@/hooks/useShootFiles', () => ({ useShootFiles: () => ({}) }));
 vi.mock('@/realtime/realtimeRefreshBus', () => ({ registerShootDetailRefresh: () => () => {} }));
 
 afterEach(() => { cleanup(); refetch.mockReset(); });

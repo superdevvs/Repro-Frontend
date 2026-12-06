@@ -56,9 +56,9 @@ export function NotificationCenter() {
   const location = useLocation();
   const { toast } = useToast();
   const isMobile = useIsMobile();
-  const { notifications, unreadCount, loading, error, refresh, markAsRead, markManyAsRead, markAllAsRead, readSyncError, retryReadSync } =
-    useNotifications();
   const [isOpen, setIsOpen] = useState(false);
+  const { notifications, unreadCount, loading, error, refresh, markAsRead, markManyAsRead, markAllAsRead, readSyncError, retryReadSync, hasMore, loadMore, loadingMore } =
+    useNotifications(isOpen);
   const [activeTab, setActiveTab] = useState<NotificationType>('shoots');
   const [timelineId, setTimelineId] = useState<string | null>(null);
   const groups = useMemo(() => groupNotifications(notifications), [notifications]);
@@ -685,6 +685,11 @@ export function NotificationCenter() {
                 </div>
               ) : (
                 <EmptyState icon="notifications" title="No notifications" description="You’re all caught up. New updates will appear here." className="min-h-60" />
+              )}
+              {!loading && !error && hasMore && (
+                <Button type="button" variant="outline" className="mt-3 w-full" disabled={loadingMore} onClick={() => void loadMore()}>
+                  {loadingMore ? 'Loading…' : 'Load more notifications'}
+                </Button>
               )}
             </ScrollArea>
           </div>

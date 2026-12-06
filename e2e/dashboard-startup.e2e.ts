@@ -13,11 +13,47 @@ async function holdRequest(page: Page, url: RegExp) {
   return { requested: () => requested, release };
 }
 
-test('keeps the original branded preloader until the dashboard can render', async ({ page, baseURL }) => {
-  await installDashboardMobileFixtures(page, baseURL, 'admin', true);
+test('preloads the requested Accounts route while waiting for permissions', async ({ page, baseURL }) => {
+  await installDashboardMobileFixtures(page, baseURL, 'admin', true, ['accounts']);
+  await page.route(/\/api\/admin\/users\/search(?:\?|$)/, route => route.fulfill({
+    json: { users: [], meta: { total: 0, last_page: 1 } },
+  }));
+  const permissions = await holdRequest(page, /\/api\/me\/permissions(?:\?|$)/);
+  const directory = await holdRequest(page, /\/api\/admin\/users\/search(?:\?|$)/);
+  const accountsChunk = page.waitForResponse(/\/(?:assets\/Accounts-[^/?]+\.js|src\/pages\/Accounts\.tsx)(?:\?|$)/);
+  const otherRouteChunks: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (/\/(?:assets\/(?:Dashboard|BookShoot|ShootHistory|Availability)-[^/]+\.js|src\/pages\/(?:Dashboard|BookShoot|ShootHistory|Availability)\.tsx)$/.test(path)) {
+      otherRouteChunks.push(path);
+    }
+  });
+
+  try {
+    await page.goto('/accounts', { waitUntil: 'commit' });
+    await expect.poll(permissions.requested, { timeout: 30_000 }).toBe(true);
+    const response = await accountsChunk;
+    expect(response.ok()).toBe(true);
+    await response.finished();
+    expect(directory.requested()).toBe(false);
+    expect(otherRouteChunks).toEqual([]);
+
+    permissions.release();
+    await expect.poll(directory.requested).toBe(true);
+    directory.release();
+    await expect(page.getByRole('heading', { name: 'Accounts', exact: true })).toBeVisible();
+  } finally {
+    permissions.release();
+    directory.release();
+  }
+});
+
+test('shows dashboard cards while the overview, roster chunk and later shoot pages are still loading', async ({ page, baseURL }) => {
+  await installDashboardMobileFixtures(page, baseURL, 'admin', true, [], { scheduledTwoPages: true });
   const app = await holdRequest(page, /\/(?:assets\/App-[^/?]+\.js|src\/App\.tsx)(?:\?|$)/);
   const overview = await holdRequest(page, /\/api\/dashboard\/overview(?:\?|$)/);
   const card = await holdRequest(page, /\/(?:assets\/AssignPhotographersCard-[^/?]+\.js|src\/components\/dashboard\/v2\/AssignPhotographersCard\.tsx)(?:\?|$)/);
+  const laterShoots = await holdRequest(page, /\/api\/shoots\?(?=[^#]*\btab=scheduled\b)(?=[^#]*\bpage=2\b)/);
   const preloader = page.getByRole('status', { name: 'Loading R/E Pro Photos' });
   const upcoming = page.getByRole('heading', { name: dashboardMobileRowNames.firstShoot, exact: true });
 
@@ -34,19 +70,15 @@ test('keeps the original branded preloader until the dashboard can render', asyn
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect.poll(overview.requested).toBe(true);
     await expect.poll(card.requested).toBe(true);
-    await expect(preloader).toBeVisible();
+    await expect.poll(laterShoots.requested).toBe(true);
+    await expect(preloader).toBeHidden();
     await expect(page.getByRole('button', { name: 'Log In' })).toHaveCount(0);
-    await expect(upcoming).toBeHidden();
-
-    overview.release();
-    await expect(page.getByText(dashboardMobileRowNames.firstShoot, { exact: true }).first()).toBeAttached();
-    await expect(preloader).toBeVisible();
-    await expect(upcoming).toBeHidden();
+    await expect(upcoming).toBeVisible();
     expect(await originalPreloader?.evaluate(node => node.isConnected)).toBe(true);
 
+    overview.release();
+    laterShoots.release();
     card.release();
-    await expect(upcoming).toBeVisible();
-    await expect(preloader).toBeHidden();
 
     const refresh = await holdRequest(page, /\/api\/client-requests(?:\?|$)/);
     try {
@@ -60,6 +92,7 @@ test('keeps the original branded preloader until the dashboard can render', asyn
   } finally {
     app.release();
     overview.release();
+    laterShoots.release();
     card.release();
   }
 });

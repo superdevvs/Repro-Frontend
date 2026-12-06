@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { DashboardOverview } from '@/types/dashboard';
 import { fetchDashboardOverview } from '@/services/dashboardService';
@@ -15,7 +15,6 @@ interface UseDashboardOverviewResult {
 
 export const useDashboardOverview = (): UseDashboardOverviewResult => {
   const { session, role, user, isImpersonating, originalUser } = useAuth();
-  const queryClient = useQueryClient();
   const canViewOverview = ['admin', 'superadmin', 'editing_manager'].includes(role);
   
   const {
@@ -35,10 +34,8 @@ export const useDashboardOverview = (): UseDashboardOverviewResult => {
   const refresh = useCallback(async () => {
     // Manual refetch bypasses enabled, including refreshes after media uploads.
     if (!canViewOverview) return;
-    // Invalidate cache to force fresh data fetch
-    await queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
-    await refetch();
-  }, [canViewOverview, queryClient, refetch]);
+    await refetch({ cancelRefetch: false });
+  }, [canViewOverview, refetch]);
 
   useEffect(() => {
     if (!canViewOverview) return;

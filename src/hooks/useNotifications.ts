@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth/AuthProvider';
 import type { DashboardActivityItem } from '@/types/dashboard';
 import type { SmsMessageDetail, SmsThreadSummary } from '@/types/messaging';
@@ -173,7 +173,7 @@ const normalizeActivity = (
   // Generate a better title based on activity type — never fall back to generic "Dashboard activity"
   const activityType = activity.action || typeHint;
   const title = SHOOT_ACTIVITY_TITLES[activityType]
-    || titleFromMessage(activity.message)
+    || titleFromMessage(activity.message ?? '')
     || (activity.userName ? `${activity.userName} update` : 'Activity');
 
   const id = String(activity.id);
@@ -181,7 +181,7 @@ const normalizeActivity = (
   return {
     id,
     title,
-    message: activity.message,
+    message: activity.message ?? '',
     type,
     isRead: Boolean(activity.isOwnAction && !actionHint.endsWith('_failed')) || isNotificationRead(id, activity.timestamp, readIds, lastSeenAt),
     date: activity.timestamp || new Date().toISOString(),
@@ -295,8 +295,10 @@ const buildShootActivityNotification = (
  */
 const fetchNotifications = async (
   token: string,
-  impersonatedUserId?: string | number | null
-): Promise<{ activityLog: DashboardActivityItem[]; readState?: { lastSeenAt: number | null; readIds: Record<string, number> } }> => {
+  impersonatedUserId: string | number | null | undefined,
+  params: URLSearchParams,
+  signal: AbortSignal,
+): Promise<{ activityLog: DashboardActivityItem[]; nextOffset?: number; readState?: { lastSeenAt: number | null; readIds: Record<string, number> } }> => {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     Authorization: `Bearer ${token}`,
@@ -307,7 +309,7 @@ const fetchNotifications = async (
     headers['X-Impersonate-User-Id'] = String(impersonatedUserId);
   }
   
-  const res = await fetch(`${API_BASE_URL}/api/notifications`, { headers });
+  const res = await fetch(`${API_BASE_URL}/api/notifications?${params}`, { headers, signal });
 
   if (!res.ok) {
     const message = res.status === 401
@@ -317,15 +319,16 @@ const fetchNotifications = async (
   }
 
   const json = await res.json();
-  return { activityLog: json.data?.activity_log || [], readState: json.data?.read_state };
+  return { activityLog: json.data?.activity_log || [], readState: json.data?.read_state, nextOffset: json.data?.next_offset ?? undefined };
 };
 
 const EMPTY_ACTIVITY: DashboardActivityItem[] = [];
+type NotificationFeed = Awaited<ReturnType<typeof fetchNotifications>>;
 
 // Polling interval increased from 30s to 60s
 const POLL_INTERVAL = 60000;
 
-export const useNotifications = () => {
+export const useNotifications = (showFeed = true) => {
   const { session, user, role, isImpersonating, originalUser } = useAuth();
   
   // Track read IDs per user
@@ -351,49 +354,61 @@ export const useNotifications = () => {
     const stored = loadReadState(storageKey);
     readIdsRef.current = new Set(Object.keys(stored.readIds));
     lastSeenAtRef.current = stored.lastSeenAt;
-    previousActivityLogRef.current = '';
+    previousActivityLogRef.current = { badge: '', feed: '' };
     setNotifications([]);
+    setBadgeNotifications([]);
     setReadSyncError(null);
   }, [notificationContextKey, storageKey]);
 
-  // Use React Query for fetching notifications with smart polling
-  const {
-    data: feed,
-    isLoading: loading,
-    isFetched,
-    error: queryError,
-    refetch,
-  } = useQuery({
-    queryKey: ['notifications', storageKey, role, user?.id, originalUser?.id, isImpersonating],
-    queryFn: async () => {
-      const token = getToken(isImpersonating ? null : session?.accessToken);
-      if (!token) throw new Error('Missing auth token');
-      
-      const impersonatedUserId = isImpersonating ? user?.id : null;
-      return fetchNotifications(token, impersonatedUserId);
-    },
-    enabled: Boolean(user?.id),
-    staleTime: 15 * 1000, // 15 seconds - notifications should be relatively fresh
-    gcTime: 2 * 60 * 1000, // 2 minutes
-    refetchInterval: (query) => {
-      // Smart polling: pause when tab is not visible
-      if (typeof document !== 'undefined' && document.hidden) {
-        return false; // Don't poll when tab is hidden
-      }
-      // Poll every 60 seconds when tab is visible
-      return POLL_INTERVAL;
-    },
-    refetchIntervalInBackground: false, // Don't poll in background
+  const requestNotifications = (params: URLSearchParams, signal: AbortSignal) => {
+    const token = getToken(isImpersonating ? null : session?.accessToken);
+    if (!token) throw new Error('Missing auth token');
+    return fetchNotifications(token, isImpersonating ? user?.id : null, params, signal);
+  };
+  const queryScope = ['notifications', storageKey, role, user?.id, originalUser?.id, isImpersonating];
+  const queryOptions = {
+    staleTime: 15_000,
+    gcTime: 120_000,
+    refetchIntervalInBackground: false,
     retry: 1,
+  };
+  const badge = useQuery({
+    ...queryOptions,
+    queryKey: [...queryScope, 'badge'],
+    queryFn: ({ signal }) => requestNotifications(new URLSearchParams({ view: 'badge' }), signal),
+    enabled: !!user?.id,
+    refetchInterval: POLL_INTERVAL,
   });
+  const panel = useInfiniteQuery({
+    ...queryOptions,
+    queryKey: [...queryScope, 'feed'],
+    initialPageParam: 0,
+    queryFn: ({ signal, pageParam }) => requestNotifications(new URLSearchParams({ limit: '100', offset: String(pageParam) }), signal),
+    getNextPageParam: lastPage => lastPage.nextOffset,
+    enabled: !!user?.id && showFeed,
+    refetchOnWindowFocus: false,
+    refetchInterval: POLL_INTERVAL,
+  });
+  const panelFeed = useMemo(() => {
+    if (!panel.data) return undefined;
+    const pages = panel.data.pages;
+    const readState = pages[0]?.readState;
+    return {
+      activityLog: pages.flatMap(page => page.activityLog),
+      readState: readState && {
+        lastSeenAt: readState.lastSeenAt,
+        readIds: Object.assign({}, ...pages.map(page => page.readState?.readIds ?? {})),
+      },
+    };
+  }, [panel.data]);
 
   // Local state for notifications (includes real-time updates)
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [badgeNotifications, setBadgeNotifications] = useState<NotificationItem[]>([]);
   const [readSyncError, setReadSyncError] = useState<string | null>(null);
-  const previousActivityLogRef = useRef<string>('');
+  const previousActivityLogRef = useRef({ badge: '', feed: '' });
   const currentContextRef = useRef(notificationContextKey);
   currentContextRef.current = notificationContextKey;
-  const activityLog = feed?.activityLog ?? EMPTY_ACTIVITY;
 
   const syncReadState = useCallback(async (ids: string[], watermark: number | null) => {
     const context = notificationContextKey;
@@ -417,7 +432,9 @@ export const useNotifications = () => {
         if (currentContextRef.current !== context) return;
         Object.keys(data?.readIds ?? {}).forEach(id => readIdsRef.current.add(id));
         if (typeof data?.lastSeenAt === 'number') lastSeenAtRef.current = Math.max(lastSeenAtRef.current ?? 0, data.lastSeenAt);
-        setNotifications(prev => prev.map(item => ({ ...item, isRead: item.isRead || isNotificationRead(item.id, item.date, readIdsRef.current, lastSeenAtRef.current) })));
+        const acknowledge = (items: NotificationItem[]) => items.map(item => ({ ...item, isRead: item.isRead || isNotificationRead(item.id, item.date, readIdsRef.current, lastSeenAtRef.current) }));
+        setNotifications(acknowledge);
+        setBadgeNotifications(acknowledge);
       }
       if (currentContextRef.current === context) setReadSyncError(null);
     } catch {
@@ -428,20 +445,16 @@ export const useNotifications = () => {
   const retryReadSync = useCallback(() => syncReadState([...readIdsRef.current], lastSeenAtRef.current), [syncReadState]);
 
   // Merge activity notifications with local state - only when activityLog actually changes
-  useEffect(() => {
-    if (!isFetched) {
-      return;
-    }
-
-    // Create a stable key from activityLog to detect actual changes
-    const activityLogKey = JSON.stringify([activityLog, feed?.readState]);
+  const reconcileFeed = useCallback((feed: NotificationFeed, mode: 'badge' | 'feed') => {
+    const activityLog = feed.activityLog ?? EMPTY_ACTIVITY;
+    const activityLogKey = JSON.stringify([activityLog, feed.readState]);
     
     // Only update if the activity log actually changed
-    if (previousActivityLogRef.current === activityLogKey) {
+    if (previousActivityLogRef.current[mode] === activityLogKey) {
       return;
     }
     
-    previousActivityLogRef.current = activityLogKey;
+    previousActivityLogRef.current[mode] = activityLogKey;
 
     const now = Date.now();
     const remoteWatermark = feed?.readState?.lastSeenAt;
@@ -464,12 +477,29 @@ export const useNotifications = () => {
       normalizeActivity(item, readIdsRef.current, lastSeenAtRef.current),
     );
 
-    setNotifications((prev) => mergeNotificationLists(prev, activityNotifications, now));
+    const reconcileRead = (items: NotificationItem[]) => items.map(item => ({
+      ...item,
+      isRead: item.isRead || isNotificationRead(item.id, item.date, readIdsRef.current, lastSeenAt),
+    }));
+    if (mode === 'feed') {
+      setNotifications(prev => mergeNotificationLists(reconcileRead(prev), activityNotifications, now));
+      setBadgeNotifications(reconcileRead);
+    } else {
+      setBadgeNotifications(activityNotifications);
+      setNotifications(reconcileRead);
+    }
     // Migrate existing browser receipts once, then retry only when the server is missing local reads.
     if (feed?.readState && (remoteWatermark !== lastSeenAt || [...readIdsRef.current].some(id => feedIds.has(id) && !feed.readState?.readIds[id]))) {
       void syncReadState([...readIdsRef.current].filter(id => feedIds.has(id)), lastSeenAt);
     }
-  }, [activityLog, feed?.readState, isFetched, storageKey, syncReadState]);
+  }, [storageKey, syncReadState]);
+
+  useEffect(() => {
+    if (badge.data) reconcileFeed(badge.data, 'badge');
+  }, [badge.data, reconcileFeed]);
+  useEffect(() => {
+    if (showFeed && panelFeed) reconcileFeed(panelFeed, 'feed');
+  }, [panelFeed, reconcileFeed, showFeed]);
 
   const mergeNotifications = useCallback((incoming: NotificationItem[]) => {
     setNotifications((prev) => {
@@ -512,6 +542,7 @@ export const useNotifications = () => {
         readIdsRef.current.has(notification.id) ? { ...notification, isRead: true } : notification,
       );
     });
+    setBadgeNotifications(prev => prev.map(item => readIdsRef.current.has(item.id) ? { ...item, isRead: true } : item));
     void syncReadState(ids, lastSeenAtRef.current);
   }, [storageKey, syncReadState]);
 
@@ -519,9 +550,10 @@ export const useNotifications = () => {
 
   const markAllAsRead = useCallback(() => {
     // Acknowledges the displayed snapshot, never an event arriving after this click.
-    markManyAsRead(notifications.map(notification => notification.id));
-  }, [notifications, markManyAsRead]);
+    markManyAsRead([...new Set([...notifications, ...badgeNotifications].map(item => item.id))]);
+  }, [notifications, badgeNotifications, markManyAsRead]);
 
+  const refetch = showFeed ? panel.refetch : badge.refetch;
   const refresh = useCallback(async () => {
     await refetch();
   }, [refetch]);
@@ -571,15 +603,21 @@ export const useNotifications = () => {
     },
   });
 
-  const unreadCount = useMemo(
-    () => countUnreadGroups(notifications),
-    [notifications],
-  );
+  const unreadCount = useMemo(() => {
+    if (!showFeed) return countUnreadGroups(mergeNotificationLists(notifications, badgeNotifications, Date.now()));
+    const snapshot = new Map(badgeNotifications.map(item => [item.id, item]));
+    notifications.forEach(item => snapshot.set(item.id, { ...item, isRead: item.isRead || Boolean(snapshot.get(item.id)?.isRead) }));
+    return countUnreadGroups([...snapshot.values()]);
+  }, [notifications, badgeNotifications, showFeed]);
+  const queryError = showFeed ? panel.isFetchNextPageError ? null : panel.error : badge.error;
 
   return {
     notifications,
     unreadCount,
-    loading,
+    loading: showFeed ? panel.isLoading : badge.isLoading,
+    hasMore: panel.hasNextPage,
+    loadingMore: panel.isFetchingNextPage,
+    loadMore: panel.fetchNextPage,
     error: queryError ? (queryError instanceof Error ? queryError.message : 'Failed to load notifications') : null,
     refresh,
     addNotification,

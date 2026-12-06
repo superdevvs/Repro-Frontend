@@ -2,7 +2,7 @@ import { apiClient } from './api';
 import type { VoiceCall } from '@/types/voice';
 import type { HumanVoiceCallPayload, VoiceBrowserAction, VoiceBrowserCallState, VoiceBrowserConfig, VoiceBrowserSession, VoiceBrowserSessionId, VoiceBrowserToken, VoiceSupervisorMode } from '@/types/voiceBrowser';
 
-export const getVoiceBrowserConfig = async (): Promise<VoiceBrowserConfig> => (await apiClient.get('/voice/browser/config')).data;
+export const getVoiceBrowserConfig = async (signal?: AbortSignal): Promise<VoiceBrowserConfig> => (await apiClient.get('/voice/browser/config', { signal })).data;
 export const createVoiceBrowserSession = async (device_id: string): Promise<VoiceBrowserToken> => (await apiClient.post('/voice/browser/sessions', { device_id })).data;
 export const refreshVoiceBrowserToken = async (id: VoiceBrowserSessionId, device_id: string): Promise<VoiceBrowserToken> => (await apiClient.post(`/voice/browser/sessions/${id}/token`, { device_id })).data;
 export const getVoiceBrowserSession = async (id: VoiceBrowserSessionId): Promise<VoiceBrowserSession> => (await apiClient.get(`/voice/browser/sessions/${id}`, { timeout: 5000 })).data;

@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeliveryPlan } from '@/services/mediaMarkService';
 import type { ShootData } from '@/types/shoots';
-import { MediaMarkDialogHost } from '@/components/shoots/tabs/media/mark/MediaMarkDialog';
+import { MediaMarkDialogHost } from '@/app/AppMediaDialogHosts';
 import ShootDetails from './ShootDetails';
 
 const mocks = vi.hoisted(() => ({

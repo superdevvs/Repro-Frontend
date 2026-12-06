@@ -59,7 +59,7 @@ export const readDashboardSection = async <T, P extends ShootPage<T>>(
         clearTimeout(timeout);
         options.signal?.removeEventListener('abort', abort);
         if (((error as Error)?.name === 'AbortError' && !timedOut) || (error as Error)?.message === 'Unauthorized') throw error;
-        if (attempt >= 2 || (status !== undefined && status >= 400 && status < 500 && status !== 429)) {
+        if (attempt >= 2 || (status !== undefined && status >= 400 && status < 500)) {
           const failure = new DashboardSectionError(section, page, status, reference, phase, timedOut);
           console.error('Dashboard section refresh failed', { section, page, status, reference, phase, timedOut, attempts: attempt + 1 });
           throw failure;

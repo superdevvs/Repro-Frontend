@@ -11,10 +11,7 @@ import { ShootDetailsOverviewTab } from '../tabs/ShootDetailsOverviewTab';
 import { ShootUnitScopeProvider } from '@/features/shoot-units/ShootUnitScope';
 import { ShootDetailsPanelUnitChrome } from '@/features/shoot-units/ShootDetailsPanelUnitChrome';
 import { ShootDetailsMediaTab } from '../tabs/ShootDetailsMediaTab';
-import { ShootDetailsNotesTab } from '../tabs/ShootDetailsNotesTab';
-import { ShootDetailsIssuesTab } from '../tabs/ShootDetailsIssuesTab';
-import { ShootDetailsSettingsTab } from '../tabs/ShootDetailsSettingsTab';
-import { ShootDetailsActivityLogTab } from '../tabs/ShootDetailsActivityLogTab';
+import { ShootDetailsActivityLogTab, ShootDetailsIssuesTab, ShootDetailsNotesTab, ShootDetailsSettingsTab } from '../tabs/LazyShootDetailsTabs';
 import type { VideoTourEditor } from '../tabs/tours/videoTourAccess';
 import { ShootActionRequestBanner } from '@/components/shoots/ShootActionRequests';
 

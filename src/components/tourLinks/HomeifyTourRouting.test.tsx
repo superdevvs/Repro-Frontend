@@ -83,7 +83,10 @@ describe.each([
     expect(tour).toHaveAttribute('data-variant', variant);
     expect(tour).toHaveTextContent('4 bedrooms');
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining(`/42/${endpoint}`), { cache: 'no-cache' });
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining(`/42/${endpoint}`),
+      expect.objectContaining({ cache: 'no-cache', headers: { Accept: 'application/json' } }),
+    );
   });
 
   it.each(layouts)('accepts saved %s inside tour_links', async (layout) => {

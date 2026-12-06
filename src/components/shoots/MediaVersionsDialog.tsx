@@ -1,30 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
 import { apiClient } from '@/services/api';
 import { studioError } from '@/services/studioWorkspaceService';
-import { registerMediaVersions, type MediaVersion, type MediaVersionRequest } from '@/services/mediaVersions';
+import { type MediaVersion, type MediaVersionRequest } from '@/services/mediaVersions';
 import { triggerShootDetailRefresh } from '@/realtime/realtimeRefreshBus';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { StudioImage } from '@/components/studio/v4/StudioImage';
 
-export function MediaVersionsDialogHost() {
-  const [request, setRequest] = useState<MediaVersionRequest | null>(null);
-  const location = useLocation();
-  const navigate = useNavigate();
-  useEffect(() => registerMediaVersions(setRequest), []);
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const shootId = params.get('editingShootId'); const fileId = params.get('editingFileId');
-    if (!shootId || !fileId || !/^\d+$/.test(shootId) || !/^\d+$/.test(fileId)) return;
-    setRequest({ shootId, fileId, name: 'File #' + fileId });
-    params.delete('editingShootId'); params.delete('editingFileId');
-    navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
-  }, [location.pathname, location.search, navigate]);
-  return request ? <MediaVersionsDialog key={`${request.shootId}:${request.fileId}`} request={request} onClose={() => setRequest(null)} /> : null;
-}
-
-function MediaVersionsDialog({ request, onClose }: { request: MediaVersionRequest; onClose: () => void }) {
+export function MediaVersionsDialog({ request, onClose }: { request: MediaVersionRequest; onClose: () => void }) {
   const [versions, setVersions] = useState<MediaVersion[]>([]);
   const [currentVersion, setCurrentVersion] = useState<number | null>(null);
   const [mimeType, setMimeType] = useState('');
