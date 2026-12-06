@@ -53,7 +53,8 @@ export const ListingVideo: React.FC<ListingVideoProps> = ({ variant, media, clip
           return (
             <React.Fragment key={clip.clipId}>
               <TransitionSeries.Sequence durationInFrames={clip.sequenceFrames} name={`Clip ${i + 1}`}>
-                <ClipLayer media={clipMedia?.[clip.clipId] ?? media[clip.mediaId]} index={i} frames={clip.sequenceFrames} crop={source.crop} />
+                {/* A generated clip is made from the photo already cut to this frame and crop, so it fills the frame as is. */}
+                <ClipLayer media={clipMedia?.[clip.clipId] ?? media[clip.mediaId]} index={i} frames={clip.sequenceFrames} crop={clipMedia?.[clip.clipId] ? null : source.crop} />
               </TransitionSeries.Sequence>
               {t ? <TransitionSeries.Transition presentation={presentationFor(t.type)} timing={timingFor(t.type, t.frames)} /> : null}
             </React.Fragment>

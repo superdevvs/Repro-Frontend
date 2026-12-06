@@ -11,7 +11,7 @@ export function newTimeline(mediaIds: string[], presets: VideoEffectPreset[] = [
   const variant = mediaIds.length
     ? { ...pickForMe(mediaIds.map((mediaId) => ({ mediaId, scene: 'unknown' as const })), { presets }), name: 'Video 1' }
     : emptyVariant('Video 1');
-  return { version: 2, format: 'landscape', branding: 'unbranded', resolution: '1080p', variants: [variant] };
+  return { version: 2, format: 'portrait', branding: 'unbranded', resolution: '1080p', variants: [variant] };
 }
 
 /** Drop clips (and their links, transitions) whose photo left the project. */

@@ -14,19 +14,21 @@ import { addText, addVariant, removeText, removeVariant } from '../editorOps';
 import { pickForMe, scenePhotos } from '../pickForMe';
 import { clipStarts, removeClip, totalDuration } from '../timeline';
 import { studioVideoService } from '../studioVideoService';
+import { applyStartEffect, takeStartEffect } from '../startEffect';
 import type { PhotoScene, TimelineVariant, VideoBillingChoice, VideoCatalog, VideoPrice, VideoTimeline } from '../types';
 import { CreateCheckout } from './CreateCheckout';
 import { TEXT_STYLE_LABELS } from './labels';
-import { ClipPanel, MusicPanel, PhotosPanel, SeamPanel, TextPanel, VideoPanel, type PanelContext } from './Panels';
+import { ClipPanel, EffectsPanel, MusicPanel, PhotosPanel, SeamPanel, TextPanel, VideoPanel, type PanelContext } from './Panels';
 import { CreateStatus, VideoResults } from './Results';
 import { Timeline, type MediaInfo, type Selection } from './Timeline';
 import { useTimelineDraft, type SaveState } from './useTimelineDraft';
 import './editor.css';
 
-type Tab = 'photos' | 'edit' | 'text' | 'music' | 'video';
+type Tab = 'photos' | 'edit' | 'effects' | 'text' | 'music' | 'video';
 const TABS: { id: Tab; name: string; icon: typeof Images }[] = [
   { id: 'photos', name: 'Photos', icon: Images },
-  { id: 'edit', name: 'Clip', icon: Sparkles },
+  { id: 'edit', name: 'Clip', icon: Clapperboard },
+  { id: 'effects', name: 'Effects', icon: Sparkles },
   { id: 'text', name: 'Text', icon: Type },
   { id: 'music', name: 'Music', icon: Music2 },
   { id: 'video', name: 'Video', icon: Settings2 },
@@ -99,7 +101,9 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
 
   const select = (next: Selection) => {
     setSelection(next);
-    if (next?.kind === 'clip' || next?.kind === 'seam') setTab('edit');
+    // Browsing effects: clicking another photo keeps the library open for that photo.
+    if (next?.kind === 'clip') setTab((t) => (t === 'effects' ? 'effects' : 'edit'));
+    if (next?.kind === 'seam') setTab('edit');
     if (next?.kind === 'text') setTab('text');
     if (next?.kind === 'audio') setTab('music');
     // Show the chosen photo (or the cut) in the preview.
@@ -132,6 +136,27 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
       return null;
     }
   }, [scenes, workspace.id]);
+
+  // An effect picked on the Video home: put it on the first photo it suits, then show the library.
+  const startEffect = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!catalog || startEffect.current === null) return;
+    if (startEffect.current === undefined) startEffect.current = takeStartEffect();
+    const preset = catalog.effects.find((e) => e.slug === startEffect.current);
+    startEffect.current = null;
+    if (!preset || workspace.status !== 'draft') return;
+    void loadScenes().then((found) => {
+      const applied = applyStartEffect(variant, preset, found, catalog.effects);
+      if (!applied) { setTab('effects'); return; }
+      change(() => applied.variant);
+      setSelection({ kind: 'clip', id: applied.clipId });
+      setTab('effects');
+      seek(clipStarts(applied.variant)[applied.index] + 0.3);
+      setNotice(`${preset.name} added to clip ${applied.index + 1}. Pick another photo on the timeline to move it or add more.`);
+    });
+    // Runs once, when the effects list arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalog]);
 
   const [picking, setPicking] = useState(false);
   const pick = async () => {
@@ -201,8 +226,10 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
   const currentEffect = currentClip?.effect ? ('preset' in currentClip.effect ? catalog?.effects.find((p) => p.slug === (currentClip.effect as { preset: string }).preset)?.name ?? 'Effect' : 'AI Motion') : null;
   const musicName = variant.audio?.trackId ? catalog?.music.find((t) => t.slug === variant.audio?.trackId)?.name ?? 'Music' : null;
 
-  const ctx: PanelContext = { timeline, variant, catalog, media: images, urls, brand, selection, select, change, changeTimeline, playhead, addTextAt, onChangeMedia, scenes, loadScenes };
+  const openEffects = (clipId: string) => { select({ kind: 'clip', id: clipId }); setTab('effects'); };
+  const ctx: PanelContext = { timeline, variant, catalog, media: images, urls, brand, selection, select, change, changeTimeline, playhead, addTextAt, onChangeMedia, onAddPhotos: () => setTab('photos'), openEffects, scenes, loadScenes };
   const panel = tab === 'photos' ? <PhotosPanel {...ctx} />
+    : tab === 'effects' ? <EffectsPanel {...ctx} clipId={selection?.kind === 'clip' ? selection.id : currentClip?.id ?? null} />
     : tab === 'text' ? <TextPanel {...ctx} textId={selection?.kind === 'text' ? selection.id : null} />
     : tab === 'music' ? <MusicPanel {...ctx} />
     : tab === 'video' ? <VideoPanel {...ctx} />
@@ -293,7 +320,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
       inspector={<div className="sv-lockable" data-locked={generating || undefined} aria-disabled={generating || undefined}>{inspector}</div>}
       filmstrip={
         <Timeline variant={variant} presets={catalog?.effects ?? []} media={mediaInfo} selection={selection} playhead={playhead} musicName={musicName}
-          onSelect={select} onSeek={seek} onChange={change}
+          onSelect={select} onSeek={seek} onChange={change} onEffect={openEffects}
           onAddText={() => { setSelection(null); setTab('text'); }}
           onAddPhotos={() => setTab('photos')} locked={generating} />
       }

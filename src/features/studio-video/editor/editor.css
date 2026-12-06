@@ -94,8 +94,9 @@
 .sv-effect-slot { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 8px; border-radius: 6px; font-size: 11px; color: var(--v4-muted);
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 1px dashed transparent; transition: border-color .15s, color .15s, background .15s; }
 .sv-effect-slot svg { width: 12px; height: 12px; flex-shrink: 0; }
-.sv-effect-slot:not([data-has]) { opacity: 0; }
-.sv-row-effects:hover .sv-effect-slot:not([data-has]), .sv-effect-slot:focus-visible, .sv-effect-slot[data-selected]:not([data-has]) { opacity: 1; border-color: var(--v4-line); }
+.sv-effect-slot:not([data-has]) { border-color: var(--v4-line); }
+.sv-effect-slot:not([data-has]):hover, .sv-effect-slot:focus-visible, .sv-effect-slot[data-selected]:not([data-has]) { color: var(--v4-ink); border-color: var(--v4-muted); background: color-mix(in srgb, #f5c56b 8%, transparent); }
+.sv-effect-slot span { overflow: hidden; text-overflow: ellipsis; }
 .sv-effect-slot[data-has] { justify-content: flex-start; color: var(--v4-ink); background: color-mix(in srgb, #f5c56b 18%, var(--v4-raised)); }
 .sv-effect-slot[data-has] svg { color: #d99b2b; }
 .sv-effect-slot[data-selected][data-has] { box-shadow: inset 0 0 0 1px #d99b2b; }
@@ -149,7 +150,7 @@
 
 /* ---------- Inspector ---------- */
 .sv-inspector { display: flex; flex-direction: column; min-height: 100%; }
-.sv-tabs { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 8px; background: var(--v4-panel); border-bottom: 1px solid var(--v4-line); }
+.sv-tabs { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; padding: 8px; background: var(--v4-panel); border-bottom: 1px solid var(--v4-line); }
 .sv-tabs button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; border-radius: 8px; font-size: 10.5px; font-weight: 500; color: var(--v4-muted); }
 .sv-tabs button svg { width: 16px; height: 16px; }
 .sv-tabs button:hover { color: var(--v4-ink); background: var(--v4-raised); }
@@ -162,6 +163,12 @@
 .sv-clip-head { display: flex; gap: 12px; align-items: center; }
 .sv-clip-head img { width: 64px; height: 44px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
 .sv-clip-head p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
+.sv-clip-head > div:nth-child(2) { flex: 1; min-width: 0; }
+.sv-clip-step { display: flex; gap: 4px; flex-shrink: 0; }
+.sv-clip-step button { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--v4-line); color: var(--v4-ink); }
+.sv-clip-step button:disabled { opacity: .4; cursor: not-allowed; }
+.sv-clip-step button:hover:not(:disabled) { border-color: var(--v4-muted); }
+.sv-clip-step svg { width: 14px; height: 14px; }
 .sv-panel-empty { align-items: center; text-align: center; padding-top: 48px; gap: 10px; }
 .sv-panel-empty > svg { width: 26px; height: 26px; color: var(--v4-muted); }
 .sv-panel-empty h2 { font-size: 14px; font-weight: 600; }

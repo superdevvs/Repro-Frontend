@@ -30,6 +30,8 @@ interface Props {
   onChange: (updater: (variant: TimelineVariant) => TimelineVariant, coalesce?: boolean) => void;
   onAddText: () => void;
   onAddPhotos: () => void;
+  /** Open the effects library for a clip. */
+  onEffect: (clipId: string) => void;
   /** While a video is being created: scrubbing still works, editing does not. */
   locked?: boolean;
 }
@@ -67,7 +69,7 @@ function ClipBlock({ clip, index, pps, info, selected, effectName, onSelect, onT
   );
 }
 
-export function Timeline({ variant, presets, media, selection, playhead, musicName, onSelect, onSeek, onChange, onAddText, onAddPhotos, locked = false }: Props) {
+export function Timeline({ variant, presets, media, selection, playhead, musicName, onSelect, onSeek, onChange, onAddText, onAddPhotos, onEffect, locked = false }: Props) {
   const [pps, setPps] = useState(56);
   const [dragging, setDragging] = useState(false);
   const total = totalDuration(variant);
@@ -178,8 +180,8 @@ export function Timeline({ variant, presets, media, selection, playhead, musicNa
                 <button key={clip.id} type="button" className="sv-effect-slot" data-has={name ? true : undefined} data-selected={selected || undefined}
                   style={{ left: starts[i] * pps + 2, width: clip.duration * pps - 4 }}
                   aria-label={name ? `Clip ${i + 1} effect: ${name}` : `Add an effect to clip ${i + 1}`}
-                  onClick={() => onSelect({ kind: 'clip', id: clip.id })}>
-                  {name ? <><Sparkles />{name}</> : <Plus />}
+                  onClick={() => onEffect(clip.id)}>
+                  {name ? <><Sparkles />{name}</> : <><Plus /><span>Effect</span></>}
                 </button>
               );
             })}

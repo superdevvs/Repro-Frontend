@@ -26,6 +26,9 @@ export interface PanelContext {
   playhead: number;
   addTextAt: (style: string) => void;
   onChangeMedia: () => void;
+  onAddPhotos: () => void;
+  /** Open the effects library for one clip. */
+  openEffects: (clipId: string) => void;
   /** What each photo shows, once loaded; effects that need the other kind of shot are disabled. */
   scenes: Record<string, PhotoScene> | null;
   loadScenes: () => Promise<unknown>;
@@ -37,6 +40,13 @@ const placeOf = (ctx: PanelContext, mediaId: string): 'interior' | 'exterior' | 
 };
 
 const presetsOf = (ctx: PanelContext) => ctx.catalog?.effects ?? [];
+
+const effectNameOf = (clip: TimelineVariant['clips'][number], presets: VideoCatalog['effects']): string | null => {
+  if (!clip.effect) return null;
+  if ('prompt' in clip.effect) return 'AI Motion';
+  const slug = clip.effect.preset;
+  return presets.find((p) => p.slug === slug)?.name ?? 'Effect';
+};
 
 /* ---------- Photos ---------- */
 
@@ -73,16 +83,11 @@ export function ClipPanel(ctx: PanelContext & { clipId: string }) {
   const index = ctx.variant.clips.findIndex((c) => c.id === ctx.clipId);
   const clip = ctx.variant.clips[index];
   const presets = presetsOf(ctx);
-  const current = clip?.effect && 'preset' in clip.effect ? clip.effect.preset : null;
-  const [tab, setTab] = useState<(typeof EFFECT_CATEGORIES)[number]['id']>(clip?.effect && 'prompt' in clip.effect ? 'custom' : (presets.find((p) => p.slug === current)?.category ?? 'exterior_vfx'));
   const [notice, setNotice] = useState<string | null>(null);
-  const { loadScenes } = ctx;
-  useEffect(() => { void loadScenes(); }, [loadScenes]);
   if (!clip) return null;
   const media = ctx.media.find((m) => m.id === clip.mediaId);
   const linkReason = linkBlockReason(ctx.variant, index, presets);
-  const prompt = clip.effect && 'prompt' in clip.effect ? clip.effect.prompt : '';
-  const limit = ctx.catalog?.limits.motion_prompt_chars ?? 300;
+  const effectName = effectNameOf(clip, presets);
 
   return (
     <section className="sv-panel">
@@ -124,36 +129,88 @@ export function ClipPanel(ctx: PanelContext & { clipId: string }) {
 
       <div className="sv-field">
         <span className="sv-field-label">Effect</span>
-        <div className="sv-segmented" role="tablist" aria-label="Effect type">
-          {EFFECT_CATEGORIES.map((c) => <button key={c.id} type="button" role="tab" aria-selected={tab === c.id} onClick={() => setTab(c.id)}>{c.name}</button>)}
-        </div>
-        {tab === 'custom' ? (
-          <div className="sv-motion-prompt">
-            <textarea rows={4} maxLength={limit} placeholder="Describe how this photo should move. For example: slow push toward the front door as the porch lights glow." value={prompt}
-              onChange={(e) => ctx.change((v) => setEffect(v, clip.id, e.target.value.trim() ? { prompt: e.target.value } : null, presets), true)} />
-            <small>{prompt.length}/{limit} · Replaces any effect on this clip</small>
-          </div>
-        ) : (
-          <div className="sv-effect-grid">
-            {presets.filter((p) => p.category === tab).map((p) => {
-              const reason = effectBlockReason(p, placeOf(ctx, clip.mediaId));
-              const active = current === p.slug;
-              return (
-                <button key={p.slug} type="button" className="sv-effect" aria-pressed={active} disabled={Boolean(reason)} title={reason ?? p.description}
-                  onClick={() => ctx.change((v) => setEffect(v, clip.id, active ? null : { preset: p.slug }, presets))}>
-                  <span className="sv-effect-art" aria-hidden="true"><Sparkles /></span>
-                  <b>{p.name}</b>
-                  <small>{p.description}</small>
-                  {p.blocksLinking ? <i>Sets the clip’s first or last frame</i> : null}
-                </button>
-              );
-            })}
-            {!presets.some((p) => p.category === tab) ? <p className="sv-muted">No effects in this group yet.</p> : null}
-          </div>
-        )}
-        {clip.effect ? <button type="button" className="sv-link-button" onClick={() => ctx.change((v) => setEffect(v, clip.id, null, presets))}>Remove effect</button> : null}
-        <p className="sv-muted">Effects are generated when you create the video. The preview shows the photo with its camera move.</p>
+        <button type="button" className="sv-toggle-row" onClick={() => ctx.openEffects(clip.id)}>
+          <Sparkles />
+          <span><b>{effectName ?? 'No effect'}</b><small>{effectName ? 'Change or remove the effect' : 'Choose from the effects library or describe your own motion'}</small></span>
+        </button>
       </div>
+    </section>
+  );
+}
+
+/* ---------- Effects ---------- */
+
+/** The whole effects library in one place, applied to the clip that is selected or playing. */
+export function EffectsPanel(ctx: PanelContext & { clipId: string | null }) {
+  const presets = presetsOf(ctx);
+  const index = ctx.variant.clips.findIndex((c) => c.id === ctx.clipId);
+  const clip = ctx.variant.clips[index];
+  const { loadScenes } = ctx;
+  useEffect(() => { void loadScenes(); }, [loadScenes]);
+  if (!clip) {
+    return (
+      <section className="sv-panel sv-panel-empty">
+        <Sparkles /><h2>Effects</h2>
+        <p>Add photos to the timeline first. Then pick a photo and choose how it comes alive: a reveal, a moving detail, or your own motion.</p>
+        <Button size="sm" onClick={ctx.onAddPhotos}><Plus />Add photos</Button>
+      </section>
+    );
+  }
+  const media = ctx.media.find((m) => m.id === clip.mediaId);
+  const place = placeOf(ctx, clip.mediaId);
+  const current = clip.effect && 'preset' in clip.effect ? clip.effect.preset : null;
+  const prompt = clip.effect && 'prompt' in clip.effect ? clip.effect.prompt : '';
+  const limit = ctx.catalog?.limits.motion_prompt_chars ?? 300;
+  const step = (by: number) => { const next = ctx.variant.clips[index + by]; if (next) ctx.openEffects(next.id); };
+
+  return (
+    <section className="sv-panel">
+      <header className="sv-panel-head sv-clip-head">
+        <StudioImage src={media?.thumbnailUrl || media?.url} alt="" />
+        <div><h2>Effect for clip {index + 1}</h2><p>{effectNameOf(clip, presets) ?? 'No effect yet'}</p></div>
+        <div className="sv-clip-step">
+          <button type="button" aria-label="Previous clip" disabled={index === 0} onClick={() => step(-1)}><ArrowLeft /></button>
+          <button type="button" aria-label="Next clip" disabled={index === ctx.variant.clips.length - 1} onClick={() => step(1)}><ArrowRight /></button>
+        </div>
+      </header>
+
+      {EFFECT_CATEGORIES.filter((c) => c.id !== 'custom').map((category) => {
+        const group = presets.filter((p) => p.category === category.id);
+        if (!group.length) return null;
+        return (
+          <div className="sv-field" key={category.id}>
+            <span className="sv-field-label">{category.name}</span>
+            <div className="sv-effect-grid">
+              {group.map((p) => {
+                const reason = effectBlockReason(p, place);
+                const active = current === p.slug;
+                return (
+                  <button key={p.slug} type="button" className="sv-effect" aria-pressed={active} disabled={Boolean(reason)} title={reason ?? p.description}
+                    onClick={() => ctx.change((v) => setEffect(v, clip.id, active ? null : { preset: p.slug }, presets))}>
+                    <span className="sv-effect-art" aria-hidden="true"><Sparkles /></span>
+                    <b>{p.name}</b>
+                    <small>{reason ?? p.description}</small>
+                    {p.blocksLinking && !reason ? <i>Sets the clip’s first or last frame</i> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+      {!presets.length ? <p className="sv-muted">Effects couldn’t load. Reopen the project to try again.</p> : null}
+
+      <div className="sv-field">
+        <span className="sv-field-label">AI Motion</span>
+        <div className="sv-motion-prompt">
+          <textarea rows={3} maxLength={limit} placeholder="Describe how this photo should move. For example: slow push toward the front door as the porch lights glow." value={prompt}
+            onChange={(e) => ctx.change((v) => setEffect(v, clip.id, e.target.value.trim() ? { prompt: e.target.value } : null, presets), true)} />
+          <small>{prompt.length}/{limit} · Replaces any effect on this clip</small>
+        </div>
+      </div>
+
+      {clip.effect ? <button type="button" className="sv-link-button" onClick={() => ctx.change((v) => setEffect(v, clip.id, null, presets))}>Remove effect</button> : null}
+      <p className="sv-muted">Effects are generated when you create the video, in the shape of your video. Until then the preview shows the photo with its camera move.</p>
     </section>
   );
 }
