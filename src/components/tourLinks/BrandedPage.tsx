@@ -23,7 +23,7 @@ import { TourAboutSection } from './TourAboutSection';
 import { Public3dTourViewer } from './Public3dTourViewer';
 import { resolvePublicZillowSources } from './publicZillowTour';
 import { resolvePublicEmbedSources, resolvePublicIguideSources } from './publicIguideModel';
-import { normalizePublicTourData, normalizePublicPhotoRenditions, publicGalleryPhotos } from './publicTourData';
+import { normalizePublicTourData, normalizePublicPhotoRenditions, publicGalleryPhotos, readPublicPlan3d } from './publicTourData';
 import { publicTourImageSource } from './shared/publicTourImage';
 import { TourContactNumbers } from './TourContactNumbers';
 import { isLandorTourStyle, resolvePublicTourStyle } from './publicTourStyle';
@@ -109,6 +109,7 @@ export function BrandedPage({ legacyPath = false }: { legacyPath?: boolean } = {
   const [heroIndex, setHeroIndex] = useState(0);
   const [lockedMessage, setLockedMessage] = useState<string | null>(null);
   const [rawPayload, setRawPayload] = useState<unknown>(null);
+  const plan3d = readPublicPlan3d(rawPayload, 'branded');
   const { tourUrl: zillow3dUrl, floorplanUrl: zillowFloorplanUrl } = resolvePublicZillowSources(rawPayload, 'branded');
   const photoRenditions = useMemo(() => normalizePublicPhotoRenditions(rawPayload, photos), [rawPayload, photos]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -358,7 +359,7 @@ export function BrandedPage({ legacyPath = false }: { legacyPath?: boolean } = {
         {(matterportUrl || iguideUrl || zillow3dUrl) && (
           <a href="#tour" className="px-2.5 md:px-4 py-1 md:py-1.5 text-xs md:text-sm font-medium text-white/80 hover:text-white hover:bg-white/10 rounded-full transition-colors whitespace-nowrap">3D Tour</a>
         )}
-        {(floorplans.length > 0 || zillowFloorplanUrl) && (
+        {(floorplans.length > 0 || zillowFloorplanUrl || plan3d) && (
           <a href="#floorplan" className="px-2.5 md:px-4 py-1 md:py-1.5 text-xs md:text-sm font-medium text-white/80 hover:text-white hover:bg-white/10 rounded-full transition-colors whitespace-nowrap">Floor Plans</a>
         )}
       </nav>
@@ -667,7 +668,7 @@ export function BrandedPage({ legacyPath = false }: { legacyPath?: boolean } = {
 
       {/* Floor Plans */}
       {/* Floor Plans */}
-      <FloorplanSection floorplans={floorplans} zillowUrl={zillowFloorplanUrl} />
+      <FloorplanSection floorplans={floorplans} zillowUrl={zillowFloorplanUrl} plan3d={plan3d} />
 
       {/* Map + Contact Section — side by side, equal width */}
       <section id="contact" className="max-w-6xl mx-auto px-6 mt-12 mb-12">

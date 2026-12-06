@@ -215,7 +215,7 @@ export function MaisonTour({ data }: { data: PublicTourData }) {
 
         {model.hasPlans && <section className="maison-container maison-section maison-plans" id="floorplans" aria-label="Floor plans">
           <Heading title="How it all" italic="fits together." />
-          <FloorplanSection floorplans={media.floorplans} zillowUrl={media.zillowFloorplan} />
+          <FloorplanSection floorplans={media.floorplans} zillowUrl={media.zillowFloorplan} plan3d={media.plan3d} />
         </section>}
 
         <section className="maison-band" id="location" aria-labelledby="maison-location-heading">

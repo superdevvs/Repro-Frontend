@@ -7,19 +7,26 @@ import { getApiHeaders } from '@/services/api';
 export const tourVisibilityContent = ['video', 'matterport', 'iguide', 'cubicasa', 'zillow'] as const;
 export type TourVisibilityContent = typeof tourVisibilityContent[number];
 export type TourVisibilityPage = 'branded' | 'mls';
-export type TourVisibilityKey = `show_${TourVisibilityContent}_on_${TourVisibilityPage}`;
+type ProviderVisibilityKey = `show_${TourVisibilityContent}_on_${TourVisibilityPage}`;
+export const plan3dVisibilityKeys = {
+  branded: 'show_3d_plan_on_branded',
+  mls: 'show_3d_plan_on_mls',
+} as const;
+export type TourVisibilityKey = ProviderVisibilityKey | typeof plan3dVisibilityKeys[TourVisibilityPage];
 export type TourVisibility = Record<TourVisibilityKey, boolean>;
 
-export const tourVisibilityKey = (content: TourVisibilityContent, page: TourVisibilityPage): TourVisibilityKey =>
+export const tourVisibilityKey = (content: TourVisibilityContent, page: TourVisibilityPage): ProviderVisibilityKey =>
   `show_${content}_on_${page}`;
 
-export const tourVisibilityKeys: TourVisibilityKey[] = tourVisibilityContent.flatMap(
-  (content) => [tourVisibilityKey(content, 'branded'), tourVisibilityKey(content, 'mls')],
-);
+export const tourVisibilityKeys: TourVisibilityKey[] = [
+  ...tourVisibilityContent.flatMap((content) => [tourVisibilityKey(content, 'branded'), tourVisibilityKey(content, 'mls')]),
+  ...Object.values(plan3dVisibilityKeys),
+];
 
-/** A switch is on until it has been saved as off. */
 export const readTourVisibility = (links: Record<string, unknown> | null | undefined): TourVisibility =>
-  Object.fromEntries(tourVisibilityKeys.map((key) => [key, links?.[key] !== false])) as TourVisibility;
+  Object.fromEntries(tourVisibilityKeys.map((key) => [
+    key, key === plan3dVisibilityKeys.branded || key === plan3dVisibilityKeys.mls ? links?.[key] === true : links?.[key] !== false,
+  ])) as TourVisibility;
 
 /** Where content is switched off, in the words shown next to its row. */
 export function hiddenOnLabel(visibility: TourVisibility, content: TourVisibilityContent): string {
@@ -55,7 +62,8 @@ export function usePublicTourVisibility(
 ): PublicTourVisibilityControl {
   const { toast } = useToast();
   // The saved switches arrive as a new object on every shoot refresh.
-  const savedSignature = tourVisibilityKeys.map((key) => (options?.visibility?.[key] === false ? '0' : '1')).join('');
+  const saved = readTourVisibility(options?.visibility);
+  const savedSignature = tourVisibilityKeys.map((key) => saved[key] ? '1' : '0').join('');
   const [visibility, setVisibility] = useState<TourVisibility>(() => readTourVisibility(options?.visibility));
   const [saving, setSaving] = useState(false);
   const request = useRef<AbortController | null>(null);

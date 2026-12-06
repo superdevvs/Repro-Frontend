@@ -29,6 +29,20 @@ export function guestFileSize(bytes?: number | null) {
   return `${(bytes / divisor).toLocaleString(undefined, { maximumFractionDigits: 1 })} ${unit}`;
 }
 
+type GuestPlan3dPayload =
+  | { status: 'generating' }
+  | { status?: 'ready'; url: string; revision?: string };
+
+export type GuestPlan3d = { status: 'generating' } | { status: 'ready'; url: string; revision?: string };
+
+export function verifiedGuestPlan3d(plan: GuestPlan3dPayload | undefined, expectedUrl: string): GuestPlan3d | undefined {
+  const status: unknown = plan?.status;
+  if (status === 'generating') return { status: 'generating' };
+  if ((status === 'ready' || status === undefined) && plan && 'url' in plan && plan.url === expectedUrl) {
+    return { status: 'ready', url: plan.url, revision: plan.revision };
+  }
+}
+
 export type GuestOverview = {
   property: {
     address: string; city: string; state: string; zip: string;
@@ -37,6 +51,6 @@ export type GuestOverview = {
   services: Array<{ name: string; components: Array<{ label: string; status: string }> }>;
   files: GuestFile[];
   tours: GuestTour[];
-  plan_3d?: { url: string };
+  plan_3d?: GuestPlan3dPayload;
   expires_at: string;
 };

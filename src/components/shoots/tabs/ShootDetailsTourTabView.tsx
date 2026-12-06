@@ -9,6 +9,7 @@ import { BarChart3, Copy, ExternalLink, Share2, QrCode, Download, Edit, Trash, C
 import { ShootTourSettingsSection } from './ShootTourSettingsSection';
 import { TourProvidersSection } from './tours/TourProvidersSection';
 import { PublicTourVisibilitySwitches } from './tours/PublicTourVisibilitySwitches';
+import { Plan3dTourSettings } from './tours/Plan3dTourSettings';
 import { hiddenOnLabel, usePublicTourVisibility } from './tours/usePublicTourVisibility';
 import { TourLinkRow, type TourLinkAction } from './tours/TourLinkRow';
 import { MlsVideoSelection } from './tours/MlsVideoSelection';
@@ -32,6 +33,7 @@ export function ShootDetailsTourTabView(props: any) {
     canEditVideoLinks = false,
     showVideoEmbedSection,
     showTourSettings,
+    showPlan3dSettings = false,
     tourSettingsRealtorOnly = false,
     isClientView,
     show3dTours,
@@ -410,6 +412,9 @@ export function ShootDetailsTourTabView(props: any) {
           isAdmin={isAdmin}
           canEditAppearance={canEditTourAppearance}
           realtorOnly={tourSettingsRealtorOnly}
+          plan3dSettings={showPlan3dSettings && <Plan3dTourSettings
+            key={shootId} shootId={shootId} visibility={publicVisibility} showStatus={!isClientView}
+          />}
         />
       )}
       {propertySection}

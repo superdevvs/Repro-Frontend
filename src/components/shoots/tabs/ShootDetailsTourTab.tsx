@@ -32,6 +32,7 @@ export interface ShootDetailsTourTabProps {
   videoOnly?: boolean;
   canEditVideoLinks?: boolean;
   unitId?: string | number;
+  allowGeneratedPlan?: boolean;
   iguideLineId?: string;
   cubicasaLineId?: string;
   shoot: ShootData;
@@ -86,6 +87,7 @@ type ShootTourCompat = ShootData & {
 
 export function ShootDetailsTourContent({
   unitId,
+  allowGeneratedPlan = !unitId,
   iguideLineId,
   cubicasaLineId,
   shoot,
@@ -388,7 +390,9 @@ export function ShootDetailsTourContent({
   // Clients get the settings card too, reduced to the one control that is theirs
   // to make: which linked account's branding fronts the tour.
   const canManageRealtor = isAdmin || isRep || isClient;
-  const showTourSettings = !videoOnly && (!isClientView || canManageRealtor);
+  const canManageTourVisibility = (shoot.can_manage_tour_visibility ?? shoot.can_manage_zillow_visibility) === true;
+  const showPlan3dSettings = allowGeneratedPlan && shoot.can_manage_tour_visibility === true;
+  const showTourSettings = !videoOnly && (!isClientView || canManageRealtor || showPlan3dSettings);
   const tourSettingsRealtorOnly = isClientView;
   const showPropertyInfo = !videoOnly && Boolean(isAdmin || isClientView);
   const show3dTours = !isClientView || hasMatterportLinks || hasIguideLinks || hasZillow3dLink || (shoot.can_manage_tour_visibility ?? shoot.can_manage_zillow_visibility) === true;
@@ -1309,7 +1313,7 @@ export function ShootDetailsTourContent({
       shootId={shoot.id}
       onShootUpdate={onShootUpdate}
       isClientView={isClientView}
-      publicVisibilityOptions={{ canManage: (shoot.can_manage_tour_visibility ?? shoot.can_manage_zillow_visibility) === true, canOpenSavedLink: !isClientReleaseLocked, visibility: sourceTourLinks }}
+      publicVisibilityOptions={{ canManage: canManageTourVisibility, canOpenSavedLink: !isClientReleaseLocked, visibility: sourceTourLinks }}
       onShowAnalytics={onShowAnalytics}
       getTourUrl={getTourUrl}
       copyLink={copyLink}
@@ -1321,6 +1325,7 @@ export function ShootDetailsTourContent({
       canEditVideoLinks={canManageVideoLinks}
       showVideoEmbedSection={showVideoEmbedSection}
       showTourSettings={showTourSettings}
+      showPlan3dSettings={showPlan3dSettings}
       tourSettingsRealtorOnly={tourSettingsRealtorOnly}
       show3dTours={show3dTours}
       showMatterportSection={showMatterportSection}

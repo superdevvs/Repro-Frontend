@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { transformShootFromApi } from './shootNormalization';
+import { mapShootApiToShootData } from '@/components/shoots/history/shootHistoryTransforms';
 
 describe('transformShootFromApi finalisation capabilities', () => {
   describe.each(['can_share_guest', 'canShareGuest'] as const)('guest sharing capability from %s', key => {
@@ -47,5 +48,16 @@ describe('transformShootFromApi finalisation capabilities', () => {
 
     expect(shoot.canFinalizeNoMedia).toBeUndefined();
     expect(shoot.can_finalize_no_media).toBeUndefined();
+  });
+});
+
+describe.each([
+  ['shoot details', transformShootFromApi],
+  ['shoot history', mapShootApiToShootData],
+] as const)('%s tour visibility capability', (_label, normalize) => {
+  it.each([true, false, undefined])('preserves the explicit tour visibility permission (%s)', permission => {
+    const shoot = normalize({ id: 42, can_manage_tour_visibility: permission, can_manage_zillow_visibility: true });
+    expect(shoot.can_manage_tour_visibility).toBe(permission);
+    expect(shoot.can_manage_zillow_visibility).toBe(true);
   });
 });

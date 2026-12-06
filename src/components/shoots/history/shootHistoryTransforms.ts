@@ -684,7 +684,9 @@ export const mapShootApiToShootData = (item: Record<string, unknown>): ShootData
     files: toArrayValue<ShootFileData>(item.files),
     tourPurchased: toBooleanValue(item.tourPurchased ?? item.tour_purchased),
     can_manage_zillow_visibility: item.can_manage_zillow_visibility === true,
-    can_manage_tour_visibility: (item.can_manage_tour_visibility ?? item.can_manage_zillow_visibility) === true,
+    can_manage_tour_visibility: typeof item.can_manage_tour_visibility === 'boolean'
+      ? item.can_manage_tour_visibility
+      : undefined,
     tourLinks: (item.tour_links ?? item.tourLinks) as ShootData['tourLinks'],
     // Featured-shoot fields — required so the Shoot History "Featured" tab can
     // identify featured/pending shoots (isFeaturedTabShoot). Without these the

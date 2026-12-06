@@ -21,7 +21,7 @@ import {
   resolvePublicTourVariantFromPath,
 } from './publicIguideModel';
 import { TourContactNumbers } from './TourContactNumbers';
-import { publicGalleryPhotos, normalizePublicPhotoRenditions, type PublicTourPhotoRenditions } from './publicTourData';
+import { publicGalleryPhotos, normalizePublicPhotoRenditions, readPublicPlan3d, type PublicPlan3d, type PublicTourPhotoRenditions } from './publicTourData';
 import { publicTourImageSource } from './shared/publicTourImage';
 
 interface ShootData {
@@ -80,6 +80,7 @@ export function NeoTour({ initialData }: { initialData?: unknown } = {}) {
   const [propertyDetails, setPropertyDetails] = useState<PropertyDetails | null>(null);
   const [floorplans, setFloorplans] = useState<unknown[]>([]);
   const [zillowFloorplanUrl, setZillowFloorplanUrl] = useState('');
+  const [plan3d, setPlan3d] = useState<PublicPlan3d>();
   const [matterportUrl, setMatterportUrl] = useState<string | null>(null);
   const [zillowUrl, setZillowUrl] = useState<string | null>(null);
   const [iguideUrl, setIguideUrl] = useState<string | null>(null);
@@ -163,6 +164,7 @@ export function NeoTour({ initialData }: { initialData?: unknown } = {}) {
         const zillow = resolvePublicZillowSources(data, publicTourVariant);
         setZillowUrl(zillow.tourUrl || null);
         setZillowFloorplanUrl(zillow.floorplanUrl);
+        setPlan3d(readPublicPlan3d(data, publicTourVariant));
         const iguideSources = resolvePublicIguideSources(data, publicTourVariant);
         setIguideUrl(iguideSources.inlineUrl || null);
         setIguideOpenUrl(iguideSources.openUrl || null);
@@ -389,7 +391,7 @@ export function NeoTour({ initialData }: { initialData?: unknown } = {}) {
               { id: 'details' as SectionId, label: 'Details' },
               ...(orderedEmbeds.length > 0 ? [{ id: 'embeds' as SectionId, label: 'Embeds' }] : []),
               ...(videoLink ? [{ id: 'video' as SectionId, label: 'Video' }] : []),
-              ...(floorplans.length || zillowFloorplanUrl ? [{ id: 'floorplan' as SectionId, label: 'Floor Plans' }] : []),
+              ...(floorplans.length || zillowFloorplanUrl || plan3d ? [{ id: 'floorplan' as SectionId, label: 'Floor Plans' }] : []),
               { id: 'contact' as SectionId, label: 'Contact' },
             ].map((item) => (
               <button
@@ -443,8 +445,8 @@ export function NeoTour({ initialData }: { initialData?: unknown } = {}) {
         </div>
       )}
 
-      {(floorplans.length > 0 || zillowFloorplanUrl) && (
-        <div className="dark" ref={floorplanRef}><FloorplanSection floorplans={floorplans} zillowUrl={zillowFloorplanUrl} /></div>
+      {(floorplans.length > 0 || zillowFloorplanUrl || plan3d) && (
+        <div className="dark" ref={floorplanRef}><FloorplanSection floorplans={floorplans} zillowUrl={zillowFloorplanUrl} plan3d={plan3d} /></div>
       )}
 
       {/* Embed Section */}

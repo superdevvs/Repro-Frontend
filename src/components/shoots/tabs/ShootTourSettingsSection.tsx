@@ -70,6 +70,7 @@ type ShootTourSettingsSectionProps = {
   ) => void | Promise<void>;
   isSavingTourSettings: boolean;
   realtorPicker: React.ReactNode;
+  plan3dSettings?: React.ReactNode;
   isAdmin: boolean;
   canEditAppearance?: boolean;
   /**
@@ -115,6 +116,7 @@ export function ShootTourSettingsSection({
   updateTourSetting,
   isSavingTourSettings,
   realtorPicker,
+  plan3dSettings,
   isAdmin,
   canEditAppearance = isAdmin,
   realtorOnly = false,
@@ -442,6 +444,7 @@ export function ShootTourSettingsSection({
             </Collapsible>
           </div>
           )}
+          {plan3dSettings}
         </CollapsibleContent>
       </Collapsible>
     </section>

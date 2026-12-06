@@ -4,7 +4,7 @@ import { API_BASE_URL } from '@/config/env';
 import { GuestOverviewView } from '@/components/shoots/sharing/guest/GuestOverviewView';
 import { GuestVerificationCard } from '@/components/shoots/sharing/guest/GuestVerificationCard';
 import type { GuestFile, GuestOverview } from '@/components/shoots/sharing/guest/guestOverviewTypes';
-import { GuestRequestError } from '@/components/shoots/sharing/guest/guestOverviewTypes';
+import { GuestRequestError, verifiedGuestPlan3d } from '@/components/shoots/sharing/guest/guestOverviewTypes';
 
 type GuestResponse = { verified: boolean; recipient: string; sender_name?: string; data: GuestOverview | null };
 
@@ -89,7 +89,6 @@ function GuestShootOverviewContent({ token }: { token: string }) {
   if (!overview) return <GuestVerificationCard recipient={result?.recipient} senderName={result?.sender_name} error={error} message={message}
     busy={busy} code={code} codeSent={codeSent} onCodeChange={setCode} onSendCode={() => void sendCode()}
     onVerify={event => void verify(event)} onRetry={() => void retry()} />;
-  const planUrl = overview.plan_3d?.url;
-  const verifiedPlanUrl = planUrl === `/api/public/guest-shares/${encodeURIComponent(token)}/3d-plan` ? planUrl : undefined;
-  return <GuestOverviewView overview={overview} plan3dUrl={verifiedPlanUrl} selected={selected} onSelect={setSelected} request={request} onRefreshAccess={load} />;
+  const plan3d = verifiedGuestPlan3d(overview.plan_3d, `/api/public/guest-shares/${encodeURIComponent(token)}/3d-plan`);
+  return <GuestOverviewView overview={overview} plan3d={plan3d} selected={selected} onSelect={setSelected} request={request} onRefreshAccess={load} />;
 }

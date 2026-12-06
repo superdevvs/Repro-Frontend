@@ -75,6 +75,31 @@ describe('guest Magic Link overview', () => {
     expect(screen.queryByRole('button', { name: /3D Plan/ })).not.toBeInTheDocument();
   });
 
+  it('refreshes a generating plan and replaces an open viewer when the revision changes', async () => {
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe() { this.callback([{ contentRect: new DOMRectReadOnly(0, 0, 800, 600) } as ResizeObserverEntry], this as unknown as ResizeObserver); }
+      disconnect() {}
+    });
+    const verified = { ...unverified, verified: true };
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(Response.json({ ...verified, data: { ...overview, plan_3d: { status: 'generating' } } }))
+      .mockResolvedValueOnce(Response.json({ ...verified, data: { ...overview, plan_3d: { ...plan_3d, status: 'ready', revision: 'rev-a' } } }))
+      .mockResolvedValueOnce(Response.json({ ...verified, data: { ...overview, plan_3d: { ...plan_3d, status: 'ready', revision: 'rev-b' } } })));
+    show();
+    expect(await screen.findByRole('status')).toHaveTextContent('Generating');
+    expect(screen.queryByRole('button', { name: /3D Plan/ })).not.toBeInTheDocument();
+
+    fireEvent(window, new Event('focus'));
+    const trigger = await screen.findByRole('button', { name: /3D Plan/ });
+    fireEvent.click(trigger);
+    await screen.findByTitle('Interactive 3D floor plan for 1211 Ripple Court');
+
+    fireEvent(window, new Event('focus'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /3D Plan/ })).toBeInTheDocument();
+  });
+
   it.each([
     [false, plan_3d.url],
     [true, '/api/public/guest-shares/second/3d-plan'],

@@ -77,6 +77,17 @@ describe.each(themes)('$name property tour', ({ Component, rootClass, demoText }
     expect(container.textContent).not.toMatch(demoText);
   });
 
+  it('shows the 3D Plan in the floor plans section even when there is no preview image', () => {
+    render(<Component data={normalizePublicTourData({
+      shoot: { id: 42, address: '123 Oak Street' },
+      plan_3d: { url: '/api/public/shoots/42/mls/3d-plan/rev-a', revision: 'rev-a' },
+    }, 'mls')} />);
+    const nav = screen.getByRole('navigation', { name: 'Property sections' });
+    expect(within(nav).getByRole('link', { name: 'Floor plans' })).toHaveAttribute('href', '#floorplans');
+    expect(screen.getByRole('button', { name: /3D Plan/ })).toBeInTheDocument();
+    expect(screen.queryByTitle('Interactive 3D floor plan for 123 Oak Street')).not.toBeInTheDocument();
+  });
+
   it('hides every section without data and never shows placeholder content', () => {
     const { container } = render(<Component data={normalizePublicTourData({ shoot: { id: 42, address: '123 Oak Street' } }, 'branded')} />);
     expect(screen.getByRole('heading', { name: '123 Oak Street', level: 1 })).toBeInTheDocument();
