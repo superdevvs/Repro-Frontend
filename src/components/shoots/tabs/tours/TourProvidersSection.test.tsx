@@ -65,6 +65,31 @@ const baseProps = (): Props => ({
 });
 
 describe('TourProvidersSection', () => {
+  it.each([true, false])('keeps 3D Plan in the provider section (Zillow visible: %s)', showZillowSection => {
+    render(<Section
+      {...baseProps()}
+      isAdmin={false}
+      isClientView
+      show3dTours={false}
+      showIguideSection={false}
+      showMatterportSection={false}
+      showZillowSection={showZillowSection}
+      showPlan3dSettings
+      visibilityOptions={visibilityOptions()}
+    />);
+
+    const section = within(screen.getByRole('region', { name: '3D & floor plans' }));
+    const plan = section.getByTestId('tour-provider-plan3d');
+    const zillow = section.queryByTestId('tour-provider-zillow');
+    if (showZillowSection) expect(zillow?.nextElementSibling).toBe(plan);
+    else expect(zillow).toBeNull();
+
+    const row = within(plan);
+    expect(row.queryByRole('group', { name: '3D Plan settings' })).toBeNull();
+    fireEvent.click(row.getByRole('button', { name: /^3D Plan/ }));
+    expect(row.getByRole('switch', { name: 'Show on Branded tour' }).getAttribute('aria-checked')).toBe('false');
+    expect(row.getByRole('switch', { name: 'Show on MLS tours' }).getAttribute('aria-checked')).toBe('false');
+  });
 
   it('lets an authorized client hide one public page before adding a unit Zillow link', async () => {
     const props = {

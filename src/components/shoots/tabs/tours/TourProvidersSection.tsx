@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { normalizePublicTourUrl } from '@/components/tourLinks/publicIguideModel';
 import { normalizePublicZillowTourUrl } from '@/components/tourLinks/publicZillowTour';
+import { Plan3dTourSettings } from './Plan3dTourSettings';
 import { PublicTourVisibilitySwitches } from './PublicTourVisibilitySwitches';
 import {
   hiddenOnLabel,
@@ -37,7 +38,7 @@ import {
   openIguideOfflineViewer,
 } from './iguideOfflinePackage';
 
-type ProviderId = 'matterport' | 'iguide' | 'cubicasa' | 'zillow';
+type ProviderId = 'matterport' | 'iguide' | 'cubicasa' | 'zillow' | 'plan3d';
 type Managed3DLinkKey =
   | 'matterport_branded'
   | 'matterport_mls'
@@ -105,6 +106,7 @@ interface TourProvidersSectionProps {
   showMatterportSection: boolean;
   show3dTours: boolean;
   showZillowSection: boolean;
+  showPlan3dSettings?: boolean;
   publicVisibility?: PublicTourVisibilityControl;
   startEdit3D: (key: Managed3DLinkKey) => void;
   syncCubicasaNow?: () => void | Promise<void>;
@@ -332,6 +334,7 @@ export function TourProvidersSection(props: TourProvidersSectionProps) {
   } = props;
   const { toast } = useToast();
   const publicVisibility = props.publicVisibility;
+  const plan3dVisibility = props.showPlan3dSettings && publicVisibility?.canManage ? publicVisibility : undefined;
   const visibility = publicVisibility?.visibility ?? readTourVisibility(null);
   // A link switched off for the shared tour no longer resolves through its
   // public page, so people who manage it open and copy the saved URL itself.
@@ -434,7 +437,7 @@ export function TourProvidersSection(props: TourProvidersSectionProps) {
       : cubicasaStatus
         ? 'working'
         : 'empty';
-  const showAnyProvider = showMatterportSection || renderIguide || renderCubicasa || showZillowSection;
+  const showAnyProvider = showMatterportSection || renderIguide || renderCubicasa || showZillowSection || plan3dVisibility;
 
   const linkMenuItems = (links: Array<{ key: Managed3DLinkKey; label: string }>) => links.flatMap(({ key, label }, index) => {
     const url = tourLinks[key] || '';
@@ -842,6 +845,19 @@ export function TourProvidersSection(props: TourProvidersSectionProps) {
           >
             <LinkEditor {...props} isAdmin={isAdmin} linkKey="zillow_3d" label="Zillow 3D Home Tour" />
             <PublicTourVisibilitySwitches className="mt-3 border-t pt-3" content="zillow" control={publicVisibility} />
+          </ProviderRow>
+        )}
+
+        {plan3dVisibility && (
+          <ProviderRow
+            id="plan3d"
+            title="3D Plan"
+            summary="Interactive floor plan"
+            icon={<Box className="h-4 w-4" />}
+            open={openProvider === 'plan3d'}
+            onToggle={(id) => setOpenProvider((current) => current === id ? null : id)}
+          >
+            <Plan3dTourSettings key={shootId} shootId={shootId} visibility={plan3dVisibility} showStatus={!isClientView} />
           </ProviderRow>
         )}
       </div>

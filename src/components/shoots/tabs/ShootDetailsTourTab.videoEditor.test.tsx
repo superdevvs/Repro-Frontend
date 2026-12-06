@@ -12,7 +12,10 @@ vi.mock('@/hooks/use-toast', () => {
 vi.mock('./tours/TourLinkRow', () => ({ TourLinkRow: ({ label, value, placeholder, actions }) => <div>
   <input aria-label={label} value={value} placeholder={placeholder} readOnly />{actions.map(action => <button key={action.key} onClick={action.onSelect} disabled={action.disabled}>{action.label}</button>)}
 </div> }));
-vi.mock('./tours/TourProvidersSection', () => ({ TourProvidersSection: () => <div>3D providers</div> }));
+vi.mock('./tours/TourProvidersSection', () => ({
+  TourProvidersSection: ({ showPlan3dSettings }: { showPlan3dSettings?: boolean }) =>
+    <div>3D providers{showPlan3dSettings && <div>3D Plan row</div>}</div>,
+}));
 vi.mock('@/services/mlsVideoService', async importOriginal => ({
   ...await importOriginal<typeof import('@/services/mlsVideoService')>(),
   getMlsVideoSelection: vi.fn(() => new Promise(() => {})),
@@ -60,9 +63,7 @@ describe('video-only Tours and Overview links', () => {
       shoot.service_lines = [{ ...shoot.serviceItems![0], shoot_unit_id: 1 }];
     }
     render(<ShootDetailsTourTab shoot={shoot} isAdmin={false} isClient onShootUpdate={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: /Tour Settings/i }));
-
-    const plan = screen.queryByRole('group', { name: '3D Plan settings' });
+    const plan = screen.queryByText('3D Plan row');
     if (unit) expect(plan).not.toBeInTheDocument();
     else expect(plan).toBeInTheDocument();
   });

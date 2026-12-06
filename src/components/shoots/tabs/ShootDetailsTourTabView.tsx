@@ -9,7 +9,6 @@ import { BarChart3, Copy, ExternalLink, Share2, QrCode, Download, Edit, Trash, C
 import { ShootTourSettingsSection } from './ShootTourSettingsSection';
 import { TourProvidersSection } from './tours/TourProvidersSection';
 import { PublicTourVisibilitySwitches } from './tours/PublicTourVisibilitySwitches';
-import { Plan3dTourSettings } from './tours/Plan3dTourSettings';
 import { hiddenOnLabel, usePublicTourVisibility } from './tours/usePublicTourVisibility';
 import { TourLinkRow, type TourLinkAction } from './tours/TourLinkRow';
 import { MlsVideoSelection } from './tours/MlsVideoSelection';
@@ -135,6 +134,7 @@ export function ShootDetailsTourTabView(props: any) {
       showMatterportSection={showMatterportSection}
       showIguideSection={showIguideSection}
       showZillowSection={showZillowSection}
+      showPlan3dSettings={showPlan3dSettings}
       publicVisibility={publicVisibility}
       visibleMatterportKeys={visibleMatterportKeys}
       visibleIguideKeys={visibleIguideKeys}
@@ -381,7 +381,7 @@ export function ShootDetailsTourTabView(props: any) {
           under Video Links, rather than after the settings and property forms. */}
       {!videoOnly && providerSection}
       {/* Tour Settings Section */}
-      {(showTourSettings || showPlan3dSettings) && (
+      {showTourSettings && (
         <ShootTourSettingsSection
           open={openSections.settings}
           onOpenChange={() => toggleSection('settings')}
@@ -412,9 +412,6 @@ export function ShootDetailsTourTabView(props: any) {
           isAdmin={isAdmin}
           canEditAppearance={canEditTourAppearance}
           realtorOnly={tourSettingsRealtorOnly}
-          plan3dSettings={showPlan3dSettings && <Plan3dTourSettings
-            key={shootId} shootId={shootId} visibility={publicVisibility} showStatus={!isClientView}
-          />}
         />
       )}
       {propertySection}

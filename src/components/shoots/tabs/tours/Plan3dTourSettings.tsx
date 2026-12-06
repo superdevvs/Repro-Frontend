@@ -7,11 +7,8 @@ export function Plan3dTourSettings({ shootId, visibility, showStatus }: {
 }) {
   if (!visibility.canManage) return null;
 
-  return <div role="group" aria-label="3D Plan settings" aria-busy={visibility.saving} className="space-y-2 border-t bg-muted/10 p-3">
-    <div>
-      <p className="text-xs font-semibold">3D Plan</p>
-      <p className="mt-0.5 text-[11px] text-muted-foreground">Show the interactive floor plan when it’s ready.</p>
-    </div>
+  return <div role="group" aria-label="3D Plan settings" aria-busy={visibility.saving} className="space-y-2">
+    <p className="text-[11px] text-muted-foreground">Show the interactive floor plan when it’s ready.</p>
     <div className="grid gap-2 sm:grid-cols-2">
       {(['branded', 'mls'] as const).map((audience) => {
         const label = audience === 'branded' ? 'Show on Branded tour' : 'Show on MLS tours';
