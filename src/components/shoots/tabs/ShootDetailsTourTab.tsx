@@ -1,4 +1,5 @@
 import { buildTourUrl } from '@/features/shoot-units/unitTourData';
+import { getShootUnits } from '@/features/shoot-units/shootUnitData';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ShootData } from '@/types/shoots';
 import { useToast } from '@/hooks/use-toast';
@@ -32,7 +33,6 @@ export interface ShootDetailsTourTabProps {
   videoOnly?: boolean;
   canEditVideoLinks?: boolean;
   unitId?: string | number;
-  allowGeneratedPlan?: boolean;
   iguideLineId?: string;
   cubicasaLineId?: string;
   shoot: ShootData;
@@ -87,7 +87,6 @@ type ShootTourCompat = ShootData & {
 
 export function ShootDetailsTourContent({
   unitId,
-  allowGeneratedPlan = !unitId,
   iguideLineId,
   cubicasaLineId,
   shoot,
@@ -387,12 +386,10 @@ export function ShootDetailsTourContent({
   // Editing/deleting remains admin-only (gated per-button by isAdmin inside the view).
   const showVideoLinksSection = Boolean(videoOnly || isAdmin || isRep || isClientView || hasPublicVideoLinks);
   const showVideoEmbedSection = Boolean(videoOnly || isAdmin || isRep || hasVideoEmbedLink);
-  // Clients get the settings card too, reduced to the one control that is theirs
-  // to make: which linked account's branding fronts the tour.
+  // Tour Settings exposes realtor controls when the viewer can choose who
+  // fronts the branded tour.
   const canManageRealtor = isAdmin || isRep || isClient;
-  const canManageTourVisibility = (shoot.can_manage_tour_visibility ?? shoot.can_manage_zillow_visibility) === true;
-  const showPlan3dSettings = allowGeneratedPlan && shoot.can_manage_tour_visibility === true;
-  const showTourSettings = !videoOnly && (!isClientView || canManageRealtor || showPlan3dSettings);
+  const showTourSettings = !videoOnly && (!isClientView || canManageRealtor);
   const tourSettingsRealtorOnly = isClientView;
   const showPropertyInfo = !videoOnly && Boolean(isAdmin || isClientView);
   const show3dTours = !isClientView || hasMatterportLinks || hasIguideLinks || hasZillow3dLink || (shoot.can_manage_tour_visibility ?? shoot.can_manage_zillow_visibility) === true;
@@ -1313,7 +1310,7 @@ export function ShootDetailsTourContent({
       shootId={shoot.id}
       onShootUpdate={onShootUpdate}
       isClientView={isClientView}
-      publicVisibilityOptions={{ canManage: canManageTourVisibility, canOpenSavedLink: !isClientReleaseLocked, visibility: sourceTourLinks }}
+      publicVisibilityOptions={{ canManage: (shoot.can_manage_tour_visibility ?? shoot.can_manage_zillow_visibility) === true, canOpenSavedLink: !isClientReleaseLocked, visibility: sourceTourLinks }}
       onShowAnalytics={onShowAnalytics}
       getTourUrl={getTourUrl}
       copyLink={copyLink}
@@ -1325,7 +1322,7 @@ export function ShootDetailsTourContent({
       canEditVideoLinks={canManageVideoLinks}
       showVideoEmbedSection={showVideoEmbedSection}
       showTourSettings={showTourSettings}
-      showPlan3dSettings={showPlan3dSettings}
+      showPlan3dSettings={!videoOnly && !unitId && shoot.can_manage_tour_visibility === true && getShootUnits(shoot).length === 0}
       tourSettingsRealtorOnly={tourSettingsRealtorOnly}
       show3dTours={show3dTours}
       showMatterportSection={showMatterportSection}

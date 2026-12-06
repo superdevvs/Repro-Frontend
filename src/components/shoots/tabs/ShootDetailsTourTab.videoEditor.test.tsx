@@ -52,6 +52,21 @@ describe('video-only Tours and Overview links', () => {
     expect(screen.getByLabelText('Embed title')).toBeDisabled();
   });
 
+  it.each([false, true])('offers 3D Plan publication only on an ordinary shoot (unit: %s)', unit => {
+    const shoot = makeShoot();
+    shoot.can_manage_tour_visibility = true;
+    if (unit) {
+      shoot.units = [{ id: 1, label: '101', kind: 'unit', sqft: 1000, beds: 1, baths: 1, ready_service_count: 1 }];
+      shoot.service_lines = [{ ...shoot.serviceItems![0], shoot_unit_id: 1 }];
+    }
+    render(<ShootDetailsTourTab shoot={shoot} isAdmin={false} isClient onShootUpdate={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Tour Settings/i }));
+
+    const plan = screen.queryByRole('group', { name: '3D Plan settings' });
+    if (unit) expect(plan).not.toBeInTheDocument();
+    else expect(plan).toBeInTheDocument();
+  });
+
   it('keeps appearance controls disabled for another rep', () => {
     const shoot = makeShoot();
     shoot.assignedRepId = '1082';

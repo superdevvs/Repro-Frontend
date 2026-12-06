@@ -381,7 +381,7 @@ export function ShootDetailsTourTabView(props: any) {
           under Video Links, rather than after the settings and property forms. */}
       {!videoOnly && providerSection}
       {/* Tour Settings Section */}
-      {showTourSettings && (
+      {(showTourSettings || showPlan3dSettings) && (
         <ShootTourSettingsSection
           open={openSections.settings}
           onOpenChange={() => toggleSection('settings')}
