@@ -59,8 +59,8 @@ export function useAvailabilityData({
   const [photographerAvailabilityMap, setPhotographerAvailabilityMap] = useState<Record<string, BackendSlot[]>>({});
 
   const bookedSlotsCacheRef = useRef<Map<string, BackendSlot[]>>(new Map());
-  const bulkAvailabilityCacheRef = useRef<{ key: string; data: BackendSlot[]; timestamp: number } | null>(null);
-  const listAvailabilityCacheRef = useRef<{ key: string; data: BackendSlot[]; timestamp: number } | null>(null);
+  const bulkAvailabilityCacheRef = useRef<{ key: string; data: BackendSlot[]; covered: Set<string>; timestamp: number } | null>(null);
+  const rosterKey = photographers.map(p => String(p.id)).sort().join(',');
 
   const photographersCacheKey = `photographers_cache:${availabilitySessionScope}`;
   const photographersCacheTimeKey = `photographers_cache_time:${availabilitySessionScope}`;
@@ -78,11 +78,11 @@ export function useAvailabilityData({
   useEffect(() => {
     bookedSlotsCacheRef.current.clear();
     bulkAvailabilityCacheRef.current = null;
-    listAvailabilityCacheRef.current = null;
 
     setPhotographers([]);
     setBackendSlots([]);
     setAllBackendSlots([]);
+    setPhotographerAvailabilityMap({});
     setLoading(false);
     setLoadedPhotographerId(null);
     setLoadingPhotographers(true);
@@ -91,6 +91,7 @@ export function useAvailabilityData({
   }, [availabilitySessionScope, isPhotographer, userId]);
 
   const invalidatePhotographerBookedCache = useCallback((photographerId: string | number) => {
+    bulkAvailabilityCacheRef.current = null;
     const prefix = `${photographerId}|`;
     bookedSlotsCacheRef.current.forEach((_, key) => {
       if (key.startsWith(prefix)) {
@@ -128,6 +129,12 @@ export function useAvailabilityData({
         : format(monthEnd, 'yyyy-MM-dd');
 
       const headers = authHeaders();
+      const CACHE_TTL = 60 * 1000;
+      const cacheKey = `${availabilitySessionScope}|${rosterKey}|${fromDate}|${toDate}`;
+      // An explicit refresh follows a mutation or retry. Only navigation can
+      // reuse the recent team snapshot.
+      if (!signal) bulkAvailabilityCacheRef.current = null;
+      const cached = bulkAvailabilityCacheRef.current;
 
       if (selectedPhotographer === 'all') {
         if (isPhotographer || !photographers || photographers.length === 0) {
@@ -137,10 +144,6 @@ export function useAvailabilityData({
         }
 
         let usedBulkEndpoint = false;
-        const CACHE_TTL = 60 * 1000;
-        const cacheKey = `all_${fromDate}_${toDate}`;
-
-        const cached = bulkAvailabilityCacheRef.current;
         if (cached && cached.key === cacheKey && (Date.now() - cached.timestamp) < CACHE_TTL) {
           setAllBackendSlots(cached.data);
           setBackendSlots([]);
@@ -172,7 +175,7 @@ export function useAvailabilityData({
               allSlots.push(...mappedSlots);
             }
 
-            bulkAvailabilityCacheRef.current = { key: cacheKey, data: allSlots, timestamp: Date.now() };
+            bulkAvailabilityCacheRef.current = { key: cacheKey, data: allSlots, covered: new Set(Object.keys(groupedData)), timestamp: Date.now() };
 
             if (!signal?.aborted) {
               setAllBackendSlots(allSlots);
@@ -213,6 +216,14 @@ export function useAvailabilityData({
           }
         }
 
+        return;
+      }
+
+      if (cached && cached.key === cacheKey && (Date.now() - cached.timestamp) < CACHE_TTL
+        && cached.covered.has(selectedPhotographer)) {
+        setBackendSlots(mergeBookedSlots(cached.data.filter(slot => String(slot.photographer_id) === selectedPhotographer)));
+        setAllBackendSlots([]);
+        setLoadedPhotographerId(selectedPhotographer);
         return;
       }
 
@@ -265,7 +276,7 @@ export function useAvailabilityData({
     } finally {
       setLoading(false);
     }
-  }, [selectedPhotographer, photographers, date, viewMode, isPhotographer, authHeaders]);
+  }, [selectedPhotographer, photographers, date, viewMode, isPhotographer, authHeaders, availabilitySessionScope, rosterKey]);
 
   // Listen for availability updates from other components.
   // refreshPhotographerSlots is intentionally excluded: its identity changes on
@@ -431,9 +442,9 @@ export function useAvailabilityData({
         ? format(weekEnd, "yyyy-MM-dd")
         : format(monthEnd, "yyyy-MM-dd");
 
-    const cacheKey = `list_${fromDate}_${toDate}`;
+    const cacheKey = `${availabilitySessionScope}|${rosterKey}|${fromDate}|${toDate}`;
     const CACHE_TTL = 60 * 1000;
-    const cached = listAvailabilityCacheRef.current;
+    const cached = bulkAvailabilityCacheRef.current;
     if (cached && cached.key === cacheKey && (Date.now() - cached.timestamp) < CACHE_TTL) {
       const map: Record<string, BackendSlot[]> = {};
       cached.data.forEach((slot) => {
@@ -445,13 +456,15 @@ export function useAvailabilityData({
       return;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     const loadListAvailability = async () => {
       try {
         const photographerIds = photographers.map((p) => Number(p.id));
         const response = await fetch(API_ROUTES.photographerAvailability.bulkIndex, {
           method: "POST",
           headers: authHeaders(),
+          signal,
           body: JSON.stringify({
             photographer_ids: photographerIds,
             from_date: fromDate,
@@ -472,8 +485,8 @@ export function useAvailabilityData({
           allSlots.push(...mappedSlots);
         }
 
-        if (!cancelled) {
-          listAvailabilityCacheRef.current = { key: cacheKey, data: allSlots, timestamp: Date.now() };
+        if (!signal.aborted) {
+          bulkAvailabilityCacheRef.current = { key: cacheKey, data: allSlots, covered: new Set(Object.keys(groupedData)), timestamp: Date.now() };
           setPhotographerAvailabilityMap(map);
         }
       } catch {
@@ -482,10 +495,8 @@ export function useAvailabilityData({
     };
 
     loadListAvailability();
-    return () => {
-      cancelled = true;
-    };
-  }, [canManagePhotographerSelection, selectedPhotographer, date, viewMode, photographers, loadingPhotographers, authHeaders]);
+    return () => controller.abort();
+  }, [canManagePhotographerSelection, selectedPhotographer, date, viewMode, photographers, loadingPhotographers, authHeaders, availabilitySessionScope, rosterKey]);
 
   // Populate photographerAvailabilityMap from allBackendSlots when it changes
   useEffect(() => {

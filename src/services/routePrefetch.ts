@@ -1,14 +1,23 @@
-const routes: Record<string, () => Promise<unknown>> = {
-  '/dashboard': () => import('@/pages/Dashboard'),
-  '/shoot-history': () => import('@/pages/ShootHistory'),
-  '/accounting': () => import('@/pages/Accounting'),
-  '/accounts': () => import('@/pages/Accounts'),
-  '/availability': () => import('@/pages/Availability'),
-  '/book-shoot': () => import('@/pages/BookShoot'),
+function shareRouteLoad<T>(load: () => Promise<T>): () => Promise<T> {
+  let pending: Promise<T> | undefined;
+  return () => pending ??= load().catch(error => {
+    pending = undefined;
+    throw error;
+  });
+}
+
+export const routeLoaders = {
+  '/dashboard': shareRouteLoad(() => import('@/pages/Dashboard')),
+  '/shoot-history': shareRouteLoad(() => import('@/pages/ShootHistory')),
+  '/accounting': shareRouteLoad(() => import('@/pages/Accounting')),
+  '/accounts': shareRouteLoad(() => import('@/pages/Accounts')),
+  '/availability': shareRouteLoad(() => import('@/pages/Availability')),
+  '/book-shoot': shareRouteLoad(() => import('@/pages/BookShoot')),
 };
-const loading = new Map<string, Promise<unknown>>();
+
+export type PrefetchableRoute = keyof typeof routeLoaders;
+
 export function prefetchRoute(path: string) {
-  const load = routes[path];
-  if (!load || loading.has(path)) return;
-  loading.set(path, load().catch(() => { loading.delete(path); }));
+  if (!Object.hasOwn(routeLoaders, path)) return;
+  void routeLoaders[path as PrefetchableRoute]().catch(() => {});
 }

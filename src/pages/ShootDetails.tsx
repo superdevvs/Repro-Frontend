@@ -43,11 +43,8 @@ import { useRescheduleAccess } from '@/hooks/useRescheduleAccess';
 
 // Import tab components
 import { ShootDetailsMediaTab } from '@/components/shoots/tabs/ShootDetailsMediaTab';
-import { ShootDetailsNotesTab } from '@/components/shoots/tabs/ShootDetailsNotesTab';
-import { ShootDetailsSettingsTab } from '@/components/shoots/tabs/ShootDetailsSettingsTab';
+import { ShootDetailsActivityLogTab, ShootDetailsIssuesTab, ShootDetailsNotesTab, ShootDetailsSettingsTab } from '@/components/shoots/tabs/LazyShootDetailsTabs';
 import { ShootDetailsSlideshowTab } from '@/components/shoots/tabs/ShootDetailsSlideshowTab';
-import { ShootDetailsActivityLogTab } from '@/components/shoots/tabs/ShootDetailsActivityLogTab';
-import { ShootDetailsIssuesTab } from '@/components/shoots/tabs/ShootDetailsIssuesTab';
 import { ShootDetailsSidebar } from '@/components/shoots/tabs/ShootDetailsSidebar';
 import { AddServiceDialog } from '@/components/shoots/AddServiceDialog';
 import { ShootDetailsModal as ShootOverviewModal } from '@/components/shoots/ShootDetailsModal';

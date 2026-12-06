@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import type { Call, INotification, ITelnyxErrorEvent, TelnyxRTC } from '@telnyx/webrtc';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { usePermissions } from '@/context/PermissionsContext';
@@ -11,6 +11,7 @@ import { matchesBrowserOffer } from './browserPhoneIdentity';
 import { createBrowserPhonePresence } from './browserPhonePresence';
 import { useBrowserPhoneStart } from './useBrowserPhoneStart';
 import { useVoicePushLifecycle } from './useVoicePushLifecycle';
+import { useVoicePolling } from './useVoicePolling';
 
 const BrowserPhoneBar = lazy(() => import('./BrowserPhoneBar'));
 const IncomingCallPopup = lazy(() => import('./IncomingCallPopup'));
@@ -25,7 +26,7 @@ export function BrowserPhoneProvider({ children }: { children: ReactNode }) {
   const { can } = usePermissions();
   const eligible = isAuthenticated && !isImpersonating && can('voice-calls', 'view') && (can('voice-calls', 'operate') || can('voice-calls', 'supervise'));
   const queryClient = useQueryClient();
-  const config = useQuery({ queryKey: ['voice-browser-config', user?.id], queryFn: api.getVoiceBrowserConfig, enabled: eligible, retry: false, refetchInterval: 60000 });
+  const { query: config, refresh: refreshConfig } = useVoicePolling({ name: 'voice-browser-config', fetch: api.getVoiceBrowserConfig, enabled: eligible, retry: false, interval: 60000 });
   const verifiedConfig = config.data && config.data.presence_verification !== 'provider'
     ? { ...config.data, ready: false, blockers: [...config.data.blockers, 'Browser presence verification requires a server update.'] }
     : config.data;
@@ -291,7 +292,7 @@ export function BrowserPhoneProvider({ children }: { children: ReactNode }) {
     status, eligible, config: config.isError ? undefined : verifiedConfig, configLoading: config.isLoading, session, active, busy,
     error: error || (config.isError ? 'Could not check browser calling readiness.' : null), playbackBlocked, inputs, outputs, inputId, outputId,
     connect, disconnect: () => run(async () => { if (activeRef.current) throw new Error('End or leave the active call before disconnecting.'); await closeConnection(); }),
-    playAudio, refreshConfig: () => { void config.refetch(); }, ...actions, ...startActions,
+    playAudio, refreshConfig: () => { void refreshConfig(); }, ...actions, ...startActions,
   };
   return <BrowserPhoneContext.Provider value={value}>{children}<audio ref={audio} autoPlay playsInline onPlay={() => setPlaybackBlocked(false)} />{eligible && <Suspense fallback={null}><IncomingCallPopup /></Suspense>}{eligible && (session || error || status === 'connecting' || startActions.outgoingPhase !== 'idle') && <Suspense fallback={null}><BrowserPhoneBar /></Suspense>}</BrowserPhoneContext.Provider>;
 }

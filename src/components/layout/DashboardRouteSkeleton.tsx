@@ -563,7 +563,7 @@ export const DashboardRouteSkeleton = (props: DashboardRouteSkeletonProps) => {
   return (
     <div className="relative min-h-full">
       <RouteSkeletonContent {...props} />
-      {!hasBoundary && props.pathname !== '/shoot-history' && <PageLoadingOverlay />}
+      {!hasBoundary && props.pathname !== '/shoot-history' && props.pathname !== '/dashboard' && <PageLoadingOverlay />}
     </div>
   );
 };

@@ -1,3 +1,4 @@
+import { buildPublicTourEndpoint, loadPublicTourResponse } from './publicTourManifest';
 import { PublicPhotoDisclosure } from './shared/PublicPhotoDisclosure';
 import { legacyTourQuery, parseLegacyTourPath } from './legacyTourPath';
 import { withTourUnit } from '@/features/shoot-units/unitTourData';
@@ -104,28 +105,16 @@ export function MlsCompliant({ legacyPath = false }: { legacyPath?: boolean } = 
         const state = params.get('state');
         const zip = params.get('zip');
 
-        const hasAddressParams = Boolean(address && city && state);
-        if (!legacy && !shootId && !hasAddressParams) {
+        const endpoint = legacy
+          ? withTourUnit(`${API_BASE_URL}/api/public/shoots/mls?${legacyTourQuery(legacy)}`, params.get('unitId'))
+          : buildPublicTourEndpoint(params, 'mls');
+        if (!endpoint) {
           setLoadError('This property tour could not be found.');
           setLoading(false);
           return;
         }
 
-        const query = new URLSearchParams();
-        if (hasAddressParams) {
-          query.set('address', address as string);
-          query.set('city', city as string);
-          query.set('state', state as string);
-          if (zip) query.set('zip', zip);
-        }
-
-        const endpoint = legacy
-          ? `${API_BASE_URL}/api/public/shoots/mls?${legacyTourQuery(legacy)}`
-          : query.toString()
-          ? `${API_BASE_URL}/api/public/shoots/mls?${query.toString()}`
-          : `${API_BASE_URL}/api/public/shoots/${shootId}/mls`;
-
-        const res = await fetch(withTourUnit(endpoint, params.get('unitId')), { cache: 'no-cache' });
+        const res = await loadPublicTourResponse(endpoint);
         const data = await res.json();
 
         if (data?.locked) {

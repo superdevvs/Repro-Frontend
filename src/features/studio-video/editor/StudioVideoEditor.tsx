@@ -85,7 +85,20 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
   }, [user]);
 
   const images = useMemo(() => workspace.media.filter((m) => m.kind !== 'video'), [workspace.media]);
-  const urls = useStudioImageUrls(useMemo(() => images.flatMap((m) => [m.url, m.thumbnailUrl || m.url]), [images]));
+  const plan = useMemo(() => planVariant(variant, FPS), [variant]);
+  const frame = Math.floor(playhead * FPS);
+  const clipAtFrame = plan.cuts.findIndex(cut => frame < cut);
+  const currentClipIndex = clipAtFrame < 0 ? variant.clips.length - 1 : clipAtFrame;
+  const currentClip = variant.clips[currentClipIndex];
+  const previewSources = useMemo(() => {
+    // Both sides of transitions need source images. Keep one behind the playhead
+    // and prefetch two ahead so normal playback and adjacent seeks stay ready.
+    const nearby = new Set(variant.clips.slice(Math.max(0, currentClipIndex - 1), currentClipIndex + 3).map(clip => clip.mediaId));
+    const sources = images.filter(image => nearby.has(image.id)).map(image => image.url);
+    if (tab === 'text' && images[0]) sources.push(images[0].thumbnailUrl || images[0].url);
+    return sources;
+  }, [currentClipIndex, images, tab, variant.clips]);
+  const urls = useStudioImageUrls(previewSources);
   const mediaInfo = useMemo<Record<string, MediaInfo>>(() => Object.fromEntries(images.map((m) => [m.id, { name: m.name, thumb: m.thumbnailUrl || m.url }])), [images]);
 
   const change = useCallback((updater: (v: TimelineVariant) => TimelineVariant, coalesce = false) =>
@@ -180,7 +193,6 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
     return () => window.removeEventListener('keydown', onKey);
   }, [draft, selection, change, generating]);
 
-  const plan = useMemo(() => planVariant(variant, FPS), [variant]);
   const total = totalDuration(variant);
   const branded = timeline.branding === 'branded' || (timeline.branding === 'both' && previewBranded);
   const inputProps = useMemo<ListingVideoProps>(() => ({
@@ -195,8 +207,6 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
   const { width, height } = DIMENSIONS[timeline.format];
 
   // Which clip is under the playhead, for the effect note on the stage.
-  const starts = clipStarts(variant);
-  const currentClip = variant.clips.find((c, i) => playhead >= starts[i] && playhead < starts[i] + c.duration) ?? variant.clips[variant.clips.length - 1];
   const currentGenerated = currentClip ? Boolean(workspace.videoFiles?.clips?.[currentClip.id]) : false;
   const currentEffect = currentClip?.effect ? ('preset' in currentClip.effect ? catalog?.effects.find((p) => p.slug === (currentClip.effect as { preset: string }).preset)?.name ?? 'Effect' : 'AI Motion') : null;
   const musicName = variant.audio?.trackId ? catalog?.music.find((t) => t.slug === variant.audio?.trackId)?.name ?? 'Music' : null;

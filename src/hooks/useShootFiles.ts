@@ -338,10 +338,11 @@ export const useShootFiles = (
   
   // Include impersonated user ID in query key to ensure cache is user-specific
   const impersonatedUserId = getImpersonatedUserId();
+  const includeHidden = type !== 'raw' && options?.includeHidden === true;
 
   const query = useQuery({
-    queryKey: ['shootFiles', shootId, type, impersonatedUserId, user?.id ?? null, options?.cacheKey ?? null, user?.role ?? null, isImpersonating, options?.includeHidden ?? false],
-    queryFn: () => fetchShootFiles(shootId!, type, getToken(session?.accessToken), options?.includeHidden),
+    queryKey: ['shootFiles', shootId, type, impersonatedUserId, user?.id ?? null, options?.cacheKey ?? null, user?.role ?? null, isImpersonating, includeHidden],
+    queryFn: () => fetchShootFiles(shootId!, type, getToken(session?.accessToken), includeHidden),
     enabled: Boolean(shootId) && (options?.enabled !== false),
     refetchInterval: options?.refetchInterval ?? false,
     staleTime: 30 * 1000, // 30 seconds
@@ -353,7 +354,7 @@ export const useShootFiles = (
   useSignedMediaPreviewRenewal(query.data, shootId, previewScope, Boolean(shootId) && options?.enabled !== false, renewPreviews);
   useEffect(() => {
     if (!shootId || options?.enabled === false) return;
-    return registerShootDetailRefresh(shootId, () => { void refetch(); });
+    return registerShootDetailRefresh(shootId, () => { void refetch({ cancelRefetch: false }); });
   }, [shootId, options?.enabled, refetch]);
   return query;
 };

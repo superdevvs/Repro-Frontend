@@ -850,6 +850,7 @@ export const transformShootFromApi = (shoot: ApiShoot): ShootData => {
       return n === 3 || n === 5 ? (n as 3 | 5) : null;
     })(),
     rawPhotoCount: toNumber(shoot.raw_photo_count ?? shoot.rawPhotoCount),
+    rawDownloadCount: shoot.raw_download_count == null ? undefined : toNumber(shoot.raw_download_count),
     editedPhotoCount: toNumber(shoot.edited_photo_count ?? shoot.editedPhotoCount),
     extraPhotoCount: toNumber(shoot.extra_photo_count ?? shoot.extraPhotoCount),
     canSubmitRaw: Boolean(shoot.canSubmitRaw ?? shoot.can_submit_raw),

@@ -14,20 +14,8 @@ import { markMenuOptions, type ReclassifyMediaType } from '../shootMediaActionTy
 import { formatUploadFileSize } from '../mediaUploadUtils';
 import { MediaMarkServicePanel } from './MediaMarkServicePanel';
 import { MediaMarkFinaliseDialog } from './MediaMarkFinaliseDialog';
-import { MEDIA_MARK_EVENT, STAFF_MARK_ROLES, type MediaMarkRequest } from './mediaMarkEvents';
+import { STAFF_MARK_ROLES, type MediaMarkRequest } from './mediaMarkEvents';
 import './mediaMarkDialog.css';
-
-export function MediaMarkDialogHost() {
-  const { user, role } = useAuth();
-  const [request, setRequest] = useState<(MediaMarkRequest & { key: number }) | null>(null);
-  useEffect(() => setRequest(null), [user?.id, role]);
-  useEffect(() => {
-    const open = (event: Event) => setRequest(current => current ?? { ...(event as CustomEvent<MediaMarkRequest>).detail, key: Date.now() });
-    window.addEventListener(MEDIA_MARK_EVENT, open);
-    return () => window.removeEventListener(MEDIA_MARK_EVENT, open);
-  }, []);
-  return request ? <MediaMarkDialog key={request.key} request={request} onClose={() => setRequest(null)} /> : null;
-}
 
 /** "Finalise shoot" is a shoot-level action; marking files is one screen without tabs. */
 export function MediaMarkDialog({ request, onClose }: { request: MediaMarkRequest; onClose: () => void }) {

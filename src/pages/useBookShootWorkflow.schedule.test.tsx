@@ -6,12 +6,12 @@ import { buildShootScheduleTimestamp, findServiceScheduleTimestamp } from '@/uti
 import { resolveServiceShootDuration } from '@/utils/shootDuration';
 import { resolveUnitSchedule } from '@/features/shoot-units/model';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), toast: vi.fn(), navigate: vi.fn(), shoots: [] }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), toast: vi.fn(), navigate: vi.fn(), shoots: [], ensureShootsHydrated: vi.fn() }));
 vi.mock('axios', () => ({ default: { get: mocks.get } }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mocks.toast }) }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => mocks.navigate }));
 vi.mock('@/context/shootsContextState', () => ({
-  useShoots: () => ({ shoots: mocks.shoots, addShoot: vi.fn(), fetchShoots: vi.fn() }),
+  useShoots: () => ({ shoots: mocks.shoots, addShoot: vi.fn(), fetchShoots: vi.fn(), ensureShootsHydrated: mocks.ensureShootsHydrated }),
 }));
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); });
@@ -48,6 +48,8 @@ it('keeps the sales-rep photographer directory intact for independent service sc
     clientIdFromUrl: null, clientNameFromUrl: null, clientCompanyFromUrl: null,
     editShootId: null, canAdjustBookingAmount: false,
   }));
+  expect(mocks.get.mock.calls.some(([url]) => String(url).includes('photographers'))).toBe(false);
+  act(() => result.current.setStep(2));
   await waitFor(() => expect(result.current.photographers).toHaveLength(2));
   act(() => { result.current.setDate(new Date(2026, 9, 5)); result.current.setTime('09:00'); });
   expect(result.current.photographers.map(person => person.id)).toEqual(['9', '10']);
@@ -162,6 +164,8 @@ describe('booking catalogue duration mapping', () => {
     const { result } = renderHook(() => useBookShootWorkflow({ user: null, isClientAccount: false,
       clientIdFromUrl: null, clientNameFromUrl: null, clientCompanyFromUrl: null,
       editShootId: null, canAdjustBookingAmount: false }));
+    expect(mocks.get.mock.calls.some(([url]) => String(url).endsWith('/services'))).toBe(false);
+    act(() => result.current.setStep(2));
     await waitFor(() => expect(result.current.packages).toHaveLength(2));
     expect(resolveServiceShootDuration(result.current.packages[0], 1000)).toBe(120);
     expect(resolveServiceShootDuration(result.current.packages[1], 1000)).toBe(90);

@@ -1,10 +1,7 @@
 import '@/services/api'; // Register auth/impersonation interceptors before dashboard effects.
 import { initializeDashboardInstall } from '@/hooks/useDashboardInstall';
-import { ShootEditingDialogHost } from '@/components/shoots/ShootEditingDialog';
-import { MediaVersionsDialogHost } from '@/components/shoots/MediaVersionsDialog';
-import { MediaMarkDialogHost } from '@/components/shoots/tabs/media/mark/MediaMarkDialog';
+import { AppMediaDialogHosts } from '@/app/AppMediaDialogHosts';
 import { AppPreloader } from '@/app/AppPreloader';
-import { DashboardStartupBoundary } from '@/features/dashboard/components/DashboardStartupBoundary';
 import { usePageLoading } from '@/hooks/use-page-loading';
 
 import { EDITOR_DASHBOARD_QUEUE_QUERY_KEY, editorDashboardAccessScope, registerEditorDashboardQueueRefresh } from '@/features/dashboard/editorDashboardQueueCache';
@@ -15,7 +12,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate, Outlet, matchPath, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./components/auth";
 import { LoginRedirect } from './components/auth/LoginRedirect';
 import { ListingStudioClaimEntry } from './components/listing-studio/ListingStudioClaimEntry';
@@ -37,7 +34,6 @@ import { DashboardRouteSkeleton } from '@/components/layout/DashboardRouteSkelet
 import { PageTransition } from '@/components/layout/PageTransition';
 import { ResponsiveResizeIndicator } from '@/components/layout/ResponsiveResizeIndicator';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import Index from "./pages/Index";
 import { ShootsProvider } from './context/ShootsContext';
 import { UploadProvider } from './context/UploadContext';
 import { toast } from "./components/ui/use-toast";
@@ -55,10 +51,12 @@ import {
 } from '@/realtime/realtimeRefreshBus';
 import { renderDevOnlyPublicRoutes } from './app/devOnlyPublicRoutes';
 import { canOpenSchedulingSettings, LEGACY_SCHEDULING_SETTINGS_PATH, schedulingSettingsTarget } from '@/config/schedulingSettings';
+import { prefetchRoute, routeLoaders, type PrefetchableRoute } from '@/services/routePrefetch';
 
-const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Index = lazy(() => import('./pages/Index'));
+const Dashboard = lazy(routeLoaders['/dashboard']);
 const SearchPage = lazy(() => import('./pages/Search'));
-const BookShoot = lazy(() => import('./pages/BookShoot'));
+const BookShoot = lazy(routeLoaders['/book-shoot']);
 const CopilotConnect = lazy(() => import('./pages/CopilotConnect'));
 const CopilotConnections = lazy(() => import('./pages/CopilotConnections'));
 const Invoices = lazy(() => import('./pages/Invoices'));
@@ -66,18 +64,18 @@ const Settings = lazy(() => import('./pages/Settings'));
 const SystemMonitor = lazy(() => import('./pages/SystemMonitor'));
 const SchedulingSettings = lazy(() => import('./pages/SchedulingSettings'));
 const TourBranding = lazy(() => import('./pages/TourBranding'));
-const Accounts = lazy(() => import('./pages/Accounts'));
-const Availability = lazy(() => import('./pages/Availability'));
+const Accounts = lazy(routeLoaders['/accounts']);
+const Availability = lazy(routeLoaders['/availability']);
 const Reports = lazy(() => import('./pages/Reports'));
 const NotFound = lazy(() => import('./pages/NotFound'));
-const ShootHistory = lazy(() => import('./pages/ShootHistory'));
+const ShootHistory = lazy(routeLoaders['/shoot-history']);
 const Shared = lazy(() => import('./pages/Shared'));
 const PhotographerShootHistory = lazy(() => import('./pages/PhotographerShootHistory'));
 const PhotographerAccount = lazy(() => import('./pages/PhotographerAccount'));
 const PhotographerAvailability = lazy(() => import('./pages/PhotographerAvailability'));
 const ShootDetails = lazy(() => import('./pages/ShootDetails'));
 const Profile = lazy(() => import('./pages/Profile'));
-const Accounting = lazy(() => import('./pages/Accounting'));
+const Accounting = lazy(routeLoaders['/accounting']);
 const Integrations = lazy(() => import('./pages/Integrations'));
 const MlsPublishingQueue = lazy(() => import('./pages/MlsPublishingQueue'));
 const PrivateListingPortal = lazy(() => import('./pages/PrivateListingPortal'));
@@ -192,13 +190,11 @@ const DashboardShell = () => {
   const lockAvailabilityMain = useMediaQuery('(min-width: 1280px)');
 
   return (
-    <DashboardStartupBoundary active={Boolean(matchPath('/dashboard', location.pathname))}>
-      <DashboardLayout className={getDashboardLayoutClassName(location.pathname, { lockAvailabilityMain })}>
-        <Suspense fallback={<DashboardRouteFallback />}>
-          <Outlet />
-        </Suspense>
-      </DashboardLayout>
-    </DashboardStartupBoundary>
+    <DashboardLayout className={getDashboardLayoutClassName(location.pathname, { lockAvailabilityMain })}>
+      <Suspense fallback={<DashboardRouteFallback />}>
+        <Outlet />
+      </Suspense>
+    </DashboardLayout>
   );
 };
 
@@ -255,12 +251,14 @@ const PermissionRoute = ({
   action = 'view',
   fallbackTo = '/dashboard',
   loadingFallback = <DashboardRouteFallback />,
+  preloadPath,
 }: {
   children: JSX.Element;
   resource: string;
   action?: string;
   fallbackTo?: string;
   loadingFallback?: React.ReactNode;
+  preloadPath?: PrefetchableRoute;
 }) => {
   const { isAuthenticated, isLoading: authLoading, role } = useAuth();
   const { can, isLoading: permissionsLoading } = usePermission();
@@ -270,7 +268,11 @@ const PermissionRoute = ({
   const hasPermission = !isAvailabilityRouteBlockedForClient && can(resource, action);
 
   useEffect(() => {
-    if (authLoading || permissionsLoading || !isAuthenticated) return;
+    if (authLoading || !isAuthenticated) return;
+    if (permissionsLoading) {
+      if (preloadPath && !isAvailabilityRouteBlockedForClient) prefetchRoute(preloadPath);
+      return;
+    }
     if (hasPermission) {
       denyNotifiedRef.current = false;
       return;
@@ -282,7 +284,7 @@ const PermissionRoute = ({
       description: "You don't have permission to access this page.",
       variant: "destructive",
     });
-  }, [action, authLoading, hasPermission, isAuthenticated, permissionsLoading, resource]);
+  }, [action, authLoading, hasPermission, isAuthenticated, isAvailabilityRouteBlockedForClient, permissionsLoading, preloadPath, resource]);
 
   if (authLoading || permissionsLoading) {
     return <>{loadingFallback}</>;
@@ -570,7 +572,7 @@ const AppRoutes = () => {
       <Route path="/listing-studio/payment-requests/:requestId" element={<ListingStudioPaymentRequest />} />
       <Route path="/listing-studio/revisions" element={<ListingStudioRevisions />} />
       <Route path="/dashboard" element={
-        <PermissionRoute resource="dashboard" fallbackTo="/">
+        <PermissionRoute resource="dashboard" fallbackTo="/" preloadPath="/dashboard">
           <ShootRoutesWrapper>
             <RequestManagerProvider><StudioRevisionRequestsProvider>
               <PhotographerAssignmentProvider>
@@ -596,14 +598,14 @@ const AppRoutes = () => {
           Placed alongside /shoots/:id; distinct path so it does not shadow the detail route. */}
       <Route path="/shoots" element={<Navigate to="/shoot-history" replace />} />
       <Route path="/book-shoot" element={
-        <PermissionRoute resource="book-shoot" action="create">
+        <PermissionRoute resource="book-shoot" action="create" preloadPath="/book-shoot">
           <ShootRoutesWrapper>
             <BookShoot />
           </ShootRoutesWrapper>
         </PermissionRoute>
       } />
       <Route path="/shoot-history" element={
-        <PermissionRoute resource="shoots">
+        <PermissionRoute resource="shoots" preloadPath="/shoot-history">
           <ShootRoutesWrapper>
             <ShootHistory />
           </ShootRoutesWrapper>
@@ -629,7 +631,7 @@ const AppRoutes = () => {
         </PermissionRoute>
       } />
       <Route path="/accounts" element={
-        <PermissionRoute resource="accounts">
+        <PermissionRoute resource="accounts" preloadPath="/accounts">
           <ShootRoutesWrapper>
             <Accounts />
           </ShootRoutesWrapper>
@@ -641,7 +643,7 @@ const AppRoutes = () => {
         </PermissionRoute>
       } />
       <Route path="/availability" element={
-        <PermissionRoute resource="availability">
+        <PermissionRoute resource="availability" preloadPath="/availability">
           <ShootRoutesWrapper>
             <Availability />
           </ShootRoutesWrapper>
@@ -855,9 +857,7 @@ function App() {
                       <BrowserPhoneProvider>
                       <ShootsProvider>
                         <UploadProvider>
-                          <ShootEditingDialogHost />
-                          <MediaVersionsDialogHost />
-                          <MediaMarkDialogHost />
+                          <AppMediaDialogHosts />
                           <SystemTelemetryProvider>
                             <RealtimeBridge />
                             <FirstLoginLegalAgreementPrompt />

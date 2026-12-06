@@ -4,10 +4,10 @@ import { getAccountProfileShootFilter, getAccountProfileShoots } from '@/compone
 import { transformShootFromApi, type ApiShoot } from '@/context/shootNormalization';
 import { apiClient } from '@/services/api';
 import type { UserData } from '@/types/auth';
-import { readShootListPages, type ShootPage } from '@/utils/readShootListPages';
 
-type AccountShootPage = ShootPage<ApiShoot> & {
-  meta?: { editor_id?: number; created_by_id?: number };
+type AccountShootProjection = {
+  data: ApiShoot[];
+  meta: Record<string, number>;
 };
 
 export function useAccountProfileShoots(account: UserData | null, open: boolean) {
@@ -18,30 +18,18 @@ export function useAccountProfileShoots(account: UserData | null, open: boolean)
   return useQuery({
     queryKey: ['account-profile-shoots', viewer?.id, role, isImpersonating, originalUser?.id, filter, accountId],
     enabled: open && !!accountId,
+    staleTime: 30_000,
     retry: false,
     queryFn: async ({ signal }) => {
       if (!filter || !accountId) throw new Error('Account is unavailable.');
-      const readPage = async (page: number) => {
-        const { data } = await apiClient.get<AccountShootPage>('/shoots', {
-          params: {
-            [filter]: accountId,
-            tab: 'all',
-            view: 'card',
-            include_files: false,
-            include_filters: false,
-            per_page: 50,
-            page,
-          },
-          signal,
-        });
-        if (!Array.isArray(data?.data)) throw new Error('Invalid shoot list response.');
-        if ((filter === 'editor_id' || filter === 'created_by_id') && String(data.meta?.[filter]) !== String(accountId)) {
-          throw new Error('The server did not apply the account filter.');
-        }
-        return data;
-      };
-      const result = await readShootListPages(await readPage(1), readPage, { signal });
-      return getAccountProfileShoots(result.data?.map(transformShootFromApi) ?? []);
+      const { data } = await apiClient.get<AccountShootProjection>('/shoots', {
+        params: { [filter]: accountId, tab: 'all', view: 'account-stats' },
+        signal,
+      });
+      if (!Array.isArray(data?.data) || String(data.meta?.[filter]) !== String(accountId)) {
+        throw new Error('The server did not return the account’s shoot history.');
+      }
+      return getAccountProfileShoots(data.data.map(transformShootFromApi));
     },
   });
 }

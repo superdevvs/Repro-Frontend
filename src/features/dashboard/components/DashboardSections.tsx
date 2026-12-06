@@ -2,7 +2,7 @@ import type { HoldRequestsState } from "@/features/dashboard/hooks/useHoldReques
 import type { RescheduleRequestsState } from "@/features/dashboard/hooks/useRescheduleRequests";
 import type { OverdueClientsState } from "@/features/dashboard/hooks/useOverdueClients";
 import React, { lazy } from "react";
-import { DashboardSectionSuspense } from "./DashboardStartupBoundary";
+import { DashboardSectionSuspense } from "./DashboardSectionSuspense";
 
 import { cn } from "@/lib/utils";
 import { UpcomingShootsCard } from "@/components/dashboard/v2/UpcomingShootsCard";

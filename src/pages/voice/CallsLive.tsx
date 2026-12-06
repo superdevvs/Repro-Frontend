@@ -15,6 +15,7 @@ import CallBrowserPanel from '@/components/voice/CallBrowserPanel';
 import { useBrowserPhone } from '@/context/BrowserPhoneContext';
 import IncomingCallCard from '@/components/voice/IncomingCallCard';
 import { useDismissedIncomingCalls } from '@/components/voice/useDismissedIncomingCalls';
+import { useVoicePolling } from '@/components/voice/useVoicePolling';
 
 export default function CallsLive() {
   const { can } = usePermissions();
@@ -28,7 +29,9 @@ export default function CallsLive() {
   const [page, setPage] = useState(1);
   const phoneClaimKeys = useRef<Record<string, string>>({});
   const live = useQuery({ queryKey: ['voice-calls', 'live', page], queryFn: () => getVoiceCalls({ per_page: 20, page, filter: 'live' }), refetchInterval: 8000 });
-  const offers = useQuery({ queryKey: ['voice-incoming-offers'], queryFn: getIncomingVoiceOffers, refetchInterval: 3000, enabled: canOperate });
+  // The browser phone owns the incoming poll when eligible. The queue still
+  // reads and refreshes the same data and can poll without the browser phone.
+  const { query: offers, refresh: refreshOffers } = useVoicePolling({ name: 'voice-incoming-offers', fetch: getIncomingVoiceOffers, interval: 3000, enabled: canOperate && !phone.eligible });
   const schedule = useQuery({ queryKey: ['voice-schedule-state'], queryFn: () => getScheduleState() });
   const answer = useMutation({
     mutationFn: async ({ id, device }: { id: string; device: 'browser' | 'phone' }) => {
@@ -44,7 +47,7 @@ export default function CallsLive() {
       else if (offer) navigate(`/calls/live/${offer.voice_call_id}`);
       if (result?.phone_pending) void cache.invalidateQueries({ queryKey: ['voice-phone-settings'] });
     },
-    onError: (error) => { void offers.refetch(); toast({ title: 'Could not answer', description: error instanceof Error ? error.message : 'The call may have been answered by a teammate. Refresh the queue.', variant: 'destructive' }); },
+    onError: (error) => { void refreshOffers(); toast({ title: 'Could not answer', description: error instanceof Error ? error.message : 'The call may have been answered by a teammate. Refresh the queue.', variant: 'destructive' }); },
   });
   const rows = live.data?.data ?? [];
   const incoming = offers.data?.filter((offer) => offer.status === 'waiting' && !dismissed.includes(offer.id)) ?? [];
@@ -55,7 +58,7 @@ export default function CallsLive() {
   return <div className="calls-fill-page">
     <header className="calls-page-heading flex flex-wrap items-center justify-between gap-2"><div><h2>Team queue</h2><p>Answer an incoming call or open a conversation in progress.</p></div><span className="calls-chip calls-chip-neutral">{schedule.data?.state.label || 'Checking coverage…'}</span></header>
     <div ref={paginationListRef} data-pagination-list className={queueEmpty ? 'calls-scroll flex flex-col gap-4' : 'calls-scroll space-y-4'} aria-label="Team call queue" tabIndex={0}>
-      {canOperate && offers.isError && <CallsQueryError message="Could not check incoming calls." retry={() => void offers.refetch()} />}
+      {canOperate && offers.isError && <CallsQueryError message="Could not check incoming calls." retry={() => void refreshOffers()} />}
       {linkedOffer && offers.data && !offers.data.some((offer) => offer.id === linkedOffer && offer.can_claim) && <p role="status" className="rounded-xl bg-[var(--calls-warning-soft)] p-3 text-sm text-[var(--calls-warning)]">That call is no longer waiting for an answer. It may have been answered or ended.</p>}
       {!!incoming.length && <div className="incoming-call-grid">{incoming.map(offer => <div key={offer.id}><IncomingCallCard compact offer={offer} onDismiss={() => dismiss(offer.id)} onAnswer={() => answer.mutate({ id: offer.id, device: 'browser' })} answering={answer.isPending && answer.variables?.id === offer.id} />{answer.isPending && answer.variables?.id === offer.id && <Button variant="ghost" className="mt-2 h-11" onClick={() => void phone.cancelPending()}>Cancel connection</Button>}</div>)}</div>}
       {canOperate && !incoming.length && !offers.isError && <div className="flex shrink-0 items-center gap-2 rounded-xl bg-[var(--calls-subtle)] px-4 py-3 text-sm text-[var(--calls-muted)]"><Radio className="h-4 w-4" />{offers.isLoading ? 'Checking incoming calls…' : 'No callers waiting'}</div>}

@@ -12,7 +12,7 @@ import { LISTING_STUDIO_EDITOR_SECTION } from '@/config/listingStudio';
 import { canOpenListingStudioInAiEditing, canUseListingStudioRevisions } from '@/utils/listingStudio';
 import { studioRevisionsDashboardHref } from '@/utils/studioRevisionNavigation';
 import { readShootStudioEntry } from '@/components/studio/shootStudioDeepLink';
-import { studioError, studioWorkspaceService, workspaceSources } from '@/services/studioWorkspaceService';
+import { studioError, studioWorkspaceService, workspaceSources, type StudioWorkspaceSummary } from '@/services/studioWorkspaceService';
 import type { StudioShootRef } from '@/services/studioService';
 import { StudioHome, type HomeView } from '@/components/studio/v4/StudioHome';
 import { MediaPicker } from '@/components/studio/v4/MediaPicker';
@@ -126,9 +126,8 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
   const [workspace, setWorkspace] = useState<V4Workspace | null>(null);
   const activeWorkspaceId = workspace?.id;
   const workspaceStatus = workspace?.status;
-  const [history, setHistory] = useState<V4Workspace[]>([]);
-  const [historyLoaded, setHistoryLoaded] = useState(false);
-  const [historySearching, setHistorySearching] = useState(false);
+  const [history, setHistory] = useState<StudioWorkspaceSummary[]>([]);
+  const [historySearching, setHistorySearching] = useState(true);
   const historyQuery = useRef('');
   const historySequence = useRef(0);
   const [picker, setPicker] = useState(false);
@@ -143,7 +142,7 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
   const [capabilitiesError, setCapabilitiesError] = useState(false);
   const activeTab = useRef(isActive);
   activeTab.current = isActive;
-  usePageLoading(isActive && (loading || (!capabilities && !capabilitiesError) || (!workspaceId && !historyLoaded)));
+  usePageLoading(isActive && (loading || (!capabilities && !capabilitiesError)));
   const refreshCapabilities = useCallback(async () => { try { setCapabilities(await studioProviderService.capabilities()); setCapabilitiesError(false); } catch { setCapabilitiesError(true); } }, []);
   useEffect(() => {
     if (!isActive) return;
@@ -164,7 +163,7 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
     setHistorySearching(true);
     try { const next = await studioWorkspaceService.list(query); if (sequence === historySequence.current) { setHistory(next); setHistoryError(null); } }
     catch (e) { if (sequence === historySequence.current) setHistoryError(studioError(e)); }
-    finally { if (sequence === historySequence.current) { setHistoryLoaded(true); setHistorySearching(false); } }
+    finally { if (sequence === historySequence.current) setHistorySearching(false); }
   }, []);
   useEffect(() => {
     if (!isActive) return;

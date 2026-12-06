@@ -1,9 +1,8 @@
+import { buildPublicTourEndpoint, loadPublicTourResponse } from './publicTourManifest';
 import { PublicPhotoDisclosure } from './shared/PublicPhotoDisclosure';
-import { withTourUnit } from '@/features/shoot-units/unitTourData';
 import { EmptyState } from '@/components/ui/empty-state';
 import { InlineSpinner } from '@/components/ui/inline-spinner';
 import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { API_BASE_URL } from "@/config/env";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -89,26 +88,14 @@ export function GenericMLS() {
         const state = params.get('state');
         const zip = params.get('zip');
 
-        const hasAddressParams = Boolean(address && city && state);
-        if (!shootId && !hasAddressParams) {
+        const endpoint = buildPublicTourEndpoint(params, 'generic-mls');
+        if (!endpoint) {
           setLoadError('This property tour could not be found.');
           setLoading(false);
           return;
         }
 
-        const query = new URLSearchParams();
-        if (hasAddressParams) {
-          query.set('address', address as string);
-          query.set('city', city as string);
-          query.set('state', state as string);
-          if (zip) query.set('zip', zip);
-        }
-
-        const endpoint = query.toString()
-          ? `${API_BASE_URL}/api/public/shoots/g-mls?${query.toString()}`
-          : `${API_BASE_URL}/api/public/shoots/${shootId}/g-mls`;
-
-        const res = await fetch(withTourUnit(endpoint, params.get('unitId')), { cache: 'no-cache' });
+        const res = await loadPublicTourResponse(endpoint);
         const data = await res.json();
 
         if (data?.locked) {

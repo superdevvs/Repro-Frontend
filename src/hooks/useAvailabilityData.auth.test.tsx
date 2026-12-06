@@ -51,17 +51,20 @@ describe('sales scheduling roster and authenticated calendars', () => {
   it('marks an individual ready only after that photographer response arrives', async () => {
     let releaseSecond: (value: Response) => void = () => undefined;
     const secondResponse = new Promise<Response>(resolve => { releaseSecond = resolve; });
-    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
       if (String(url).endsWith('/photographers')) return response(roster);
       if (String(url).endsWith('/bulk-index')) return response({ 42: [slot] });
       if (String(url).endsWith('/booked-slots')) return response([]);
       if (String(url).endsWith('/availability/43')) return secondResponse;
       return response([slot]);
-    }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
     const { result } = renderHook(useCalendar);
     await waitFor(() => expect(result.current.photographers).toHaveLength(2));
     act(() => result.current.setSelected('42'));
     await waitFor(() => expect(result.current.loadedPhotographerId).toBe('42'));
+    expect(result.current.backendSlots.map(item => item.id)).toEqual([11]);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/availability/42'))).toBe(false);
     act(() => result.current.setSelected('43'));
     expect(result.current.loadedPhotographerId).not.toBe('43');
     await act(async () => { releaseSecond(response([])); });

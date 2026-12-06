@@ -1,6 +1,6 @@
 import { useRequestedShoots } from '@/features/dashboard/hooks/useRequestedShoots';
+import { openShootMediaUpload } from '@/services/shootMediaUploadIntent';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
-import { usePageLoading } from '@/hooks/use-page-loading';
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
@@ -39,7 +39,7 @@ import { DashboardRouteSkeleton } from "@/components/layout/DashboardRouteSkelet
 import { DASHBOARD_DESCRIPTION } from "@/features/dashboard/constants";
 import { DevProfiler } from "@/features/dashboard/components/DevProfiler";
 import { useDashboardSections } from "@/features/dashboard/components/DashboardSections";
-import { DashboardSectionSuspense } from "@/features/dashboard/components/DashboardStartupBoundary";
+import { DashboardSectionSuspense } from "@/features/dashboard/components/DashboardSectionSuspense";
 import { resolveDashboardRoleState } from "@/features/dashboard/roleState";
 import { useAvailabilityWindow } from "@/features/dashboard/hooks/useAvailabilityWindow";
 import { useDashboardRequestQueues } from '@/features/dashboard/hooks/useDashboardRequestQueues';
@@ -314,12 +314,8 @@ const Dashboard = () => {
     const openRawSubmission = (event: Event) => {
       const shootId = (event as CustomEvent<{ shootId?: string | number }>).detail?.shootId;
       if (!shootId) return;
-      void openShootInModalById(shootId, { initialTab: 'overview' }).then(() => {
-        window.setTimeout(() => {
-          window.dispatchEvent(new CustomEvent('shoot-media-open-upload', {
-            detail: { shootId, displayTab: 'uploaded' },
-          }));
-        }, 0);
+      void openShootInModalById(shootId, { initialTab: 'overview' }).then(result => {
+        if (result === 'opened') openShootMediaUpload(shootId, 'uploaded');
       });
     };
     window.addEventListener('dashboard-open-raw-submission', openRawSubmission);
@@ -328,19 +324,21 @@ const Dashboard = () => {
 
   const shootDetailsModal = (
     <>
-      <Suspense fallback={null}>
-        <LazyShootDetailsModal
-          shoot={selectedShoot}
-          onClose={handleCloseShootModal}
-          weather={selectedShootWeather}
-          onShootUpdate={handleShootUpdate}
-          onViewInvoice={handleViewInvoice}
-          initialTab={shootModalInitialTab}
-          initialFocus={shootModalInitialFocus}
-          initialMediaDisplayTab={shootModalInitialMediaDisplayTab}
-          openDownloadDialog={openDownloadOnSelect}
-        />
-      </Suspense>
+      {selectedShoot && (
+        <Suspense fallback={null}>
+          <LazyShootDetailsModal
+            shoot={selectedShoot}
+            onClose={handleCloseShootModal}
+            weather={selectedShootWeather}
+            onShootUpdate={handleShootUpdate}
+            onViewInvoice={handleViewInvoice}
+            initialTab={shootModalInitialTab}
+            initialFocus={shootModalInitialFocus}
+            initialMediaDisplayTab={shootModalInitialMediaDisplayTab}
+            openDownloadDialog={openDownloadOnSelect}
+          />
+        </Suspense>
+      )}
       {selectedInvoice && (
         <Suspense fallback={null}>
           <LazyInvoiceViewDialog
@@ -618,10 +616,6 @@ const Dashboard = () => {
   });
 
   const salesRequestedShoots = useRequestedShoots(role === 'salesRep', `${role}:${user?.id ?? ''}`);
-  usePageLoading(canViewCurrentDashboard && (
-    shootsLoading || loading || availabilityLoading || editingRequestsLoading || clientRequestsLoading ||
-    schedulingPhotographers.isLoading || salesRequestedShoots.isLoading
-  ));
 
   const requestedShootModals = (
     <>

@@ -196,7 +196,7 @@ const ShootHistory: React.FC = () => {
     operationalOptions,
     historyOptions,
     geoCache,
-    selectedShoot,
+    detailShootId,
     photoOrigin,
     isDetailOpen,
     openDownloadDialog,
@@ -217,7 +217,7 @@ const ShootHistory: React.FC = () => {
     handleUploadDialogToggle,
     handleShootSelect,
     handleUploadMedia,
-    loadShootById,
+    handleShootSelectById,
     handleHistoryRecordSelect,
     handleDeleteShoot,
     handleDeleteHistoryRecord,
@@ -926,7 +926,7 @@ const ShootHistory: React.FC = () => {
               shoots={activeTab === 'history' ? calendarShoots : filteredOperationalData}
               view={calendar.view} date={calendar.date}
               onViewChange={calendar.onViewChange} onDateChange={calendar.onDateChange}
-              onShootSelect={activeTab === 'history' ? (shoot) => { void loadShootById(shoot.id, { openDetail: true }) } : handleShootSelect}
+              onShootSelect={activeTab === 'history' ? (shoot) => handleShootSelectById(shoot.id) : handleShootSelect}
               loading={loading} error={calendarError} onRetry={refreshActiveTabData}
               hideClientDetails={shouldHideClientDetails}
               canViewPrices={activeTab === 'history' ? isSuperAdmin : canViewInvoice}
@@ -941,7 +941,7 @@ const ShootHistory: React.FC = () => {
         />
       </DashboardLayout>
       <ShootHistoryModalHost
-        selectedShoot={selectedShoot}
+        detailShootId={detailShootId}
         photoOrigin={photoOrigin}
         isDetailOpen={isDetailOpen}
         openDownloadDialog={openDownloadDialog}

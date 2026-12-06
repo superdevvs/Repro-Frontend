@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiClient } from '@/services/api';
 import { studioError } from '@/services/studioWorkspaceService';
-import { registerEditingDialog, type EditingDialogRequest } from '@/services/shootEditingDispatch';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -19,17 +18,6 @@ interface EditingPlan {
   assignments?: { lane: string; editor?: { name: string } | null }[];
   status?: string;
   videoAi: { available: false; reason: string };
-}
-
-export function ShootEditingDialogHost() {
-  const [request, setRequest] = useState<EditingDialogRequest | null>(null);
-  const pending = useRef<EditingDialogRequest | null>(null);
-  useEffect(() => registerEditingDialog(next => {
-    pending.current?.resolve(false); pending.current = next; setRequest(next);
-  }), []);
-  return request ? <ShootEditingDialog key={`${request.shootId}:${request.fileIds?.join(',')}`} {...request} onClose={sent => {
-    request.resolve(sent); pending.current = null; setRequest(null);
-  }} /> : null;
 }
 
 const DEFAULT_PRESET = 'listing-ready';

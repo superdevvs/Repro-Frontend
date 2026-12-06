@@ -99,7 +99,7 @@ export const useBookShootController = () => {
     setIsSubmitting, duplicateLocationDialogOpen, setDuplicateLocationDialogOpen,
     createdShootId, setCreatedShootId, formErrors, setFormErrors, clientPropertyFormKey,
     setClientPropertyFormKey, toast, addShoot, shoots, navigate, photographers,
-    setPhotographersList, to12Hour, fetchShoots, shouldCacheForm,
+    setPhotographersList, to12Hour, fetchShoots, shouldCacheForm, checkingExistingBookings,
     CACHE_KEY, hasCachedData, setHasCachedData, clearBookingDraftState,
   } = useBookShootWorkflow({
     user, isClientAccount, clientIdFromUrl, clientNameFromUrl, clientCompanyFromUrl,
@@ -352,6 +352,10 @@ export const useBookShootController = () => {
     if (isSubmitting) return;
     setFormErrors({});
     if (step === finalBookingStep) {
+      if (!isCompReshootMode && checkingExistingBookings) {
+        toast({ title: 'Checking for existing bookings', description: 'Try again once the address check finishes.' });
+        return;
+      }
       setSubmissionError('');
       if (unitBooking.enabled && !unitBooking.valid) { toast({ title: 'Review all units', description: Object.values(unitBooking.errors).flat()[0] || unitBooking.schedule.errors[0], variant: 'destructive' }); return; }
       setIsSubmitting(true);

@@ -17,20 +17,22 @@ import { canDeleteMediaFile, canDeleteMediaSelection } from './mediaDeletePermis
 import { useToast } from '@/hooks/use-toast';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { API_BASE_URL } from '@/config/env';
-import { getApiHeaders } from '@/services/api';
+import { getApiHeaders, getImpersonatedUserId } from '@/services/api';
 // FileUploader import removed - using RawUploadSection and EditedUploadSection instead
 
 import { useUpload } from '@/context/UploadContext';
+import { subscribeShootMediaUpload } from '@/services/shootMediaUploadIntent';
 
 
-import { autoenhanceService, type EditingType } from '@/services/autoenhanceService';
+import { autoenhanceService } from '@/services/autoenhanceService';
 
 import { canInteractWithMediaFile, canManageMediaVisibility, canReorderMediaFile, canSetMediaHero } from './mediaPresentationPermissions';
 import { mergeMediaContextOrder } from './mediaContextOrder';
 import { getMediaDownloadPermissions } from './mediaDownloadPermissions';
 import { isSalesRepRole } from '@/utils/shootManagementAccess';
-import { type MediaFile } from '@/hooks/useShootFiles';
-import { useQueryClient } from '@tanstack/react-query';
+import type { MediaFile } from '@/hooks/useShootFiles';
+import { getShootFilesCacheKey } from '@/utils/shootFilesCacheKey';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { buildRawPhotoStackIndex } from './rawPhotoStacks';
 import { MediaGrid } from './MediaGrid';
@@ -184,21 +186,7 @@ export function useShootDetailsMediaTab({
   );
   // Default tab: clients → edited; video-only editors → Raw Uploads (video lane); else uploaded
   const defaultTab = isClient ? 'edited' : 'uploaded';
-  const shootFilesCacheKey = [
-    shoot.payment?.paymentStatus ?? 'unknown',
-    shoot.payment?.totalPaid ?? shoot.totalPaid ?? 0,
-    shoot.updatedAt ?? '',
-    getShootServiceItems(shoot)
-      .map((item) => [
-        item.id,
-        item.shootServiceId ?? '',
-        item.workflowStatus ?? '',
-        item.deliveryStatus ?? '',
-        item.paymentStatus ?? '',
-        item.isUnlockedForDelivery ? '1' : '0',
-      ].join('|'))
-      .join(';'),
-  ].join(':');
+  const shootFilesCacheKey = getShootFilesCacheKey(fullShoot);
   const [activeSubTab, setActiveSubTab] = useState<'uploaded' | 'edited' | 'upload'>(defaultTab);
   const [internalDisplayTab, setInternalDisplayTab] = useState<'uploaded' | 'edited'>(defaultTab);
   const [uploadedMediaTab, setUploadedMediaTab] = useState<MediaSubTab>(isVideoOnlyEditor ? 'videos' : 'photos');
@@ -221,8 +209,7 @@ export function useShootDetailsMediaTab({
     sizeLabel: '',
   });
   const [showAiEditDialog, setShowAiEditDialog] = useState(false);
-  const [editingTypes, setEditingTypes] = useState<EditingType[]>([]);
-  const [selectedEditingType, setSelectedEditingType] = useState<string>('');
+  const [chosenEditingType, setSelectedEditingType] = useState<string>('');
   const [submittingAiEdit, setSubmittingAiEdit] = useState(false);
   const [editingNotesValue, setEditingNotesValue] = useState(() => {
     const mediaShoot = shoot as ShootMediaTabSource;
@@ -438,16 +425,10 @@ export function useShootDetailsMediaTab({
   }, [clearSelection, displayTab]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const handleOpenUpload = (event: Event) => {
-      const detail = (event as CustomEvent<{ shootId?: string | number; displayTab?: 'uploaded' | 'edited' }>).detail;
-      if (String(detail?.shootId ?? '') !== String(shoot.id)) return;
-      const target = detail?.displayTab === 'uploaded' ? 'uploaded' : 'edited';
+    return subscribeShootMediaUpload(shoot.id, target => {
       setDisplayTab(target);
       setActiveSubTab('upload');
-    };
-    window.addEventListener('shoot-media-open-upload', handleOpenUpload);
-    return () => window.removeEventListener('shoot-media-open-upload', handleOpenUpload);
+    });
   }, [setDisplayTab, shoot.id]);
 
   useEffect(() => {
@@ -469,24 +450,14 @@ export function useShootDetailsMediaTab({
   }, [editedMediaTab, isPhotoOnlyEditor, uploadedMediaTab]);
 
   // Load editing types - only for admin/editor users (clients don't have access)
-  const canAccessAutoenhance = ['admin', 'superadmin', 'editing_manager', 'editor'].includes(role || '');
-  
-  useEffect(() => {
-    if (!canAccessAutoenhance) return;
-    
-    const loadEditingTypes = async () => {
-      try {
-        const types = await autoenhanceService.getEditingTypes();
-        setEditingTypes(types);
-        if (types.length > 0) {
-          setSelectedEditingType(types[0].id);
-        }
-      } catch (error) {
-        // Silently fail - editing types are optional and may not be configured
-      }
-    };
-    loadEditingTypes();
-  }, [canAccessAutoenhance]);
+  const { data: editingTypes = [] } = useQuery({
+    queryKey: ['autoenhanceEditingTypes', authUser?.id, role, getImpersonatedUserId()],
+    queryFn: () => autoenhanceService.getEditingTypes(),
+    enabled: ['admin', 'superadmin', 'editing_manager', 'editor'].includes(role || ''),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+  const selectedEditingType = editingTypes.find(type => type.id === chosenEditingType)?.id ?? editingTypes[0]?.id ?? '';
 
   // Load files using React Query hooks for deduplication and caching
   const rawFilesEnabled = Boolean(shoot.id) && !isClient;

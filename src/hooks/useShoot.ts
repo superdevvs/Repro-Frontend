@@ -13,7 +13,7 @@ const getToken = (sessionToken?: string | null) => {
   return localToken || sessionToken || undefined;
 };
 
-const fetchShoot = async (shootId: string | number, token?: string, impersonatedUserId?: string | null): Promise<ShootData> => {
+export const fetchShoot = async (shootId: string | number, token?: string, impersonatedUserId = getImpersonatedUserId(), includeFiles = true): Promise<ShootData> => {
   const authToken = token || getToken();
   if (!authToken) {
     throw new Error('Missing auth token');
@@ -25,7 +25,7 @@ const fetchShoot = async (shootId: string | number, token?: string, impersonated
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
     
-    res = await fetch(`${API_BASE_URL}/api/shoots/${shootId}`, {
+    res = await fetch(`${API_BASE_URL}/api/shoots/${shootId}${includeFiles ? '' : '?include_files=false'}`, {
       headers: {
         'Authorization': `Bearer ${authToken}`,
         'Accept': 'application/json',
@@ -91,13 +91,14 @@ const fetchShoot = async (shootId: string | number, token?: string, impersonated
   }
 };
 
-export const useShoot = (shootId: string | number | null | undefined, options?: { enabled?: boolean }) => {
+export const useShoot = (shootId: string | number | null | undefined, options?: { enabled?: boolean; includeFiles?: boolean }) => {
   const { session, user, role, isImpersonating, originalUser } = useAuth();
   const impersonatedUserId = getImpersonatedUserId();
+  const includeFiles = options?.includeFiles !== false;
   
   return useQuery({
-    queryKey: ['shoot', shootId, user?.id ?? null, role ?? user?.role ?? null, isImpersonating, originalUser?.id ?? null, impersonatedUserId],
-    queryFn: () => fetchShoot(shootId!, getToken(session?.accessToken), impersonatedUserId),
+    queryKey: ['shoot', shootId == null ? null : String(shootId), user?.id ?? null, role ?? user?.role ?? null, isImpersonating, originalUser?.id ?? null, impersonatedUserId, includeFiles],
+    queryFn: () => fetchShoot(shootId!, getToken(session?.accessToken), impersonatedUserId, includeFiles),
     enabled: Boolean(shootId) && (options?.enabled !== false),
     staleTime: 30 * 1000, // 30 seconds
     // Provider work can arrive after photos have been released. Keep the open

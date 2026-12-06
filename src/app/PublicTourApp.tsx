@@ -2,7 +2,10 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { preparePublicTourManifest } from '@/components/tourLinks/publicTourManifest';
 import { isPublicTourEntry } from './publicTourEntry';
+
+preparePublicTourManifest(window.location.pathname, window.location.search);
 
 const BrandedPage = lazy(() => import('@/components/tourLinks/BrandedPage').then(module => ({ default: module.BrandedPage })));
 const MlsCompliant = lazy(() => import('@/components/tourLinks/MlsCompliant').then(module => ({ default: module.MlsCompliant })));

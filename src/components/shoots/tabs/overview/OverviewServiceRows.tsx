@@ -1,6 +1,7 @@
 import { format, parse } from 'date-fns';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useShootFiles } from '@/hooks/useShootFiles';
+import { getShootFilesCacheKey } from '@/utils/shootFilesCacheKey';
 import type { ShootData } from '@/types/shoots';
 import type { NormalizedShootServiceItem } from '@/utils/shootServiceItems';
 import { getShootSchedule } from '@/utils/shootSchedule';
@@ -57,8 +58,9 @@ export function OverviewServiceRows(props: Props) {
     return String(videoEditor ?? '') !== String(user.id) || String(photoEditor ?? '') === String(user.id);
   });
   const hasPhotos = countServices.length > 0;
-  const raw = useShootFiles(props.shoot.id, 'raw', { enabled: showCounts && hasPhotos });
-  const edited = useShootFiles(props.shoot.id, 'edited', { enabled: showCounts && hasPhotos && !props.isPhotographer });
+  const cacheKey = getShootFilesCacheKey(props.shoot);
+  const raw = useShootFiles(props.shoot.id, 'raw', { enabled: showCounts && hasPhotos, cacheKey });
+  const edited = useShootFiles(props.shoot.id, 'edited', { enabled: showCounts && hasPhotos && !props.isPhotographer, cacheKey });
   const delivery = getShootDeliveryProgress(props.shoot);
   const payment = normalizeShootPaymentSummary(props.shoot);
   const paid = payment.paymentStatus === 'paid';

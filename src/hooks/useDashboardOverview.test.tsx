@@ -62,10 +62,10 @@ describe('dashboard overview refresh authorization', () => {
     await waitFor(() => expect(result.current.data).not.toBeNull());
     const initialCalls = mocks.fetchOverview.mock.calls.length;
     await act(async () => { await result.current.refresh(); });
-    expect(mocks.fetchOverview.mock.calls.length).toBeGreaterThan(initialCalls);
+    expect(mocks.fetchOverview).toHaveBeenCalledTimes(initialCalls + 1);
     const manualCalls = mocks.fetchOverview.mock.calls.length;
     await refreshThroughRealtime();
-    expect(mocks.fetchOverview.mock.calls.length).toBeGreaterThan(manualCalls);
+    expect(mocks.fetchOverview).toHaveBeenCalledTimes(manualCalls + 1);
   });
 
   it('unregisters overview refresh when switching from admin to photographer', async () => {

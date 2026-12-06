@@ -84,15 +84,13 @@ type ShootListPayload = {
 const isAbortError = (error: unknown) =>
   error instanceof DOMException && error.name === 'AbortError';
 
+const usesOnDemandShoots = (path: string) =>
+  path === '/accounts' || path.startsWith('/accounts/') || path === '/book-shoot';
+
 const shouldAutoFetchShootsForPath = (path: string) =>
   path === '/dashboard'
-  || path === '/accounts'
-  || path === '/book-shoot'
   || path === '/accounting'
-  || path === '/invoices'
   || path === '/shoot-calendar'
-  || path.startsWith('/accounts/')
-  || path.startsWith('/shoots/')
   || path.startsWith('/photographer');
 
 export const ShootsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -102,6 +100,7 @@ export const ShootsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [refreshIssue, setRefreshIssue] = useState<string | null>(null);
   useEffect(() => { shootsRef.current = shoots; }, [shoots]);
   const [hydratedScope, setHydratedScope] = useState<string | null>(null);
+  const [requestedHydrationScope, setRequestedHydrationScope] = useState<string | null>(null);
   const [paginationMeta, setPaginationMeta] = useState<ShootsContextType['paginationMeta']>();
   const { user, logout, isImpersonating } = useAuth();
   const location = useLocation();
@@ -117,8 +116,10 @@ export const ShootsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const clientCompany = user?.company;
   const clientEmail = user?.email;
   const hydrationScope = clientUserId && clientRole ? `${clientUserId}:${clientRole}` : null;
+  const scopedHydrationRequested = Boolean(hydrationScope && requestedHydrationScope === hydrationScope);
   const isInitialLoading = Boolean(
-    hydrationScope && shouldAutoFetchShootsForPath(location.pathname) && hydratedScope !== hydrationScope,
+    hydrationScope && hydratedScope !== hydrationScope
+    && (shouldAutoFetchShootsForPath(location.pathname) || (usesOnDemandShoots(location.pathname) && scopedHydrationRequested)),
   );
 
   // Keep locationRef in sync without triggering re-fetches
@@ -141,6 +142,7 @@ export const ShootsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     shootsRef.current = [];
     setShoots([]);
     setHydratedScope(null);
+    setRequestedHydrationScope(current => current === hydrationScope ? current : null);
     setRefreshIssue(null);
     setPaginationMeta(undefined);
     localStorage.removeItem('shoots');
@@ -199,7 +201,8 @@ export const ShootsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const includeFiles = options?.includeFiles ?? false;
     // This provider uses pagination metadata, not the global filter catalog.
     // The card contract preserves operational facts and capabilities for every role.
-    const listProfile = `&include_filters=false${!includeFiles && locationRef.current === '/dashboard' ? '&view=card' : ''}`;
+    const useCardProfile = !includeFiles && (locationRef.current === '/dashboard' || locationRef.current === '/book-shoot');
+    const listProfile = `&include_filters=false${useCardProfile ? '&view=card' : ''}`;
     if (!token) {
       handleSessionExpired('Please log in to view the latest shoots.');
       setShoots([]);
@@ -221,7 +224,7 @@ export const ShootsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const initialProgress = createInitialShootProgress(
       () => startingRecords.size === 0 && generation === fetchGeneration.current && !signal?.aborted,
       () => shootsRef.current,
-      items => { setShoots(items); persistShoots(items); },
+      items => { shootsRef.current = items; setShoots(items); },
     );
     fetchInFlightRef.current = true;
     try {
@@ -375,28 +378,15 @@ export const ShootsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [clientRole, handleSessionExpired, persistShoots]);
 
   const refreshShoots = useCallback(async (): Promise<void> => {
-    if (!shouldAutoFetchShootsForPath(locationRef.current)) {
-      return;
-    }
+    const path = locationRef.current;
+    if (!shouldAutoFetchShootsForPath(path) && !(usesOnDemandShoots(path) && scopedHydrationRequested)) return;
     await fetchShoots(undefined, 1, 25, { includeFiles: false });
-  }, [fetchShoots]);
+  }, [scopedHydrationRequested, fetchShoots]);
 
-  // Hydrate each authenticated user/role once. The key is set before starting
-  // the request so React StrictMode's development effect replay cannot launch
-  // a second scheduled/completed/delivered request set.
-  useEffect(() => {
-    if (!clientUserId || !clientRole) {
-      autoFetchControllerRef.current?.abort();
-      autoFetchControllerRef.current = null;
-      autoFetchKeyRef.current = null;
-      setHydratedScope(null);
-      return;
-    }
-    if (!shouldAutoFetchShootsForPath(location.pathname)) {
-      return;
-    }
-
-    const autoFetchKey = `${clientUserId}:${clientRole}`;
+  // Set the scope before the fetch to deduplicate automatic and on-demand reads.
+  const startShootsHydration = useCallback(() => {
+    if (!hydrationScope) return;
+    const autoFetchKey = hydrationScope;
     if (autoFetchKeyRef.current === autoFetchKey) {
       return;
     }
@@ -413,7 +403,17 @@ export const ShootsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           setHydratedScope(autoFetchKey);
         }
       });
-  }, [clientRole, clientUserId, fetchShoots, location.pathname]);
+  }, [fetchShoots, hydrationScope]);
+
+  const ensureShootsHydrated = useCallback(() => {
+    if (hydrationScope) setRequestedHydrationScope(hydrationScope);
+  }, [hydrationScope]);
+
+  useEffect(() => {
+    if (shouldAutoFetchShootsForPath(location.pathname) || (usesOnDemandShoots(location.pathname) && scopedHydrationRequested)) {
+      startShootsHydration();
+    }
+  }, [scopedHydrationRequested, location.pathname, startShootsHydration]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -781,6 +781,7 @@ export const ShootsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const contextValue = useMemo<ShootsContextType>(() => ({
       shoots,
       isInitialLoading,
+      ensureShootsHydrated,
       refreshIssue,
       addShoot,
       updateShoot,
@@ -804,6 +805,7 @@ export const ShootsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       paginationMeta,
       shoots,
       isInitialLoading,
+      ensureShootsHydrated,
       refreshIssue,
       updateShoot,
     ]);

@@ -31,6 +31,14 @@ describe('dashboard section refresh', () => {
     expect(unauthorized).toHaveBeenCalledOnce();
   });
 
+  it('does not retry rate-limited dashboard pages', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const read = vi.fn(async () => response({}, 429));
+    await expect(readDashboardSection('completed', read, { page: 1, allPages: true }))
+      .rejects.toMatchObject({ section: 'completed', status: 429, page: 1 });
+    expect(read).toHaveBeenCalledOnce();
+  });
+
   it('accepts valid empty sections', async () => {
     expect(await readDashboardSection('delivered', async () => response({ data: [] }), { page: 1, allPages: false }))
       .toEqual({ data: [] });

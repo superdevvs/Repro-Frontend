@@ -29,27 +29,27 @@ function delayedShoot(shoot: ShootData) {
 }
 
 describe('Shoot History overview selection', () => {
-  it('keeps the latest report selection and its photo when an older request finishes later', async () => {
+  it('opens report rows by ID immediately without prefetching, while a quiet read is pending', async () => {
     const older = delayedShoot(first)
-    vi.mocked(apiClient.get).mockReturnValueOnce(older.response).mockResolvedValueOnce(responseFor(second))
-    const toast = vi.fn()
-    const { result } = renderHook(() => useShootHistorySelection(toast))
+    vi.mocked(apiClient.get).mockClear().mockReturnValueOnce(older.response)
+    const { result } = renderHook(() => useShootHistorySelection())
     const latestOrigin = makeOrigin()
     let oldSelection!: Promise<ShootData | null>
 
     act(() => {
-      oldSelection = result.current.loadShootById(first.id, { openDetail: true, photoOrigin: makeOrigin() })
+      oldSelection = result.current.loadShootById(first.id)
     })
-    await act(async () => {
-      await result.current.loadShootById(second.id, { openDetail: true, photoOrigin: latestOrigin })
-    })
-    expect(vi.mocked(apiClient.get).mock.calls[0][1]?.signal?.aborted).toBe(true)
+    act(() => result.current.handleShootSelectById(second.id, latestOrigin))
+    expect(result.current.isDetailOpen).toBe(true)
+    expect(result.current.detailShootId).toBe(second.id)
+    expect(apiClient.get).toHaveBeenCalledExactlyOnceWith('/shoots/1')
     await act(async () => {
       older.complete()
       await oldSelection
     })
 
-    expect(result.current.selectedShoot).toBe(second)
+    expect(result.current.selectedShoot).toBeNull()
+    expect(result.current.detailShootId).toBe(second.id)
     expect(result.current.photoOrigin).toBe(latestOrigin)
     expect(result.current.isDetailOpen).toBe(true)
     expect(result.current.detailLoading).toBe(false)
@@ -59,20 +59,19 @@ describe('Shoot History overview selection', () => {
     const fresh = { ...first, status: 'delivered' } satisfies ShootData
     const later = delayedShoot(fresh)
     vi.mocked(apiClient.get).mockResolvedValueOnce(responseFor(fresh)).mockReturnValueOnce(later.response)
-    const toast = vi.fn()
-    const { result } = renderHook(() => useShootHistorySelection(toast))
+    const { result } = renderHook(() => useShootHistorySelection())
     const origin = makeOrigin()
     act(() => result.current.handleShootSelect(first, origin))
 
     await act(async () => {
-      await result.current.loadShootById(first.id, { openDetail: true, quiet: true })
+      await result.current.loadShootById(first.id)
     })
     expect(result.current.selectedShoot).toBe(fresh)
     expect(result.current.photoOrigin).toBe(origin)
 
     let pendingRefresh!: Promise<ShootData | null>
     act(() => {
-      pendingRefresh = result.current.loadShootById(first.id, { openDetail: true, quiet: true })
+      pendingRefresh = result.current.loadShootById(first.id)
       result.current.handleDetailDialogToggle(false)
     })
     await act(async () => {

@@ -5,10 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { DashboardShootSummary } from '@/types/dashboard';
 import { EditorDashboardView } from './EditorDashboardView';
 
-const state = vi.hoisted(() => ({ mobile: false, deliveredLoading: false, pageLoading: vi.fn(), get: vi.fn(), post: vi.fn(), refetch: vi.fn() }));
+const state = vi.hoisted(() => ({ mobile: false, deliveredLoading: false, get: vi.fn(), post: vi.fn(), refetch: vi.fn() }));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ role: 'editor', user: { id: 42, role: 'editor' } }) }));
 vi.mock('@/hooks/use-media-query', () => ({ useMediaQuery: () => state.mobile }));
-vi.mock('@/hooks/use-page-loading', () => ({ usePageLoading: state.pageLoading }));
 vi.mock('@/services/api', () => ({ apiClient: { get: state.get, post: state.post } }));
 vi.mock('@/hooks/useEditorDashboardQueue', () => ({ useEditorDashboardQueue: () => ({ sourceShoots: [], upcomingShoots: [], upcomingSummaries: [{ id: 1, addressLine: 'Legacy assignment' }], deliveredSummaries: [], isActiveLoading: false, isDeliveredLoading: state.deliveredLoading }) }));
 vi.mock('@/hooks/useEditorEditingTasks', () => ({ useEditorEditingTasks: () => ({ data: [{ shoot_id: 2, shoot: { id: 2, addressLine: 'Task-only assignment', hasScopedEditingTasks: true } }], refetch: state.refetch, isLoading: false }) }));
@@ -23,7 +22,7 @@ vi.mock('../components/RoleDashboardLayout', () => ({ RoleDashboardLayout: ({ up
 vi.mock('@/components/dashboard/v2/UpcomingShootsCard', () => ({ UpcomingShootsCard: ({ shoots, onSelect }: { shoots: DashboardShootSummary[]; onSelect: (shoot: DashboardShootSummary) => void }) => <>{shoots.map(shoot => <button key={shoot.id} onClick={() => onSelect(shoot)}>{shoot.addressLine}</button>)}</> }));
 
 beforeEach(() => {
-  state.mobile = false; state.deliveredLoading = false; state.pageLoading.mockReset(); state.get.mockReset(); state.post.mockReset(); state.refetch.mockReset();
+  state.mobile = false; state.deliveredLoading = false; state.get.mockReset(); state.post.mockReset(); state.refetch.mockReset();
   state.post.mockResolvedValue({ status: 202, data: {} });
 });
 afterEach(cleanup);
@@ -43,8 +42,6 @@ it('shows active work while delivered history is still loading', () => {
   dashboard();
   expect(screen.getByRole('button', { name: 'Legacy assignment' })).toBeInTheDocument();
   expect(screen.getByRole('status', { name: 'Loading delivered edits' })).toBeInTheDocument();
-  expect(state.pageLoading).toHaveBeenCalledWith(false);
-  expect(state.pageLoading).not.toHaveBeenCalledWith(true);
 });
 
 it('preserves ordinary shoot selection for permanent editor assignments', () => {

@@ -81,18 +81,6 @@ const vendorChunkName = (id: string): string | undefined => {
   return `vendor-${packageName.replaceAll(/[^a-zA-Z0-9_-]/g, "-")}`;
 };
 
-const manualChunkName = (id: string): string | undefined => {
-  const vendorChunk = vendorChunkName(id);
-  if (vendorChunk) return vendorChunk;
-
-  const normalizedId = normalizeModuleId(id);
-  if (normalizedId.includes("/src/components/shoots/tabs/media/")) {
-    return "shoot-media";
-  }
-
-  return undefined;
-};
-
 // The PHP built-in dev server (`php artisan serve`) is single-threaded and does
 // not handle reused keep-alive sockets well, which surfaces as intermittent
 // "Failed to fetch" in the browser. Forcing a fresh, non-pooled connection per
@@ -205,7 +193,7 @@ export default defineConfig(({ mode }) => ({
     cssMinify: "lightningcss",
     rollupOptions: {
       output: {
-        manualChunks: manualChunkName,
+        manualChunks: vendorChunkName,
         onlyExplicitManualChunks: true,
       },
     },

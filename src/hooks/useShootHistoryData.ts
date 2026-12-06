@@ -193,10 +193,10 @@ export function useShootHistoryData({
     operationalData,
   })
   const {
-    detailLoading, setDetailLoading, selectedShoot, setSelectedShoot, photoOrigin, isDetailOpen, setIsDetailOpen,
+    detailLoading, setDetailLoading, selectedShoot, setSelectedShoot, detailShootId, photoOrigin, isDetailOpen, setIsDetailOpen,
     openDownloadDialog, isUploadDialogOpen, setIsUploadDialogOpen, handleDetailDialogToggle, handleUploadDialogToggle,
-    handleShootSelect, handleUploadMedia, loadShootById, openShootDownloads,
-  } = useShootHistorySelection(toast)
+    handleShootSelect, handleShootSelectById, handleUploadMedia, loadShootById, openShootDownloads,
+  } = useShootHistorySelection()
   const [isBulkActionsOpen, setIsBulkActionsOpen] = useState(false)
   const [bulkShoots, setBulkShoots] = useState<ShootData[]>([])
   const [bulkShootsLoading, setBulkShootsLoading] = useState(false)
@@ -296,9 +296,9 @@ export function useShootHistoryData({
         })
         return
       }
-      void loadShootById(record.id, { openDetail: true, photoOrigin: origin })
+      handleShootSelectById(record.id, origin)
     },
-    [loadShootById, toast],
+    [handleShootSelectById, toast],
   )
 
   const handleDeleteShoot = useCallback((shoot: ShootData) => {
@@ -777,7 +777,7 @@ export function useShootHistoryData({
         await refreshActiveTabData()
 
         if (selectedShoot?.id && String(selectedShoot.id) === String(shoot.id)) {
-          await loadShootById(selectedShoot.id, { openDetail: isDetailOpen, quiet: true })
+          await loadShootById(selectedShoot.id)
         }
       } catch (error) {
         console.error('Send to editing error:', error)
@@ -788,7 +788,7 @@ export function useShootHistoryData({
         })
       }
     },
-    [toast, refreshActiveTabData, selectedShoot, loadShootById, isDetailOpen, role],
+    [toast, refreshActiveTabData, selectedShoot, loadShootById, role],
   )
 
   const confirmDeleteShoot = useCallback(async (options?: { deleteMedia?: boolean }) => {
@@ -813,7 +813,7 @@ export function useShootHistoryData({
             : 'Shoot deleted from the dashboard. Uploaded media was left in storage.'),
       })
 
-      if (selectedShoot?.id && String(selectedShoot.id) === String(deleteShootId)) {
+      if (String(detailShootId ?? selectedShoot?.id) === String(deleteShootId)) {
         setSelectedShoot(null)
         handleDetailDialogToggle(false)
       }
@@ -832,15 +832,15 @@ export function useShootHistoryData({
       setIsDeleting(false)
       setDeleteShootId(null)
     }
-  }, [deleteShootId, toast, selectedShoot, setSelectedShoot, handleDetailDialogToggle, refreshActiveTabData])
+  }, [deleteShootId, toast, detailShootId, selectedShoot, setSelectedShoot, handleDetailDialogToggle, refreshActiveTabData])
 
   const handleUploadComplete = useCallback(async () => {
     setIsUploadDialogOpen(false)
     await refreshActiveTabData()
     if (selectedShoot?.id) {
-      await loadShootById(selectedShoot.id, { openDetail: isDetailOpen, quiet: true })
+      await loadShootById(selectedShoot.id)
     }
-  }, [refreshActiveTabData, selectedShoot, loadShootById, isDetailOpen, setIsUploadDialogOpen])
+  }, [refreshActiveTabData, selectedShoot, loadShootById, setIsUploadDialogOpen])
 
   const handlePageSizeChange = useCallback((size: ShootHistoryPageSize) => {
     if (!isShootHistoryPageSize(size) || size === pageSizeRef.current) return
@@ -1037,7 +1037,7 @@ export function useShootHistoryData({
         return
       }
       try {
-        const shoot = await loadShootById(record.id, { quiet: true })
+        const shoot = await loadShootById(record.id)
         if (!shoot) {
           throw new Error('Shoot not found')
         }
@@ -1117,6 +1117,7 @@ export function useShootHistoryData({
     setGeoCache,
     gridContainerRef,
     selectedShoot,
+    detailShootId,
     photoOrigin,
     setSelectedShoot,
     isDetailOpen,
@@ -1150,7 +1151,7 @@ export function useShootHistoryData({
     handleUploadDialogToggle,
     handleShootSelect,
     handleUploadMedia,
-    loadShootById,
+    handleShootSelectById,
     handleHistoryRecordSelect,
     handleDeleteShoot,
     handleDeleteHistoryRecord,
