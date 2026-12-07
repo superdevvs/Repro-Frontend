@@ -535,7 +535,7 @@ export function ShootHistoryView(props: ShootHistoryViewProps) {
     <div ref={gridContainerRef} data-grid-columns={gridColumns} className={cn(
       'shoot-history-tabs max-w-full space-y-4 overflow-x-clip',
       DASHBOARD_COMPACT_PAGE_X_CLASS,
-      'pt-1.5 pb-0 max-md:-mt-1.5 max-md:pt-0 max-md:!space-y-2 max-md:flex max-md:min-h-full max-md:flex-1 max-md:flex-col sm:space-y-6 sm:px-6 sm:pb-6 sm:pt-0',
+      'pb-0 max-md:!space-y-2 max-md:flex max-md:min-h-full max-md:flex-1 max-md:flex-col sm:space-y-6 sm:px-6 sm:pb-6',
       isCalendarFill && 'is-calendar-fill flex min-h-0 flex-1 flex-col overflow-hidden sm:space-y-3 sm:pb-3',
       fillDesktopCalendar && !isCalendarFill && 'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain',
     )}>
@@ -547,7 +547,7 @@ export function ShootHistoryView(props: ShootHistoryViewProps) {
           client_id: activeTab === 'history' ? historyFilters.clientId : operationalFilters.clientId,
           photographer_id: activeTab === 'history' ? historyFilters.photographerId : operationalFilters.photographerId,
           sales_rep_id: activeTab === 'history' ? historyFilters.salesRepId : operationalFilters.salesRepId }} />
-      <div className={cn('flex items-start justify-between gap-3', isCalendarFill && 'flex-shrink-0')}>
+      <div className={cn('flex items-start justify-between gap-3 md:pt-[var(--shoot-history-title-inset)]', isCalendarFill && 'flex-shrink-0')}>
         {/* Compact title on phones (no description); full heading on desktop.
             Calendar fill drops the description to free vertical space. */}
         <div className={cn('min-w-0', isCalendarFill ? 'space-y-0' : 'space-y-1')}>
@@ -608,7 +608,7 @@ export function ShootHistoryView(props: ShootHistoryViewProps) {
       </div>
 
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as AvailableTab)} className={cn('space-y-3 max-md:space-y-0 max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col sm:pb-0', isCalendarFill && 'flex min-h-0 flex-1 flex-col overflow-hidden space-y-2')}>
-        <div data-shoot-history-sticky-tabs className={cn('sticky -top-2 z-20 space-y-2 bg-background pt-0.5 max-md:pb-2.5 sm:top-0', isCalendarFill && 'static flex-shrink-0')}>
+        <div data-shoot-history-sticky-tabs className={cn('sticky top-0 z-20 space-y-2 bg-background pt-0.5 max-md:pb-2.5', isCalendarFill && 'static flex-shrink-0')}>
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <AutoExpandingTabsList tabs={tabsConfig} value={activeTab} desktopExpanded className="min-w-0 flex-1 pb-1" />

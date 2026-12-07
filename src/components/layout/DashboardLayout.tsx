@@ -70,6 +70,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, clas
   };
   const [bottomNavHeight, setBottomNavHeight] = React.useState(0);
   const isDashboardRoute = location.pathname === '/dashboard' || location.pathname.startsWith('/dashboard/');
+  const isShootHistoryRoute = location.pathname === '/shoot-history';
   const isSupportWorkspace = location.pathname === '/messaging/email/inbox' && isSupportInbox(location.search);
   const isCallsWorkspace = location.pathname === '/calls' || location.pathname.startsWith('/calls/');
   const useCompactShell = isMobile || (isDashboardRoute && isCompactDashboardShell);
@@ -92,7 +93,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, clas
   // view could not load" via ErrorBoundary).
   const isDesktopCalendarViewport = useMediaQuery('(min-width: 1280px)');
   const fillDesktopCalendar =
-    (location.pathname === '/availability' || location.pathname === '/shoot-history')
+    (location.pathname === '/availability' || isShootHistoryRoute)
     && isDesktopCalendarViewport;
   // The compact shell keeps 12px at the sides (Availability's gutter) and 6px
   // above the page. Pages must not add extra horizontal padding on compact.
@@ -105,6 +106,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, clas
     : fillSms
       ? 'p-0'
       : 'p-3';
+  // Shoot History applies the top inset to its heading so the sticky tabs can
+  // reach the header in both the main scroller and the desktop inner scroller.
+  const shootHistorySpacing = isShootHistoryRoute
+    ? `!pt-0 ${useCompactShell ? '[--shoot-history-title-inset:0.375rem]' : '[--shoot-history-title-inset:0.75rem]'}`
+    : '';
   // Filled dashboard cards ignore main padding-bottom on phones. Publish the
   // measured nav height as a variable; .dashboard-mobile-page consumes it.
   const compactMainStyle = compactBottomInset > 0
@@ -165,7 +171,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, clas
           <ErrorBoundary>
             <PageLoadingBoundary key={`${location.pathname}:${user?.id ?? 'guest'}:${role}`} bottomInset={compactBottomInset}>
               {isDashboardRoute && <DashboardRefreshNotice />}
-            <main tabIndex={-1} style={compactMainStyle} className={`flex-1 min-w-0 min-h-0 ${lockMainScroll ? 'flex flex-col overflow-hidden overflow-x-hidden' : 'overflow-y-auto'} overscroll-y-contain [-webkit-overflow-scrolling:touch] bg-background text-foreground ${contentPadding} ${className || ''}`}>
+            <main tabIndex={-1} style={compactMainStyle} className={`flex-1 min-w-0 min-h-0 ${lockMainScroll ? 'flex flex-col overflow-hidden overflow-x-hidden' : 'overflow-y-auto'} overscroll-y-contain [-webkit-overflow-scrolling:touch] bg-background text-foreground ${contentPadding} ${shootHistorySpacing} ${className || ''}`}>
               <PageTransition className={lockMainScroll ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden' : 'flex flex-col min-h-full'}>
                 <EmailVerificationNotice>
                   {/* Keep the page mounted when resizing changes its scroll shell.
