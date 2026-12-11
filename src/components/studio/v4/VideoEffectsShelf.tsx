@@ -9,6 +9,14 @@ const GROUPS: { id: VideoEffectPreset['category']; name: string; icon: typeof Ho
   { id: 'motion', name: 'Motion', icon: Flame },
 ];
 
+const PHOTO_LABELS = { exterior: 'Exterior photos', interior: 'Interior photos', any: 'Any photo' };
+
+const thumbnails = import.meta.glob<string>('/src/features/studio-video/effect-thumbnails/*.jpg', {
+  eager: true,
+  import: 'default',
+  query: '?url',
+});
+
 /** One from each group in turn, so a short list is not all exteriors. */
 function mixed(effects: VideoEffectPreset[]): VideoEffectPreset[] {
   const queues = GROUPS.map((g) => effects.filter((e) => e.category === g.id));
@@ -45,7 +53,7 @@ export function VideoEffectsShelf({ search, busy, expanded, onPick }: { search: 
   return (
     <section className="mt-7 sm:mt-8" aria-label="Video effects">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 className="text-lg font-medium">Video effects</h2>
           <span className="text-xs text-muted-foreground">{effects.length} effects · pick one to start a video with it</span>
         </div>
@@ -60,16 +68,27 @@ export function VideoEffectsShelf({ search, busy, expanded, onPick }: { search: 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {ordered.slice(0, limit).map((effect) => {
             const Icon = GROUPS.find((g) => g.id === effect.category)?.icon ?? Sparkles;
+            const thumbnail = thumbnails[`/src/features/studio-video/effect-thumbnails/${effect.slug}.jpg`];
+            const scene = effect.sceneTypes.length === 1 ? effect.sceneTypes[0] : 'any';
             return (
               <button key={effect.slug} type="button" disabled={busy} onClick={() => onPick(effect.slug)}
-                className="v4-effect-card group flex min-h-[104px] flex-col rounded-2xl border border-border/60 bg-card p-3.5 text-left transition hover:-translate-y-0.5 hover:border-primary/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
-                <span className="flex items-center gap-2">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-amber-400/15 text-amber-600 dark:text-amber-300"><Icon size={14} /></span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{effect.name}</span>
-                  <ArrowRight size={14} className="shrink-0 text-muted-foreground opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none" />
+                className="v4-effect-card group relative isolate flex min-h-48 min-w-0 flex-col justify-end overflow-hidden rounded-2xl border border-border bg-slate-800 p-3 pt-16 text-left text-white transition enabled:hover:-translate-y-0.5 enabled:hover:border-primary/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:enabled:hover:translate-y-0 sm:aspect-[4/3] sm:min-h-52 sm:p-4 sm:pt-16">
+                {thumbnail && (
+                  <img src={thumbnail} alt="" loading="lazy" decoding="async"
+                    onError={(event) => { event.currentTarget.hidden = true; }}
+                    className="absolute inset-0 h-full w-full object-cover" />
+                )}
+                <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_top,rgba(2,6,12,0.98),rgba(2,6,12,0.80)_32%,rgba(2,6,12,0.34)_65%,rgba(2,6,12,0.08))]" />
+                <span aria-hidden="true" className="absolute right-2.5 top-2.5 grid size-7 place-items-center rounded-full border border-white/30 bg-black/55 sm:right-3 sm:top-3">
+                  <ArrowRight size={13} />
                 </span>
-                <span className="mt-2 text-xs leading-relaxed text-muted-foreground">{effect.description}</span>
-                <span className="mt-auto pt-2 text-[10px] text-muted-foreground">{GROUPS.find((g) => g.id === effect.category)?.name ?? 'Effect'} photos{effect.sceneTypes.includes('any') ? ' · any room' : ''}</span>
+                <span className="relative block w-full">
+                  <span className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/55 px-2 py-0.5 text-[10px] font-medium leading-4 text-white">
+                    <Icon aria-hidden="true" size={11} className="shrink-0" />{PHOTO_LABELS[scene]}
+                  </span>
+                  <span className="block break-words text-sm font-semibold leading-tight sm:text-base">{effect.name}</span>
+                  <span className="mt-1 block break-words text-xs leading-snug text-white/90">{effect.description}</span>
+                </span>
               </button>
             );
           })}
