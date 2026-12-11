@@ -28,7 +28,9 @@ export function pruneTimeline(timeline: VideoTimeline, mediaIds: string[]): Vide
         const original = variant.clips.findIndex((o) => o.id === c.id);
         // A link survives only if the photo it linked to is still directly after it.
         const stillAdjacent = next && variant.clips[original + 1]?.id === next.id;
-        return c.linkedToNext && !stillAdjacent ? { ...c, linkedToNext: false } : c;
+        const linkedToNext = c.linkedToNext && !stillAdjacent ? false : c.linkedToNext;
+        const effect = c.effect && 'preset' in c.effect && c.effect.referenceMediaIds?.some(id => !keep.has(id)) ? null : c.effect;
+        return linkedToNext === c.linkedToNext && effect === c.effect ? c : { ...c, linkedToNext, effect };
       });
       const total = clips.reduce((s, c) => s + c.duration, 0);
       return {

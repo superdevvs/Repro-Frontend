@@ -12,9 +12,10 @@ import { DIMENSIONS, FPS, planVariant } from '../compositions/plan';
 import type { BrandCard } from '../compositions/textStyles';
 import { addText, addVariant, removeText, removeVariant } from '../editorOps';
 import { pickForMe, scenePhotos } from '../pickForMe';
-import { clipStarts, removeClip, totalDuration } from '../timeline';
+import { clipStarts, effectBlockReason, removeClip, totalDuration } from '../timeline';
 import { studioVideoService } from '../studioVideoService';
 import { applyStartEffect, takeStartEffect } from '../startEffect';
+import { needsEffectSetup } from '../effectInputs';
 import type { PhotoScene, TimelineVariant, VideoBillingChoice, VideoCatalog, VideoPrice, VideoTimeline } from '../types';
 import { CreateCheckout } from './CreateCheckout';
 import { TEXT_STYLE_LABELS } from './labels';
@@ -22,6 +23,7 @@ import { ClipPanel, EffectsPanel, MusicPanel, PhotosPanel, SeamPanel, TextPanel,
 import { CreateStatus, VideoResults } from './Results';
 import { Timeline, type MediaInfo, type Selection } from './Timeline';
 import { useTimelineDraft, type SaveState } from './useTimelineDraft';
+import { VideoStyleDialog } from './VideoStyleDialog';
 import './editor.css';
 
 type Tab = 'photos' | 'edit' | 'effects' | 'text' | 'music' | 'video';
@@ -50,7 +52,9 @@ function brandFrom(settings: Record<string, unknown> | undefined, user: { name?:
   };
 }
 
-export default function StudioVideoEditor({ workspace, busy, error, onBack, onChangeMedia, onSave, onGenerate, onCancel }: V4WorkspaceProps) {
+type Props = V4WorkspaceProps & { initialStyleSlug?: string | null; initialEffectSlug?: string | null; onIntentHandled?: () => void };
+
+export default function StudioVideoEditor({ workspace, busy, error, onBack, onChangeMedia, onSave, onGenerate, onCancel, onRefresh, initialStyleSlug, initialEffectSlug, onIntentHandled }: Props) {
   const { user } = useAuth();
   const draft = useTimelineDraft(workspace, onSave);
   const { timeline, update } = draft;
@@ -66,6 +70,9 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [setupEffect, setSetupEffect] = useState<string | null>(null);
+  const [styleOpen, setStyleOpen] = useState(Boolean(initialStyleSlug));
+  const [audioPreview, setAudioPreview] = useState<{ key: string; url: string } | null>(null);
   const [scenes, setScenes] = useState<Record<string, PhotoScene> | null>(null);
   const [checkout, setCheckout] = useState<{ open: boolean; price: Extract<VideoPrice, { required: true }> | null; error: string | null }>({ open: false, price: null, error: null });
   const player = useRef<PlayerRef>(null);
@@ -95,7 +102,8 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
   const previewSources = useMemo(() => {
     // Both sides of transitions need source images. Keep one behind the playhead
     // and prefetch two ahead so normal playback and adjacent seeks stay ready.
-    const nearby = new Set(variant.clips.slice(Math.max(0, currentClipIndex - 1), currentClipIndex + 3).map(clip => clip.mediaId));
+    const nearby = new Set(variant.clips.slice(Math.max(0, currentClipIndex - 1), currentClipIndex + 3).flatMap(clip =>
+      [clip.mediaId, ...(clip.effect && 'preset' in clip.effect ? clip.effect.referenceMediaIds ?? [] : [])]));
     const sources = images.filter(image => nearby.has(image.id)).map(image => image.url);
     if (tab === 'text' && images[0]) sources.push(images[0].thumbnailUrl || images[0].url);
     return sources;
@@ -113,6 +121,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
   }, []);
 
   const select = (next: Selection) => {
+    setSetupEffect(null);
     setSelection(next);
     // Browsing effects: clicking another photo keeps the library open for that photo.
     if (next?.kind === 'clip') setTab((t) => (t === 'effects' ? 'effects' : 'edit'));
@@ -149,23 +158,29 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
       return null;
     }
   }, [scenes, workspace.id]);
+  useEffect(() => { if (styleOpen) void loadScenes(); }, [styleOpen, loadScenes]);
 
   // An effect picked on the Video home: put it on the first photo it suits, then show the library.
   const startEffect = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (!catalog || startEffect.current === null) return;
-    if (startEffect.current === undefined) startEffect.current = takeStartEffect();
+    if (startEffect.current === undefined) startEffect.current = initialEffectSlug ?? takeStartEffect();
     const preset = catalog.effects.find((e) => e.slug === startEffect.current);
     startEffect.current = null;
-    if (!preset || workspace.status !== 'draft') return;
+    if (!preset || workspace.status !== 'draft' || initialStyleSlug) return;
     void loadScenes().then((found) => {
       const applied = applyStartEffect(variant, preset, found, catalog.effects);
       if (!applied) { setTab('effects'); return; }
-      change(() => applied.variant);
+      const place = found?.[variant.clips[applied.index].mediaId];
+      const blocked = effectBlockReason(preset, place?.place && place.confidence !== 'low' ? place.place : 'unknown');
+      if (applied.variant !== variant) change(() => applied.variant);
+      if (needsEffectSetup(preset) && !blocked) setSetupEffect(preset.slug);
       setSelection({ kind: 'clip', id: applied.clipId });
       setTab('effects');
       seek(clipStarts(applied.variant)[applied.index] + 0.3);
-      setNotice(`${preset.name} added to clip ${applied.index + 1}. Pick another photo on the timeline to move it or add more.`);
+      if (initialEffectSlug && !needsEffectSetup(preset)) onIntentHandled?.();
+      setNotice(blocked ?? (needsEffectSetup(preset) ? `Set up ${preset.name} for clip ${applied.index + 1}.`
+        : `${preset.name} added to clip ${applied.index + 1}. Pick another photo on the timeline to move it or add more.`));
     });
     // Runs once, when the effects list arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -220,26 +235,48 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
 
   const total = totalDuration(variant);
   const branded = timeline.branding === 'branded' || (timeline.branding === 'both' && previewBranded);
+  const uploadId = variant.audio?.uploadId;
+  const trackId = variant.audio?.trackId;
+  const audioKey = uploadId ? `upload:${uploadId}` : trackId ? `track:${trackId}` : '';
+  useEffect(() => {
+    if (!audioKey) return;
+    const controller = new AbortController();
+    let url: string | undefined;
+    studioVideoService.audioPreview(workspace.id, { uploadId, trackId }, controller.signal).then(blob => {
+      if (controller.signal.aborted) return;
+      url = URL.createObjectURL(blob);
+      setAudioPreview({ key: audioKey, url });
+    }).catch(() => { if (!controller.signal.aborted) setNotice('The selected audio could not play in this preview.'); });
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [audioKey, uploadId, trackId, workspace.id]);
+  const musicSrc = audioKey && audioPreview?.key === audioKey ? audioPreview.url : null;
   const inputProps = useMemo<ListingVideoProps>(() => ({
     variant,
     format: timeline.format,
     media: Object.fromEntries(images.filter((m) => urls[m.url]).map((m) => [m.id, { src: urls[m.url], kind: 'image' as const }])),
     clipMedia: Object.fromEntries(Object.entries(workspace.videoFiles?.clips ?? {}).map(([clipId, src]) => [clipId, { src, kind: 'video' as const }])),
-    musicSrc: null,
+    musicSrc,
     branded,
     brand,
-  }), [variant, timeline.format, images, urls, branded, brand, workspace.videoFiles]);
+  }), [variant, timeline.format, images, urls, musicSrc, branded, brand, workspace.videoFiles]);
   const { width, height } = DIMENSIONS[timeline.format];
 
   // Which clip is under the playhead, for the effect note on the stage.
   const currentGenerated = currentClip ? Boolean(workspace.videoFiles?.clips?.[currentClip.id]) : false;
-  const currentEffect = currentClip?.effect ? ('preset' in currentClip.effect ? catalog?.effects.find((p) => p.slug === (currentClip.effect as { preset: string }).preset)?.name ?? 'Effect' : 'AI Motion') : null;
+  const currentPreset = currentClip?.effect && 'preset' in currentClip.effect
+    ? catalog?.effects.find(preset => preset.slug === (currentClip.effect as { preset: string }).preset) : null;
+  const currentEffect = currentClip?.effect ? currentPreset?.name ?? ('prompt' in currentClip.effect ? 'AI Motion' : 'Effect') : null;
   const musicName = variant.audio?.trackId ? catalog?.music.find((t) => t.slug === variant.audio?.trackId)?.name ?? 'Music' : null;
 
-  const openEffects = (clipId: string) => { select({ kind: 'clip', id: clipId }); setTab('effects'); };
+  const openEffects = (clipId: string) => { setSetupEffect(null); select({ kind: 'clip', id: clipId }); setTab('effects'); };
+  const effectClipId = selection?.kind === 'clip' ? selection.id : currentClip?.id ?? null;
   const ctx: PanelContext = { timeline, variant, catalog, media: images, urls, brand, selection, select, change, changeTimeline, playhead, addTextAt, onChangeMedia, onAddPhotos: () => setTab('photos'), openEffects, scenes, loadScenes };
   const panel = tab === 'photos' ? <PhotosPanel {...ctx} />
-    : tab === 'effects' ? <EffectsPanel {...ctx} clipId={selection?.kind === 'clip' ? selection.id : currentClip?.id ?? null} />
+    : tab === 'effects' ? <EffectsPanel key={effectClipId ?? 'empty'} {...ctx} clipId={effectClipId} initialPreset={setupEffect}
+      onSetupDone={() => { setSetupEffect(null); if (initialEffectSlug) onIntentHandled?.(); }} />
     : tab === 'text' ? <TextPanel {...ctx} textId={selection?.kind === 'text' ? selection.id : null} />
     : tab === 'music' ? <MusicPanel {...ctx} />
     : tab === 'video' ? <VideoPanel {...ctx} />
@@ -335,6 +372,16 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
           onAddPhotos={() => setTab('photos')} locked={generating} />
       }
     >
+      {styleOpen && <VideoStyleDialog initialSlug={initialStyleSlug} media={images} catalog={catalog} scenes={scenes}
+        workspaceId={workspace.id} timeline={timeline} beforeUpload={draft.saveNow} onAudioUploaded={onRefresh}
+        onClose={() => { setStyleOpen(false); onIntentHandled?.(); }}
+        onApply={planned => {
+          player.current?.pause();
+          changeTimeline(current => ({ ...current, format: current.variants.length > 1 ? current.format : planned.format,
+            variants: current.variants.map((item, i) => i === index ? planned.variants[0] : item) }));
+          setSelection(null); setTab('edit'); seek(0);
+          setStyleOpen(false); onIntentHandled?.(); setNotice(`${planned.variants[0].name} applied. Review your video before creating it.`);
+        }} />}
       <div className="sv-stage">
         <div className="sv-stage-bar">
           <div className="sv-variants" role="tablist" aria-label="Videos">
@@ -354,6 +401,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
               </div>
             ) : null}
             {view === 'edit' ? <Button variant="outline" size="sm" onClick={() => void pick()} disabled={!images.length || generating || picking}>{picking ? <Loader2 className="sv-spin" /> : <Wand2 />}Pick for me</Button> : null}
+            {view === 'edit' && <Button variant="outline" size="sm" onClick={() => { player.current?.pause(); setStyleOpen(true); }} disabled={!images.length || generating}><Clapperboard />Styles</Button>}
             {videoCount ? (
               <div className="sv-segmented sv-segmented-small" aria-label="View">
                 <button type="button" aria-pressed={view === 'edit'} onClick={() => setView('edit')}>Edit</button>
@@ -385,7 +433,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
                 doubleClickToFullscreen
                 acknowledgeRemotionLicense
               />
-              {currentEffect || currentClip?.linkedToNext ? <span className="sv-effect-note"><Sparkles />{currentEffect ?? 'Linked to next photo'} · {currentGenerated ? 'AI clip' : 'generated when you create the video'}</span> : null}
+              {currentEffect || currentClip?.linkedToNext ? <span className="sv-effect-note"><Sparkles />{currentEffect ?? 'Linked to next photo'} · {currentGenerated ? 'AI clip' : currentPreset?.renderMode === 'render' ? 'Timeline preview' : 'AI motion on export'}</span> : null}
             </div>
             <div className="sv-transport">
               <button type="button" className="sv-play" aria-label={playing ? 'Pause' : 'Play'} onClick={() => player.current?.toggle()}>{playing ? <Pause /> : <Play />}</button>

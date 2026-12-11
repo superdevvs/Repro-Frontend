@@ -4,6 +4,7 @@ import type { CalculateMetadataFunction } from 'remotion';
 import { TransitionSeries } from '@remotion/transitions';
 import type { TimelineVariant, VideoFormat } from '../types';
 import { ClipLayer, type MediaSource } from './ClipLayer';
+import { EffectCaption } from './EffectPhotos';
 import { DIMENSIONS, FPS, planText, planVariant } from './plan';
 import { presentationFor, timingFor } from './presentations';
 import { resolveSrc } from './resolveSrc';
@@ -24,6 +25,13 @@ export interface ListingVideoProps extends Record<string, unknown> {
 /** Brand-only text styles disappear from the unbranded copy of a "both" render. */
 const BRAND_ONLY = new Set(['brand-outro']);
 
+const VIDEO_LOOKS: Record<NonNullable<TimelineVariant['look']>, string> = {
+  'bright-airy': 'brightness(1.045) contrast(.97) saturate(.97)',
+  'luxury-editorial': 'brightness(.985) contrast(1.035) saturate(.94)',
+};
+
+const ILLUSTRATIVE_AI = new Set(['deck-awning', 'garage-close', 'blind-tilt', 'soft-close-drawer', 'coffee-steam']);
+
 const Watermark: React.FC<{ brand: BrandCard }> = ({ brand }) => {
   const { width, height } = useVideoConfig();
   const unit = Math.min(width, height) / 100;
@@ -41,6 +49,7 @@ export const ListingVideo: React.FC<ListingVideoProps> = ({ variant, media, clip
   const text = planText(variant, plan.totalFrames, fps).filter((t) => branded || !BRAND_ONLY.has(t.style));
   const transitionAfter = new Map(plan.transitions.map((t) => [t.afterIndex, t]));
   const audio = variant.audio;
+  const look = variant.look ? VIDEO_LOOKS[variant.look] : undefined;
   const fadeIn = audio?.fadeIn ? Math.round(fps * 0.6) : 0;
   const fadeOut = audio?.fadeOut ? Math.round(fps * 1.5) : 0;
 
@@ -50,11 +59,18 @@ export const ListingVideo: React.FC<ListingVideoProps> = ({ variant, media, clip
         {plan.clips.map((clip, i) => {
           const t = transitionAfter.get(i);
           const source = variant.clips[i];
+          const generated = clipMedia?.[clip.clipId];
+          const effect = generated ? null : source.effect;
+          const references = effect && 'preset' in effect ? effect.referenceMediaIds?.map((id) => media[id]) : undefined;
+          const illustrated = generated && source.effect && 'preset' in source.effect && ILLUSTRATIVE_AI.has(source.effect.preset);
+          const picture = <ClipLayer media={generated ?? media[clip.mediaId]} index={i} frames={clip.sequenceFrames}
+            crop={generated ? null : source.crop} effect={effect} references={references} />;
           return (
             <React.Fragment key={clip.clipId}>
               <TransitionSeries.Sequence durationInFrames={clip.sequenceFrames} name={`Clip ${i + 1}`}>
                 {/* A generated clip is made from the photo already cut to this frame and crop, so it fills the frame as is. */}
-                <ClipLayer media={clipMedia?.[clip.clipId] ?? media[clip.mediaId]} index={i} frames={clip.sequenceFrames} crop={clipMedia?.[clip.clipId] ? null : source.crop} />
+                {look ? <AbsoluteFill style={{ filter: look }}>{picture}</AbsoluteFill> : picture}
+                {illustrated ? <EffectCaption top right>Illustrative motion</EffectCaption> : null}
               </TransitionSeries.Sequence>
               {t ? <TransitionSeries.Transition presentation={presentationFor(t.type)} timing={timingFor(t.type, t.frames)} /> : null}
             </React.Fragment>
@@ -73,7 +89,7 @@ export const ListingVideo: React.FC<ListingVideoProps> = ({ variant, media, clip
       {musicSrc && audio ? (
         <Audio
           src={resolveSrc(musicSrc)}
-          loop
+          loop={audio.loop !== false}
           volume={(f) => {
             const end = plan.totalFrames;
             const up = fadeIn ? interpolate(f, [0, fadeIn], [0, 1], { extrapolateRight: 'clamp' }) : 1;

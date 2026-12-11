@@ -3,6 +3,12 @@ import type { PhotoScene, VideoCatalog, VideoPrice, VideoTimeline } from './type
 
 const workspacePath = (id: string) => `/studio/workspaces/${encodeURIComponent(id)}`;
 
+export interface VideoAudioAsset {
+  id: string;
+  name: string;
+  durationSeconds: number;
+}
+
 export const studioVideoService = {
   async catalog(): Promise<VideoCatalog> {
     const { data } = await apiClient.get('/studio/videos/catalog');
@@ -31,5 +37,25 @@ export const studioVideoService = {
   async scenes(workspaceId: string): Promise<Record<string, PhotoScene>> {
     const { data } = await apiClient.post(`${workspacePath(workspaceId)}/video-scenes`);
     return (data.data?.scenes ?? {}) as Record<string, PhotoScene>;
+  },
+
+  async audioLibrary(workspaceId: string): Promise<{ assets: VideoAudioAsset[]; version: number }> {
+    const { data } = await apiClient.get(`${workspacePath(workspaceId)}/audio`);
+    return { assets: data.data, version: data.workspaceVersion };
+  },
+
+  async uploadAudio(workspaceId: string, file: File, version: number): Promise<VideoAudioAsset> {
+    const body = new FormData();
+    body.set('audio', file);
+    body.set('version', String(version));
+    const { data } = await apiClient.post(`${workspacePath(workspaceId)}/audio`, body, { headers: { 'Content-Type': 'multipart/form-data' } });
+    return data.data as VideoAudioAsset;
+  },
+
+  async audioPreview(workspaceId: string, source: { uploadId?: string | null; trackId?: string | null }, signal: AbortSignal): Promise<Blob> {
+    const path = source.uploadId ? `${workspacePath(workspaceId)}/audio/${encodeURIComponent(source.uploadId)}`
+      : `/studio/videos/music/${encodeURIComponent(source.trackId ?? '')}/preview`;
+    const { data } = await apiClient.get<Blob>(path, { responseType: 'blob', signal });
+    return data;
   },
 };

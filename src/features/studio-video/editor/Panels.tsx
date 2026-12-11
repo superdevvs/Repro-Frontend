@@ -11,6 +11,7 @@ import { TextItem, type BrandCard } from '../compositions/textStyles';
 import type { MusicTrack, PhotoScene, TimelineVariant, VideoBranding, VideoCatalog, VideoFormat, VideoResolution, VideoTimeline } from '../types';
 import { EFFECT_CATEGORIES, FULL_FRAME_STYLES, TEXT_POSITIONS, TEXT_STYLE_LABELS, TRANSITION_LABELS } from './labels';
 import type { Selection } from './Timeline';
+import { EffectSetup } from './EffectSetup';
 
 export interface PanelContext {
   timeline: VideoTimeline;
@@ -141,10 +142,12 @@ export function ClipPanel(ctx: PanelContext & { clipId: string }) {
 /* ---------- Effects ---------- */
 
 /** The whole effects library in one place, applied to the clip that is selected or playing. */
-export function EffectsPanel(ctx: PanelContext & { clipId: string | null }) {
+export function EffectsPanel(ctx: PanelContext & { clipId: string | null; initialPreset?: string | null; onSetupDone?: () => void }) {
   const presets = presetsOf(ctx);
   const index = ctx.variant.clips.findIndex((c) => c.id === ctx.clipId);
   const clip = ctx.variant.clips[index];
+  const [setupSlug, setSetupSlug] = useState(ctx.initialPreset ?? null);
+  const [search, setSearch] = useState('');
   const { loadScenes } = ctx;
   useEffect(() => { void loadScenes(); }, [loadScenes]);
   if (!clip) {
@@ -159,6 +162,7 @@ export function EffectsPanel(ctx: PanelContext & { clipId: string | null }) {
   const media = ctx.media.find((m) => m.id === clip.mediaId);
   const place = placeOf(ctx, clip.mediaId);
   const current = clip.effect && 'preset' in clip.effect ? clip.effect.preset : null;
+  const setup = presets.find(preset => preset.slug === setupSlug && preset.input && !effectBlockReason(preset, place));
   const prompt = clip.effect && 'prompt' in clip.effect ? clip.effect.prompt : '';
   const limit = ctx.catalog?.limits.motion_prompt_chars ?? 300;
   const step = (by: number) => { const next = ctx.variant.clips[index + by]; if (next) ctx.openEffects(next.id); };
@@ -174,8 +178,17 @@ export function EffectsPanel(ctx: PanelContext & { clipId: string | null }) {
         </div>
       </header>
 
+      {setup && media && <EffectSetup key={`${clip.id}:${setup.slug}`} preset={setup} media={ctx.media} source={media} format={ctx.timeline.format} crop={clip.crop}
+        initial={clip.effect && 'preset' in clip.effect && clip.effect.preset === setup.slug ? clip.effect : undefined}
+        onApply={effect => { ctx.change(v => setEffect(v, clip.id, effect, presets)); setSetupSlug(null); ctx.onSetupDone?.(); }}
+        onCancel={() => { setSetupSlug(null); ctx.onSetupDone?.(); }} />}
+
+      <label className="sv-effect-input">Search effects
+        <input type="search" value={search} onChange={event => setSearch(event.currentTarget.value)} />
+      </label>
       {EFFECT_CATEGORIES.filter((c) => c.id !== 'custom').map((category) => {
-        const group = presets.filter((p) => p.category === category.id);
+        const query = search.trim().toLowerCase();
+        const group = presets.filter((p) => p.category === category.id && `${p.name} ${p.description} ${p.collection ?? ''}`.toLowerCase().includes(query));
         if (!group.length) return null;
         return (
           <div className="sv-field" key={category.id}>
@@ -186,11 +199,15 @@ export function EffectsPanel(ctx: PanelContext & { clipId: string | null }) {
                 const active = current === p.slug;
                 return (
                   <button key={p.slug} type="button" className="sv-effect" aria-pressed={active} disabled={Boolean(reason)} title={reason ?? p.description}
-                    onClick={() => ctx.change((v) => setEffect(v, clip.id, active ? null : { preset: p.slug }, presets))}>
+                    onClick={() => {
+                      if (p.input) { setSetupSlug(p.slug); return; }
+                      setSetupSlug(null);
+                      ctx.change(v => setEffect(v, clip.id, active ? null : { preset: p.slug }, presets));
+                    }}>
                     <span className="sv-effect-art" aria-hidden="true"><Sparkles /></span>
                     <b>{p.name}</b>
                     <small>{reason ?? p.description}</small>
-                    {p.blocksLinking && !reason ? <i>Sets the clip’s first or last frame</i> : null}
+                    {!reason && <i>{p.renderMode === 'render' ? 'Timeline preview' : 'AI motion on export'}{p.illustrative ? ' · Illustrative' : ''}</i>}
                   </button>
                 );
               })}
@@ -210,7 +227,7 @@ export function EffectsPanel(ctx: PanelContext & { clipId: string | null }) {
       </div>
 
       {clip.effect ? <button type="button" className="sv-link-button" onClick={() => ctx.change((v) => setEffect(v, clip.id, null, presets))}>Remove effect</button> : null}
-      <p className="sv-muted">Effects are generated when you create the video, in the shape of your video. Until then the preview shows the photo with its camera move.</p>
+      <p className="sv-muted">Timeline effects play in the editor. AI motion is generated when you create the video.</p>
     </section>
   );
 }
