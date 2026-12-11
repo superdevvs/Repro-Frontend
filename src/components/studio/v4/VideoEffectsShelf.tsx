@@ -73,9 +73,6 @@ export function VideoEffectsShelf({ search, busy, expanded, onPick }: { search: 
             return (
               <button key={effect.slug} type="button" disabled={busy} onClick={() => onPick(effect.slug)}
                 className="v4-effect-card group flex min-w-0 flex-col items-start gap-2 rounded-2xl text-left transition enabled:hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none motion-reduce:enabled:hover:translate-y-0">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-medium leading-4 text-foreground">
-                  <Icon aria-hidden="true" size={11} className="shrink-0 text-muted-foreground" />{PHOTO_LABELS[scene]}
-                </span>
                 <span className="relative isolate flex aspect-[5/4] min-h-32 w-full flex-col justify-end overflow-hidden rounded-2xl border border-border bg-slate-800 p-3 pt-10 text-white transition-colors group-hover:border-primary/70 group-focus-visible:border-primary motion-reduce:transition-none sm:aspect-[4/3] sm:min-h-40 sm:p-4 sm:pt-10">
                   {thumbnail && (
                     <img src={thumbnail} alt="" loading="lazy" decoding="async"
@@ -83,6 +80,10 @@ export function VideoEffectsShelf({ search, busy, expanded, onPick }: { search: 
                       className="absolute inset-0 h-full w-full object-cover" />
                   )}
                   <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/35 to-transparent" />
+                  <span title={PHOTO_LABELS[scene]} className="absolute left-2.5 top-2.5 grid size-7 place-items-center rounded-full border border-white/30 bg-black/55 sm:left-3 sm:top-3">
+                    <Icon aria-hidden="true" size={14} />
+                    <span className="sr-only">{PHOTO_LABELS[scene]}</span>
+                  </span>
                   <span aria-hidden="true" className="absolute right-2.5 top-2.5 grid size-7 place-items-center rounded-full border border-white/30 bg-black/55 sm:right-3 sm:top-3">
                     <ArrowRight size={13} />
                   </span>
