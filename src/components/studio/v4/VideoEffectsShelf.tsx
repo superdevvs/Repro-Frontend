@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowRight, Flame, Home, Sofa, Sparkles } from 'lucide-react';
-import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import type { VideoEffectPreset } from '@/features/studio-video/types';
 import { VideoLibraryCard } from './VideoLibraryCard';
 import { VideoPresetPreviewDialog } from './VideoPresetPreviewDialog';
@@ -27,18 +26,11 @@ function mixed(effects: VideoEffectPreset[]): VideoEffectPreset[] {
  * The video effects library on the Video home: every effect one click away. Picking one opens the
  * video editor with that effect already on the first photo it suits.
  */
-export function VideoEffectsShelf({ search, busy, expanded, onPick }: { search: string; busy: boolean; expanded: boolean; onPick: (slug: string) => void }) {
-  const [effects, setEffects] = useState<VideoEffectPreset[]>([]);
+export function VideoEffectsShelf({ effects, search, busy, expanded, onPick }: { effects: VideoEffectPreset[]; search: string; busy: boolean; expanded: boolean; onPick: (slug: string) => void }) {
   const [group, setGroup] = useState<'all' | VideoEffectPreset['category']>('all');
   const [collection, setCollection] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [preview, setPreview] = useState<VideoEffectPreset | null>(null);
-  useEffect(() => {
-    let live = true;
-    // Without the catalogue the shelf stays hidden; the editor still offers the effects.
-    studioVideoService.catalog().then((c) => { if (live) setEffects(c.effects); }).catch(() => undefined);
-    return () => { live = false; };
-  }, []);
   const collections = useMemo(() => [...new Set(effects.flatMap(effect => effect.collection ? [effect.collection] : []))], [effects]);
 
   const shown = useMemo(() => {

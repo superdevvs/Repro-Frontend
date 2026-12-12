@@ -64,6 +64,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
   const [selection, setSelection] = useState<Selection>(null);
   const [tab, setTab] = useState<Tab>(variant.clips.length ? 'edit' : 'photos');
   const [catalog, setCatalog] = useState<VideoCatalog | null>(null);
+  const stylesReady = (catalog?.libraryVersion ?? 0) >= 1;
   const [catalogError, setCatalogError] = useState(false);
   const [brand, setBrand] = useState<BrandCard | null>(null);
   const [previewBranded, setPreviewBranded] = useState(true);
@@ -158,7 +159,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
       return null;
     }
   }, [scenes, workspace.id]);
-  useEffect(() => { if (styleOpen) void loadScenes(); }, [styleOpen, loadScenes]);
+  useEffect(() => { if (stylesReady && styleOpen) void loadScenes(); }, [stylesReady, styleOpen, loadScenes]);
 
   // An effect picked on the Video home: put it on the first photo it suits, then show the library.
   const startEffect = useRef<string | null | undefined>(undefined);
@@ -236,7 +237,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
   const total = totalDuration(variant);
   const branded = timeline.branding === 'branded' || (timeline.branding === 'both' && previewBranded);
   const uploadId = variant.audio?.uploadId;
-  const trackId = variant.audio?.trackId;
+  const trackId = catalog?.music.find(track => track.slug === variant.audio?.trackId && track.previewUrl)?.slug;
   const audioKey = uploadId ? `upload:${uploadId}` : trackId ? `track:${trackId}` : '';
   useEffect(() => {
     if (!audioKey) return;
@@ -372,7 +373,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
           onAddPhotos={() => setTab('photos')} locked={generating} />
       }
     >
-      {styleOpen && <VideoStyleDialog initialSlug={initialStyleSlug} media={images} catalog={catalog} scenes={scenes}
+      {stylesReady && styleOpen && <VideoStyleDialog initialSlug={initialStyleSlug} media={images} catalog={catalog} scenes={scenes}
         workspaceId={workspace.id} timeline={timeline} beforeUpload={draft.saveNow} onAudioUploaded={onRefresh}
         onClose={() => { setStyleOpen(false); onIntentHandled?.(); }}
         onApply={planned => {
@@ -401,7 +402,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
               </div>
             ) : null}
             {view === 'edit' ? <Button variant="outline" size="sm" onClick={() => void pick()} disabled={!images.length || generating || picking}>{picking ? <Loader2 className="sv-spin" /> : <Wand2 />}Pick for me</Button> : null}
-            {view === 'edit' && <Button variant="outline" size="sm" onClick={() => { player.current?.pause(); setStyleOpen(true); }} disabled={!images.length || generating}><Clapperboard />Styles</Button>}
+            {view === 'edit' && stylesReady && <Button variant="outline" size="sm" onClick={() => { player.current?.pause(); setStyleOpen(true); }} disabled={!images.length || generating}><Clapperboard />Styles</Button>}
             {videoCount ? (
               <div className="sv-segmented sv-segmented-small" aria-label="View">
                 <button type="button" aria-pressed={view === 'edit'} onClick={() => setView('edit')}>Edit</button>

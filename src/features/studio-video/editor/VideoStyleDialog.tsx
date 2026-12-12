@@ -130,7 +130,7 @@ export function VideoStyleDialog({ initialSlug, media, catalog, scenes, workspac
         {needsBeatTrack && <label className="sv-effect-input">Track with beat timing
           <select value={track} onChange={event => { setTrack(event.currentTarget.value); setUploadId(''); }}>
             <option value="">Choose a catalog track</option>
-            {catalog?.music.filter(item => (item.bpm ?? 0) > 0 && item.previewUrl !== null).map(item => (
+            {catalog?.music.filter(item => (item.bpm ?? 0) > 0 && item.previewUrl).map(item => (
               <option key={item.slug} value={item.slug}>{item.name} · {item.bpm} BPM</option>
             ))}
           </select>

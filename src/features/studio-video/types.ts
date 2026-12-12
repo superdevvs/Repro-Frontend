@@ -85,7 +85,7 @@ export interface VideoEffectPreset {
     endAnchor?: 'optional' | 'required';
     pathMinPoints?: 2 | 3;
     label?: 'optional' | 'required';
-  };
+  } | null;
 }
 
 export interface MusicTrack {
@@ -122,6 +122,7 @@ export interface VideoLimits {
 
 export interface VideoCatalog {
   version: number;
+  libraryVersion?: number;
   effects: VideoEffectPreset[];
   music: MusicTrack[];
   avatarTemplates: AvatarTemplateSummary[];
