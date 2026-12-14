@@ -166,7 +166,7 @@ export type VideoPrice =
   | {
     required: true;
     available: boolean;
-    pricing: { totalPriceCents: number; creditCostCents: number; versions: number; aiClips: number; reusedClips: number; lines: VideoPriceLine[] };
+    pricing: { totalPriceCents: number; creditCostCents: number; versions: number; aiClips: number; reusedClips: number; extendedPhotos?: number; lines: VideoPriceLine[] };
     credits: { available: boolean; availableCents: number; shortfallCents: number; reason: string | null };
     card: { available: boolean; reason: string | null };
   };

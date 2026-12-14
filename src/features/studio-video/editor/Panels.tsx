@@ -446,7 +446,7 @@ export function VideoPanel(ctx: PanelContext) {
       </div>
       {t.format === 'portrait' ? (
         <div className="sv-field">
-          <span className="sv-field-label">Photo framing in AI clips</span>
+          <span className="sv-field-label">Photo framing</span>
           <div className="sv-format-row">
             {FRAMINGS.map((f) => (
               <button key={f.id} type="button" aria-pressed={(t.framing ?? 'full') === f.id} className="sv-format" onClick={() => ctx.changeTimeline((x) => ({ ...x, framing: f.id }))}>
@@ -454,7 +454,7 @@ export function VideoPanel(ctx: PanelContext) {
               </button>
             ))}
           </div>
-          <small className="sv-field-note">Full width asks AI to add sky and ground, or ceiling and floor, that are not in the photo. Clips you crop yourself are never extended.</small>
+          <small className="sv-field-note">Full width asks AI to add sky and ground, or ceiling and floor, that are not in the photo. You see it in the finished video; the preview shows the middle of each photo. A photo that does not extend well is cut to the frame instead, and clips you crop yourself are never extended.</small>
         </div>
       ) : null}
       <div className="sv-field">
