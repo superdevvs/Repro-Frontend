@@ -72,6 +72,8 @@ export interface PublicTourPhotoRendition {
 
 export type PublicTourPhotoRenditions = Record<string, PublicTourPhotoRendition>;
 
+export type PublicPlan3d = { url: string; revision: string; address: string };
+
 export interface PublicTourData {
   variant: PublicTourVariant;
   shoot: PublicTourShoot | null;
@@ -84,6 +86,7 @@ export interface PublicTourData {
   videoLink: string;
   videoPosterUrl: string;
   floorplans: TourFloorplan[];
+  plan3d?: PublicPlan3d;
   matterportUrl: string;
   zillowUrl: string;
   zillowFloorplanUrl: string;
@@ -160,6 +163,19 @@ export function normalizePublicPhotoRenditions(payload: unknown, photos: string[
       ...(value.disclosure === 'Virtually staged' || value.disclosure === 'AI edited' ? { disclosure: value.disclosure } : {}),
     }]];
   }));
+}
+
+export function readPublicPlan3d(payload: unknown, variant: PublicTourVariant): PublicPlan3d | undefined {
+  const root = record(payload);
+  const shoot = record(root.shoot);
+  const plan = record(root.plan_3d);
+  const shootId = String(shoot.id ?? '');
+  const revision = plan.revision;
+  if (flag(root.locked) || !/^[1-9][0-9]*$/.test(shootId)
+      || typeof revision !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(revision)) return;
+  const audience = variant === 'generic-mls' ? 'g-mls' : variant;
+  const url = `/api/public/shoots/${shootId}/${audience}/3d-plan/${revision}`;
+  if (plan.url === url) return { url, revision, address: text(shoot.address) };
 }
 
 /** A presentation model shared by layouts; branding never escapes into MLS variants. */
@@ -262,7 +278,7 @@ export function normalizePublicTourData(payload: unknown, variant: PublicTourVar
     photoRenditions: normalizePublicPhotoRenditions(root, photos),
     videos, videoLink,
     videoPosterUrl: locked || videoRestricted ? '' : normalizePublicTourUrl(text(root.video_poster_url, root.video_thumbnail_url)),
-    floorplans, matterportUrl, zillowUrl, zillowFloorplanUrl: zillow.floorplanUrl, iguide,
+    floorplans, plan3d: readPublicPlan3d(root, variant), matterportUrl, zillowUrl, zillowFloorplanUrl: zillow.floorplanUrl, iguide,
     embeds: virtualTourEmbeds,
     featuredEmbedId,
     tourSettings: {

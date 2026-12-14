@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { hasEffectSample } from './effectSamples';
 
-const samplePath = (slug: string, ext: 'jpg' | 'mp4') => `${import.meta.env.BASE_URL}studio-video/effects/${slug}.${ext}`;
+export const samplePath = (slug: string, ext: 'jpg' | 'mp4') => `${import.meta.env.BASE_URL}studio-video/effects/${slug}.${ext}`;
 
 /**
  * An effect's thumbnail: a still of the effect that plays its short sample while the card around it
@@ -28,7 +28,7 @@ export function EffectThumb({ slug, className, fallback }: { slug: string; class
 
   if (!known) return <>{fallback ?? null}</>;
   return (
-    <span ref={ref} className={className} data-effect-thumb aria-hidden="true" style={{ position: 'relative', display: 'block', overflow: 'hidden' }}>
+    <span ref={ref} className={className} data-effect-thumb aria-hidden="true" style={{ display: 'block', overflow: 'hidden' }}>
       <img src={samplePath(slug, 'jpg')} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
       {playing ? (
         <video src={samplePath(slug, 'mp4')} poster={samplePath(slug, 'jpg')} autoPlay muted loop playsInline preload="auto"

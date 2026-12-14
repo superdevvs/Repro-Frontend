@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Maximize2 } from 'lucide-react';
 
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Plan3dDialog } from '@/components/floorplans/Plan3dDialog';
+import type { PublicPlan3d } from './publicTourData';
 import { Public3dTourViewer } from './Public3dTourViewer';
 import { preparePublicZillowFloorplanUrl } from './publicZillowTour';
 
@@ -80,7 +82,9 @@ interface ActivePreview {
   alt: string;
 }
 
-export function FloorplanSection({ floorplans, zillowUrl }: { floorplans: unknown; zillowUrl?: string }) {
+export function FloorplanSection({ floorplans, zillowUrl, plan3d }: {
+  floorplans: unknown; zillowUrl?: string; plan3d?: PublicPlan3d;
+}) {
   const [failed, setFailed] = useState<Record<number, boolean>>({});
   const [activePreview, setActivePreview] = useState<ActivePreview | null>(null);
 
@@ -99,17 +103,23 @@ export function FloorplanSection({ floorplans, zillowUrl }: { floorplans: unknow
     .filter((x): x is PreviewItem => x !== null);
 
   const visible = candidates.filter((_, i) => !failed[i]);
-  if (visible.length === 0) {
-    return preparePublicZillowFloorplanUrl(zillowUrl)
-      ? <Public3dTourViewer zillowUrl={zillowUrl} zillowView="floorplan" heading="Floor Plans" sectionId="floorplan" />
-      : null;
+  const planCard = plan3d && <div className="mb-5 max-w-sm">
+    <Plan3dDialog key={plan3d.url} url={plan3d.url} address={plan3d.address} />
+  </div>;
+  if (visible.length === 0 && preparePublicZillowFloorplanUrl(zillowUrl)) {
+    return <>
+      <Public3dTourViewer zillowUrl={zillowUrl} zillowView="floorplan" heading="Floor Plans" sectionId="floorplan" />
+      {planCard && <div className="mx-auto mt-4 max-w-6xl px-6">{planCard}</div>}
+    </>;
   }
+  if (visible.length === 0 && !planCard) return null;
 
   return (
     <>
       <section id="floorplan" className="max-w-6xl mx-auto px-6 mt-10">
         <h2 className="text-2xl font-bold text-foreground mb-6">Floor Plans</h2>
-        <div className="grid md:grid-cols-2 gap-6">
+        {planCard}
+        {visible.length > 0 && <div className="grid md:grid-cols-2 gap-6">
           {candidates.map((item, i) => {
             if (failed[i]) return null;
             return (
@@ -155,7 +165,7 @@ export function FloorplanSection({ floorplans, zillowUrl }: { floorplans: unknow
               </div>
             );
           })}
-        </div>
+        </div>}
       </section>
 
       <Dialog

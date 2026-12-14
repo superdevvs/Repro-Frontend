@@ -32,6 +32,7 @@ export function ShootDetailsTourTabView(props: any) {
     canEditVideoLinks = false,
     showVideoEmbedSection,
     showTourSettings,
+    showPlan3dSettings = false,
     tourSettingsRealtorOnly = false,
     isClientView,
     show3dTours,
@@ -133,6 +134,7 @@ export function ShootDetailsTourTabView(props: any) {
       showMatterportSection={showMatterportSection}
       showIguideSection={showIguideSection}
       showZillowSection={showZillowSection}
+      showPlan3dSettings={showPlan3dSettings}
       publicVisibility={publicVisibility}
       visibleMatterportKeys={visibleMatterportKeys}
       visibleIguideKeys={visibleIguideKeys}

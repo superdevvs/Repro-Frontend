@@ -27,6 +27,8 @@ import { WalkthroughSortStatus } from './WalkthroughSortStatus';
 import { useWalkthroughOrder } from './useWalkthroughOrder';
 import { getWalkthroughPhotos } from './walkthroughPhotos';
 import { isSalesRepRole } from '@/utils/shootManagementAccess';
+import { getShootUnits } from '@/features/shoot-units/shootUnitData';
+import { Plan3dStatusPanel } from '@/components/floorplans/Plan3dStatusPanel';
 
 export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
   const {
@@ -127,6 +129,11 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
     toggleFilesHidden, onSetHero,
   } = props;
   const activePresetGroup = editedPresetGroups.find(group => group.id === editedMediaTab);
+  const canViewPlan3dStatus = !isClient && !isEditor && !props.activeUnitId
+    && shoot.can_manage_tour_visibility === true && getShootUnits(shoot).length === 0;
+  const plan3dStatus = canViewPlan3dStatus ? <Plan3dStatusPanel key={shoot.id} shootId={shoot.id}
+    className="m-2.5 rounded-lg border bg-card p-2.5"
+  /> : null;
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const inlineDesktopActions = isDesktop && !isClient && activeSubTab !== 'upload' && (displayTab === 'uploaded' || !isPhotographer);
@@ -573,6 +580,7 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
                   
                   {!unassignedOnly && uploadedMediaTab === 'floorplans' && (uploadedFloorplans.length > 0 || iguideFloorplans.length > 0) && (
                     <div className="h-full overflow-y-auto">
+                      {plan3dStatus}
                       {/* Uploaded floorplan images */}
                       {uploadedFloorplans.length > 0 && (
                         <div className="m-0 sm:m-2.5 border-0 sm:border rounded-none sm:rounded-lg bg-card p-1 sm:p-2.5">
@@ -767,6 +775,7 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
                   
                   {!unassignedOnly && editedMediaTab === 'floorplans' && (editedFloorplans.length > 0 || iguideFloorplans.length > 0) && (
                     <div className="h-full overflow-y-auto">
+                      {plan3dStatus}
                       {/* Edited floorplan images */}
                       {editedFloorplans.length > 0 && (
                         <div className="m-0 sm:m-2.5 border-0 sm:border rounded-none sm:rounded-lg bg-card p-1 sm:p-2.5">

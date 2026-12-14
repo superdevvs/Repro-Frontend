@@ -61,7 +61,7 @@ function StatefulView({ options }: { options: ShootDetailsMediaTabViewProps }) {
   return <ShootDetailsMediaTabView {...options} uploadedMediaTab={uploadedMediaTab} setUploadedMediaTab={setUploadedMediaTab} editedMediaTab={editedMediaTab} setEditedMediaTab={setEditedMediaTab} />;
 }
 
-afterEach(() => { cleanup(); mocks.openMark.mockReset(); });
+afterEach(() => { cleanup(); mocks.openMark.mockReset(); vi.unstubAllGlobals(); });
 
 describe('Unassigned media category', () => {
   it('hides the empty filter for admins while retaining the normal categories', () => {
@@ -164,5 +164,48 @@ describe('Unassigned media category', () => {
     await user.click(screen.getByRole('button', { name: 'Sort selected files' }));
     rerender(<StatefulView options={{ ...options, displayTab: 'edited', activeSubTab: 'edited' }} />);
     expect(screen.getByRole('button', { name: 'Sort selected files' })).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+describe('3D Plan status in media', () => {
+  it.each(['uploaded', 'edited'] as const)('loads the status once when a manager opens %s Floor Plans', async (collection) => {
+    const request = vi.fn().mockResolvedValue(Response.json({ data: { status: 'ready', error_code: null, can_retry: false } }));
+    vi.stubGlobal('fetch', request);
+    const user = userEvent.setup();
+    const options = props();
+    render(<StatefulView options={{ ...options, displayTab: collection, activeSubTab: collection,
+      shoot: { ...options.shoot, can_manage_tour_visibility: true },
+    }} />);
+    expect(request).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('tab', { name: 'Floor Plans (1)' }));
+    const status = await screen.findByRole('region', { name: '3D Plan status' });
+    expect(within(status).getByRole('status')).toHaveTextContent('Ready');
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith(expect.stringContaining('/api/shoots/5912/3d-plan'), expect.any(Object));
+  });
+
+  it('keeps the floor plan grid visible while the rollout is disabled', async () => {
+    const request = vi.fn().mockResolvedValue(Response.json({ enabled: false, data: null }));
+    vi.stubGlobal('fetch', request);
+    const user = userEvent.setup();
+    const options = props();
+    render(<StatefulView options={{ ...options, shoot: { ...options.shoot, can_manage_tour_visibility: true } }} />);
+    await user.click(screen.getByRole('tab', { name: 'Floor Plans (1)' }));
+    expect(request).toHaveBeenCalledOnce();
+    expect(screen.getByText('Floorplan grid')).toBeVisible();
+    expect(screen.queryByRole('region', { name: '3D Plan status' })).not.toBeInTheDocument();
+  });
+
+  it.each([false, true])('never requests generation diagnostics outside a manager’s ordinary shoot (unit scope: %s)', async (unit) => {
+    const request = vi.fn();
+    vi.stubGlobal('fetch', request);
+    const user = userEvent.setup();
+    const options = props();
+    render(<StatefulView options={{ ...options, activeUnitId: unit ? '555' : null,
+      shoot: { ...options.shoot, can_manage_tour_visibility: unit || undefined, can_manage_zillow_visibility: true },
+    }} />);
+    await user.click(screen.getByRole('tab', { name: 'Floor Plans (1)' }));
+    expect(request).not.toHaveBeenCalled();
+    expect(screen.queryByRole('region', { name: '3D Plan status' })).not.toBeInTheDocument();
   });
 });

@@ -5,8 +5,20 @@ export type VideoResolution = '720p' | '1080p' | '4K';
 export type EffectCategory = 'exterior_vfx' | 'interior_vfx' | 'motion';
 export type SceneType = 'interior' | 'exterior' | 'any';
 
-/** `style` picks one of the preset's looks (for example the material of a text drop); none means its default. */
-export type ClipEffect = { preset: string; style?: string } | { prompt: string };
+export interface EffectPoint { x: number; y: number }
+
+export interface PresetClipEffect {
+  preset: string;
+  /** One of the preset's looks (for example the material of a text drop); none means its default. */
+  style?: string;
+  referenceMediaIds?: string[];
+  anchor?: EffectPoint;
+  endAnchor?: EffectPoint;
+  path?: EffectPoint[];
+  label?: string;
+}
+
+export type ClipEffect = PresetClipEffect | { prompt: string };
 
 export interface ClipCrop { x: number; y: number; width: number; height: number }
 
@@ -37,10 +49,12 @@ export interface TimelineAudio {
   fadeIn: boolean;
   fadeOut: boolean;
   beatSync: boolean;
+  loop?: boolean;
 }
 
 export interface TimelineVariant {
   name: string;
+  look?: 'bright-airy' | 'luxury-editorial';
   clips: TimelineClip[];
   transitions: TimelineTransition[];
   text: TimelineText[];
@@ -65,6 +79,17 @@ export interface VideoEffectPreset {
   sceneTypes: SceneType[];
   blocksLinking: boolean;
   hasSample: boolean;
+  renderMode?: 'render' | 'ai';
+  sourceHint?: string | null;
+  illustrative?: boolean;
+  collection?: string | null;
+  input?: {
+    referenceCount?: 1 | 2;
+    anchor?: 'optional' | 'required';
+    endAnchor?: 'optional' | 'required';
+    pathMinPoints?: 2 | 3;
+    label?: 'optional' | 'required';
+  } | null;
   /** Looks the effect offers; the first is the default. Empty or missing when it has only one. */
   styles?: { id: string; name: string }[];
 }
@@ -76,6 +101,7 @@ export interface MusicTrack {
   durationSeconds: number;
   bpm: number | null;
   beatCount: number;
+  previewUrl?: string | null;
 }
 
 export interface AvatarTemplateSummary {
@@ -102,6 +128,7 @@ export interface VideoLimits {
 
 export interface VideoCatalog {
   version: number;
+  libraryVersion?: number;
   effects: VideoEffectPreset[];
   music: MusicTrack[];
   avatarTemplates: AvatarTemplateSummary[];

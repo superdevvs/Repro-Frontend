@@ -1,4 +1,5 @@
 import { buildTourUrl } from '@/features/shoot-units/unitTourData';
+import { getShootUnits } from '@/features/shoot-units/shootUnitData';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ShootData } from '@/types/shoots';
 import { useToast } from '@/hooks/use-toast';
@@ -385,8 +386,8 @@ export function ShootDetailsTourContent({
   // Editing/deleting remains admin-only (gated per-button by isAdmin inside the view).
   const showVideoLinksSection = Boolean(videoOnly || isAdmin || isRep || isClientView || hasPublicVideoLinks);
   const showVideoEmbedSection = Boolean(videoOnly || isAdmin || isRep || hasVideoEmbedLink);
-  // Clients get the settings card too, reduced to the one control that is theirs
-  // to make: which linked account's branding fronts the tour.
+  // Tour Settings exposes realtor controls when the viewer can choose who
+  // fronts the branded tour.
   const canManageRealtor = isAdmin || isRep || isClient;
   const showTourSettings = !videoOnly && (!isClientView || canManageRealtor);
   const tourSettingsRealtorOnly = isClientView;
@@ -1321,6 +1322,7 @@ export function ShootDetailsTourContent({
       canEditVideoLinks={canManageVideoLinks}
       showVideoEmbedSection={showVideoEmbedSection}
       showTourSettings={showTourSettings}
+      showPlan3dSettings={!videoOnly && !unitId && shoot.can_manage_tour_visibility === true && getShootUnits(shoot).length === 0}
       tourSettingsRealtorOnly={tourSettingsRealtorOnly}
       show3dTours={show3dTours}
       showMatterportSection={showMatterportSection}

@@ -1,0 +1,14 @@
+.sv-style-dialog { max-height: 88dvh; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.sv-style-dialog-body { display: grid; gap: .875rem; overflow-y: auto; padding-inline: 2px; }
+.sv-style-dialog-body textarea { padding: .5rem; border: 1px solid hsl(var(--border)); border-radius: .5rem; background: hsl(var(--background)); }
+.sv-style-photo-details > summary { cursor: pointer; font-size: .875rem; font-weight: 600; }
+.sv-style-photo-row { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: .75rem; padding-block: .5rem; }
+.sv-style-photo-row img { width: 4rem; height: 3rem; border-radius: .375rem; object-fit: cover; }
+.sv-style-photo-row > div { display: grid; gap: .375rem; }
+.sv-style-photo-row strong { font-size: .75rem; overflow-wrap: anywhere; }
+.sv-style-storyboard h3 { font-weight: 600; }
+.sv-style-storyboard ol { display: grid; margin-block: .375rem; padding-inline-start: 1.3rem; list-style: decimal; font-size: .8125rem; }
+.sv-style-storyboard ol span { margin-inline-start: .375rem; color: hsl(var(--muted-foreground)); }
+.sv-style-requirements { display: grid; gap: .25rem; padding: .625rem .75rem; border: 1px solid hsl(var(--border)); border-radius: .625rem; font-size: .8125rem; }
+.sv-style-plan-image { position: relative; cursor: crosshair; }
+.sv-style-plan-image img { display: block; width: 100%; height: auto; object-fit: contain; }

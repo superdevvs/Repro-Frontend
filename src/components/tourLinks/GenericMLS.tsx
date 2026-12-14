@@ -20,7 +20,7 @@ import { TourStatsGrid } from './TourStatsGrid';
 import { TourAboutSection } from './TourAboutSection';
 import { Public3dTourViewer } from './Public3dTourViewer';
 import { resolvePublicEmbedSources, resolvePublicIguideSources } from './publicIguideModel';
-import { normalizePublicTourData, normalizePublicPhotoRenditions, publicGalleryPhotos } from './publicTourData';
+import { normalizePublicTourData, normalizePublicPhotoRenditions, publicGalleryPhotos, readPublicPlan3d } from './publicTourData';
 import { publicTourImageSource } from './shared/publicTourImage';
 import { isLandorTourStyle, resolvePublicTourStyle } from './publicTourStyle';
 import NotFound from '@/pages/NotFound';
@@ -74,6 +74,7 @@ export function GenericMLS() {
   const [shootId, setShootId] = useState<number | null>(null);
   const [lockedMessage, setLockedMessage] = useState<string | null>(null);
   const [rawPayload, setRawPayload] = useState<unknown>(null);
+  const plan3d = readPublicPlan3d(rawPayload, 'generic-mls');
   const { tourUrl: zillow3dUrl, floorplanUrl: zillowFloorplanUrl } = resolvePublicZillowSources(rawPayload, 'generic-mls');
   const photoRenditions = useMemo(() => normalizePublicPhotoRenditions(rawPayload, photos), [rawPayload, photos]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -330,7 +331,7 @@ export function GenericMLS() {
             {(matterportUrl || iguideUrl || zillow3dUrl) && (
               <a href="#tour" className="px-2.5 md:px-4 py-1 md:py-1.5 text-xs md:text-sm font-medium text-white/80 hover:text-white hover:bg-white/10 rounded-full transition-colors whitespace-nowrap">3D Tour</a>
             )}
-            {(floorplans.length > 0 || zillowFloorplanUrl) && (
+            {(floorplans.length > 0 || zillowFloorplanUrl || plan3d) && (
               <a href="#floorplan" className="px-2.5 md:px-4 py-1 md:py-1.5 text-xs md:text-sm font-medium text-white/80 hover:text-white hover:bg-white/10 rounded-full transition-colors whitespace-nowrap">Floor Plans</a>
             )}
           </nav>
@@ -484,7 +485,7 @@ export function GenericMLS() {
       />
 
       {/* Floor Plans */}
-      <FloorplanSection floorplans={floorplans} zillowUrl={zillowFloorplanUrl} />
+      <FloorplanSection floorplans={floorplans} zillowUrl={zillowFloorplanUrl} plan3d={plan3d} />
 
       {/* Footer */}
       <footer className="py-6 px-6 mt-10 border-t border-border/40 bg-muted/20">

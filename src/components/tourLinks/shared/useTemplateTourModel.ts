@@ -22,7 +22,7 @@ export function useTemplateTourModel(data: PublicTourData) {
   const model = useLandorModel(data);
   const media = useMemo(() => getLandorMedia(data), [data]);
   const { property, stats } = model;
-  const hasPlans = media.floorplans.length > 0 || Boolean(media.zillowFloorplan);
+  const hasPlans = media.floorplans.length > 0 || Boolean(media.zillowFloorplan || media.plan3d);
   const hasTour = media.hasProviders || media.embeds.length > 0;
   const hasAbout = Boolean(property.description) || model.facts.length > 0 || model.details.length > 0;
   const sections: TemplateTourSection[] = [

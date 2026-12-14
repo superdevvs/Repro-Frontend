@@ -131,6 +131,7 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
   const historyQuery = useRef('');
   const historySequence = useRef(0);
   const [picker, setPicker] = useState(false);
+  const pendingVideo = useRef<{ style?: string; effect?: string; prompt: string } | null>(null);
   const [pickerShoot, setPickerShoot] = useState<StudioShootRef | null>(null);
   const [entryLoading, setEntryLoading] = useState(false);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
@@ -222,13 +223,29 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
   useEffect(() => {
     if (isActive && workspaceStatus && ['completed', 'failed', 'cancelled', 'ready'].includes(workspaceStatus)) void refreshHistory();
   }, [workspaceStatus, refreshHistory, isActive]);
-  const openWorkspace = (id: string) => {
-    if (activeTab.current) setParams(prev => { const next = new URLSearchParams(prev); next.set('workspace', id); return next; });
+  const clearVideoIntent = () => setParams(prev => {
+    const next = new URLSearchParams(prev);
+    next.delete('videoStyle');
+    next.delete('videoEffect');
+    return next;
+  }, { replace: true });
+  const openWorkspace = (id: string, intent?: { style?: string; effect?: string }) => {
+    if (activeTab.current) setParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.set('workspace', id);
+      if (intent?.style) next.set('videoStyle', intent.style);
+      else next.delete('videoStyle');
+      if (intent?.effect) next.set('videoEffect', intent.effect);
+      else next.delete('videoEffect');
+      return next;
+    });
   };
   const back = () => {
     setParams(prev => {
       const next = new URLSearchParams(prev);
       next.delete('workspace');
+      next.delete('videoStyle');
+      next.delete('videoEffect');
       if (workspace && !next.has('section') && !readShootStudioEntry(next)) {
         next.set('section', findPreset(workspace.presetId).kind);
       }
@@ -251,17 +268,23 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
     }
     finally { lock.current = false; setBusy(false); }
   };
-  const start = async (prompt: string, chosen = preset) => {
+  const start = async (prompt: string, chosen = preset, sources = media, projectName = label, intent?: { style?: string; effect?: string }) => {
     const availability = presetAvailability(chosen.id, capabilities);
     if (!availability.ready) { setError(availability.reason || 'This edit is not available yet.'); return; }
-    if (!media.length) { setPicker(true); return; }
+    if (!sources.length) { setPicker(true); return; }
     if (lock.current) return;
     lock.current = true; setBusy(true); setError(null);
     try {
-      const result = await studioWorkspaceService.create({ name: label, presetId: chosen.id, media, config: initialConfig(chosen, media, prompt) }, requestId.current);
-      requestId.current = crypto.randomUUID(); openWorkspace(result.id); void refreshHistory();
+      const result = await studioWorkspaceService.create({ name: projectName, presetId: chosen.id, media: sources, config: initialConfig(chosen, sources, prompt) }, requestId.current);
+      requestId.current = crypto.randomUUID(); openWorkspace(result.id, intent); void refreshHistory();
     } catch (e) { setError(studioError(e)); }
     finally { lock.current = false; setBusy(false); }
+  };
+  const pickVideoPreset = (intent: { style?: string; effect?: string; prompt: string }) => {
+    const editor = findPreset('video-editor');
+    setPreset(editor);
+    if (media.length) void start(intent.prompt, editor, media, label, intent);
+    else { pendingVideo.current = intent; setPicker(true); }
   };
   const saveAndRun = (config: V4Config, action: 'generate' | 'prepare', body?: Record<string, unknown>) => mutate(async () => {
     if (!workspace) throw new Error('Select a project first.');
@@ -286,7 +309,7 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
     onUpscale: (mediaId, outputId) => mutate(() => studioWorkspaceService.upscale(workspace.id, mediaId, outputId)),
     onApplyEdits: (edits, targets) => mutate(() => studioWorkspaceService.applyEdits(workspace.id, edits, targets)),
     onCancel: () => mutate(() => studioWorkspaceService.run(workspace.id, 'cancel')),
-    onRefresh: () => void refreshWorkspace(workspace.id), onDetect: mediaId => studioWorkspaceService.detect(workspace.id, mediaId),
+    onRefresh: () => refreshWorkspace(workspace.id), onDetect: mediaId => studioWorkspaceService.detect(workspace.id, mediaId),
   } : null;
   return <>
     <div className={workspaceId ? 'flex h-full min-h-0 flex-col' : 'min-w-0'}>
@@ -296,14 +319,22 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
         {history.filter(project => project.shootId === workspace.shootId).sort((a, b) => Number(Boolean(a.parentWorkspaceId)) - Number(Boolean(b.parentWorkspaceId))).map(project => <Button key={project.id} size="sm" variant={project.id === workspace.id ? 'secondary' : 'ghost'} onClick={() => openWorkspace(project.id)}>{project.parentWorkspaceId ? 'Subproject: ' : ''}{findPreset(project.presetId).name} - {project.status}</Button>)}
         <span className="text-muted-foreground">{workspace.presetId === 'full-shoot' && workspace.requiresReview !== false ? 'Full-shoot photos require review and approval.' : "Finished AI photos are saved in the shoot's Edited tab."}</span>
       </nav>}
-      {loading ? <div className="flex min-h-64 flex-1 items-center justify-center gap-3 text-muted-foreground" role="status"><Loader2 size={22} className="" />Opening your workspace…</div> : props ? props.preset.id === 'video-editor' ? <Suspense fallback={<div className="flex min-h-64 flex-1 items-center justify-center gap-3 text-muted-foreground" role="status"><Loader2 size={22} />Loading the video editor…</div>}><StudioVideoEditor {...props} /></Suspense> : props.preset.kind === 'video' ? <VideoWorkspace {...props} /> : <PhotoWorkspace {...props} /> : <>
+      {loading ? <div className="flex min-h-64 flex-1 items-center justify-center gap-3 text-muted-foreground" role="status"><Loader2 size={22} className="" />Opening your workspace…</div> : props ? props.preset.id === 'video-editor' ? <Suspense fallback={<div className="flex min-h-64 flex-1 items-center justify-center gap-3 text-muted-foreground" role="status"><Loader2 size={22} />Loading the video editor…</div>}><StudioVideoEditor key={props.workspace.id} {...props}
+        initialStyleSlug={params.get('videoStyle')} initialEffectSlug={params.get('videoEffect')} onIntentHandled={clearVideoIntent} /></Suspense> : props.preset.kind === 'video' ? <VideoWorkspace {...props} /> : <PhotoWorkspace {...props} /> : <>
         {(error || historyError) && <div role="alert" className="mx-auto mb-3 flex max-w-[1132px] items-center gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm"><AlertCircle size={17} className="shrink-0 text-destructive" /><span className="flex-1">{error || historyError}</span><Button variant="ghost" size="sm" onClick={() => workspaceId ? void refreshWorkspace(workspaceId) : void refreshHistory()}><RefreshCw size={14} className="mr-1" />Retry</Button>{workspaceId && <Button variant="outline" size="sm" onClick={back}>Back</Button>}</div>}
-        {!workspaceId && <StudioHome active={isActive} onSearch={isActive ? refreshHistory : undefined} historyLoading={historySearching} historyError={!!historyError} capabilities={capabilities} name={user?.name?.split(' ')[0] || 'there'} view={view} onView={setView} mode={mode} media={media} label={label} preset={preset} onPreset={setPreset} onMedia={() => setPicker(true)} onStart={(prompt, p) => void start(prompt, p)} busy={busy} workspaces={history} onResume={openWorkspace} onRefresh={() => void refreshHistory()} />}
+        {!workspaceId && <StudioHome active={isActive} onSearch={isActive ? refreshHistory : undefined} historyLoading={historySearching} historyError={!!historyError} capabilities={capabilities} name={user?.name?.split(' ')[0] || 'there'} view={view} onView={setView} mode={mode} media={media} label={label} preset={preset} onPreset={setPreset} onMedia={() => setPicker(true)} onStart={(prompt, p) => void start(prompt, p)}
+          onVideoStyle={style => pickVideoPreset({ style, prompt: '' })} onVideoEffect={(effect, prompt) => pickVideoPreset({ effect, prompt })}
+          busy={busy} workspaces={history} onResume={openWorkspace} onRefresh={() => void refreshHistory()} />}
       </>}
     </div>
-    <MediaPicker open={isActive && picker} onClose={() => setPicker(false)} selected={media} preset={preset} initialShoot={pickerShoot} onSelect={(items, name) => {
+    <MediaPicker open={isActive && picker} onClose={() => { pendingVideo.current = null; setPicker(false); }} selected={media} preset={preset} initialShoot={pickerShoot} onSelect={(items, name) => {
       if (workspace) { void mutate(() => studioWorkspaceService.update(workspace.id, { media: items, name, version: workspace.version, config: reselectedConfig(findPreset(workspace.presetId), items, workspace.config) })).catch(() => undefined); }
-      else { setMedia(items); setLabel(name); requestId.current = crypto.randomUUID(); }
+      else {
+        const intent = pendingVideo.current;
+        pendingVideo.current = null;
+        setMedia(items); setLabel(name); requestId.current = crypto.randomUUID();
+        if (intent && items.length) void start(intent.prompt, findPreset('video-editor'), items, name, intent);
+      }
     }} />
   </>;
 }

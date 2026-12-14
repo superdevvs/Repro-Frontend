@@ -894,7 +894,9 @@ export const transformShootFromApi = (shoot: ApiShoot): ShootData => {
         : undefined,
     media: shoot.media || undefined,
     can_manage_zillow_visibility: shoot.can_manage_zillow_visibility === true,
-    can_manage_tour_visibility: (shoot.can_manage_tour_visibility ?? shoot.can_manage_zillow_visibility) === true,
+    can_manage_tour_visibility: typeof shoot.can_manage_tour_visibility === 'boolean'
+      ? shoot.can_manage_tour_visibility
+      : undefined,
     tourLinks: shoot.tour_links || undefined,
     iguideTourUrl: shoot.iguide_tour_url || undefined,
     iguideFloorplans: shoot.iguide_floorplans || undefined,

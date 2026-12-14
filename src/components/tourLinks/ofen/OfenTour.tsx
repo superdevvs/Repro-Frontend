@@ -178,7 +178,7 @@ export function OfenTour({ data }: { data: PublicTourData }) {
 
         {model.hasPlans && <section className="ofen-container ofen-plans" id="floorplans" aria-label="Floor plans">
           <SectionHeading label="Floor plans" title="See how the rooms connect." />
-          <FloorplanSection floorplans={media.floorplans} zillowUrl={media.zillowFloorplan} />
+          <FloorplanSection floorplans={media.floorplans} zillowUrl={media.zillowFloorplan} plan3d={media.plan3d} />
         </section>}
 
         {media.photos.length > MOSAIC_TILES && <section className="ofen-container" id="photos" aria-label="All photos">

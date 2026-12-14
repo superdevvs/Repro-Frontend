@@ -233,3 +233,15 @@ describe('normalizePublicTourData', () => {
     expect(mls.shoot?.client_phone).toBeUndefined();
   });
 });
+
+it.each([
+  ['branded', 'branded'], ['mls', 'mls'], ['generic-mls', 'g-mls'],
+] as const)('accepts only the %s tour’s own 3D Plan route', (variant, audience) => {
+  const url = `/api/public/shoots/42/${audience}/3d-plan/rev-a`;
+  const payload = { shoot: { id: 42, address: '123 Oak Street' }, plan_3d: { url, revision: 'rev-a' } };
+  expect(normalizePublicTourData(payload, variant).plan3d).toEqual({ url, revision: 'rev-a', address: '123 Oak Street' });
+  expect(normalizePublicTourData({ ...payload, locked: true }, variant).plan3d).toBeUndefined();
+  for (const invalid of [`https://example.test${url}`, url.replace('/42/', '/43/'), url.replace('rev-a', 'rev-b')]) {
+    expect(normalizePublicTourData({ ...payload, plan_3d: { ...payload.plan_3d, url: invalid } }, variant).plan3d).toBeUndefined();
+  }
+});

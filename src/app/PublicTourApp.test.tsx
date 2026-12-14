@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { BrowserRouter, Link } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +10,18 @@ vi.mock('../App', () => {
   dashboard.loaded();
   return { default: () => <BrowserRouter><div>Dashboard app</div></BrowserRouter> };
 });
-vi.mock('@/components/tourLinks/BrandedPage', () => ({ BrandedPage: ({ legacyPath }: { legacyPath?: boolean }) => <div>{legacyPath ? 'Legacy branded' : 'Branded tour'}<Link to="/dashboard">Open dashboard</Link></div> }));
+vi.mock('@/components/tourLinks/BrandedPage', () => ({
+  BrandedPage: ({ legacyPath }: { legacyPath?: boolean }) => {
+    // Public tour loaders fetch their property on mount.
+    const [shoot] = useState(() => new URLSearchParams(window.location.search).get('shootId'));
+    return <div>
+      {legacyPath ? 'Legacy branded' : 'Branded tour'}
+      <span data-testid="current-shoot">{shoot}</span>
+      <Link to="/tour/branded?shootId=2">Open another property</Link>
+      <Link to="/dashboard">Open dashboard</Link>
+    </div>;
+  },
+}));
 vi.mock('@/components/tourLinks/MlsCompliant', () => ({ MlsCompliant: ({ legacyPath }: { legacyPath?: boolean }) => <div>{legacyPath ? 'Legacy MLS' : 'MLS tour'}</div> }));
 vi.mock('@/components/tourLinks/GenericMLS', () => ({ GenericMLS: () => <div>Generic MLS</div> }));
 vi.mock('@/components/tourLinks/PublicVideoPage', () => ({ PublicVideoPage: ({ variant }: { variant: string }) => <div>Video {variant}</div> }));
@@ -35,6 +47,16 @@ describe('standalone public tour entry', () => {
     render(<PublicTourApp />);
     expect(await screen.findByText(label)).toBeTruthy();
     expect(dashboard.loaded).not.toHaveBeenCalled();
+  });
+
+  it('remounts a tour when the client switches properties on the same route', async () => {
+    window.history.replaceState({}, '', '/tour/branded?shootId=1');
+    render(<PublicTourApp />);
+    expect((await screen.findByTestId('current-shoot')).textContent).toBe('1');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Open another property' }));
+    expect(window.location.search).toBe('?shootId=2');
+    expect(screen.getByTestId('current-shoot').textContent).toBe('2');
   });
 
   it('hands off a client navigation to the full app without nesting routers', async () => {

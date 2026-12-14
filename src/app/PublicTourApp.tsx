@@ -22,18 +22,20 @@ const Loading = () => <div role="status" className="min-h-screen grid place-item
 
 function PublicRoutes({ onExit }: { onExit: () => void }) {
   const location = useLocation();
+  // A property or unit search change needs a fresh tour manifest and viewer.
+  const propertyTourKey = location.pathname + location.search;
   const isPublic = isPublicTourEntry(location.pathname);
   useEffect(() => { if (!isPublic) onExit(); }, [isPublic, onExit]);
   if (!isPublic) return <Loading />;
   return <Routes>
-    <Route path="/tour/MLS/:legacyTourFile" caseSensitive element={<MlsCompliant key={location.pathname} legacyPath />} />
-    <Route path="/tour/:legacyTourFile" caseSensitive element={<BrandedPage key={location.pathname} legacyPath />} />
-    <Route path="/tour/branded" element={<BrandedPage />} />
-    <Route path="/tour/mls" element={<MlsCompliant />} />
-    <Route path="/tour/g-mls" element={<GenericMLS />} />
-    <Route path="/tours/branded" element={<BrandedPage />} />
-    <Route path="/tours/mls" element={<MlsCompliant />} />
-    <Route path="/tours/g-mls" element={<GenericMLS />} />
+    <Route path="/tour/MLS/:legacyTourFile" caseSensitive element={<MlsCompliant key={propertyTourKey} legacyPath />} />
+    <Route path="/tour/:legacyTourFile" caseSensitive element={<BrandedPage key={propertyTourKey} legacyPath />} />
+    <Route path="/tour/branded" element={<BrandedPage key={propertyTourKey} />} />
+    <Route path="/tour/mls" element={<MlsCompliant key={propertyTourKey} />} />
+    <Route path="/tour/g-mls" element={<GenericMLS key={propertyTourKey} />} />
+    <Route path="/tours/branded" element={<BrandedPage key={propertyTourKey} />} />
+    <Route path="/tours/mls" element={<MlsCompliant key={propertyTourKey} />} />
+    <Route path="/tours/g-mls" element={<GenericMLS key={propertyTourKey} />} />
     <Route path="/tour/video/branded" element={<PublicVideoPage variant="branded" />} />
     <Route path="/tour/video/mls" element={<PublicVideoPage variant="mls" />} />
     <Route path="/tour/video/generic" element={<PublicVideoPage variant="generic" />} />

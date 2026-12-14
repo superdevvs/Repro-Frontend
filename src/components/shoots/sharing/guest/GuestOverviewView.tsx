@@ -1,17 +1,17 @@
 import { useEffect, useId, useMemo, useState } from 'react';
-import { BedDouble, Check, Copy, Download, MapPin, Ruler, ShieldCheck, ShowerHead } from 'lucide-react';
+import { BedDouble, Box, Check, Copy, Download, MapPin, Ruler, ShieldCheck, ShowerHead } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { GuestMediaGallery } from './GuestMediaGallery';
 import { GuestMediaLightbox } from './GuestMediaLightbox';
 import { GuestDownloadDialog } from './GuestDownloadDialog';
 import { GuestTourCards } from './GuestTourCards';
-import { Guest3dPlanCard } from './Guest3dPlanCard';
-import type { GuestFile, GuestOverview, GuestRequest } from './guestOverviewTypes';
+import { Plan3dDialog } from '@/components/floorplans/Plan3dDialog';
+import type { GuestFile, GuestOverview, GuestPlan3d, GuestRequest } from './guestOverviewTypes';
 
 const sectionTabClass = 'h-8 rounded-none px-3 text-xs data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none';
 
-function GuestPropertyDetails({ overview, plan3dUrl }: { overview: GuestOverview; plan3dUrl?: string }) {
+function GuestPropertyDetails({ overview, plan3d }: { overview: GuestOverview; plan3d?: GuestPlan3d }) {
   const { property, services } = overview;
   const metrics = [
     { icon: BedDouble, value: property.beds, label: 'Beds' },
@@ -44,7 +44,16 @@ function GuestPropertyDetails({ overview, plan3dUrl }: { overview: GuestOverview
         </div>;
       })}</div> : <p className="text-xs text-muted-foreground">Shared property media</p>}
     </section>
-    {plan3dUrl && <Guest3dPlanCard key={plan3dUrl} url={plan3dUrl} address={property.address} />}
+    {plan3d?.status === 'ready' && <Plan3dDialog key={plan3d.revision || plan3d.url} url={plan3d.url} address={property.address} />}
+    {plan3d?.status === 'generating' && <div role="status" className="flex items-center gap-2.5 rounded-lg border bg-card px-2.5 py-2.5">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <Box className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <span>
+        <span className="block text-xs font-semibold">3D Plan</span>
+        <span className="block text-[11px] text-muted-foreground">Generating…</span>
+      </span>
+    </div>}
     <section className="rounded-lg border bg-card p-2.5">
       <h2 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5" />Shared access</h2>
       <p className="text-xs text-muted-foreground">New deliveries appear here automatically.</p>
@@ -53,8 +62,8 @@ function GuestPropertyDetails({ overview, plan3dUrl }: { overview: GuestOverview
   </div>;
 }
 
-export function GuestOverviewView({ overview, plan3dUrl, selected, onSelect, request, onRefreshAccess }: {
-  overview: GuestOverview; plan3dUrl?: string; selected: GuestFile | null; onSelect: (file: GuestFile | null) => void;
+export function GuestOverviewView({ overview, plan3d, selected, onSelect, request, onRefreshAccess }: {
+  overview: GuestOverview; plan3d?: GuestPlan3d; selected: GuestFile | null; onSelect: (file: GuestFile | null) => void;
   request: GuestRequest; onRefreshAccess: () => Promise<void>;
 }) {
   const panelId = useId();
@@ -111,7 +120,7 @@ export function GuestOverviewView({ overview, plan3dUrl, selected, onSelect, req
               </TabsList>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5 shootDesktop:px-4">
-              <TabsContent value="overview" id={`${panelId}-overview`} aria-labelledby={undefined} aria-label="Overview" className="mt-0"><GuestPropertyDetails overview={overview} plan3dUrl={plan3dUrl} /></TabsContent>
+              <TabsContent value="overview" id={`${panelId}-overview`} aria-labelledby={undefined} aria-label="Overview" className="mt-0"><GuestPropertyDetails overview={overview} plan3d={plan3d} /></TabsContent>
               <TabsContent value="tours" id={`${panelId}-tours`} aria-labelledby={undefined} aria-label="Tours" className="mt-0"><GuestTourCards tours={overview.tours} files={overview.files} onPreview={onSelect} /></TabsContent>
             </div>
           </Tabs>

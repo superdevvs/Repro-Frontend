@@ -1,5 +1,6 @@
 import type { PhotoScene, TimelineVariant, VideoEffectPreset } from './types';
 import { effectBlockReason, setEffect } from './timeline';
+import { needsEffectSetup } from './effectInputs';
 
 /**
  * An effect picked on the Video home is remembered while the photos are chosen and the project is
@@ -49,5 +50,6 @@ export function applyStartEffect(
   const allowed = variant.clips.findIndex((c) => !effectBlockReason(preset, placeOf(c.mediaId)));
   const index = known >= 0 ? known : Math.max(0, allowed);
   const clip = variant.clips[index];
-  return { variant: setEffect(variant, clip.id, { preset: preset.slug }, presets), clipId: clip.id, index };
+  const configured = needsEffectSetup(preset) || allowed < 0 ? variant : setEffect(variant, clip.id, { preset: preset.slug }, presets);
+  return { variant: configured, clipId: clip.id, index };
 }
