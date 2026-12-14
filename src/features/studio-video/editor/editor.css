@@ -214,6 +214,11 @@
 .sv-effect:disabled .sv-effect-thumb { filter: grayscale(.7); }
 .sv-effect[aria-pressed=true] { border-color: #d99b2b; background: color-mix(in srgb, #f5c56b 9%, transparent); }
 .sv-effect:disabled { opacity: .5; cursor: not-allowed; }
+.sv-style-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.sv-style { display: flex; flex-direction: column; gap: 4px; padding: 4px 4px 6px; border-radius: 9px; border: 1px solid var(--v4-line); text-align: center; }
+.sv-style img { display: block; flex-shrink: 0; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: var(--v4-raised); }
+.sv-style b { font-size: 10.5px; font-weight: 600; }
+.sv-style[aria-checked=true] { border-color: #d99b2b; background: color-mix(in srgb, #f5c56b 9%, transparent); }
 .sv-motion-prompt { display: flex; flex-direction: column; gap: 6px; }
 .sv-motion-prompt textarea { width: 100%; border: 1px solid var(--v4-line); border-radius: 8px; background: var(--v4-raised); color: var(--v4-ink); padding: 9px 10px; font-size: 13px; line-height: 1.5; resize: vertical; }
 .sv-motion-prompt small { font-size: 11px; color: var(--v4-muted); }

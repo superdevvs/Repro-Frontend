@@ -5,7 +5,8 @@ export type VideoResolution = '720p' | '1080p' | '4K';
 export type EffectCategory = 'exterior_vfx' | 'interior_vfx' | 'motion';
 export type SceneType = 'interior' | 'exterior' | 'any';
 
-export type ClipEffect = { preset: string } | { prompt: string };
+/** `style` picks one of the preset's looks (for example the material of a text drop); none means its default. */
+export type ClipEffect = { preset: string; style?: string } | { prompt: string };
 
 export interface ClipCrop { x: number; y: number; width: number; height: number }
 
@@ -64,6 +65,8 @@ export interface VideoEffectPreset {
   sceneTypes: SceneType[];
   blocksLinking: boolean;
   hasSample: boolean;
+  /** Looks the effect offers; the first is the default. Empty or missing when it has only one. */
+  styles?: { id: string; name: string }[];
 }
 
 export interface MusicTrack {

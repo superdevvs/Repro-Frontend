@@ -161,6 +161,8 @@ export function EffectsPanel(ctx: PanelContext & { clipId: string | null }) {
   const place = placeOf(ctx, clip.mediaId);
   const current = clip.effect && 'preset' in clip.effect ? clip.effect.preset : null;
   const prompt = clip.effect && 'prompt' in clip.effect ? clip.effect.prompt : '';
+  const styles = presets.find((p) => p.slug === current)?.styles ?? [];
+  const style = (clip.effect && 'preset' in clip.effect ? clip.effect.style : undefined) ?? styles[0]?.id;
   const limit = ctx.catalog?.limits.motion_prompt_chars ?? 300;
   const step = (by: number) => { const next = ctx.variant.clips[index + by]; if (next) ctx.openEffects(next.id); };
 
@@ -174,6 +176,21 @@ export function EffectsPanel(ctx: PanelContext & { clipId: string | null }) {
           <button type="button" aria-label="Next clip" disabled={index === ctx.variant.clips.length - 1} onClick={() => step(1)}><ArrowRight /></button>
         </div>
       </header>
+
+      {current && styles.length > 1 ? (
+        <div className="sv-field">
+          <span className="sv-field-label">Style</span>
+          <div className="sv-style-row" role="radiogroup" aria-label="Effect style">
+            {styles.map((s) => (
+              <button key={s.id} type="button" role="radio" aria-checked={style === s.id} className="sv-style"
+                onClick={() => ctx.change((v) => setEffect(v, clip.id, { preset: current, style: s.id }, presets))}>
+                <img src={`${import.meta.env.BASE_URL}studio-video/effects/style-${s.id}.jpg`} alt="" loading="lazy" />
+                <b>{s.name}</b>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {EFFECT_CATEGORIES.filter((c) => c.id !== 'custom').map((category) => {
         const group = presets.filter((p) => p.category === category.id);
