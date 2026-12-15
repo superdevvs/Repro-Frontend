@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isBookingValidation, travelRequestError } from './travelRequestError';
 import { TravelFeasibilityPanel } from './TravelFeasibilityPanel';
 import type { TravelController } from './useTravelFeasibility';
 
@@ -105,6 +106,14 @@ describe('booking issues-only panel', () => {
     expect(screen.queryByText('Availability is checked again when you save.')).not.toBeInTheDocument();
     view.rerender(<TravelFeasibilityPanel issuesOnly travel={{ ...travel, result: null }} />);
     expect(screen.queryByRole('region', { name: 'Travel feasibility' })).not.toBeInTheDocument();
+  });
+  it('shows booking validation without travel retries or overrides', () => {
+    const body = { errors: { service_lines: ['Amenities has media.'] } };
+    const error = travelRequestError(new Response(null, { status: 422 }), body);
+    expect(error).toBe('Amenities has media.');
+    render(<TravelFeasibilityPanel travel={controller({ bookingError: isBookingValidation(422, body), error })} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Amenities has media.');
+    expect(screen.queryByText(/Retry travel|Save with warning/i)).not.toBeInTheDocument();
   });
   it('shows a failed check and allows retry even when the last result was available', () => {
     const travel = controller();

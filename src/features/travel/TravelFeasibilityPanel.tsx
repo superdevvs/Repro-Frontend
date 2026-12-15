@@ -18,6 +18,12 @@ export function TravelFeasibilityPanel({ travel, durationAdjuster, issuesOnly = 
   const [adjusting, setAdjusting] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   if (!travel.visible) return null;
+  if (travel.bookingError && travel.error && !travel.loading) return (
+    <section role="alert" className="min-w-0 rounded-xl border border-destructive/60 bg-destructive/5 p-3 text-sm">
+      <p className="font-semibold text-destructive">Review booking details</p>
+      <p className="mt-1 break-words">{travel.error}</p>
+    </section>
+  );
   const result = travel.result, timezone = travel.timezone || result?.visits?.[0]?.timezone || 'America/New_York';
   const issue = result && !result.available;
   const hasError = !travel.loading && Boolean(issue || travel.error);

@@ -6,7 +6,7 @@ import type { ScheduleChange } from './daySchedule';
 import { canConfirmTravelException, canConfirmWorkingHoursException, useTravelSaveConfirmation } from './useTravelSaveConfirmation';
 import { useForceSaveConfirmation } from './useForceSaveConfirmation';
 import type { ForceSaveChange } from './forceSaveChanges';
-import { travelRequestError } from './travelRequestError';
+import { BookingValidationError, isBookingValidation, travelRequestError } from './travelRequestError';
 
 /** One preview for the selected itinerary, never one Routes lookup per time option. */
 export function useTravelFeasibility({ payload: originalPayload, requestedOnly = false, onScheduleChange, initialNotifications, onNotificationsChange, notificationsSupported = Boolean(onScheduleChange) }: { payload: TravelPayload | null; requestedOnly?: boolean; onScheduleChange?: (change: ScheduleChange) => void; notificationsSupported?: boolean; initialNotifications?: { client: boolean; photographer: boolean }; onNotificationsChange?: (value: { client: boolean; photographer: boolean }) => void }) {
@@ -32,7 +32,7 @@ export function useTravelFeasibility({ payload: originalPayload, requestedOnly =
   requestPayload.current = payload;
   const [preview, setPreview] = useState<{ key: string; result: TravelFeasibility } | null>(null);
   const [loadingKey, setLoadingKey] = useState('');
-  const [error, setError] = useState<{ key: string; message: string } | null>(null);
+  const [error, setError] = useState<{ key: string; booking?: boolean; message: string } | null>(null);
   const [featureEnabled, setFeatureEnabled] = useState(false);
   const [location, setLocation] = useState<{ key: string; confirmed: boolean }>({ key: '', confirmed: false });
   const [alternativesRequested, setAlternativesRequested] = useState('');
@@ -58,12 +58,13 @@ export function useTravelFeasibility({ payload: originalPayload, requestedOnly =
       let data: unknown;
       try { data = await response.json(); } catch { throw new Error(travelRequestError(response, null)); }
       const next = readTravelFeasibility(data);
+      if (!next && isBookingValidation(response.status, data)) throw new BookingValidationError(travelRequestError(response, data));
       if (!next || (!response.ok && response.status !== 422 && response.status !== 409)) throw new Error(travelRequestError(response, data));
       if (!controller.signal.aborted && currentKey.current === key) {
         setPreview({ key, result: next }); setFeatureEnabled(next.enabled);
       }
     } catch (caught) {
-      if (!controller.signal.aborted && currentKey.current === key) setError({ key, message: caught instanceof TypeError
+      if (!controller.signal.aborted && currentKey.current === key) setError({ key, booking: caught instanceof BookingValidationError, message: caught instanceof TypeError
         ? 'Could not reach the travel check. Check your connection and retry before confirming.'
         : caught instanceof Error ? caught.message : 'Unable to check travel.' });
     } finally {
@@ -105,6 +106,7 @@ export function useTravelFeasibility({ payload: originalPayload, requestedOnly =
     setScheduleAdjustments: (changes: ScheduleAdjustment[]) => setDayChanges({ scope, changes }),
     result, enabled, loading, requestedOnly, timezone: typeof payload?.timezone === 'string' ? payload.timezone : undefined,
     proposedLocation: [payload?.address, payload?.city, payload?.state, payload?.zip].filter(value => typeof value === 'string' && value).join(', '),
+    ...(error?.key === key && error.booking ? { bookingError: true } : {}),
     error: error?.key === key ? error.message : null,
     visible: Boolean(key && (enabled || loading || error?.key === key)),
     blocked, canOverride, canOverrideWorkingHours, confirmation, locationConfirmed, ...saveConfirmation, ...forceConfirmation,

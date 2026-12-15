@@ -448,7 +448,7 @@ export function useShootOverviewEditor({
       onSave(updates as unknown as Partial<ShootData>, travel.acceptServerError);
       return;
     }
-    if (canEditAppointments && (withWarning ? !travel.canForceSave : travel.blocked)) { toast({ title: 'Review travel before saving', description: 'Resolve the travel warning or approve an authorized exception.', variant: 'destructive' }); return; }
+    if (canEditAppointments && (withWarning ? !travel.canForceSave : travel.blocked)) { toast(travel.bookingError ? { title: 'Review booking details', description: travel.error, variant: 'destructive' } : { title: 'Review travel before saving', description: 'Resolve the travel warning or approve an authorized exception.', variant: 'destructive' }); return; }
     if (canEditAppointments && !validateCompServicesBeforeSave()) return;
 
     if (updates.client?.id !== undefined && updates.client.id !== null) {
@@ -543,7 +543,7 @@ export function useShootOverviewEditor({
     servicesList,
     shoot,
     toast,
-    validateCompServicesBeforeSave, travel.blocked, confirmSave, travel.acceptServerError, travel.canForceSave, confirmForceSave,
+    validateCompServicesBeforeSave, travel.blocked, travel.bookingError, travel.error, confirmSave, travel.acceptServerError, travel.canForceSave, confirmForceSave,
   ]);
 
   // An UNSET service schedule must stay empty (UNASSIGNED) rather than

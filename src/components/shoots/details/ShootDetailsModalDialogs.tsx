@@ -351,6 +351,11 @@ export function ShootDetailsModalDialogs({
                   )}
                 </div>
 
+                {serviceDetachConfirmation.impact.paymentAllocationsReleased > 0.005 && (
+                  <p className="text-xs text-muted-foreground">
+                    Payments stay on this booking and apply to the remaining services. Any excess requires a separate refund or credit review.
+                  </p>
+                )}
                 {serviceDetachConfirmation.impact.allRemovedServicesUnpaid && (
                   <p className="text-xs text-muted-foreground">
                     Unpaid charges will be removed from the invoice, receipt view, and balance. Commission adjustments are recorded automatically for accounts review. Recorded payments and earned photographer/editor pay are preserved.
