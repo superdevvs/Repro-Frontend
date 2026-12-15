@@ -7,7 +7,7 @@ import { initialClientsData } from '@/data/clientsData';
 import { useForm, type FieldErrors, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { buildNormalizedPropertyDetails, type AddressDetails } from '@/utils/addressLookup';
+import { extractAptSuite, buildNormalizedPropertyDetails, type AddressDetails } from '@/utils/addressLookup';
 import { normalizeState } from '@/utils/stateUtils';
 import type { AccountFormValues } from '@/components/accounts/AccountForm';
 import { useAuth, type User } from '@/components/auth/AuthProvider';
@@ -51,35 +51,6 @@ export type InternalShootType =
   | 'sample_upload'
   | 'internal_test'
   | 'pricing_pending';
-
-const extractAptSuite = (rawAddress: string) => {
-  if (!rawAddress) {
-    return { streetAddress: rawAddress, aptSuite: '' };
-  }
-
-  const patterns = [
-    /\s*(?:#|Apt\.?|Apartment|Unit|Suite|Ste\.?)\s*([A-Za-z0-9-]+)/i,
-  ];
-
-  let streetAddress = rawAddress;
-  let aptSuite = '';
-
-  for (const pattern of patterns) {
-    const match = streetAddress.match(pattern);
-    if (match) {
-      aptSuite = match[1].trim();
-      streetAddress = streetAddress.replace(match[0], '');
-      break;
-    }
-  }
-
-  streetAddress = streetAddress
-    .replace(/\s{2,}/g, ' ')
-    .replace(/^[,\s]+|[,\s]+$/g, '')
-    .trim();
-
-  return { streetAddress, aptSuite };
-};
 
 const getServiceSqftRanges = (service?: PackageOption): SqftRange[] =>
   service?.sqft_ranges || service?.sqftRanges || [];

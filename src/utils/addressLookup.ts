@@ -128,6 +128,20 @@ export interface ParsedStreetLine {
   unit?: string;
 }
 
+// A unit marker must follow the street and introduce a trailing identifier.
+// Allow compact numeric units (Ste12), but never consume part of a street name.
+export const extractAptSuite = (rawAddress: string) => {
+  const line = rawAddress.trim();
+  const match = line.match(
+    /(?:\s*#\s*|[\s,]+(?:apt\.?|apartment|unit|ste\.?|suite|fl\.?|floor|rm\.?|room|bldg\.?|building)(?:\s*#\s*|\s+|(?=\d)))([\w-]+)$/i,
+  );
+  const street = match ? line.slice(0, match.index).replace(/[,\s]+$/, '') : line;
+  return {
+    streetAddress: street.replace(/\s{2,}/g, ' ').trim(),
+    aptSuite: match?.[1] ?? '',
+  };
+};
+
 /**
  * Pure helper that parses a single street line into its structured parts
  * without ever merging adjacent tokens.
@@ -154,15 +168,9 @@ export const parseStreetLine = (line?: string | null): ParsedStreetLine => {
     return { name: '' };
   }
 
-  // Peel a trailing unit/apt designator if present (e.g. "Apt 4B", "Unit 3", "#12").
-  let unit: string | undefined;
-  const unitMatch = working.match(
-    /\s+(?:#|apt\.?|unit|ste\.?|suite|fl\.?|floor|rm\.?|room|bldg\.?|building)\s*#?\s*([\w-]+)\s*$/i,
-  );
-  if (unitMatch && typeof unitMatch.index === 'number') {
-    unit = unitMatch[1];
-    working = working.slice(0, unitMatch.index).trim();
-  }
+  const { streetAddress, aptSuite } = extractAptSuite(working);
+  const unit = aptSuite || undefined;
+  working = streetAddress;
 
   const tokens = working.split(/\s+/).filter(Boolean);
   if (tokens.length === 0) {
