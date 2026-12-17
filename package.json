@@ -121,6 +121,8 @@
     "zod": "^4.6.7"
   },
   "overrides": {
+    "semver@>=7.0.0 <7.8.6": "7.8.6",
+    "semver@<5.7.3": "5.7.3",
     "@electron/asar@3.4.1": {
       "glob": "file:../../../scripts/packaging-glob-compat"
     },
@@ -191,7 +193,7 @@
     "tailwindcss": "^3.4.11",
     "typescript": "^5.5.3",
     "typescript-eslint": "^8.0.1",
-    "vite": "^7.3.7",
+    "vite": "^7.3.8",
     "vitest": "^4.1.12"
   },
   "workspaces": [
