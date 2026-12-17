@@ -105,6 +105,7 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
     toast,
     queryClient,
     onShootUpdate,
+    categoryBar,
     clientEditedMediaTabs,
     editedMediaTab,
     setEditedMediaTab,
@@ -278,12 +279,13 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
     )
   );
   const renderClientEditedCategoryTabs = () => (
-    <div className="shoot-media-client-categories flex-1 min-w-0 overflow-x-auto">
+    <div ref={categoryBar} className="shoot-media-client-categories flex-1 min-w-0 overflow-x-auto">
       <div className="flex items-center gap-1.5 min-w-max">
         {clientEditedMediaTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
+            aria-pressed={editedMediaTab === tab.id}
             onClick={() => setEditedMediaTab(tab.id)}
             className={`text-[11px] sm:text-xs px-2 sm:px-3 py-1 sm:py-1.5 h-7 sm:h-8 rounded-full transition-all whitespace-nowrap ${
               editedMediaTab === tab.id
@@ -754,7 +756,7 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
                   {!unassignedOnly && editedMediaTab === 'videos' &&
                     renderMediaGridPane(
                       editedVideos,
-                      'No edited videos yet',
+                      isClient ? 'No video is available here yet' : 'No edited videos yet',
                       'Upload edited videos to get started. Our AI will automatically analyze assets for quality and categorization.',
                       'Upload Videos',
                     )}
@@ -773,6 +775,8 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
                     />
                   )}
                   
+                  {isClient && !unassignedOnly && editedMediaTab === 'floorplans' && !editedFloorplans.length && !iguideFloorplans.length &&
+                    renderMediaGridPane([], 'No floor plans are available here yet', '')}
                   {!unassignedOnly && editedMediaTab === 'floorplans' && (editedFloorplans.length > 0 || iguideFloorplans.length > 0) && (
                     <div className="h-full overflow-y-auto">
                       {plan3dStatus}

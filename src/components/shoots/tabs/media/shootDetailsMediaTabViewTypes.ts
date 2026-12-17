@@ -129,6 +129,7 @@ export interface ShootDetailsMediaTabViewProps {
   toast: ReturnType<typeof useToast>['toast'];
   queryClient: QueryClient;
   onShootUpdate: () => void;
+  categoryBar?: React.RefObject<HTMLDivElement>;
   clientEditedMediaTabs: Array<{ id: MediaSubTab; label: string }>;
   editedMediaTab: MediaSubTab;
   setEditedMediaTab: Dispatch<SetStateAction<MediaSubTab>>;

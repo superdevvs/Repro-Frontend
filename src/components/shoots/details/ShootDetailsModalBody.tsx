@@ -246,6 +246,7 @@ export function ShootDetailsModalBody({
   refreshShootAndParent,
 }: ShootDetailsModalBodyProps) {
   const { can } = usePermission();
+  const [mediaRequest, setMediaRequest] = React.useState<import('../tabs/media/serviceMediaTarget').ServiceMediaRequest>();
   const canMarkPaid = can('payments', 'mark-paid');
   const showSubmitActions =
     activeTab === 'media' &&
@@ -314,7 +315,12 @@ export function ShootDetailsModalBody({
             <Tabs value={activeDetailsTab} onValueChange={handleTabChange}>
               <TabsContent value="overview" className="mt-0">
                 <ShootDetailsOverviewTab
-                  onOpenMedia={() => handleTabChange('media')}
+                  onOpenMedia={target => {
+                    if (target === 'tours') return handleTabChange('tours');
+                    setMediaRequest({ shootId: String(shoot.id), target });
+                    setActiveMediaDisplayTab('edited');
+                    handleTabChange('media');
+                  }}
                   isUnitSwitchDisabled={hasInflightUploads}
                   shoot={shoot}
                   isAdmin={isAdmin}
@@ -450,6 +456,7 @@ export function ShootDetailsModalBody({
               onShootUpdate={refreshShootAndParent}
               onSelectionChange={setSelectedFileIds}
               requestMediaFocus={requestMediaFocus}
+              mediaRequest={mediaRequest}
               displayTab={activeMediaDisplayTab}
               onDisplayTabChange={setActiveMediaDisplayTab}
               isExpanded
@@ -476,6 +483,7 @@ export function ShootDetailsModalBody({
                 onShootUpdate={refreshShootAndParent}
                 onSelectionChange={setSelectedFileIds}
                 requestMediaFocus={requestMediaFocus}
+                mediaRequest={mediaRequest}
                 displayTab={activeMediaDisplayTab}
                 onDisplayTabChange={setActiveMediaDisplayTab}
                 isExpanded={isMediaExpanded}

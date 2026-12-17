@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ShootData, ShootServiceObject } from '@/types/shoots';
 import type { MediaFile } from '@/hooks/useShootFiles';
@@ -22,15 +22,33 @@ const services = [
 ] as ShootServiceObject[];
 const shoot = { id: '42', serviceItems: services } as ShootData;
 const photo = (id: string, extra = false): MediaFile => ({ id: Math.random().toString(), shoot_service_id: id, filename: 'photo.CR3', isExtra: extra });
-function mount(role = 'admin', source = shoot, isClient = role === 'client') {
+function mount(role = 'admin', source = shoot, isClient = role === 'client', onOpenMedia?: () => void) {
   mocks.role = role;
-  return render(<OverviewServiceRows shoot={source} serviceItems={getShootServiceItems(source)} role={role}
+  return render(<OverviewServiceRows onOpenMedia={onOpenMedia} shoot={source} serviceItems={getShootServiceItems(source)} role={role}
     isClient={isClient} isPhotographer={role === 'photographer'} isEditor={role === 'editor'} isAdmin={role === 'admin'}
     formatServiceLabel={value => (value as ShootServiceObject).name} getReadonlyServiceDisplayPrice={value => `$${(value as ShootServiceObject).price.toFixed(2)}`} />);
 }
 beforeEach(() => { mocks.files.mockClear(); mocks.capabilities = []; mocks.loaded = true; mocks.raw = [photo('11'), photo('11'), photo('12'), photo('11', true), photo('')]; mocks.edited = [photo('11')]; });
 afterEach(cleanup);
 describe('compact service rows', () => {
+  it('opens the delivered service category for legacy orders and excludes pending and no-content parts', () => {
+    const open = vi.fn();
+    mount('client', { ...shoot, serviceItems: [
+      { ...services[0], delivery_status: 'delivered' },
+      { ...services[1], name: 'Basic Social media/vertical video', upload_intake_type: null,
+        delivery_components: [{ kind: 'legacy', label: 'Historical delivery', status: 'delivered' }] },
+      { ...services[2], delivery_components: [
+        { kind: 'photo', label: 'Photos', status: 'delivered' },
+        { kind: 'video', label: 'Video', status: 'pending' },
+        { kind: 'tour', label: 'Tour', status: 'delivered', without_content: true },
+      ] },
+    ] }, true, open);
+    const buttons = screen.getAllByRole('button', { name: /^View / });
+    expect(buttons).toHaveLength(3);
+    buttons.forEach(button => fireEvent.click(button));
+    expect(open.mock.calls).toEqual([['photos'], ['videos'], ['photos']]);
+  });
+
   it('keeps unscheduled Active service rows unassigned despite the original shoot clock', () => {
     const source = { ...shoot, hasActiveWork: true, scheduledDate: '2026-11-19', time: '11:00',
       serviceItems: [{ ...services[2], scheduled_at: null }] };

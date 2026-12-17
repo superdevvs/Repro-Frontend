@@ -13,6 +13,7 @@ import { getServiceProgress } from './serviceProgress';
 import { ServiceProgressBadge } from './ServiceProgressBadge';
 import { clientServicePaymentText, getShootDeliveryProgress, serviceDeliveryComponents } from '@/utils/shootDeliveryProgress';
 import { normalizeShootPaymentSummary } from '@/utils/shootPaymentSummary';
+import { serviceMediaTargets } from '../media/serviceMediaTarget';
 import './OverviewServiceRows.css';
 
 interface Props {
@@ -23,7 +24,7 @@ interface Props {
   isPhotographer: boolean;
   isEditor: boolean;
   isAdmin?: boolean;
-  onOpenMedia?: () => void;
+  onOpenMedia?: (target: import('../media/serviceMediaTarget').ServiceMediaTarget) => void;
   formatServiceLabel: (service: unknown) => string;
   getReadonlyServiceDisplayPrice: (service: unknown) => string;
 }
@@ -95,8 +96,12 @@ export function OverviewServiceRows(props: Props) {
           </div>)}
           {item.isDeliverable && !item.isInvoiceAdjustment && <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
             <span>{clientServicePaymentText(item, paid, showLineBalance)}</span>
-            {props.onOpenMedia && serviceDeliveryComponents(item).some(component => component.status === 'delivered' && !component.without_content)
-              && <button type="button" className="min-h-8 text-primary hover:underline" onClick={props.onOpenMedia}>View media →</button>}
+            {props.onOpenMedia && serviceMediaTargets(item).map(target => (
+              <button key={target} type="button" className="min-h-8 text-primary hover:underline"
+                aria-label={`View ${target} for ${item.name}`} onClick={() => props.onOpenMedia?.(target)}>
+                View {target === 'videos' ? 'video' : target === 'floorplans' ? 'floor plans' : target} &rarr;
+              </button>
+            ))}
           </div>}
         </div>}
         <div className="service-row-bottom">

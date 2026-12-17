@@ -8,6 +8,7 @@ const MediaTabContent = React.lazy(() => import('./media/ShootDetailsMediaTabCon
 export interface ShootDetailsMediaTabProps {
   contextualSearch?: boolean;
   requestMediaFocus?: boolean;
+  mediaRequest?: import('./media/serviceMediaTarget').ServiceMediaRequest;
   shoot: ShootData;
   isAdmin: boolean;
   isPhotographer: boolean;

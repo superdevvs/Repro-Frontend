@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { getShootServiceItems } from '@/utils/shootServiceItems';
+import { includesVideo } from './serviceMediaTarget';
 import { groupEditedPhotos } from '@/utils/galleryEditSections';
 import type { MediaSubTab } from './shootDetailsMediaTabViewTypes';
 import type { ShootData } from '@/types/shoots';
@@ -167,7 +169,7 @@ export function useShootMediaDerivedData({
 
   const shootHasVideoService = useMemo(() => {
     const services = shoot?.services || [];
-    return services.some((service) => /video/i.test(String(service)));
+    return getShootServiceItems(shoot).some(includesVideo) || services.some((service) => /video/i.test(String(service)));
   }, [shoot]);
 
   const normalizedRole = String(role || '').trim().toLowerCase();

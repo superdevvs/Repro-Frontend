@@ -55,7 +55,7 @@ const failure = () => new Response('{"message":"Offline"}', { status: 503 });
 function setup() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: PropsWithChildren) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
-  const hook = renderHook(supplied => useShootDetailsMediaTab(supplied), { initialProps: options, wrapper });
+  const hook = renderHook(supplied => useShootDetailsMediaTab(supplied), { initialProps: options as Parameters<typeof useShootDetailsMediaTab>[0], wrapper });
   const controls = () => {
     const view = Children.toArray(hook.result.current.props.children)
       .find(child => isValidElement(child) && 'changeSortOrder' in (child.props as object));
@@ -345,4 +345,22 @@ describe('selection-scoped media sorting', () => {
     expect(fetch).toHaveBeenCalledOnce();
     expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string)).toEqual({ file_ids: [2, 1, 3] });
   });
+});
+
+it('honors repeated client video requests without resetting a manual switch or leaking across shoots', () => {
+  const { controls, rerender } = setup();
+  const client = { ...options, isClient: true, isAdmin: false, role: 'client', displayTab: 'edited' as const,
+    shoot: { ...shoot, serviceItems: [{ name: 'Reel', upload_intake_type: 'video' }] } as ShootData };
+  const mediaRequest = { shootId: String(shoot.id), target: 'videos' as const };
+  rerender({ ...client, mediaRequest });
+  expect(controls().editedMediaTab).toBe('videos');
+  act(() => controls().setEditedMediaTab('photos'));
+  rerender({ ...client, mediaRequest });
+  expect(controls().editedMediaTab).toBe('photos');
+  rerender({ ...client, mediaRequest: { ...mediaRequest } });
+  expect(controls().editedMediaTab).toBe('videos');
+  rerender({ ...client, mediaRequest: { ...mediaRequest, target: 'photos' } });
+  expect(controls().editedMediaTab).toBe('photos');
+  rerender({ ...client, mediaRequest: { ...mediaRequest, shootId: 'other' } });
+  expect(controls().editedMediaTab).toBe('photos');
 });

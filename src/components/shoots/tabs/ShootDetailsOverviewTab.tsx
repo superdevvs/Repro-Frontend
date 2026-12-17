@@ -320,7 +320,7 @@ const mapPhotographerPickerOption = (value: unknown): PhotographerPickerOption =
 };
 
 export interface ShootDetailsOverviewTabProps {
-  onOpenMedia?: () => void;
+  onOpenMedia?: (target: import('./media/serviceMediaTarget').ServiceMediaTarget) => void;
   shoot: ShootData;
   isAdmin: boolean;
   isRep: boolean;

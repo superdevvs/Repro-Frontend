@@ -78,25 +78,7 @@ import { filterMediaSearch } from './mediaSearch';
 import type { MediaSubTab } from './shootDetailsMediaTabViewTypes';
 import { galleryEditSections } from '@/utils/galleryEditSections';
 
-interface ShootDetailsMediaTabProps {
-  contextualSearch?: boolean;
-  requestMediaFocus?: boolean;
-  shoot: ShootData;
-  isAdmin: boolean;
-  isPhotographer: boolean;
-  isEditor: boolean;
-  isClient: boolean;
-  isClientReleaseLocked?: boolean;
-  role: string;
-  onShootUpdate: () => void;
-  onPayNow?: () => void;
-  isExpanded?: boolean;
-  onToggleExpand?: () => void;
-  onSelectionChange?: (selectedIds: string[]) => void;
-  displayTab?: 'uploaded' | 'edited';
-  onDisplayTabChange?: (tab: 'uploaded' | 'edited') => void;
-}
-
+import type { ShootDetailsMediaTabProps } from '../ShootDetailsMediaTab';
 
 type ShootMediaTabSource = ShootData & {
   editor_notes?: string;
@@ -156,6 +138,7 @@ export function useShootDetailsMediaTab({
   onToggleExpand,
   onSelectionChange,
   requestMediaFocus = false,
+  mediaRequest,
   displayTab: controlledDisplayTab,
   onDisplayTabChange,
 }: ShootDetailsMediaTabProps) {
@@ -309,17 +292,18 @@ export function useShootDetailsMediaTab({
     expected: iguideFloorplans.length + importedIguideFloorplans,
   } : undefined;
   const showIguidePanel = showIguideMedia || Boolean(iguideFloorplanOperations);
+  const requestedCategory = isClient && mediaRequest?.shootId === String(shoot.id) ? mediaRequest.target : undefined;
   const clientEditedMediaTabs = useMemo(
     () =>
       [
         { id: 'photos' as MediaSubTab, label: `Photos (${editedPhotos.length})` },
-        (!isPhotoOnlyEditor && (shootHasVideoService || editedVideos.length > 0))
+        (!isPhotoOnlyEditor && (shootHasVideoService || editedVideos.length > 0 || requestedCategory === 'videos'))
           ? { id: 'videos' as MediaSubTab, label: `Video (${editedVideos.length})` }
           : null,
         showIguidePanel
           ? { id: 'iguide' as MediaSubTab, label: 'iGUIDE' }
           : null,
-        !isEditor && (editedFloorplans.length > 0 || iguideFloorplans.length > 0)
+        !isEditor && (editedFloorplans.length > 0 || iguideFloorplans.length > 0 || requestedCategory === 'floorplans')
           ? {
               id: 'floorplans' as MediaSubTab,
               label: `Floor Plans (${editedFloorplans.length + iguideFloorplans.length})`,
@@ -344,6 +328,7 @@ export function useShootDetailsMediaTab({
       isEditor,
       isPhotoOnlyEditor,
       showIguidePanel,
+      requestedCategory,
       shootHasVideoService,
     ],
   );
@@ -435,6 +420,24 @@ export function useShootDetailsMediaTab({
     if (!isClient && !galleryEditSections.some(section => section.id === editedMediaTab)) return;
     if (!clientEditedMediaTabs.some(tab => tab.id === editedMediaTab)) setEditedMediaTab('photos');
   }, [clientEditedMediaTabs, editedMediaTab, isClient]);
+
+  const categoryBar = useRef<HTMLDivElement>(null);
+  const handledRequest = useRef<typeof mediaRequest>();
+  useEffect(() => {
+    if (!requestedCategory || handledRequest.current === mediaRequest) return;
+    const target = requestedCategory;
+    if (!clientEditedMediaTabs.some(tab => tab.id === target)) return;
+    setMediaQuery('');
+    setActiveSubTab('edited');
+    setEditedMediaTab(target);
+    if (editedMediaTab !== target || displayTab !== 'edited') return;
+    handledRequest.current = mediaRequest;
+    const button = categoryBar.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    if (button?.getClientRects().length) {
+      button.focus({ preventScroll: true });
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [clientEditedMediaTabs, displayTab, editedMediaTab, mediaRequest, requestedCategory]);
 
   // Raw uploads remain video-only; Edited also exposes reference images.
   useEffect(() => {
@@ -1278,6 +1281,7 @@ export function useShootDetailsMediaTab({
         queryClient={queryClient}
         unassignedFiles={unassignedFiles}
         onShootUpdate={onShootUpdate}
+        categoryBar={categoryBar}
         clientEditedMediaTabs={clientEditedMediaTabs}
         editedMediaTab={editedMediaTab}
         setEditedMediaTab={setEditedMediaTab}
