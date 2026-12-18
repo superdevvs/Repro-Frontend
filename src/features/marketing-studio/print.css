@@ -308,7 +308,7 @@
   font-weight: 550;
   gap: 6px;
 }
-.ps-fields label > :is(input:not([type='file']), textarea, select),
+.ps-fields label > :is(input:not([type='file'], [type='checkbox']), textarea, select),
 .ps-root .ps-upload {
   width: 100%;
   font-weight: 400;
