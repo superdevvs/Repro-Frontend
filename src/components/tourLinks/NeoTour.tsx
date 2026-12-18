@@ -1,3 +1,5 @@
+import { DigitalEnhancements } from './DigitalEnhancements';
+import { ordinaryMedia, tourEnhancements } from './publicTourData';
 import { PublicPhotoDisclosure } from './shared/PublicPhotoDisclosure';
 import { EmptyState } from '@/components/ui/empty-state';
 import { InlineSpinner } from '@/components/ui/inline-spinner';
@@ -72,6 +74,7 @@ interface WeatherInfo {
 type SectionId = 'header' | 'gallery' | 'details' | 'embeds' | 'video' | 'floorplan' | 'contact';
 
 export function NeoTour({ initialData }: { initialData?: unknown } = {}) {
+  const [enhancements, setEnhancements] = useState<ReturnType<typeof tourEnhancements>>([]);
   const [photoRenditions, setPhotoRenditions] = useState<PublicTourPhotoRenditions>({});
   const [photos, setPhotos] = useState<string[]>([]);
   const [videos, setVideos] = useState<string[]>([]);
@@ -154,9 +157,11 @@ export function NeoTour({ initialData }: { initialData?: unknown } = {}) {
         // The parent has already fetched and authorized this exact tour/unit.
         const data = initialData ?? await (await fetch(`${API_BASE_URL}/api/public/shoots/${shootId}/${endpoint}`, { cache: 'no-cache' })).json();
         const gallery = publicGalleryPhotos(data);
+        const groups = tourEnhancements(data, publicTourVariant === 'branded');
+        setEnhancements(groups);
         setPhotos(gallery);
         setPhotoRenditions(normalizePublicPhotoRenditions(data, gallery));
-        setVideos(Array.isArray(data?.videos) ? data.videos : []);
+        setVideos(Array.isArray(data?.videos) ? ordinaryMedia(data.videos, groups) : []);
         if (data?.video_link || data?.tour_links?.video_link) setVideoLink(data.video_link || data.tour_links?.video_link);
         if (data?.shoot) setShoot(data.shoot);
         if (data?.property_details) setPropertyDetails(data.property_details);
@@ -174,7 +179,7 @@ export function NeoTour({ initialData }: { initialData?: unknown } = {}) {
         }
 
         const rawEmbeds = Array.isArray(data?.tour_links?.embeds) ? data.tour_links.embeds : [];
-        const normalizedEmbeds = rawEmbeds.map((embed: any, index: number) => ({
+        const normalizedEmbeds = rawEmbeds.map((embed: Record<string, unknown> & { id?: string; title?: string }, index: number) => ({
           id: embed?.id || `embed-${shootId}-${index}`,
           title: embed?.title || `Embed ${index + 1}`,
           ...resolvePublicEmbedSources(embed, publicTourVariant),
@@ -612,7 +617,7 @@ export function NeoTour({ initialData }: { initialData?: unknown } = {}) {
       <PropertyInfoSummary propertyDetails={propertyDetails} variant="neo" />
 
       {/* Image Gallery Section */}
-      {photos.length > 0 && (
+      {ordinaryMedia(photos, enhancements).length > 0 && (
         <section ref={galleryRef} id="gallery" className="py-24 px-6 bg-slate-950 border-b border-blue-500/20">
           <div className="max-w-7xl mx-auto">
             <motion.div
@@ -629,7 +634,7 @@ export function NeoTour({ initialData }: { initialData?: unknown } = {}) {
             </motion.div>
 
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {photos.map((photo, index) => (
+              {photos.map((photo, index) => !enhancements.some(group => group.photos.includes(photo)) && (
                 <motion.div
                   key={index}
                   initial={{ opacity: 0, y: 40 }}
@@ -663,6 +668,7 @@ export function NeoTour({ initialData }: { initialData?: unknown } = {}) {
         </section>
       )}
 
+      <DigitalEnhancements groups={enhancements} renditions={photoRenditions} />
       {/* Property Details Section */}
       <section ref={detailsRef} id="details" className="py-24 px-6 bg-slate-900 border-b border-blue-500/20">
         <div className="max-w-7xl mx-auto">

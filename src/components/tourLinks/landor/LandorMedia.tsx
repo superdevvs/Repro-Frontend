@@ -1,3 +1,5 @@
+import { DigitalEnhancements } from '../DigitalEnhancements';
+import { ordinaryMedia } from '../publicTourData';
 import { useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { ArrowUpRight } from 'lucide-react';
@@ -40,7 +42,7 @@ export function LandorMedia({ data }: { data: PublicTourData }) {
         </div>
 
         {photos.length > 0 && <Tabs.Content className="landor-media-panel" value="photos">
-          <LandorGallery photos={photos} photoRenditions={data.photoRenditions} address={data.shoot?.address || 'Property'} shootId={data.analytics.shootId ?? undefined} tourType={data.analytics.tourType} />
+          <LandorGallery photos={ordinaryMedia(photos, data.enhancements)} photoRenditions={data.photoRenditions} address={data.shoot?.address || 'Property'} shootId={data.analytics.shootId ?? undefined} tourType={data.analytics.tourType} />
         </Tabs.Content>}
 
         {(floorplans.length > 0 || zillowFloorplan || plan3d) && <Tabs.Content className="landor-media-panel" value="plans">
@@ -59,6 +61,7 @@ export function LandorMedia({ data }: { data: PublicTourData }) {
           </section>)}
         </Tabs.Content>}
       </Tabs.Root>
+      <DigitalEnhancements groups={data.enhancements} renditions={data.photoRenditions} />
     </section>
   );
 }

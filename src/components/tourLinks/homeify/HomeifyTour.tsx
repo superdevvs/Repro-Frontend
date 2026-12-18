@@ -1,3 +1,5 @@
+import { DigitalEnhancements } from '../DigitalEnhancements';
+import { ordinaryMedia } from '../publicTourData';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowDown, ArrowUpRight, Bath, BedDouble, CalendarDays, CarFront, Check, ChevronRight, House, Images, Layers3, Mail, MapPin, Maximize, Menu, Printer, Share2, X } from 'lucide-react';
 import { TourContactNumbers } from '../TourContactNumbers';
@@ -124,7 +126,8 @@ export function HomeifyTour({ data }: { data: PublicTourData }) {
           </div>
         </div>
 
-        <HomeifyGallery photos={data.photos} photoRenditions={data.photoRenditions} address={address} shootId={analytics.shootId ?? undefined} tourType={analytics.tourType} />
+        <HomeifyGallery photos={ordinaryMedia(data.photos, data.enhancements)} photoRenditions={data.photoRenditions} address={address} shootId={analytics.shootId ?? undefined} tourType={analytics.tourType} />
+        <DigitalEnhancements groups={data.enhancements} renditions={data.photoRenditions} />
 
         <div className="homeify-content-grid">
           <div className="homeify-main-column">

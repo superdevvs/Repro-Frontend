@@ -1,3 +1,5 @@
+import { DigitalEnhancements } from './DigitalEnhancements';
+import { ordinaryMedia, tourEnhancements } from './publicTourData';
 import { buildPublicTourEndpoint, loadPublicTourResponse } from './publicTourManifest';
 import { PublicPhotoDisclosure } from './shared/PublicPhotoDisclosure';
 import { legacyTourQuery, parseLegacyTourPath } from './legacyTourPath';
@@ -111,6 +113,8 @@ export function BrandedPage({ legacyPath = false }: { legacyPath?: boolean } = {
   const [rawPayload, setRawPayload] = useState<unknown>(null);
   const plan3d = readPublicPlan3d(rawPayload, 'branded');
   const { tourUrl: zillow3dUrl, floorplanUrl: zillowFloorplanUrl } = resolvePublicZillowSources(rawPayload, 'branded');
+  const enhancements = useMemo(() => tourEnhancements(rawPayload, true), [rawPayload]);
+  const gallery = ordinaryMedia(photos, enhancements);
   const photoRenditions = useMemo(() => normalizePublicPhotoRenditions(rawPayload, photos), [rawPayload, photos]);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -151,7 +155,7 @@ export function BrandedPage({ legacyPath = false }: { legacyPath?: boolean } = {
         if (!res.ok) throw new Error('Unable to load this property tour.');
         setRawPayload(data);
         setPhotos(publicGalleryPhotos(data));
-        setVideos(data?.historical_import && Array.isArray(data?.videos) ? data.videos : []);
+        setVideos(data?.historical_import && Array.isArray(data?.videos) ? ordinaryMedia(data.videos, tourEnhancements(data, true)) : []);
         if (data?.video_link || data?.tour_links?.video_link) setVideoLink(data.video_link || data.tour_links?.video_link);
         if (data?.shoot) setShoot(data.shoot);
         if (data?.branding) setBranding(data.branding);
@@ -559,11 +563,11 @@ export function BrandedPage({ legacyPath = false }: { legacyPath?: boolean } = {
       />
 
       {/* Photo Gallery */}
-      {photos.length > 0 && (
+      {gallery.length > 0 && (
         <section id="photos" className="max-w-6xl mx-auto px-6 mt-10">
           <h2 className="text-2xl font-bold text-foreground mb-6">Gallery</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-            {photos.map((photo, index) => (
+            {gallery.map((photo, index) => (
               <motion.div
                 key={index}
                 initial={{ opacity: 0, y: 20 }}
@@ -574,7 +578,7 @@ export function BrandedPage({ legacyPath = false }: { legacyPath?: boolean } = {
                   "relative group cursor-pointer overflow-hidden rounded-xl border border-border/30",
                   index === 0 && "col-span-2 row-span-2"
                 )}
-                onClick={() => openLightbox(index)}
+                onClick={() => openLightbox(photos.indexOf(photo))}
               >
                 <img
                   src={publicTourImageSource(photo, 'grid', photoRenditions)}
@@ -590,6 +594,8 @@ export function BrandedPage({ legacyPath = false }: { legacyPath?: boolean } = {
           </div>
         </section>
       )}
+
+      <DigitalEnhancements groups={enhancements} renditions={photoRenditions} />
 
       {/* Embeds */}
       {orderedEmbeds.length > 0 && (

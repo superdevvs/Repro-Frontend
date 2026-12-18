@@ -1,3 +1,4 @@
+import { galleryEditSections } from '@/utils/galleryEditSections';
 import { brandedTourOfficePhone } from '@/utils/officePhone';
 import type { TourFloorplan } from './FloorplanSection';
 import {
@@ -81,6 +82,7 @@ export interface PublicTourData {
   propertyDetails: PublicTourPropertyDetails;
   stats: { beds: number | null; baths: number | null; sqft: number | null; garageCars: number | null };
   photos: string[];
+  enhancements?: TourEnhancement[];
   photoRenditions: PublicTourPhotoRenditions;
   videos: string[];
   videoLink: string;
@@ -129,6 +131,8 @@ const number = (...values: unknown[]): number | null => {
   return null;
 };
 
+export type TourEnhancement = { label: string; photos: string[]; videos: string[] };
+
 const flag = (value: unknown): boolean => value === true || value === 1 || value === '1' || value === 'true';
 const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 // Public endpoints deliberately return null when a source is absent or unsuitable
@@ -139,6 +143,26 @@ const urls = (value: unknown): string[] => Array.from(new Set(array(value).map((
   const media = record(item);
   return normalizePublicTourUrl(typeof item === 'string' ? item : text(media.url, media.web_url, media.path));
 }).filter(Boolean)));
+
+export function tourEnhancements(payload: unknown, branded: boolean): TourEnhancement[] {
+  const root = record(payload);
+  if (!branded || flag(root.locked) || !root.enhancement_categories) return [];
+  const categories = new Map(Object.entries(record(root.enhancement_categories))
+    .map(([url, category]) => [normalizePublicTourUrl(url), category] as const));
+  const photos = publicGalleryPhotos(payload);
+  const videos = flag(root.video_access_restricted) ? [] : urls(root.videos);
+  return galleryEditSections.flatMap(({ preset, label }) => {
+    const matches = (url: string) => categories.get(url) === preset;
+    const group = { label, photos: photos.filter(matches), videos: videos.filter(matches) };
+    return group.photos.length || group.videos.length ? [group] : [];
+  });
+}
+
+export function ordinaryMedia(urls: string[], groups: TourEnhancement[] = []) {
+  if (!groups.length) return urls;
+  const grouped = new Set(groups.flatMap(group => [...group.photos, ...group.videos]));
+  return urls.filter(url => !grouped.has(normalizePublicTourUrl(url)));
+}
 
 /** Pin the selected cover once, preserving the saved order of all remaining public photos. */
 export function publicGalleryPhotos(payload: unknown): string[] {
@@ -220,6 +244,7 @@ export function normalizePublicTourData(payload: unknown, variant: PublicTourVar
   const garageTotal = garages.reduce((total, garage) => total + (number(garage.carCount) ?? 0), 0);
   const garageCars = showGarage ? number(details.garage_cars, garages.length ? garageTotal || garages.length : null) : null;
   const photos = publicGalleryPhotos(root);
+  const enhancements = tourEnhancements(root, variant === 'branded');
   const videoFallback = branded ? links.video_branded
     : variant === 'generic-mls' ? links.video_generic : links.video_mls;
   const featuredEmbedId = text(links.featured_embed_id, links.featured_embed);
@@ -276,7 +301,7 @@ export function normalizePublicTourData(payload: unknown, variant: PublicTourVar
     },
     stats: { beds, baths, sqft, garageCars }, photos,
     photoRenditions: normalizePublicPhotoRenditions(root, photos),
-    videos, videoLink,
+    enhancements, videos: ordinaryMedia(videos, enhancements), videoLink,
     videoPosterUrl: locked || videoRestricted ? '' : normalizePublicTourUrl(text(root.video_poster_url, root.video_thumbnail_url)),
     floorplans, plan3d: readPublicPlan3d(root, variant), matterportUrl, zillowUrl, zillowFloorplanUrl: zillow.floorplanUrl, iguide,
     embeds: virtualTourEmbeds,
