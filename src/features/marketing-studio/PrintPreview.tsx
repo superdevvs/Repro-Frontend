@@ -24,7 +24,7 @@ export function PrintPreview({
   useEffect(() => {
     let active = true;
     setFailed(false);
-    getPhotos(scope, art)
+    getPhotos(scope, art, back ? 'back' : 'front')
       .then((photos) => {
         if (!active || !ref.current) return;
         const dpi = (small ? 610 : 1500) / Math.max(sheet.w, sheet.h);

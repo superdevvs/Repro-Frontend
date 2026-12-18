@@ -10,7 +10,7 @@ export async function exportArtwork(
   back: boolean
 ) {
   const sheet = paper(art);
-  const images = await getPhotos(scope, art);
+  const images = await getPhotos(scope, art, kind === 'pdf' ? 'both' : back ? 'back' : 'front');
   const canvas = document.createElement('canvas');
   const filename =
     name

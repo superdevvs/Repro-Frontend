@@ -2,12 +2,18 @@ import { formats, inkText, paper, type Artwork } from './printModel';
 import { readImage } from './printStore';
 
 export type Proof = { dpi: number; warnings: string[] };
-export type Photos = { hero: HTMLImageElement; second?: HTMLImageElement; logo?: HTMLImageElement };
-export async function getPhotos(scope: string, art: Artwork): Promise<Photos> {
+export type Photos = { hero?: HTMLImageElement; second?: HTMLImageElement; logo?: HTMLImageElement };
+export async function getPhotos(scope: string, art: Artwork, side: 'front' | 'back' | 'both' = 'both'): Promise<Photos> {
+  const front = side !== 'back';
+  const back = side !== 'front' && formats[art.format].sides === 2;
+  const textOnly = art.format === 'sign' || art.format === 'sale';
+  const usesLogo = art.format === 'card'
+    ? back
+    : !textOnly && art.format !== 'postcard' && art.format !== 'signature';
   const [hero, second, logo] = await Promise.all([
-    readImage(scope, art.hero),
-    formats[art.format].sides === 2 && art.format !== 'card' ? readImage(scope, art.second) : undefined,
-    art.logo ? readImage(scope, art.logo) : undefined,
+    front && !textOnly ? readImage(scope, art.hero) : undefined,
+    back && art.format !== 'card' ? readImage(scope, art.second) : undefined,
+    usesLogo && art.logo ? readImage(scope, art.logo) : undefined,
   ]);
   return { hero, second, logo };
 }
@@ -44,8 +50,10 @@ export function drawPage(
     c.fillStyle = color;
     c.fillRect(x, y, width, height);
   }
-  function photo(x: number, y: number, width: number, height: number, img = images.hero) {
-    const primary = img === images.hero;
+  function photo(x: number, y: number, width: number, height: number, source: 'hero' | 'second' = 'hero') {
+    const img = images[source];
+    if (!img) throw new Error('Missing local photo. Choose a replacement to continue.');
+    const primary = source === 'hero';
     const scale = Math.max(width / img.width, height / img.height) * (primary ? art.zoom : 1);
     resolution = Math.min(resolution, Math.floor(1000 / inchW / scale));
     c.save();
@@ -136,7 +144,7 @@ export function drawPage(
   } else if (back) {
     const small = h < 1000;
     if (small) {
-      photo(-edge, -edge, 386 + edge, h + edge, images.second);
+      photo(-edge, -edge, 386 + edge, h + 2 * edge, 'second');
       line(art.title.toUpperCase(), 434, 84, 29, 490);
       line(art.address, 434, 165, 47 * large, 500, black, headline);
       line(art.details, 434, 228, 26, 492);
@@ -144,7 +152,7 @@ export function drawPage(
       line(credit, 434, 510, 26, 492);
       line(contact, 434, 566, 25, 492, black, '400 Arial');
     } else {
-      photo(-edge, -edge, w + edge * 2, h * 0.52 + edge, images.second);
+      photo(-edge, -edge, w + edge * 2, h * 0.52 + edge, 'second');
       line(art.address, 66, h * 0.59, 68 * large, 862, black, headline);
       line(art.details, 66, h * 0.66, 32, 862);
       paragraph(66, h * 0.73, 850, 4, 33);
