@@ -24,6 +24,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
     [notice, notify] = useState('');
   const urls = useRef(new Set<string>()),
     dirty = useRef(false),
+    listingRemoved = useRef(false),
     savingNow = useRef(false);
   const queries = useQueryClient(),
     nav = useNavigate();
@@ -55,7 +56,14 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       }
       const source = restored ?? row,
         doc = source.document;
-      const listing = row.listingId ? await studio.listing(row.listingId).catch(() => null) : null;
+      let removed = false;
+      const listing = row.listingId
+        ? await studio.listing(row.listingId).catch((e: unknown) => {
+            const status = (e as { response?: { status?: number } } | null)?.response?.status;
+            removed = status === 404 || status === 403;
+            return null;
+          })
+        : null;
       const available = listing?.assets ?? [];
       const byId = new Map<string, SocialMedia>();
       const hydrated: SocialMedia[] = [];
@@ -95,7 +103,9 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
                 };
               }),
             };
-      setSaved(listing ? row : { ...row, listingId: null });
+      // The recovery record must always match the persisted listing, even offline.
+      listingRemoved.current = removed;
+      setSaved(row);
       change(d);
       rename(source.title);
       library(hydrated.filter((m) => !!m.url));
@@ -158,11 +168,11 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
     notify('');
     try {
       if (dirty.current || updated !== design) {
-        const s = await studio.save(
-          saved.id,
-          packDesign(title, updated, saved.listingId),
-          saved.version,
-        );
+        const changes = packDesign(title, updated, saved.listingId);
+        // A removed source may be detached only after replacing all listing media.
+        if (listingRemoved.current && changes.assetIds.every((key) => /^[a-f\d-]{36}$/i.test(key)))
+          changes.listingId = null;
+        const s = await studio.save(saved.id, changes, saved.version);
         setSaved(s);
         change(updated);
         sessionStorage.removeItem(recoveryKey);
