@@ -1,3 +1,4 @@
+import { tagPrintPng } from './printPng';
 import { formats, paper, type Artwork } from './printModel';
 import { drawPage, getPhotos } from './printRender';
 
@@ -29,7 +30,7 @@ export async function exportArtwork(
           'image/png'
         )
       );
-      const url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(await tagPrintPng(blob));
       const link = document.createElement('a');
       link.href = url;
       link.download = filename + (back ? ' - back' : ' - front') + '.png';
