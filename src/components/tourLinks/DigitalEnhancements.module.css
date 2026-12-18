@@ -1,0 +1,20 @@
+.section { max-width: 72rem; margin: 3rem auto; padding: 0 1.5rem; }
+.title { font-size: 1.5rem; font-weight: 700; }
+.category { margin-top: 1.75rem; }
+.heading { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.label { font-size: 1.125rem; font-weight: 600; }
+.rule { flex: 1; border-top: 1px solid currentColor; opacity: .25; }
+.count { font-size: .875rem; font-variant-numeric: tabular-nums; opacity: .7; }
+.tiles { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.tile { position: relative; overflow: hidden; border-radius: .75rem; }
+.image, .video { width: 100%; aspect-ratio: 3 / 2; }
+.image { object-fit: cover; transition: transform .3s; }
+.tile:hover .image { transform: scale(1.05); }
+.video { object-fit: contain; border-radius: .75rem; background: black; }
+.viewer { margin: auto; max-width: 96vw; background: transparent; color: white; padding: 0; }
+.viewer::backdrop { background: rgb(0 0 0 / 95%); }
+.frame { position: relative; }
+.full { max-height: 78vh; max-width: 94vw; object-fit: contain; }
+.controls { display: flex; align-items: center; justify-content: center; gap: .75rem; padding: .5rem 0; }
+.action { padding: .5rem; }
+.caption { font-size: .875rem; }
