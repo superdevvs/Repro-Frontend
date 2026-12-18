@@ -93,6 +93,7 @@ async function record(job: EncodeJob) {
     });
     recorder.start();
     const start = performance.now();
+    const audioEnd = (context?.currentTime ?? 0) + duration;
     player?.start();
     while (!failed) {
       signal?.throwIfAborted();
@@ -106,9 +107,17 @@ async function record(job: EncodeJob) {
         setTimeout(resolve, Math.max(0, start + next * 1000 - performance.now())),
       );
     }
-    // Windows AAC buffers the end of the soundtrack. Allow the encoder to drain
-    // over silence with no additional canvas frames before requesting the file.
-    if (audio && !failed) await new Promise((resolve) => setTimeout(resolve, 200));
+    // Windows can start its audio clock later than the canvas clock. Give the
+    // AAC encoder time to drain after actual playback, with no new video frames.
+    if (context && !failed) {
+      while (context.currentTime < audioEnd + 0.215) {
+        signal?.throwIfAborted();
+        if (performance.now() > start + duration * 1000 + 1500) {
+          throw Error('Audio recording stalled. Keep the tab active and retry the export.');
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    }
     if (recorder.state !== 'inactive') recorder.stop();
     await stopped;
     if (failed || !chunks.length) throw Error('MP4 recording failed. Reopen the draft and try again.');
