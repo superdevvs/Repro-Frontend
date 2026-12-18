@@ -1,0 +1,46 @@
+import { describe, it, expect } from 'vitest';
+import {
+  blankBrand,
+  canOpenMarketing,
+  createArt,
+  edit,
+  formats,
+  inkText,
+  keys,
+  paper,
+  withFormat,
+} from './printModel';
+describe('Print Studio', () => {
+  it('keeps the source intact when producing a matching kit', () => {
+    const art = createArt('brochure', { ...blankBrand, agent: 'Kim' });
+    const copy = withFormat(art, 'sign');
+    expect(copy).toMatchObject({ agent: 'Kim', address: art.address, title: 'Open house' });
+    expect(art.title).toBe('Just listed');
+  });
+  it.each(keys)('adds bleed on every edge of %s', (key) => {
+    const art = createArt(key, blankBrand);
+    expect(paper(art).w).toEqual(formats[key].size[0]);
+    expect(paper({ ...art, bleed: true }).h).toBeCloseTo(formats[key].size[1] + 0.25);
+    expect(paper({ ...art, bleed: true }).w).toBeCloseTo(formats[key].size[0] + 0.25);
+  });
+  it('selects light or dark lettering for brand contrast', () => {
+    expect(inkText('#ffffff')).toBe('#111111');
+    expect(inkText('#162846')).toBe('#ffffff');
+  });
+  it('limits undo history without mutating the last draft', () => {
+    const art = createArt('card', blankBrand);
+    let p = edit({ id: 'a', name: 'A', modified: 1, art, history: [], archived: false }, { agent: 'Amy' });
+    for (let i = 0; i < 24; i++) p = edit(p, { agent: String(i) });
+    expect(p.history).toHaveLength(12);
+    expect(p.history[0].agent).toBe('22');
+    expect(art.agent).toBe('');
+  });
+  it('matches the existing Marketing Studio audience', () => {
+    expect(canOpenMarketing('client')).toBe(true);
+    expect(canOpenMarketing('client', true)).toBe(false);
+    expect(canOpenMarketing('client', false, false)).toBe(false);
+    for (const role of ['photographer', 'editor', 'salesRep', 'rep', 'admin', 'superadmin']) {
+      expect(canOpenMarketing(role)).toBe(false);
+    }
+  });
+});

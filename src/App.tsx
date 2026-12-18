@@ -81,6 +81,7 @@ const MlsPublishingQueue = lazy(() => import('./pages/MlsPublishingQueue'));
 const PrivateListingPortal = lazy(() => import('./pages/PrivateListingPortal'));
 const ListingStudioFreeEdits = lazy(() => import('./pages/ListingStudioFreeEdits'));
 const ListingStudioClaim = lazy(() => import('./pages/ListingStudioClaim'));
+const MarketingStudio = lazy(() => import('./features/marketing-studio/MarketingStudio'));
 const ListingStudioClient = lazy(() => import('./pages/ListingStudioClient'));
 const SocialStudio = lazy(() => import('./features/marketing-studio/social/SocialStudio'));
 const ListingStudioManage = lazy(() => import('./pages/ListingStudioManage'));
@@ -569,6 +570,7 @@ const AppRoutes = () => {
       }>
       <Route path="/search" element={<ProtectedRoute loadingFallback={<DashboardRouteFallback />}><SearchPage /></ProtectedRoute>} />
       <Route path="/listing-studio/free-edits" element={<PermissionRoute resource="support"><ListingStudioFreeEdits /></PermissionRoute>} />
+      <Route path="/marketing-studio/print" element={<MarketingStudio />} />
       <Route path="/listing-studio" element={<ListingStudioClient />} />
       <Route path="/marketing-studio/social/*" element={<SocialStudio />} />
       <Route path="/listing-studio/manage" element={<ListingStudioManage />} />

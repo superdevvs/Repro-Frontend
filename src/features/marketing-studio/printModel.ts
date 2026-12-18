@@ -1,0 +1,165 @@
+export const formats = {
+  brochure: {
+    title: 'Editorial brochure',
+    kind: 'Brochure',
+    size: [8.5, 11],
+    sides: 2,
+    photo: 'hero-before',
+    ink: '#194a47',
+  },
+  modern: {
+    title: 'Modern house',
+    kind: 'Flyer',
+    size: [8.5, 11],
+    sides: 1,
+    photo: 'workflow-photo-enhancement',
+    ink: '#172936',
+  },
+  postcard: {
+    title: 'Exclusive residence',
+    kind: 'Postcard',
+    size: [6, 4],
+    sides: 2,
+    photo: 'hero-after',
+    ink: '#192746',
+  },
+  signature: {
+    title: 'Signature postcard',
+    kind: 'Postcard',
+    size: [6, 4],
+    sides: 2,
+    photo: 'workflow-listing-video',
+    ink: '#654639',
+  },
+  editorial: {
+    title: 'Modern editorial',
+    kind: 'Flyer',
+    size: [210 / 25.4, 297 / 25.4],
+    sides: 1,
+    photo: 'workflow-twilight',
+    ink: '#394938',
+  },
+  poster: {
+    title: 'Vierra property',
+    kind: 'Poster',
+    size: [297 / 25.4, 420 / 25.4],
+    sides: 1,
+    photo: 'queue-photo-enhancement',
+    ink: '#6f4838',
+  },
+  sign: {
+    title: 'Open house',
+    kind: 'Yard sign',
+    size: [24, 18],
+    sides: 1,
+    photo: 'hero-before',
+    ink: '#113752',
+  },
+  sale: {
+    title: 'Bold for sale',
+    kind: 'Sign',
+    size: [297 / 25.4, 210 / 25.4],
+    sides: 1,
+    photo: 'workflow-twilight',
+    ink: '#9c3a22',
+  },
+  card: {
+    title: 'Blue skyline',
+    kind: 'Business card',
+    size: [3.5, 2],
+    sides: 2,
+    photo: 'hero-after',
+    ink: '#0a336e',
+  },
+} as const;
+export type Format = keyof typeof formats;
+export const keys = Object.keys(formats) as Format[];
+export const photoUrl = (format: Format) => '/studio-assets/' + formats[format].photo + '.webp';
+export const dimensions = (format: Format) =>
+  format === 'editorial' || format === 'sale'
+    ? 'A4'
+    : format === 'poster'
+      ? 'A3'
+      : formats[format].size.join(' × ') + ' in';
+export const inkText = (color: string) => {
+  const values = [1, 3, 5]
+    .map((i) => parseInt(color.slice(i, i + 2), 16) / 255)
+    .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722 > 0.179 ? '#111111' : '#ffffff';
+};
+export type Brand = {
+  agent: string;
+  firm: string;
+  phone: string;
+  website: string;
+  ink: string;
+  logo: string;
+};
+export const blankBrand: Brand = { agent: '', firm: '', phone: '', website: '', ink: '', logo: '' };
+export type Artwork = Brand & {
+  format: Format;
+  title: string;
+  address: string;
+  details: string;
+  price: string;
+  description: string;
+  hero: string;
+  second: string;
+  x: number;
+  y: number;
+  zoom: number;
+  serif: boolean;
+  fontScale: number;
+  bleed: boolean;
+};
+export type Project = {
+  id: string;
+  name: string;
+  modified: number;
+  archived: boolean;
+  art: Artwork;
+  history: Artwork[];
+};
+export type Library = { brand: Brand; projects: Project[] };
+export function createArt(format: Format, brand: Brand): Artwork {
+  return {
+    ...brand,
+    format,
+    ink: brand.ink || formats[format].ink,
+    title: format === 'sign' ? 'Open house' : format === 'sale' ? 'For sale' : 'Just listed',
+    address: '11700 Old Georgetown Rd',
+    details: '4 beds   /   3 baths   /   2,860 sq ft',
+    price: '$895,000',
+    description: 'Light-filled rooms open onto a private terrace. Call to arrange a tour.',
+    hero: photoUrl(format),
+    second: '/studio-assets/workflow-photo-enhancement.webp',
+    x: 50,
+    y: 50,
+    zoom: 1,
+    serif: !['modern', 'sale', 'sign'].includes(format),
+    fontScale: 1,
+    bleed: false,
+  };
+}
+export function withFormat(art: Artwork, format: Format): Artwork {
+  return {
+    ...art,
+    format,
+    title: format === 'sign' ? 'Open house' : format === 'sale' ? 'For sale' : art.title,
+  };
+}
+export function edit(project: Project, patch: Partial<Artwork>, snapshot = true): Project {
+  return {
+    ...project,
+    modified: Date.now(),
+    art: { ...project.art, ...patch },
+    history: snapshot ? [project.art, ...project.history].slice(0, 12) : project.history,
+  };
+}
+export const paper = (art: Artwork) => {
+  const [w, h] = formats[art.format].size;
+  const edge = art.bleed ? 0.125 : 0;
+  return { w: w + edge * 2, h: h + edge * 2, edge };
+};
+export const canOpenMarketing = (role?: string, impersonating = false, active = true) =>
+  role === 'client' && !impersonating && active !== false;
