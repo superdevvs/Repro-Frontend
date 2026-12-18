@@ -1,0 +1,241 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Editor } from './Editor';
+import { createDesign, type SocialDesign, type SocialMedia } from './editorModel';
+import { describeError, root, studio, packDesign, type Saved, type Asset } from './studioApi';
+import { Review } from './StudioReview';
+
+export default function Workspace({ scope }: { scope: string }) {
+  const { id } = useParams();
+  return <OpenDesign key={id} id={id!} scope={scope} />;
+}
+function OpenDesign({ id, scope }: { id: string; scope: string }) {
+  const recoveryKey = 'social-edits:' + scope + ':' + id;
+  const [saved, setSaved] = useState<Saved>(),
+    [design, change] = useState<SocialDesign>(),
+    [title, rename] = useState('');
+  const [media, library] = useState<SocialMedia[]>([]),
+    [more, sources] = useState<Asset[]>([]);
+  const [error, fail] = useState(''),
+    [saving, busy] = useState(false),
+    [review, show] = useState(false),
+    [loading, fetching] = useState(false),
+    [notice, notify] = useState('');
+  const urls = useRef(new Set<string>()),
+    dirty = useRef(false),
+    savingNow = useRef(false);
+  const queries = useQueryClient(),
+    nav = useNavigate();
+  const attach = (id: string, file: Blob, name: string): SocialMedia => {
+    if (!/^(image\/(jpeg|webp|png)|video\/(mp4|webm|quicktime))$/.test(file.type.split(';')[0]))
+      throw Error('One of these media files could not be opened.');
+    const url = URL.createObjectURL(file);
+    urls.current.add(url);
+    return { id, name, url, kind: file.type.startsWith('video/') ? 'video' : 'image' };
+  };
+  useEffect(() => {
+    const controller = new AbortController(),
+      signal = controller.signal,
+      owned = urls.current;
+    async function init() {
+      const row = await studio.load(id);
+      let restored: Saved | undefined;
+      try {
+        const cached = JSON.parse(sessionStorage.getItem(recoveryKey) || 'null') as Saved | null;
+        if (
+          cached &&
+          cached.id === row.id &&
+          cached.version === row.version &&
+          cached.listingId === row.listingId
+        )
+          restored = cached;
+      } catch {
+        /* A corrupt recovery record must not prevent opening the saved version. */
+      }
+      const source = restored ?? row,
+        doc = source.document;
+      const listing = row.listingId ? await studio.listing(row.listingId).catch(() => null) : null;
+      const available = listing?.assets ?? [];
+      const byId = new Map<string, SocialMedia>();
+      const hydrated: SocialMedia[] = [];
+      for (const key of source.assetIds) {
+        const file = await studio.asset(key, signal).catch(() => null);
+        if (signal.aborted) return;
+        const name =
+          available.find((s) => s.id === key)?.name ||
+          ('scenes' in doc ? doc.scenes.find((s) => s.media?.id === key)?.media?.name : null) ||
+          'Photo';
+        const m: SocialMedia = file
+          ? attach(key, file, name)
+          : { id: key, url: '', kind: 'image', name: 'Unavailable photo' };
+        hydrated.push(m);
+        byId.set(key, m);
+      }
+      if (signal.aborted) return;
+      const d =
+        'automated' in doc
+          ? { ...createDesign(row.format, hydrated, { ...doc, caption: '' }), postCaption: doc.caption }
+          : {
+              ...doc,
+              scenes: doc.scenes.map((s) => {
+                return {
+                  ...s,
+                  media: s.media
+                    ? {
+                        ...(byId.get(s.media.id) ?? {
+                          id: s.media.id,
+                          kind: s.media.kind,
+                          url: '',
+                          name: 'Unavailable',
+                        }),
+                        duration: s.media.duration,
+                      }
+                    : undefined,
+                };
+              }),
+            };
+      setSaved(listing ? row : { ...row, listingId: null });
+      change(d);
+      rename(source.title);
+      library(hydrated.filter((m) => !!m.url));
+      sources(available.filter((a) => !byId.has(a.id)));
+      dirty.current = 'automated' in doc || !!restored;
+      if (restored) notify('Recovered unsaved changes');
+    }
+    init().catch((e) => {
+      if (!signal.aborted) fail(describeError(e));
+    });
+    const block = (e: BeforeUnloadEvent) => {
+      if (dirty.current || savingNow.current) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', block);
+    return () => {
+      controller.abort();
+      window.removeEventListener('beforeunload', block);
+      owned.forEach((u) => URL.revokeObjectURL(u));
+      owned.clear();
+    };
+  }, [id, recoveryKey]);
+  useEffect(() => {
+    if (saved && design && dirty.current) {
+      try {
+        sessionStorage.setItem(
+          recoveryKey,
+          JSON.stringify({ ...saved, ...packDesign(title, design, saved.listingId) }),
+        );
+      } catch {
+        fail('Save before leaving the editor. This browser could not keep a recovery copy.');
+      }
+    }
+  }, [title, saved, design, recoveryKey]);
+  async function loadMore() {
+    fetching(true);
+    try {
+      for (const a of more.slice(0, 5)) {
+        const m = attach(a.id, await studio.asset(a.id), a.name);
+        library((prev) => [...prev, m]);
+        sources((prev) => prev.filter((x) => x.id !== a.id));
+      }
+    } catch (e) {
+      fail(describeError(e));
+    } finally {
+      fetching(false);
+    }
+  }
+  async function save(next: 'back' | 'review' | 'stay', updated = design) {
+    if (!saved || !updated || savingNow.current) return;
+    if (updated.scenes.some((s) => s.media && !s.media.url)) {
+      fail('Replace unavailable media before saving, exporting or scheduling.');
+      return;
+    }
+    savingNow.current = true;
+    busy(true);
+    fail('');
+    notify('');
+    try {
+      if (dirty.current || updated !== design) {
+        const s = await studio.save(
+          saved.id,
+          packDesign(title, updated, saved.listingId),
+          saved.version,
+        );
+        setSaved(s);
+        change(updated);
+        sessionStorage.removeItem(recoveryKey);
+        dirty.current = false;
+        await queries.invalidateQueries({ queryKey: ['social', scope, 'drafts'] });
+      }
+      if (next === 'back') nav(root);
+      else if (next === 'review') show(true);
+      else notify('Saved to drafts');
+    } catch (e) {
+      fail(describeError(e));
+    } finally {
+      busy(false);
+      savingNow.current = false;
+    }
+  }
+  if (!saved || !design)
+    return (
+      <div className="ss-page">
+        <Link to={root}>← All designs</Link>
+        <p role="status">{error || 'Opening private design…'}</p>
+      </div>
+    );
+  return (
+    <>
+      {error && (
+        <p className="ss-error" role="alert">
+          {error}
+        </p>
+      )}
+      {review ? (
+        <Review scope={scope} design={design} row={saved} onBack={() => show(false)} />
+      ) : (
+        <>
+          <div
+            className="ss-workspace"
+            ref={(node) => {
+              if (node) node.inert = saving;
+            }}
+          >
+            <Editor
+              unavailable={design.scenes.some((s) => !!s.media && !s.media.url)}
+              title={title}
+              design={design}
+              media={media}
+              saving={saving}
+              status={saving ? 'Saving…' : notice}
+              loadMore={loadMore}
+              loadingMore={loading}
+              remaining={more.length}
+              onTitleChange={(t) => {
+                dirty.current = true;
+                rename(t.slice(0, 160));
+                notify('Unsaved changes');
+              }}
+              onChange={(d) => {
+                dirty.current = true;
+                change(d);
+                notify('Unsaved changes');
+              }}
+              onBack={() => save('back')}
+              onSave={() => save('stay')}
+              onReview={() => save('review')}
+              onUpload={async (file) => {
+                const a = await studio.upload(file);
+                const m = attach(a.id, file, file.name);
+                library((prev) => [...prev, m]);
+                return m;
+              }}
+            />
+          </div>
+        </>
+      )}
+    </>
+  );
+}

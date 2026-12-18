@@ -1,0 +1,11 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="35" height="35" viewBox="0 0 35 35" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Icon / FB" clip-path="url(#clip0_0_25)">
+<path id="Vector" d="M24.0625 0H10.9375C4.89689 0 0 4.89689 0 10.9375V24.0625C0 30.1031 4.89689 35 10.9375 35H24.0625C30.1031 35 35 30.1031 35 24.0625V10.9375C35 4.89689 30.1031 0 24.0625 0Z" fill="#1875ED"/>
+<path id="Vector_2" d="M20.0156 28.4375V18.5937H23.2969L23.8437 14.7656H20.0156V12.3594C20.0156 11.2656 20.3438 10.5 21.875 10.5H24.0625V7C23.625 6.89062 22.3125 6.78125 20.8906 6.78125C17.7188 6.78125 15.6406 8.75 15.6406 12.25V14.7656H12.0312V18.5937H15.6406V28.4375H20.0156Z" fill="white"/>
+</g>
+<defs>
+<clipPath id="clip0_0_25">
+<rect width="35" height="35" fill="white"/>
+</clipPath>
+</defs>
+</svg>

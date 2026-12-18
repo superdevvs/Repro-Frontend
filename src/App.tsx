@@ -82,6 +82,7 @@ const PrivateListingPortal = lazy(() => import('./pages/PrivateListingPortal'));
 const ListingStudioFreeEdits = lazy(() => import('./pages/ListingStudioFreeEdits'));
 const ListingStudioClaim = lazy(() => import('./pages/ListingStudioClaim'));
 const ListingStudioClient = lazy(() => import('./pages/ListingStudioClient'));
+const SocialStudio = lazy(() => import('./features/marketing-studio/social/SocialStudio'));
 const ListingStudioManage = lazy(() => import('./pages/ListingStudioManage'));
 const ListingStudioPaymentRequest = lazy(() => import('./pages/ListingStudioPaymentRequest'));
 const ListingStudioRevisions = lazy(() => import('./pages/ListingStudioRevisions'));
@@ -569,6 +570,7 @@ const AppRoutes = () => {
       <Route path="/search" element={<ProtectedRoute loadingFallback={<DashboardRouteFallback />}><SearchPage /></ProtectedRoute>} />
       <Route path="/listing-studio/free-edits" element={<PermissionRoute resource="support"><ListingStudioFreeEdits /></PermissionRoute>} />
       <Route path="/listing-studio" element={<ListingStudioClient />} />
+      <Route path="/marketing-studio/social/*" element={<SocialStudio />} />
       <Route path="/listing-studio/manage" element={<ListingStudioManage />} />
       <Route path="/listing-studio/manage/:clientId" element={<ListingStudioManage />} />
       <Route path="/listing-studio/payment-requests/:requestId" element={<ListingStudioPaymentRequest />} />

@@ -27,6 +27,7 @@ import {
   Crown,
   PlusCircle,
   Sparkles,
+  Megaphone,
   Handshake as HandshakeIcon,
 } from 'lucide-react';
 import styles from './SidebarLinks.module.css';
@@ -370,6 +371,17 @@ export function SidebarLinks({ isCollapsed, role }: SidebarLinksProps) {
           label="Listing Studio"
           isCollapsed={isCollapsed}
           isActive={pathname === '/listing-studio' || pathname === '/listing-studio/manage' || pathname.startsWith('/listing-studio/manage/')}
+        />
+      )}
+
+      {role === 'client' && !isImpersonating && user?.isActive !== false && (
+        <NavLink
+          to="/marketing-studio/social"
+          icon={<Megaphone className="h-5 w-5" />}
+          label="Marketing Studio"
+          isCollapsed={isCollapsed}
+          isActive={pathname.startsWith('/marketing-studio/')}
+          onActivePreview={previewActiveIndicator}
         />
       )}
 

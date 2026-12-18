@@ -1,0 +1,823 @@
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react';
+import {
+  ArrowLeft,
+  Brush,
+  Check,
+  ChevronLeft,
+  Crop,
+  Download,
+  Ellipsis,
+  Film,
+  Focus,
+  GripVertical,
+  ImageOff,
+  Images,
+  Layers,
+  LayoutTemplate,
+  LoaderCircle,
+  Minus,
+  Music2,
+  Pause,
+  Play,
+  Plus,
+  Redo2,
+  SkipBack,
+  SkipForward,
+  SlidersHorizontal,
+  Smartphone,
+  Type,
+  Undo2,
+  Upload,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import {
+  clamp,
+  createScene,
+  isVertical,
+  moveScene,
+  newId,
+  type EditorProps,
+  type SocialDesign,
+  type SocialMedia,
+  type SocialScene,
+} from './editorModel';
+import { EditorControls, type Panel } from './EditorControls';
+import { EditorExport } from './EditorExport';
+import { usePlayback } from './editorPlayback';
+import './editor.css';
+
+const tools = [
+  ['Templates', LayoutTemplate],
+  ['Photos', Images],
+  ['Text', Type],
+  ['Crop', Crop],
+  ['Brand', Brush],
+  ['Design', SlidersHorizontal],
+  ['Pages', Layers],
+] as const;
+const accept = 'image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime';
+const clock = (sec: number) =>
+  [Math.floor(sec / 60), Math.floor(sec) % 60].map((n) => String(n).padStart(2, '0')).join(':');
+const seconds = (n: number) => Math.round(n * 10) / 10;
+
+function Thumb({ media }: { media?: SocialMedia }) {
+  if (!media) return <Type />;
+  if (!media.url) return <ImageOff aria-label="Missing media" />;
+  return media.kind === 'image' ? (
+    <img draggable={false} src={media.url} alt="" />
+  ) : (
+    <video src={media.url} poster={media.poster} muted playsInline preload="metadata" aria-hidden="true" />
+  );
+}
+
+function clipDuration(file: File): Promise<number> {
+  const source = document.createElement('video');
+  const url = URL.createObjectURL(file);
+  return new Promise<number>((resolve, reject) => {
+    const timer = setTimeout(fail, 12000);
+    function fail() {
+      reject(Error('This clip cannot be read. Try an H.264 MP4 video.'));
+    }
+    source.preload = 'metadata';
+    source.onloadedmetadata = () => {
+      clearTimeout(timer);
+      if (source.videoWidth && Number.isFinite(source.duration) && source.duration > 0)
+        resolve(source.duration);
+      else fail();
+    };
+    source.onerror = () => {
+      clearTimeout(timer);
+      fail();
+    };
+    source.src = url;
+  }).finally(() => URL.revokeObjectURL(url));
+}
+
+function withPages(d: SocialDesign, scenes: SocialScene[]): SocialDesign {
+  const cover = scenes.findIndex((s) => s.id === d.scenes[d.cover]?.id);
+  const format = d.format === 'image' && scenes.length > 1 ? 'carousel' : d.format;
+  return { ...d, format, scenes, cover: Math.max(0, cover) };
+}
+function replaceMedia(s: SocialScene, media: SocialMedia): SocialScene {
+  return {
+    ...s,
+    media,
+    trim: 0,
+    x: 0.5,
+    y: 0.5,
+    zoom: 1,
+    alt: '',
+    duration: media.kind === 'video' && media.duration ? Math.min(15, media.duration) : s.duration,
+  };
+}
+
+export function Editor({
+  design: d,
+  media = [],
+  title,
+  onTitleChange,
+  onChange,
+  onBack,
+  onUpload,
+  onSave,
+  onReview,
+  saving,
+  unavailable,
+  status,
+  loadMore,
+  loadingMore,
+  remaining,
+}: EditorProps) {
+  const [current, select] = useState(0);
+  const index = Math.min(current, d.scenes.length - 1);
+  const s = d.scenes[index];
+  const missing = !!s.media && !s.media.url;
+  const blocked = unavailable || d.scenes.some((scene) => scene.media && !scene.media.url);
+  const latest = useRef(d);
+  useLayoutEffect(() => {
+    latest.current = d;
+    if (blocked) download(false);
+  }, [d, blocked]);
+  const vertical = isVertical(d.format);
+  const noun = vertical ? 'scene' : 'page';
+  const [panel, setPanel] = useState<Panel>('Design');
+  const [sheet, show] = useState(false);
+  const [safe, setSafe] = useState(true);
+  const [zoom, scale] = useState(1);
+  const [exporting, download] = useState(false);
+  const [notice, notify] = useState('');
+  const [uploaded, cache] = useState<SocialMedia[]>([]);
+  const [uploading, busy] = useState(false);
+  const [append, setAppend] = useState(false);
+  const [library, toggleLibrary] = useState(true);
+  const input = useRef<HTMLInputElement>(null);
+  const history = useRef<{ past: SocialDesign[]; future: SocialDesign[]; last?: string; stamp?: number }>({
+    past: [],
+    future: [],
+  });
+  const drag = useRef<{ x: number; y: number; left: number; top: number }>();
+  const mounted = useRef(true);
+  const player = usePlayback(d, index, select);
+  const allMedia = Array.from(
+    new Map(
+      [...uploaded, ...media, ...d.scenes.flatMap((scene) => (scene.media ? [scene.media] : []))].map(
+        (item) => [item.id, item],
+      ),
+    ).values(),
+  ).filter((item) => item.url);
+  const disabled = uploading || saving;
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  function open(p: Panel, insert = false) {
+    player.pause();
+    if (p === 'Photos') {
+      setAppend(insert);
+      toggleLibrary(true);
+    }
+    setPanel(p);
+    show(true);
+  }
+  function close() {
+    show(false);
+    setPanel('Design');
+    setAppend(false);
+  }
+  function commit(next: SocialDesign, at = index, group?: string) {
+    if (disabled || next === d) return;
+    const h = history.current;
+    const now = Date.now();
+    if (!group || group !== h.last || now - (h.stamp ?? 0) > 750) {
+      h.past = [...h.past.slice(-49), latest.current];
+    }
+    h.last = group;
+    h.stamp = now;
+    h.future = [];
+    player.go(at);
+    onChange(next);
+    notify('');
+  }
+  function undo(redo = false) {
+    const h = history.current;
+    const next = (redo ? h.future : h.past).pop();
+    if (!next || disabled) return;
+    (redo ? h.past : h.future).push(d);
+    h.last = undefined;
+    player.go(Math.min(index, next.scenes.length - 1));
+    onChange(next);
+  }
+  function change(patch: Partial<SocialDesign>) {
+    commit({ ...d, ...patch }, index, Object.keys(patch).join(','));
+  }
+  function edit(patch: Partial<SocialScene>) {
+    commit(
+      { ...d, scenes: d.scenes.map((scene, i) => (i === index ? { ...s, ...patch } : scene)) },
+      index,
+      index + ':' + Object.keys(patch).join(','),
+    );
+  }
+  function add(copy = false) {
+    if (d.scenes.length >= 20) return;
+    const scenes = [...d.scenes];
+    scenes.splice(
+      index + 1,
+      0,
+      copy ? { ...s, id: newId() } : createScene(undefined, { eyebrow: s.eyebrow }),
+    );
+    commit(withPages(d, scenes), index + 1);
+    close();
+  }
+  function remove() {
+    if (d.scenes.length < 2) return;
+    commit(
+      withPages(
+        d,
+        d.scenes.filter((_, i) => i !== index),
+      ),
+      Math.min(index, d.scenes.length - 2),
+    );
+    close();
+  }
+  function move(from: number, to: number) {
+    commit(moveScene(d, from, to), to);
+  }
+  function insertMedia(items: SocialMedia[], insert: boolean, targetId = s.id) {
+    // Resolve the drop target again after upload. Selection and order can change while a file is in flight.
+    const currentDesign = latest.current;
+    const scenes = [...currentDesign.scenes];
+    const target = scenes.findIndex((scene) => scene.id === targetId);
+    if (target < 0) return notify('The original page was removed. Choose the uploaded file from Photos.');
+    const scene = scenes[target];
+    const replace = !insert || !scene.media;
+    const at = replace ? target : target + 1;
+    if (scenes.length + items.length - Number(replace) > 20)
+      return notify('A design can have up to 20 pages or scenes.');
+    const added = items.map((item, i) =>
+      replace && i === 0 ? replaceMedia(scene, item) : createScene(item, { eyebrow: scene.eyebrow }),
+    );
+    scenes.splice(at, Number(replace), ...added);
+    const next = withPages(currentDesign, scenes);
+    if (!isVertical(currentDesign.format) && items.some((m) => m.kind === 'video')) {
+      Object.assign(next, { format: 'reel', width: 1080, height: 1920, template: 'classic' });
+    }
+    commit(next, at);
+    close();
+  }
+
+  async function upload(files: File[], insert: boolean, targetId = s.id) {
+    if (!files.length || disabled) return;
+    const target = d.scenes.find((scene) => scene.id === targetId);
+    if (!target) return;
+    if (files.some((f) => !accept.split(',').includes(f.type) || f.size > 150 * 1024 * 1024)) {
+      return notify('Use JPEG, PNG, WebP, MP4, WebM or MOV files up to 150 MB each.');
+    }
+    if (files.length + d.scenes.length - Number(!insert || !target.media) > 20) {
+      return notify('Select fewer files. A design can have up to 20 pages or scenes.');
+    }
+    player.pause();
+    notify('');
+    busy(true);
+    const list: SocialMedia[] = [];
+    let failure = '';
+    try {
+      for (const file of files) {
+        const duration = file.type.startsWith('video/') ? await clipDuration(file) : undefined;
+        const asset = await onUpload(file);
+        list.push(duration ? { ...asset, duration } : asset);
+        if (!mounted.current) return;
+      }
+    } catch (e) {
+      failure = e instanceof Error ? e.message : 'Could not upload this file.';
+    } finally {
+      if (mounted.current) {
+        busy(false);
+        if (list.length) {
+          cache((old) => [...list, ...old]);
+          insertMedia(list, insert, targetId);
+        }
+        if (failure) notify((list.length ? list.length + ' files added. ' : '') + failure);
+      }
+    }
+  }
+  function drop(e: DragEvent, to: number) {
+    e.preventDefault();
+    if (disabled || !d.scenes[to]) return;
+    const targetId = d.scenes[to].id;
+    const from = e.dataTransfer.getData('application/x-studio-scene');
+    if (from) return move(Number(from), to);
+    const item = allMedia.find((m) => m.id === e.dataTransfer.getData('application/x-studio-asset'));
+    if (item) insertMedia([item], false, targetId);
+    else if (e.dataTransfer.files.length) void upload(Array.from(e.dataTransfer.files), false, targetId);
+  }
+  function dragPhoto(e: PointerEvent<HTMLCanvasElement>) {
+    if (!s.media || player.playing) return;
+    const origin = drag.current;
+    if (!origin) return;
+    edit({
+      x: clamp(origin.left - (e.clientX - origin.x) / e.currentTarget.clientWidth, 0, 1),
+      y: clamp(origin.top - (e.clientY - origin.y) / e.currentTarget.clientHeight, 0, 1),
+    });
+  }
+  const pages = d.scenes.map((scene, i) => (
+    <button
+      key={scene.id}
+      draggable
+      aria-label={'Select ' + noun + ' ' + (i + 1)}
+      aria-pressed={index === i}
+      onClick={() => player.go(i)}
+      onDragStart={(e) => e.dataTransfer.setData('application/x-studio-scene', String(i))}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => drop(e, i)}
+      className="se-page"
+      style={{ background: scene.background ?? '#0a393c' }}
+    >
+      <Thumb media={scene.media} />
+      <span>{i + 1}</span>
+    </button>
+  ));
+  const assets = (
+    <div className="se-group">
+      <div className="se-pair">
+        <button className="se-outline" aria-pressed={!append} onClick={() => setAppend(false)}>
+          Replace
+        </button>
+        <button className="se-outline" aria-pressed={append} onClick={() => setAppend(true)}>
+          Insert
+        </button>
+      </div>
+      <button className="se-blue" onClick={() => input.current.click()}>
+        <Upload />
+        Upload media
+      </button>
+      <div className="se-between">
+        <h3>Photos and clips</h3>
+        <small>{allMedia.length}</small>
+      </div>
+      <div className="se-photos">
+        {allMedia.map((item) => (
+          <button
+            key={item.id}
+            aria-pressed={item.id === s.media?.id}
+            title={item.name}
+            aria-label={'Use ' + item.name}
+            draggable
+            onDragStart={(e) => e.dataTransfer.setData('application/x-studio-asset', item.id)}
+            onClick={() => insertMedia([item], append)}
+          >
+            <Thumb media={item} />
+            {item.id === s.media?.id && <Check />}
+          </button>
+        ))}
+      </div>
+      {!!remaining && loadMore && (
+        <button className="se-outline" disabled={loadingMore} onClick={loadMore}>
+          {loadingMore ? 'Loading…' : 'Load more listing media (' + remaining + ')'}
+        </button>
+      )}
+      <p>
+        {append
+          ? 'Choose a file to insert after this ' + noun + '.'
+          : 'Choose a file or drop it on the canvas to replace this media.'}{' '}
+        Videos use the vertical editor.
+      </p>
+    </div>
+  );
+  const header = (
+    <header className="se-header">
+      <button className="se-outline se-icon" onClick={onBack} aria-label="Back">
+        <ArrowLeft />
+      </button>
+      <div className="se-title">
+        {onTitleChange ? (
+          <input
+            maxLength={160}
+            aria-label="Design title"
+            value={title}
+            onChange={(e) => onTitleChange(e.target.value)}
+          />
+        ) : (
+          <strong>{title}</strong>
+        )}
+        <small>
+          {d.format[0].toUpperCase() + d.format.slice(1)} / {d.width} × {d.height} px
+          {vertical && ' / ' + seconds(player.duration) + ' sec'}
+        </small>
+      </div>
+      {status && (
+        <small role="status" className="se-status se-desktop">
+          {status.startsWith('Saved') && <Check />}
+          {status}
+        </small>
+      )}
+      <div className="se-actions">
+        <button aria-label="Undo" onClick={() => undo()} disabled={!history.current.past.length}>
+          <Undo2 />
+        </button>
+        <button aria-label="Redo" onClick={() => undo(true)} disabled={!history.current.future.length}>
+          <Redo2 />
+        </button>
+      </div>
+      <button
+        className="se-outline se-icon"
+        aria-label="Download"
+        disabled={blocked}
+        onClick={() => {
+          player.pause();
+          download(true);
+        }}
+      >
+        <Download />
+      </button>
+      <button
+        className="se-outline se-save"
+        onClick={() => {
+          player.pause();
+          onSave();
+        }}
+      >
+        {saving ? 'Saving…' : 'Save'}
+      </button>
+      <button
+        className="se-primary se-desktop"
+        disabled={blocked}
+        onClick={() => {
+          player.pause();
+          onReview();
+        }}
+      >
+        Review {d.format === 'reel' ? 'reel' : 'post'}
+      </button>
+    </header>
+  );
+  const rail = (
+    <nav className="se-rail" aria-label="Editor tools">
+      {tools.map(([name, Icon]) => (
+        <button
+          key={name}
+          aria-pressed={name === (panel === 'Design' && library ? 'Photos' : panel)}
+          onClick={() => open(name)}
+        >
+          <Icon />
+          {name}
+        </button>
+      ))}
+    </nav>
+  );
+  const sceneList = (
+    <aside className="se-list">
+      <div className="se-between">
+        <h2>Scenes</h2>
+        <button
+          className="se-outline se-icon"
+          aria-label="Insert blank scene"
+          disabled={d.scenes.length >= 20}
+          onClick={() => add()}
+        >
+          <Plus />
+        </button>
+      </div>
+      <button className="se-blue" onClick={() => open('Photos', true)}>
+        <Images />
+        Choose from library
+      </button>
+      <p>Drag to reorder</p>
+      {d.scenes.map((scene, i) => (
+        <div
+          key={scene.id}
+          className="se-scene"
+          data-active={i === index}
+          draggable
+          onDragStart={(e) => e.dataTransfer.setData('application/x-studio-scene', String(i))}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => drop(e, i)}
+        >
+          <GripVertical />
+          <button
+            className="se-clip"
+            aria-label={'Edit scene ' + (i + 1)}
+            onClick={() => {
+              player.go(i);
+              close();
+            }}
+          >
+            <span>
+              <Thumb media={scene.media} />
+            </span>
+            <span>
+              <strong>{scene.headline || scene.media?.name || 'Scene ' + (i + 1)}</strong>
+              <small>{seconds(scene.duration)} sec</small>
+            </span>
+          </button>
+          <button
+            aria-label={'Scene ' + (i + 1) + ' options'}
+            onClick={() => {
+              player.go(i);
+              open('Pages');
+            }}
+          >
+            <Ellipsis />
+          </button>
+        </div>
+      ))}
+      <button
+        className="se-outline"
+        disabled={d.scenes.length >= 20 && !!s.media}
+        onClick={() => {
+          setAppend(true);
+          input.current.click();
+        }}
+      >
+        <Upload />
+        Add photo or video
+      </button>
+    </aside>
+  );
+  const toolbar = (
+    <div className="se-tools">
+      <button onClick={() => open('Crop')}>
+        <Crop />
+        Crop
+      </button>
+      <button onClick={() => open('Design')}>
+        <SlidersHorizontal />
+        Adjust
+      </button>
+      <button onClick={() => open('Pages')}>
+        <Layers />
+        Arrange
+      </button>
+      <button aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => scale(zoom - 0.25)}>
+        <Minus />
+      </button>
+      <span>{Math.round(zoom * 100)}%</span>
+      <button aria-label="Zoom in" disabled={zoom >= 2} onClick={() => scale(zoom + 0.25)}>
+        <Plus />
+      </button>
+      <button aria-label="Fit to screen" onClick={() => scale(1)}>
+        <Focus />
+      </button>
+    </div>
+  );
+  const playback = (
+    <div className="se-player">
+      <button disabled={!index} aria-label="Previous scene" onClick={() => player.go(index - 1)}>
+        <SkipBack />
+      </button>
+      <button
+        className="se-play"
+        disabled={blocked && !player.playing}
+        aria-label={player.playing ? 'Pause' : 'Play'}
+        onClick={player.toggle}
+      >
+        {player.loading ? <LoaderCircle className="se-spinner" /> : player.playing ? <Pause /> : <Play />}
+      </button>
+      <button
+        disabled={index === d.scenes.length - 1}
+        aria-label="Next scene"
+        onClick={() => player.go(index + 1)}
+      >
+        <SkipForward />
+      </button>
+      <span>
+        {clock(player.time)} / {clock(player.duration)}
+      </span>
+      <button aria-label={player.muted ? 'Unmute preview' : 'Mute preview'} onClick={player.toggleMute}>
+        {player.muted ? <VolumeX /> : <Volume2 />}
+      </button>
+    </div>
+  );
+  const timeline = (
+    <div className="se-timeline">
+      <div className="se-between">
+        <h3>Timeline</h3>
+        <button onClick={() => open('Pages')}>
+          <Layers />
+          Arrange
+        </button>
+      </div>
+      <input
+        aria-label="Seek timeline"
+        type="range"
+        min={0}
+        max={player.duration}
+        step={0.01}
+        value={player.time}
+        onChange={(e) => player.seek(+e.target.value)}
+      />
+      <div className="se-film">
+        <Film />
+        <div className="se-strip">
+          {pages}
+          <button aria-label="Add scene" disabled={d.scenes.length >= 20} onClick={() => add()}>
+            <Plus />
+          </button>
+        </div>
+      </div>
+      <button className="se-track" onClick={() => open('Text')}>
+        <Type />
+        <span>{s.headline || 'Add scene title'}</span>
+      </button>
+      <button className="se-track" onClick={() => open('Music')}>
+        <Music2 />
+        <span>
+          {d.soundtrack === 'pulse' ? 'Evening pulse' : d.soundtrack === 'piano' ? 'Soft piano' : 'Add music'}
+        </span>
+      </button>
+    </div>
+  );
+
+  return (
+    <section
+      className={'se-editor' + (vertical ? ' se-vertical' : '')}
+      aria-label="Social Media Studio editor"
+    >
+      <input
+        hidden
+        ref={input}
+        type="file"
+        multiple
+        accept={accept}
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = '';
+          void upload(files, append);
+        }}
+      />
+      <fieldset disabled={disabled} className="se-shell">
+        {header}
+        <div className="se-workspace">
+          {vertical ? (
+            sceneList
+          ) : (
+            <>
+              {rail}
+              {library && (
+                <aside className="se-library">
+                  <div className="se-between">
+                    <h2>Photos</h2>
+                    <button aria-label="Hide photos" onClick={() => toggleLibrary(false)}>
+                      <X />
+                    </button>
+                  </div>
+                  {assets}
+                </aside>
+              )}
+            </>
+          )}
+          <main className="se-main">
+            <div className="se-stage">
+              {vertical ? (
+                <div className="se-vertical-label">
+                  <Smartphone />
+                  9:16 · Vertical
+                </div>
+              ) : (
+                toolbar
+              )}
+              <div className="se-fit" onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(e, index)}>
+                {missing && (
+                  <div className="se-busy se-missing" role="alert">
+                    <ImageOff />
+                    Media unavailable
+                    <button className="se-blue" onClick={() => open('Photos')}>
+                      Replace media
+                    </button>
+                  </div>
+                )}
+                {!missing && player.loading && (
+                  <div className="se-busy" role="status">
+                    <LoaderCircle className="se-spinner" />
+                    Preparing preview…
+                  </div>
+                )}
+                <div
+                  className="se-art"
+                  style={{
+                    aspectRatio: d.width + '/' + d.height,
+                    width: 'min(100cqw, ' + (100 * d.width) / d.height + 'cqh)',
+                    transform: 'scale(' + (vertical ? 1 : zoom) + ')',
+                  }}
+                >
+                  <canvas
+                    style={{ visibility: missing ? 'hidden' : 'visible' }}
+                    width={d.width}
+                    height={d.height}
+                    ref={player.canvas}
+                    aria-label="Design preview"
+                    onPointerDown={(e) => {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      drag.current = { x: e.clientX, y: e.clientY, left: s.x ?? 0.5, top: s.y ?? 0.5 };
+                    }}
+                    onPointerMove={dragPhoto}
+                    onLostPointerCapture={() => {
+                      drag.current = undefined;
+                    }}
+                    onDoubleClick={() => open('Text')}
+                  />
+                  {vertical && safe && !missing && (
+                    <div className="se-guides">
+                      <span>Safe area</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+              {vertical && playback}
+            </div>
+            {vertical ? (
+              timeline
+            ) : (
+              <div className="se-pager">
+                <div className="se-strip">
+                  {pages}
+                  <button
+                    className="se-outline se-icon"
+                    aria-label="Add page"
+                    disabled={d.scenes.length >= 20}
+                    onClick={() => add()}
+                  >
+                    <Plus />
+                  </button>
+                </div>
+                <small>
+                  Page {index + 1} of {d.scenes.length}
+                </small>
+              </div>
+            )}
+          </main>
+          <aside className={'se-inspector' + (sheet ? ' se-sheet' : '')}>
+            <div className="se-between">
+              <h2>
+                {panel === 'Design' || (panel === 'Photos' && !vertical)
+                  ? vertical
+                    ? 'Scene ' + (index + 1)
+                    : 'Design'
+                  : panel === 'Pages' && vertical
+                    ? 'Scenes'
+                    : panel}
+              </h2>
+              {sheet && (
+                <button aria-label="Close controls" onClick={close}>
+                  <X />
+                </button>
+              )}
+            </div>
+            {panel === 'Photos' && vertical ? (
+              assets
+            ) : (
+              <div className={panel === 'Photos' ? 'se-photo-design' : undefined}>
+                <EditorControls
+                  design={d}
+                  index={index}
+                  panel={panel === 'Photos' ? 'Design' : panel}
+                  {...{ open, change, edit, add, move, remove, safe, setSafe }}
+                />
+              </div>
+            )}
+            {panel === 'Photos' && !vertical && <div className="se-mobile-photos">{assets}</div>}
+            {panel !== 'Design' && (
+              <button className="se-outline se-return" onClick={() => open('Design')}>
+                <ChevronLeft />
+                Back to design
+              </button>
+            )}
+          </aside>
+        </div>
+        <div className="se-footer">
+          <button className="se-outline" onClick={() => open('Design')}>
+            {vertical ? 'Edit clips' : 'Edit design'}
+          </button>
+          <button
+            className="se-primary"
+            disabled={blocked}
+            onClick={() => {
+              player.pause();
+              onReview();
+            }}
+          >
+            Review {d.format === 'reel' ? 'reel' : 'post'}
+          </button>
+        </div>
+      </fieldset>
+      {(uploading || notice || (!missing && player.error)) && (
+        <div className="se-notice" role="alert">
+          {uploading ? 'Uploading media…' : notice || player.error}
+          {notice && (
+            <button aria-label="Dismiss" onClick={() => notify('')}>
+              <X />
+            </button>
+          )}
+        </div>
+      )}
+      {!blocked && exporting && (
+        <EditorExport {...{ design: d, index, title }} onClose={() => download(false)} />
+      )}
+    </section>
+  );
+}

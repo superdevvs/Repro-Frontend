@@ -18,6 +18,7 @@ import {
   TicketIcon,
   ExternalLinkIcon,
   Sparkles,
+  Megaphone,
   Mail,
   Phone,
 } from 'lucide-react';
@@ -39,6 +40,8 @@ export const MenuItem = ({ to, icon, label, isActive, onClick, external = false,
   // Function to render the correct icon based on the string name
   const renderIcon = () => {
     switch (icon) {
+      case 'Megaphone':
+        return <Megaphone className="h-5 w-5" />;
       case 'Sparkles':
         return <Sparkles className="h-5 w-5" />;
       case 'Home':
