@@ -29,6 +29,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { parseSmsReaction } from '@/components/messaging/sms/smsReaction';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { usePermissions } from '@/context/PermissionsContext';
 import { canViewSystemSms } from '@/utils/messagingRoles';
 import { SmsSenderSelect } from '@/components/messaging/sms/SmsSenderSelect';
 import { MessageSquarePlus } from 'lucide-react';
@@ -64,6 +65,8 @@ export default function SmsCenter() {
   const currentLocation = useRef(location.key);
   currentLocation.current = location.key;
   const { role, user, isImpersonating } = useAuth();
+  const { can } = usePermissions();
+  const canCall = !isImpersonating && can('voice-calls', 'view') && can('voice-calls', 'operate');
   const actorKey = `${user?.id}:${role}`;
   const currentActor = useRef(actorKey);
   currentActor.current = actorKey;
@@ -192,8 +195,9 @@ export default function SmsCenter() {
     ? senderNumbers.find(number => normalizeSender(number.phone_number) === normalizeSender(conversationNumber))
     : senderNumbers.find(number => number.is_default) ?? senderNumbers[0];
   const selectedSenderId = senderChoices[draftKey] ?? conversationSender?.id;
-  const validSender = senderNumbers.some(number => number.id === selectedSenderId);
-  const senderUnavailable = role === 'superadmin' && (senderNumbersQuery.isLoading || senderNumbersQuery.isError || !validSender);
+  const selectedSender = senderNumbers.find(number => number.id === selectedSenderId);
+  const senderUnavailable = role === 'superadmin' && (senderNumbersQuery.isLoading || senderNumbersQuery.isError || !selectedSender);
+  const callFrom = role === 'superadmin' ? (senderUnavailable ? undefined : selectedSender?.phone_number) : conversationNumber;
   // Only show the skeleton on the very first load (no cached/placeholder data).
   const showThreadSkeleton = threadDetailQuery.isLoading && !threadDetail;
 
@@ -583,6 +587,7 @@ export default function SmsCenter() {
                 thread={threadDetail.thread}
                 contact={threadDetail.contact}
                 messages={threadDetail.messages}
+                calling={canCall ? { actorKey, from: callFrom, senderNumbers } : undefined}
                 composerValue={composerText}
                 onComposerChange={setComposerText}
                 onSend={handleSend}

@@ -4,6 +4,8 @@ import { ArrowLeft, Pause, Phone, UserRound } from 'lucide-react';
 import type { SmsContact, SmsMessageDetail, SmsThreadSummary } from '@/types/messaging';
 import { SmsComposer } from './SmsComposer';
 import { SmsMessageBubble } from './SmsMessageBubble';
+import { smsCallTarget, type SmsCalling } from './smsCall';
+import NewCallDialog from '@/pages/voice/workspace/NewCallDialog';
 import { format, formatDistanceToNow } from 'date-fns';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { buildSmsConversation, type SmsConversationItem } from './smsReaction';
@@ -14,6 +16,7 @@ interface SmsConversationProps {
   thread?: SmsThreadSummary;
   contact?: SmsContact;
   messages: SmsMessageDetail[];
+  calling?: SmsCalling;
   composerValue: string;
   onComposerChange: (value: string) => void;
   onSend: () => void;
@@ -44,6 +47,7 @@ export const SmsConversation = ({
   thread,
   contact,
   messages,
+  calling,
   composerValue,
   onComposerChange,
   onSend,
@@ -96,6 +100,27 @@ export const SmsConversation = ({
   const subtitle = thread.group
     ? `${thread.group.memberCount} ${thread.group.memberCount === 1 ? 'person' : 'people'}`
     : contact?.email || contact?.primaryNumber;
+  const target = smsCallTarget(thread, messages, contact, calling);
+  const callAction = target && (
+    <NewCallDialog
+      key={`${target.actorKey}:${thread.id}:${target.to}:${target.from}`}
+      initialTo={target.to}
+      initialFrom={target.from}
+      smsContact={{ name: target.name, actorKey: target.actorKey }}
+      trigger={
+        <Button
+          type="button"
+          aria-label={`Call ${target.name || target.to}`}
+          variant={isMobile ? 'ghost' : 'outline'}
+          size={isMobile ? 'icon' : 'sm'}
+          className={isMobile ? 'h-11 w-11 shrink-0' : undefined}
+        >
+          <Phone className="h-4 w-4" aria-hidden="true" />
+          {!isMobile && 'Call'}
+        </Button>
+      }
+    />
+  );
 
   const grouped = buildSmsConversation(messages).reduce<Array<{ date: string; items: SmsConversationItem[] }>>((acc, item) => {
     const { message } = item;
@@ -127,13 +152,7 @@ export const SmsConversation = ({
             <p className="truncate text-sm font-semibold leading-tight">{name}</p>
             {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
           </button>
-          {!thread.group && contact?.primaryNumber && (
-            <Button variant="ghost" size="icon" asChild className="h-11 w-11 shrink-0">
-              <a href={`tel:${contact.primaryNumber}`} aria-label={`Call ${name}`}>
-                <Phone className="h-5 w-5" />
-              </a>
-            </Button>
-          )}
+          {callAction}
           <Button
             type="button"
             variant="ghost"
@@ -170,14 +189,7 @@ export const SmsConversation = ({
                 AI replies enabled
               </label>
             )}
-            {!thread.group && contact?.primaryNumber && (
-              <Button variant="outline" size="sm" asChild>
-                <a href={`tel:${contact.primaryNumber}`}>
-                  <Phone className="mr-2 h-4 w-4" />
-                  Call
-                </a>
-              </Button>
-            )}
+            {callAction}
             <Button variant="ghost" size="sm" onClick={onOpenContact}>
               Details
             </Button>

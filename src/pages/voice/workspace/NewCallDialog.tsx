@@ -14,8 +14,9 @@ import { usePermissions } from '@/context/PermissionsContext';
 import { useBrowserPhone } from '@/context/BrowserPhoneContext';
 import { CallsPagination } from './CallsPagination';
 import { useCallSearch } from './useCallSearch';
-import { directoryRoles, directoryRoleLabel, nameInitials, validCallPhone } from './directoryDisplay';
+import { directoryRoles, directoryRoleLabel, nameInitials, normalizeCallPhone, validCallPhone } from './directoryDisplay';
 import { CallsAvatar } from './bits';
+import './callsTheme.css';
 
 interface NewCallDialogProps {
   trigger?: ReactNode;
@@ -23,15 +24,17 @@ interface NewCallDialogProps {
   initialFrom?: string;
   initialReason?: string;
   initialCaller?: 'me' | 'robbie';
+  smsContact?: { name?: string; actorKey: string };
 }
 
-export default function NewCallDialog({ trigger, initialTo = '', initialFrom = '', initialReason = '', initialCaller = 'me' }: NewCallDialogProps) {
+export default function NewCallDialog({ trigger, initialTo = '', initialFrom = '', initialReason = '', initialCaller: requestedCaller = 'me', smsContact }: NewCallDialogProps) {
   const cache = useQueryClient();
   const navigate = useNavigate();
   const { toast } = useToast();
   const { can } = usePermissions();
   const canOperate = can('voice-calls', 'operate');
   const phone = useBrowserPhone();
+  const initialCaller = smsContact ? 'me' : requestedCaller;
   const initializedOpen = useRef(false);
   const dialog = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -62,11 +65,18 @@ export default function NewCallDialog({ trigger, initialTo = '', initialFrom = '
     return () => { viewport.removeEventListener('resize', fitViewport); viewport.removeEventListener('scroll', fitViewport); };
   }, [open, fitViewport]);
   const query = useCallSearch(search);
-  const numbers = useQuery({ queryKey: ['voice-numbers'], queryFn: getVoiceNumbers, enabled: open });
+  const numbers = useQuery({
+    queryKey: smsContact ? ['voice-numbers', 'sms', smsContact.actorKey] : ['voice-numbers'],
+    queryFn: getVoiceNumbers,
+    enabled: open && canOperate,
+    ...(smsContact && { staleTime: 0 }),
+  });
   const health = useQuery({ queryKey: ['voice-health'], queryFn: getVoiceHealth, enabled: open && caller === 'robbie' });
-  const directory = useQuery({ queryKey: ['voice-directory', query, role, page, 6], queryFn: () => getVoiceDirectory({ q: query, role, page, per_page: 6 }), enabled: open && canOperate });
-  const voiceNumbers = numbers.data?.filter(item => item.line_policy?.mode !== 'sms_only' && item.can_call_from !== false) ?? [];
-  const defaultFrom = voiceNumbers.find((item) => item.is_default)?.phone_number || voiceNumbers[0]?.phone_number || initialFrom;
+  const directory = useQuery({ queryKey: ['voice-directory', query, role, page, 6], queryFn: () => getVoiceDirectory({ q: query, role, page, per_page: 6 }), enabled: open && canOperate && !smsContact });
+  const voiceNumbers = numbers.data?.filter(item => item.line_policy?.mode !== 'sms_only'
+    && (smsContact ? item.can_call_from === true && validCallPhone(item.phone_number) : item.can_call_from !== false)) ?? [];
+  // An SMS sender is a preference, never permission to call or to use another line.
+  const defaultFrom = smsContact ? '' : voiceNumbers.find((item) => item.is_default)?.phone_number || voiceNumbers[0]?.phone_number || initialFrom;
   useEffect(() => {
     if (!open) { initializedOpen.current = false; return; }
     if (initializedOpen.current) return;
@@ -74,22 +84,89 @@ export default function NewCallDialog({ trigger, initialTo = '', initialFrom = '
     setTo(initialTo); setFrom(initialFrom || defaultFrom || ''); setReason(initialReason); setSearch(''); setSelectedName(''); setCaller(initialCaller); setRole('all'); setPage(1); setOptions(false);
   }, [open, initialTo, initialFrom, initialReason, defaultFrom, initialCaller]);
   useEffect(() => { if (open && defaultFrom) setFrom((value) => value || defaultFrom); }, [open, defaultFrom]);
-  const normalizedTo = to.replace(/[\s().-]/g, '');
-  const normalizedFrom = from.replace(/[\s().-]/g, '');
-  const validTo = /^\+[1-9]\d{7,14}$/.test(normalizedTo);
-  const validFrom = validCallPhone(normalizedFrom) && Boolean(voiceNumbers.some((item) => item.phone_number.replace(/[\s().-]/g, '') === normalizedFrom));
-  const line = numbers.data?.find((item) => item.phone_number === from);
-  const ready = canOperate && validTo && validFrom && !numbers.isError && (caller === 'me' ? !phone.active && !phone.busy && phone.config?.ready && phone.config?.capabilities.human_outbound : !line?.line_policy && line?.voice_ai_enabled !== false && health.data?.can_place_calls && !health.isError);
+  const normalizedTo = normalizeCallPhone(to);
+  const normalizedFrom = normalizeCallPhone(from);
+  const businessRecipient = smsContact && numbers.data?.some(item => normalizeCallPhone(item.phone_number) === normalizedTo);
+  const validTo = validCallPhone(normalizedTo) && !businessRecipient;
+  const line = voiceNumbers.find(item => normalizeCallPhone(item.phone_number) === normalizedFrom);
+  const validFrom = validCallPhone(normalizedFrom) && Boolean(line);
+  const smsBlocked = smsContact && (numbers.isFetching || !phone.eligible || phone.configLoading || Boolean(phone.session?.offers.length));
+  const ready = canOperate && validTo && validFrom && !numbers.isError && !smsBlocked && (caller === 'me' ? !phone.active && !phone.busy && phone.config?.ready && phone.config?.capabilities.human_outbound : !line?.line_policy && line?.voice_ai_enabled !== false && health.data?.can_place_calls && !health.isError);
   const call = useMutation({
     mutationFn: async () => {
       if (!ready) throw new Error('Choose a number and an available business line.');
       return caller === 'me' ? phone.startHuman({ to: normalizedTo, from: normalizedFrom, reason: reason.trim() || undefined }) : placeVoiceCall({ to: normalizedTo, from: normalizedFrom, assistant_mode: 'robbie_ai', source: 'new_call_dialog', dynamic_variables: { reason: reason.trim() || 'New call from Calls workspace', source: 'calls_workspace_new_call' } });
     },
-    onSuccess: (created) => { void cache.invalidateQueries({ queryKey: ['voice-calls'] }); setOpen(false); navigate(`/calls/live/${created.id}`); },
+    onSuccess: (created) => {
+      void cache.invalidateQueries({ queryKey: ['voice-calls'] });
+      setOpen(false);
+      // The global phone dock handles calls over SMS without losing unsent drafts.
+      if (!smsContact) navigate(`/calls/live/${created.id}`);
+    },
     onError: (error) => toast({ title: 'Unable to start the call', description: error instanceof Error ? error.message : 'Check calling readiness.', variant: 'destructive' }),
   });
-  const close = (next: boolean) => { if (call.isPending) return; if (!next || canOperate) setOpen(next); };
+  const close = (next: boolean) => {
+    if (call.isPending || (next && !canOperate)) return;
+    if (next) call.reset();
+    setOpen(next);
+  };
   const paginationListRef = usePaginationScrollReset(page, { isLoading: directory.isFetching });
+  const lineSelect = <select id="new-call-from" className="h-11 w-full min-w-0 rounded-lg border bg-[var(--calls-surface)] px-3 text-sm"
+    value={line?.phone_number ?? ''} onChange={(event) => setFrom(event.target.value)}>
+    <option value="">Choose a line</option>
+    {voiceNumbers.map(item => <option key={item.id} value={item.phone_number} disabled={!validCallPhone(item.phone_number)}>
+      {item.label || 'Line'} · {item.phone_number}{!validCallPhone(item.phone_number) ? ' · Unavailable for calling' : ''}
+    </option>)}
+  </select>;
+  const businessLine = <>
+    <Label htmlFor="new-call-from">Business line</Label>
+    {smsContact ? <div className="relative">
+      {lineSelect}
+      <span aria-hidden="true" style={{ inset: 1 }} className="pointer-events-none absolute flex items-center justify-between gap-2 rounded-lg bg-[var(--calls-surface)] px-3 text-sm">
+        <span className="truncate">{line?.label || line?.phone_number || 'Choose a line'}</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-[var(--calls-muted)]" />
+      </span>
+    </div> : lineSelect}
+  </>;
+  const lineError = numbers.isError && <p role="alert" className="text-sm text-[var(--calls-danger)]">Could not load business lines. <button type="button" className="underline" onClick={() => void numbers.refetch()}>Try again</button></p>;
+  const callError = call.isError && <p role="alert" className="text-sm text-[var(--calls-danger)]">{call.error instanceof Error ? call.error.message : 'Could not start call.'}</p>;
+  const dial = <Button className="calls-call h-12 w-full rounded-xl" aria-busy={call.isPending || undefined} disabled={!ready || call.isPending} onClick={() => call.mutate()}>
+    {call.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Phone className="h-4 w-4" />}
+    {call.isPending ? 'Connecting…' : caller === 'me' ? `Call ${selectedName.split(' ')[0] || (validTo ? normalizedTo : 'now')}` : 'Start Robbie call'}
+  </Button>;
+  const cancel = call.isPending && caller === 'me' && <Button variant="outline" className="h-11" onClick={() => void phone.cancelPending()}>Cancel connection</Button>;
+
+  if (smsContact) {
+    const status = phone.active ? 'Finish your current call first.'
+      : phone.session?.offers.length ? 'Finish the current call invitation first.'
+      : phone.busy ? 'Another phone action is in progress.'
+      : phone.configLoading ? 'Checking your phone…'
+      : !phone.eligible || !phone.config?.ready || !phone.config.capabilities.human_outbound
+        ? phone.config?.blockers?.[0] || 'Dashboard calling is unavailable for this account.'
+        : phone.status === 'ready' ? 'Microphone ready.' : 'Allow microphone access when prompted.';
+    return <Dialog open={open} onOpenChange={close}>
+      <DialogTrigger asChild disabled={!canOperate}>{trigger}</DialogTrigger>
+      <DialogContent className="calls-workspace max-w-md grid-cols-1 gap-5 rounded-2xl p-5 sm:p-6">
+        <DialogHeader className="min-w-0 pr-3 text-left">
+          <DialogTitle className="break-words leading-snug">Call {smsContact.name || normalizedTo}</DialogTitle>
+          <DialogDescription>{smsContact.name ? normalizedTo : 'Call from your business line.'}</DialogDescription>
+        </DialogHeader>
+        {businessRecipient ? <p role="alert" className="text-sm text-[var(--calls-warning)]">This is a business line. Choose a contact number to call.</p>
+          : numbers.isFetching ? <p role="status" className="text-sm">Checking business lines…</p>
+          : numbers.isError ? lineError
+          : !voiceNumbers.length ? <p role="alert" className="text-sm text-[var(--calls-warning)]">You have no business lines available for calls.</p>
+          : <fieldset className="min-w-0 space-y-2" disabled={call.isPending}>
+              {businessLine}
+              {validFrom
+                ? <p className="text-sm">Caller ID <strong className="font-medium">{normalizedFrom}</strong></p>
+                : <p role="alert" className="text-sm text-[var(--calls-warning)]">{initialFrom && from === initialFrom && `The SMS line ${initialFrom} is unavailable for calls. `}Choose a business line to continue.</p>}
+              {!call.isPending && <p role="status" className="text-xs text-[var(--calls-muted)]">{status}</p>}
+              {callError}
+            </fieldset>}
+        <DialogFooter className="flex-col gap-2 sm:flex-col sm:space-x-0">{dial}{cancel}</DialogFooter>
+      </DialogContent>
+    </Dialog>;
+  }
   return <Dialog open={open} onOpenChange={close}>
     {trigger && <DialogTrigger asChild disabled={!canOperate}>{trigger}</DialogTrigger>}
     <DialogContent ref={dialog} className="calls-workspace calls-new-call sm:max-w-[600px] lg:max-w-[1040px]" onOpenAutoFocus={(event) => { fitViewport(); if (window.innerWidth < 1024) { event.preventDefault(); dialog.current?.focus({ preventScroll: true }); } }}>
@@ -115,12 +192,12 @@ export default function NewCallDialog({ trigger, initialTo = '', initialFrom = '
         {!numbers.isLoading && !numbers.isError && numbers.data?.length && !validFrom ? <p role="alert" className="text-xs text-[var(--calls-warning)]">Select an available business line in options.</p> : null}
         {caller === 'me' && <p className="calls-new-call-readiness text-xs text-[var(--calls-muted)]" role="status">{phone.active ? 'Finish your current call first.' : phone.config?.blockers?.[0] || (phone.status === 'ready' ? 'This browser · microphone ready' : 'Microphone access is requested when you call.')}</p>}
         {caller === 'robbie' && <div><Label htmlFor="new-call-reason">What should Robbie say?</Label><Textarea id="new-call-reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Explain the purpose of this call…" />{health.data && !health.data.can_place_calls && <p role="alert" className="text-xs text-[var(--calls-warning)]">{health.data.readiness_blockers?.join(' ') || 'Robbie calling is unavailable.'}</p>}</div>}
-        {options && <div id="new-call-options" className="space-y-3 rounded-xl border border-[var(--calls-border)] p-3"><Label htmlFor="new-call-from">Business line</Label><select id="new-call-from" className="h-11 w-full rounded-lg border bg-[var(--calls-surface)] px-3 text-sm" value={from} onChange={(event) => setFrom(event.target.value)}><option value="">Choose a line</option>{voiceNumbers.map((item) => <option key={item.id} value={item.phone_number} disabled={!validCallPhone(item.phone_number)}>{item.label || 'Line'} · {item.phone_number}{!validCallPhone(item.phone_number) ? ' · Unavailable for calling' : ''}</option>)}</select>{caller === 'me' && <><Label htmlFor="human-call-reason">Private reason (optional)</Label><Input id="human-call-reason" value={reason} onChange={(event) => setReason(event.target.value)} /></>}</div>}
-        {numbers.isError && <p role="alert" className="text-sm text-[var(--calls-danger)]">Could not load business lines. <button type="button" className="underline" onClick={() => void numbers.refetch()}>Try again</button></p>}
+        {options && <div id="new-call-options" className="space-y-3 rounded-xl border border-[var(--calls-border)] p-3">{businessLine}{caller === 'me' && <><Label htmlFor="human-call-reason">Private reason (optional)</Label><Input id="human-call-reason" value={reason} onChange={(event) => setReason(event.target.value)} /></>}</div>}
+        {lineError}
         {!numbers.isLoading && !numbers.isError && !numbers.data?.length && <p role="alert" className="text-sm text-[var(--calls-warning)]">Add a business line in Calls settings first.</p>}
-        {call.isError && <p role="alert" className="text-sm text-[var(--calls-danger)]">{call.error instanceof Error ? call.error.message : 'Could not start call.'}</p>}
+        {callError}
         </fieldset>
-        <DialogFooter className="calls-new-call-footer flex-col gap-2 sm:flex-col sm:space-x-0"><Button className="calls-call h-12 w-full rounded-xl" aria-busy={call.isPending || undefined} disabled={!ready || call.isPending} onClick={() => call.mutate()}>{call.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Phone className="h-4 w-4" />}{call.isPending ? 'Connecting…' : caller === 'me' ? `Call ${selectedName.split(' ')[0] || (validTo ? normalizedTo : 'now')}` : 'Start Robbie call'}</Button>{call.isPending && caller === 'me' ? <Button variant="outline" className="h-11" onClick={() => void phone.cancelPending()}>Cancel connection</Button> : <button type="button" className="min-h-11 text-sm text-[var(--calls-brand)]" onClick={() => setCaller((value) => value === 'me' ? 'robbie' : 'me')}>{caller === 'me' ? 'Ask Robbie to call instead' : 'Make this call myself'}</button>}</DialogFooter>
+        <DialogFooter className="calls-new-call-footer flex-col gap-2 sm:flex-col sm:space-x-0">{dial}{cancel || <button type="button" className="min-h-11 text-sm text-[var(--calls-brand)]" onClick={() => setCaller((value) => value === 'me' ? 'robbie' : 'me')}>{caller === 'me' ? 'Ask Robbie to call instead' : 'Make this call myself'}</button>}</DialogFooter>
         </section>
       </div>
     </DialogContent>

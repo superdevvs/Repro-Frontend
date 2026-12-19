@@ -64,7 +64,28 @@ export function useBrowserPhoneStart(runtime: Runtime): Pick<BrowserPhoneContext
         if (runtime.inputId) await runtime.rtc.current?.setAudioSettings({ micId: runtime.inputId });
         if (runtime.outputId && runtime.rtc.current) runtime.rtc.current.speaker = runtime.outputId;
         check(operation);
-        if (call.state !== 'active') await call.answer();
+        if (call.state !== 'active') {
+          // Only change the outgoing staff leg. Send its answer before ICE
+          // gathering finishes so a slow network cannot stall the first reply.
+          if (operation.kind === 'outbound' && call.options) call.options.trickleIce = true;
+          await call.answer();
+        }
+        // answer() finishes when the SDK starts negotiation. Keep the same
+        // request pending until this staff leg connects or the provider ends it.
+        if (operation.kind === 'outbound') {
+          for (;;) {
+            check(operation);
+            const current = runtime.sdkCall.current;
+            if (!current || runtime.activeRef.current?.offer.voice_call_id !== id
+              || !matchesBrowserOffer(active.offer, current.telnyxIDs.telnyxCallControlId)
+              || ['hangup', 'destroy', 'purge'].includes(current.state)) {
+              throw new Error('The browser phone disconnected before the call could start. Reconnect and try again.');
+            }
+            if (current.state === 'active') break;
+            if (Date.now() >= until) throw new Error('The browser phone did not connect in time. Reconnect and try again.');
+            await delay();
+          }
+        }
         await runtime.playAudio();
         runtime.invalidate();
         return;

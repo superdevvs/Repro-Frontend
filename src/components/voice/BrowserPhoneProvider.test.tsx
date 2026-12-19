@@ -56,7 +56,7 @@ async function connectPhone() {
 }
 function makeCall(id = 'agent-leg') {
   const call = {
-    state: 'ringing', telnyxIDs: { telnyxCallControlId: id }, isAudioMuted: false,
+    state: 'ringing', telnyxIDs: { telnyxCallControlId: id }, isAudioMuted: false, options: { trickleIce: false },
     answer: vi.fn(async () => { call.state = 'active'; mocks.handlers['telnyx.notification']?.({ type: 'callUpdate', call }); }),
     hangup: vi.fn(async () => { call.state = 'hangup'; mocks.handlers['telnyx.notification']?.({ type: 'callUpdate', call }); }),
     muteAudio: vi.fn(() => { call.isAudioMuted = true; }), unmuteAudio: vi.fn(() => { call.isAudioMuted = false; }),
@@ -145,6 +145,7 @@ describe('browser phone lifecycle and customer controls', () => {
     expect(call.answer).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Answer' }));
     await user.click(await screen.findByRole('button', { name: 'Hold caller' }));
+    expect(call.options.trickleIce).toBe(false);
     await waitFor(() => expect(mocks.performVoiceBrowserAction).toHaveBeenCalledWith(12, 'hold', {}));
     await user.click(screen.getByRole('button', { name: 'Keypad' }));
     await user.click(screen.getByRole('button', { name: '5' }));
@@ -228,6 +229,35 @@ describe('browser phone lifecycle and customer controls', () => {
     await waitFor(() => expect(call.answer).toHaveBeenCalledOnce());
     expect(mocks.gum).toHaveBeenCalledOnce(); expect(mocks.startHumanVoiceCall).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.getByTestId('outgoing-phase')).toHaveTextContent('idle'));
+  });
+
+  it.each(['active', 'hangup'])('keeps an outbound call pending after answer until the staff leg reports %s', async (result) => {
+    const call = makeCall();
+    call.answer.mockImplementation(async () => { call.state = 'answering'; });
+    mocks.startHumanVoiceCall.mockImplementationOnce(async () => {
+      offers = [{ voice_call_id: 12, agent_call_control_id: 'agent-leg', role: 'agent', state: 'ringing' }];
+      mocks.handlers['telnyx.notification']?.({ type: 'callUpdate', call });
+      return { id: 12 };
+    });
+    renderPhone();
+    const user = await connectPhone();
+    await user.click(screen.getByText('Start human'));
+    await waitFor(() => expect(call.answer).toHaveBeenCalledOnce());
+    expect(call.options.trickleIce).toBe(true);
+    expect(screen.getByTestId('outgoing-phase')).toHaveTextContent('answering');
+    act(() => {
+      call.state = result;
+      mocks.handlers['telnyx.notification']?.({ type: 'callUpdate', call });
+    });
+    await waitFor(() => expect(screen.getByTestId('outgoing-phase')).toHaveTextContent('idle'));
+    if (result === 'hangup') {
+      expect(screen.getByTestId('phone-error')).toHaveTextContent('disconnected before the call');
+      expect(mocks.cancelHumanVoiceCall).toHaveBeenCalledWith(mocks.startHumanVoiceCall.mock.calls[0][0].idempotency_key);
+    } else {
+      expect(mocks.cancelHumanVoiceCall).not.toHaveBeenCalled();
+    }
+    expect(mocks.startHumanVoiceCall).toHaveBeenCalledOnce();
+    expect(call.answer).toHaveBeenCalledOnce();
   });
 
   it('waits for the current SDK ready signal even when initial server credentials contain old registration', async () => {
