@@ -20,13 +20,14 @@ beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockRetur
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('story selection', () => {
-  function openStory() {
+  function openStory(count = 25, maxFrames?: number) {
     const props = makeProps();
-    const media = Array.from({ length: 25 }, (_, index) => ({
+    const media = Array.from({ length: count }, (_, index) => ({
       ...props.workspace.media[0], id: String(index), name: `Room ${index}`,
     }));
     const frames = media.slice(0, 6).map(item => ({ mediaId: item.id, method: 'crop' as const, duration: 5 }));
     props.workspace = { ...props.workspace, status: 'draft', error: null, preparedFrames: [], media,
+      capabilities: maxFrames ? { video: { maxFrames } } : undefined,
       config: { ...props.workspace.config, frames, duration: 30 } };
     const { container } = render(<VideoWorkspace {...props} />);
     const actions = within(container.querySelector('.v4-editor-desktop-actions') as HTMLElement);
@@ -34,8 +35,26 @@ describe('story selection', () => {
     return { props, choices, actions };
   }
 
-  it('keeps five seconds per scene, supports swapping at capacity and blocks an empty story', async () => {
-    const { props, choices, actions } = openStory();
+  it('selects the full shoot in a saved six-scene draft while retaining crop choices', async () => {
+    const { props, choices, actions } = openStory(52);
+    fireEvent.click(actions.getByRole('button', { name: 'Choose 6 scenes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select all scenes' }));
+    expect(choices().filter(item => item.getAttribute('aria-pressed') === 'true')).toHaveLength(52);
+    fireEvent.click(actions.getByRole('button', { name: 'Use 52 scenes' }));
+    const prepare = await actions.findByRole('button', { name: 'Prepare 52 frames' });
+    expect(props.onSave).toHaveBeenCalledOnce();
+    const saved = vi.mocked(props.onSave).mock.calls[0][0];
+    expect(saved.frames.map(frame => frame.mediaId)).toEqual(props.workspace.media.map(item => item.id));
+    expect(saved.frames.slice(0, 6)).toEqual(props.workspace.config.frames);
+    expect(saved.duration).toBe(260);
+    expect(props.onPrepare).not.toHaveBeenCalled();
+    fireEvent.click(prepare);
+    await waitFor(() => expect(props.onPrepare).toHaveBeenCalledExactlyOnceWith(saved));
+    expect(props.onGenerate).not.toHaveBeenCalled();
+  });
+
+  it('keeps five seconds per scene, supports swapping at a server limit of 24 and blocks an empty story', () => {
+    const { props, choices, actions } = openStory(25, 24);
     fireEvent.click(actions.getByRole('button', { name: 'Choose 6 scenes' }));
     for (let i = 6; i < 24; i++) {
       fireEvent.click(choices()[i]);

@@ -40,9 +40,10 @@ export function VideoWorkspace({ workspace, preset, busy, error, capabilities, o
   const selectedIds = new Set(frames.map(frame => frame.mediaId));
   const active = media.find(item => item.id === activeId) || media[0];
   const activeFrame = frames.find(frame => frame.mediaId === active?.id);
-  const maxScenes = workspace.capabilities?.video?.maxFrames ?? DEFAULT_REEL_LIMIT;
+  const maxScenes = Math.min(media.length, workspace.capabilities?.video?.maxFrames ?? DEFAULT_REEL_LIMIT);
   const validSelection = frames.length > 0 && frames.length <= maxScenes;
   const atLimit = frames.length >= maxScenes;
+  const allSelected = frames.length === media.length;
   const sourceKey = JSON.stringify(workspace.media.map(item => item.id));
   const previousSources = useRef(sourceKey);
   useEffect(() => {
@@ -117,7 +118,7 @@ export function VideoWorkspace({ workspace, preset, busy, error, capabilities, o
     if (!next.some(frame => frame.mediaId === activeId)) setActiveId(next[0].mediaId);
   };
   const changeRatio = (ratio: StudioRatio) => {
-    setConfig(current => ({ ...current, ratio, frames: selectedFrames(current, media).map(frame => ({ ...frame, method: prepareMethod(dimensions[frame.mediaId]?.width || 0, dimensions[frame.mediaId]?.height || 0, ratio) })) }));
+    setConfig(current => ({ ...current, ratio, reviewedFrameIds: [], frames: selectedFrames(current, media).map(frame => ({ ...frame, method: prepareMethod(dimensions[frame.mediaId]?.width || 0, dimensions[frame.mediaId]?.height || 0, ratio) })) }));
     setReviewed(new Set());
   };
   const move = (index: number, by: number) => {
@@ -154,6 +155,10 @@ export function VideoWorkspace({ workspace, preset, busy, error, capabilities, o
   const stripItems = (frames.length ? frames.map(frame => media.find(item => item.id === frame.mediaId)!).filter(Boolean) : media).map(item => ({ id: item.id, name: item.name, url: prepared.get(item.id)?.url || item.thumbnailUrl || item.url, detail: '0:05' }));
   return <><EditorShell title={TITLES[step]} subtitle={step === 'media' ? `${frames.length} of ${maxScenes} scenes · ${frames.length * FRAME_SECONDS}s` : `${preset.name} · ${['setup', 'prepare'].includes(step) ? 'Create' : step === 'result' ? 'Deliver' : 'Refine'}`} shootLabel={workspace.name} onBack={goBack} onChangeSource={changeMedia} actions={actions} status={running ? workspace.status : notice || (step === 'media' ? preset.name : `${frames.length} scenes · ${config.duration}s`)} error={localError || error || workspace.error} inspector={inspector} filmstrip={<MediaFilmstrip items={stripItems} selectedId={active.id} onSelect={focusScene} label={frames.length ? 'Story scenes' : 'Source images'} />}>
     {notice && <p className="v4-workspace-notice" role="status">{notice}</p>}
+    {!running && step === 'prepare' && frames.length > 12 && <div className="v4-prep-note">
+      <strong>{frames.length} photos · {formatTime(config.duration)} total</strong>
+      <p>Each scene can use AI credits for framing and motion. Review your selection before preparing the reel.</p>
+    </div>}
     {failedPreparation && <div className="v4-prep-note" role="status"><strong>Frame preparation stopped</strong><p>{readyFrames.length} of {frames.length} frames are ready. Retry to finish preparation; completed frames stay saved.</p></div>}
     {!canPrepare && (step === 'prepare' || failedPreparation) && <p className="v4-prep-note">AI Extend is not available right now. Choose Crop or Fit for these frames, or try again after the service is configured.</p>}
     {running ? <div className="v4-video-generation"><div className="v4-video-generation-preview" style={{ aspectRatio: RATIO_VALUES[config.ratio], maxWidth: `${RATIO_VALUES[config.ratio] * 65}dvh` }}>
@@ -162,8 +167,8 @@ export function VideoWorkspace({ workspace, preset, busy, error, capabilities, o
     </div></div> :
     step === 'setup' ? <div className="v4-video-setup"><FramePreview media={active} method="crop" ratio={config.ratio} /><div className="v4-video-setup-controls"><h2>How will you share it?</h2><div className="v4-field">
       <strong>{frames.length} scenes · {frames.length * FRAME_SECONDS}s</strong>
-      <p className="v4-muted">Choose up to {maxScenes} photos. Each adds {FRAME_SECONDS} seconds to your reel.</p>
-      {media.length > maxScenes && <p className="v4-muted">You have {media.length} photos available. Swap scenes on the next step.</p>}
+      <p className="v4-muted">Choose any of your {media.length} photos. Each adds {FRAME_SECONDS} seconds to your reel.</p>
+      {media.length > maxScenes && <p className="v4-muted">This workspace supports {maxScenes} scenes per reel. Swap scenes on the next step.</p>}
       {media.length >= 3 && <div className="v4-choice-row" role="group" aria-label="Quick lengths">
         {[3, 6, 9, 12, 18, 24].filter(count => count <= maxScenes && count <= media.length).map(count =>
           <Button key={count} variant="outline" aria-pressed={frames.length === count} onClick={() => chooseLength(count)}>{count * FRAME_SECONDS}s</Button>)}
@@ -172,16 +177,22 @@ export function VideoWorkspace({ workspace, preset, busy, error, capabilities, o
       <div className="v4-gallery-toolbar">
         <div>
           <h2 aria-live="polite">{frames.length} of {maxScenes} scenes selected · {frames.length * FRAME_SECONDS}s</h2>
-          <p className="v4-muted">{atLimit ? `This reel fits ${maxScenes} photos. Deselect a scene to swap it.` : `Select photos in story order. Each adds ${FRAME_SECONDS} seconds.`}</p>
+          <p className="v4-muted">{allSelected ? 'All photos are selected. Deselect any you want to leave out.' : atLimit ? `This reel fits ${maxScenes} photos. Deselect a scene to swap it.` : `Select photos in story order. Each adds ${FRAME_SECONDS} seconds.`}</p>
         </div>
-        <Button variant="outline" disabled={block} onClick={changeMedia}>Add media</Button>
+        <div className="flex flex-wrap gap-2">
+          {frames.length > 0 && <Button variant="ghost" disabled={block} onClick={() => changeScenes([])}>Clear scenes</Button>}
+          {!atLimit && <Button variant="outline" disabled={block} onClick={() => chooseLength(maxScenes)}>
+            {maxScenes === media.length ? 'Select all scenes' : `Select ${maxScenes} scenes`}
+          </Button>}
+          <Button variant="outline" disabled={block} onClick={changeMedia}>Add media</Button>
+        </div>
       </div>
       <div className="v4-scene-selection">{media.map(item =>
         <button type="button" className="v4-scene-choice disabled:opacity-50" aria-pressed={selectedIds.has(item.id)} key={item.id}
           disabled={block || (atLimit && !selectedIds.has(item.id))} onClick={() => selectMedia(item)}>
           <StudioImage src={item.thumbnailUrl || item.url} alt={item.name} loading="lazy" onLoad={event => { const width = event.currentTarget.naturalWidth, height = event.currentTarget.naturalHeight; setDimensions(current => current[item.id]?.width === width && current[item.id]?.height === height ? current : { ...current, [item.id]: { width, height } }); }} /><span>{item.name}</span><i>{selectedIds.has(item.id) ? frames.findIndex(frame => frame.mediaId === item.id) + 1 : atLimit ? '–' : '+'}</i>
         </button>)}
-      </div>{frames.length > 0 && <div className="v4-story-order"><h2>Your sequence · {frames.length * FRAME_SECONDS}s</h2>{frames.map((frame, index) => <div key={frame.mediaId}><span>{String(index + 1).padStart(2, '0')}</span><strong>{media.find(item => item.id === frame.mediaId)?.name}</strong><small>{formatTime(index * FRAME_SECONDS)}–{formatTime((index + 1) * FRAME_SECONDS)}</small><Button variant="ghost" size="icon" aria-label={`Move scene ${index + 1} earlier`} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp /></Button><Button variant="ghost" size="icon" aria-label={`Move scene ${index + 1} later`} disabled={index === frames.length - 1} onClick={() => move(index, 1)}><ArrowDown /></Button></div>)}</div>}</> : step === 'prepare' ? <FramePreparation media={media} frames={frames} ratio={config.ratio} onChange={next => { setConfig(current => ({ ...current, frames: next })); setReviewed(new Set()); }} /> : step === 'review' ? <><div className="v4-gallery-toolbar"><div><h2>{readyFrames.length} prepared frames</h2><p className="v4-muted">Review every image. Select a frame to refine or use it.</p></div><span className="v4-muted">{config.ratio} · {config.duration}s</span></div><div className="v4-prepared-row">{frames.map((frame, index) => { const item = media.find(source => source.id === frame.mediaId)!; const result = prepared.get(item.id); return <article key={item.id} className="v4-prepared-card" data-active={active.id === item.id}><button type="button" className="v4-prepared-image-button" onClick={() => setActiveId(item.id)}>{result ? <FramePreview media={item} method={frame.method} ratio={config.ratio} resultUrl={result.url} /> : <div className="v4-frame-pending" style={{ aspectRatio: RATIO_VALUES[config.ratio] }}><RefreshCw /><span>Waiting for prepared frame</span></div>}</button><div className="v4-card-caption"><strong>{String(index + 1).padStart(2, '0')} {item.name}</strong><small>0:05</small></div><p>{methodLabel(frame.method)}{result ? ` · V${result.version}` : ''}</p><div className="v4-prepared-actions"><Button variant="outline" disabled={!result || block} onClick={() => setFeedback(item)}>Refine</Button><Button variant="outline" aria-pressed={reviewed.has(reviewKey(frame))} disabled={!result || block} onClick={() => markReviewed(frame)}><Check />{reviewed.has(reviewKey(frame)) ? 'Reviewed' : 'Use frame'}</Button></div></article>; })}</div></> : step === 'style' ? <VideoStyling config={config} onChange={setConfig} media={active} preparedUrl={prepared.get(active.id)?.url} /> :
+      </div>{frames.length > 0 && <div className="v4-story-order"><h2>Your sequence · {frames.length * FRAME_SECONDS}s</h2>{frames.map((frame, index) => <div key={frame.mediaId}><span>{String(index + 1).padStart(2, '0')}</span><strong>{media.find(item => item.id === frame.mediaId)?.name}</strong><small>{formatTime(index * FRAME_SECONDS)}–{formatTime((index + 1) * FRAME_SECONDS)}</small><Button variant="ghost" size="icon" aria-label={`Move scene ${index + 1} earlier`} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp /></Button><Button variant="ghost" size="icon" aria-label={`Move scene ${index + 1} later`} disabled={index === frames.length - 1} onClick={() => move(index, 1)}><ArrowDown /></Button></div>)}</div>}</> : step === 'prepare' ? <FramePreparation media={media} frames={frames} ratio={config.ratio} onChange={next => { setConfig(current => ({ ...current, frames: next, reviewedFrameIds: [] })); setReviewed(new Set()); }} /> : step === 'review' ? <><div className="v4-gallery-toolbar"><div><h2>{readyFrames.length} prepared frames</h2><p className="v4-muted">Review every image. Select a frame to refine or use it.</p></div><span className="v4-muted">{config.ratio} · {config.duration}s</span></div><div className="v4-prepared-row">{frames.map((frame, index) => { const item = media.find(source => source.id === frame.mediaId)!; const result = prepared.get(item.id); return <article key={item.id} className="v4-prepared-card" data-active={active.id === item.id}><button type="button" className="v4-prepared-image-button" onClick={() => setActiveId(item.id)}>{result ? <FramePreview media={item} method={frame.method} ratio={config.ratio} resultUrl={result.url} /> : <div className="v4-frame-pending" style={{ aspectRatio: RATIO_VALUES[config.ratio] }}><RefreshCw /><span>Waiting for prepared frame</span></div>}</button><div className="v4-card-caption"><strong>{String(index + 1).padStart(2, '0')} {item.name}</strong><small>0:05</small></div><p>{methodLabel(frame.method)}{result ? ` · V${result.version}` : ''}</p><div className="v4-prepared-actions"><Button variant="outline" disabled={!result || block} onClick={() => setFeedback(item)}>Refine</Button><Button variant="outline" aria-pressed={reviewed.has(reviewKey(frame))} disabled={!result || block} onClick={() => markReviewed(frame)}><Check />{reviewed.has(reviewKey(frame)) ? 'Reviewed' : 'Use frame'}</Button></div></article>; })}</div></> : step === 'style' ? <VideoStyling config={config} onChange={setConfig} media={active} preparedUrl={prepared.get(active.id)?.url} /> :
     <div className="v4-video-result">{output ? <><video ref={video} key={output.id} src={output.url} poster={output.thumbnailUrl} controls playsInline preload="metadata" style={{ aspectRatio: RATIO_VALUES[config.ratio] }} onTimeUpdate={event => setPlayback(event.currentTarget.currentTime)} /><div className="v4-video-result-caption"><span>Version {output.version}</span><span>{config.ratio} · {config.duration}s</span></div></> : <div className="v4-workspace-empty"><EmptyState icon="videos" title={<>No video output yet</>} size="compact" /><p>Generate the reel after reviewing every prepared frame.</p><Button onClick={() => setStep('review')}>Review frames</Button></div>}</div>}
   </EditorShell>{feedback && <FeedbackEditor key={feedback.id} mediaId={feedback.id} name={feedback.name} imageUrl={prepared.get(feedback.id)?.url || feedback.url} busy={block} referenceMedia={media} referenceImagesEnabled={capabilities?.revision.referenceImages} revisionReady={capabilities?.revision.ready ?? true} unavailableReason={capabilities?.revision.reason} onClose={() => setFeedback(null)} onSubmit={async value => { await onRefine(value); setReviewed(current => new Set([...current].filter(key => !key.startsWith(`${feedback.id}:`)))); setStep('review'); }} onDetect={onDetect} />}</>;
 }

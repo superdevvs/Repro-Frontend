@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { findPreset, initialConfig, reselectedConfig } from './presets';
 import type { V4Media } from './types';
 
-const media: V4Media[] = Array.from({ length: 52 }, (_, i) => ({ id: `file:${i + 1}`, fileId: i + 1, shootId: 1, name: `${i + 1}.jpg`, kind: 'image', url: '/photo.jpg', thumbnailUrl: '/photo.jpg' }));
+const photos = (length: number): V4Media[] => Array.from({ length }, (_, i) => ({ id: `file:${i + 1}`, fileId: i + 1, shootId: 1, name: `${i + 1}.jpg`, kind: 'image', url: '/photo.jpg', thumbnailUrl: '/photo.jpg' }));
+const media = photos(52);
 describe('V4 initial edit scope', () => {
   it('keeps every selected photo for a whole-shoot recipe', () => {
     for (const id of ['full-shoot', 'listing-ready', 'color-correction', 'decluttering', 'green-grass', 'twilight']) {
@@ -12,16 +13,26 @@ describe('V4 initial edit scope', () => {
       expect(config.duration).toBe(30);
     }
   });
-  it.each(['walkthrough', 'property-reel', 'social-teaser'])('uses each selected photo in order up to the reel limit for %s', id => {
-    for (const count of [6, 7, 8, 9, 10, 11, 12, 13, 23, 24, 25, 52]) {
-      const config = initialConfig(findPreset(id), media.slice(0, count));
-      const expected = media.slice(0, Math.min(count, 24));
-      expect(config.frames.map(f => f.mediaId)).toEqual(expected.map(m => m.id));
-      expect(config.duration).toBe(expected.length * 5);
+  it.each(['walkthrough', 'property-reel', 'social-teaser'])('uses the whole selected shoot in order for %s', id => {
+    for (const count of [6, 7, 8, 9, 10, 11, 12, 13, 23, 24, 25, 52, 300]) {
+      const selected = photos(count);
+      const config = initialConfig(findPreset(id), selected);
+      expect(config.frames.map(f => f.mediaId)).toEqual(selected.map(m => m.id));
+      expect(config.duration).toBe(count * 5);
       expect(config.transition).toBe('none');
       expect(config.text.style).toBe('none');
       expect(config.frames.every(f => f.method === 'extend' && f.duration === 5)).toBe(true);
     }
+  });
+  it('keeps initial and expanded reels within the 300-photo workspace limit', () => {
+    const preset = findPreset('walkthrough');
+    const oversize = photos(301);
+    const initial = initialConfig(preset, oversize);
+    expect(initial.frames.map(frame => frame.mediaId)).toEqual(oversize.slice(0, 300).map(item => item.id));
+    expect(initial.duration).toBe(1500);
+    const expanded = reselectedConfig(preset, oversize, initialConfig(preset, media), media);
+    expect(expanded.frames).toEqual(initial.frames);
+    expect(expanded.duration).toBe(1500);
   });
   it('keeps scene order, per-frame choices and styling when adding sources to a draft', () => {
     const preset = findPreset('walkthrough');

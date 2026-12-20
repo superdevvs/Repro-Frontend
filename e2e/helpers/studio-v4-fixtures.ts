@@ -12,10 +12,11 @@ export const fixtureShoot = {
   location: 'Georgetown', label: 'Georgetown', thumbnailUrl: '/studio-assets/hero-after.webp',
   updatedAt: '2026-09-06T10:00:00Z',
 };
-export const fixtureMedia: V4Media[] = Array.from({ length: 12 }, (_, i) => ({
+export const fixturePhotos = (length: number): V4Media[] => Array.from({ length }, (_, i) => ({
   id: `file:${101 + i}`, fileId: 101 + i, shootId: 42, name: `Image ${String(i + 1).padStart(2, '0')}.jpg`,
   kind: 'image', url: `/api/shoots/42/files/${101 + i}/preview`, thumbnailUrl: `/api/shoots/42/files/${101 + i}/preview`,
 }));
+export const fixtureMedia = fixturePhotos(12);
 
 export function workspaceFixture(overrides: Partial<V4Workspace> = {}): V4Workspace {
   return {

@@ -1,12 +1,8 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { fixtureMedia, installStudioFixtures, workspaceFixture, type StudioFixtures } from './helpers/studio-v4-fixtures';
+import { fixtureMedia, fixturePhotos, installStudioFixtures, workspaceFixture, type StudioFixtures } from './helpers/studio-v4-fixtures';
 
-const walkthroughLibrary = [...fixtureMedia, ...Array.from({ length: 13 }, (_, i) => {
-  const fileId = 113 + i;
-  const url = `/api/shoots/42/files/${fileId}/preview`;
-  return { ...fixtureMedia[0], id: `file:${fileId}`, fileId, name: `Image ${13 + i}.jpg`, url, thumbnailUrl: url };
-})];
+const walkthroughLibrary = fixturePhotos(52);
 const shootEntry = '/ai-editing?d=command-center&rec=shoot%3A42&media=images&preset=listing-ready';
 const mutations = (state: StudioFixtures) => state.requests.filter(r => r.path.startsWith('/studio/workspaces') && !r.path.startsWith('/studio/workspaces/sources/') && r.method !== 'GET');
 const generationRequests = (state: StudioFixtures) => state.requests.filter(r => /\/(generate|prepare|revisions)$/.test(r.path));
@@ -56,6 +52,23 @@ test.describe('V4 Studio with isolated HTTP fixtures', () => {
     await expect(page.getByRole('button', { name: 'View 12 selected files' })).toHaveCount(0);
     expect(state.requests.some(r => r.path === '/studio/workspaces/sources/shoots/42/media')).toBe(false);
     expect(mutations(state)).toEqual([]);
+  });
+
+  test('explains the walkthrough workspace limit before accepting 300 of 301 photos', async ({ page, baseURL }) => {
+    const state = await installStudioFixtures(page, baseURL);
+    state.availableMedia = fixturePhotos(301);
+    await page.goto('/ai-editing?section=video');
+    await page.getByRole('button', { name: /Select shoot/ }).click();
+    await page.getByRole('button', { name: 'Browse photos' }).click();
+    const picker = page.getByRole('dialog', { name: '8704 Margaret Lane' });
+    await picker.getByRole('button', { name: 'Select all', exact: true }).click();
+    await expect(picker.getByRole('alert')).toContainText('300 source photos. Remove 1 to continue.');
+    await expect(picker.getByRole('button', { name: 'Use 301 photos' })).toBeDisabled();
+    await picker.getByRole('button', { name: 'Remove Image 01.jpg', exact: true }).click();
+    await expect(picker.getByRole('alert')).toHaveCount(0);
+    await expect(picker.getByRole('button', { name: 'Use 300 photos' })).toBeEnabled();
+    expect(mutations(state)).toEqual([]);
+    expect(state.unexpectedStudioRequests).toEqual([]);
   });
 
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
@@ -132,7 +145,7 @@ test.describe('V4 Studio with isolated HTTP fixtures', () => {
       expect(state.unexpectedStudioRequests).toEqual([]);
     });
 
-    test(`creates a two-minute walkthrough from the picker and keeps extra sources for swaps at ${viewport.width}px`, async ({ page, baseURL }) => {
+    test(`creates a full 52-photo walkthrough from the picker at ${viewport.width}px`, async ({ page, baseURL }) => {
       await page.setViewportSize(viewport);
       const state = await installStudioFixtures(page, baseURL);
       state.availableMedia = walkthroughLibrary;
@@ -140,33 +153,32 @@ test.describe('V4 Studio with isolated HTTP fixtures', () => {
       await page.getByRole('button', { name: /Select shoot/ }).click();
       await page.getByRole('button', { name: 'Browse photos' }).click();
       await page.getByRole('button', { name: 'Select all', exact: true }).click();
-      await expect(page.getByText(/All 25 photos stay available/)).toBeVisible();
-      await page.getByRole('button', { name: 'Use 25 photos' }).click();
+      await page.getByRole('button', { name: 'Use 52 photos', exact: true }).click();
       await page.getByRole('button', { name: 'Continue to editor' }).click();
-      await expect(page.getByRole('button', { name: 'Choose 24 scenes' })).toBeInViewport();
+      await expect(page.getByRole('button', { name: 'Choose 52 scenes', exact: true })).toBeInViewport();
       const project = state.workspaces.get('ws-created-1')!;
       expect(project.presetId).toBe('walkthrough');
-      expect(project.media).toHaveLength(25);
-      expect(project.config.frames.map(frame => frame.mediaId)).toEqual(walkthroughLibrary.slice(0, 24).map(item => item.id));
-      expect(project.config.duration).toBe(120);
+      expect(project.media).toHaveLength(52);
+      expect(project.config.frames.map(frame => frame.mediaId)).toEqual(walkthroughLibrary.map(item => item.id));
+      expect(project.config.duration).toBe(260);
       await noPageOverflow(page);
       expect(generationRequests(state)).toEqual([]);
       expect(state.unexpectedStudioRequests).toEqual([]);
     });
 
-    test(`expands a six-scene walkthrough to eight then twenty-four and restores the saved order at ${viewport.width}px`, async ({ page, baseURL }, testInfo) => {
+    test(`expands a six-scene walkthrough to all 52 photos and restores the saved order at ${viewport.width}px`, async ({ page, baseURL }, testInfo) => {
       await page.setViewportSize(viewport);
       const media = walkthroughLibrary;
-      const reel = workspaceFixture({ presetId: 'walkthrough', name: 'Georgetown walkthrough', media });
+      const reel = workspaceFixture({ presetId: 'walkthrough', name: 'Georgetown walkthrough', media, capabilities: { video: { maxFrames: 300 } } });
       reel.config = { ...reel.config, ratio: '9:16', duration: 30, frames: media.slice(0, 6).map(m => ({ mediaId: m.id, method: 'extend', duration: 5 })) };
       const state = await installStudioFixtures(page, baseURL, [reel]);
       await page.goto(`/ai-editing?section=video&workspace=${reel.id}`);
       await page.getByRole('button', { name: 'Choose 6 scenes', exact: true }).click();
       const choices = page.locator('.v4-scene-choice');
-      await expect(choices).toHaveCount(25);
+      await expect(choices).toHaveCount(52);
       await expect(page.locator('.v4-scene-choice[aria-pressed="true"]')).toHaveCount(6);
 
-      // Choose out of source order so a reload cannot pass by taking the first twenty-four photos.
+      // Selecting all and reloading must preserve the chosen order at the start of the story.
       await choices.nth(7).click();
       await choices.nth(6).click();
       await expect(page.getByRole('button', { name: 'Use 8 scenes', exact: true })).toBeEnabled();
@@ -174,31 +186,30 @@ test.describe('V4 Studio with isolated HTTP fixtures', () => {
       for (const index of [8, 9, 10, 11]) await choices.nth(index).click();
       await expect(choices.nth(12)).toBeEnabled();
       await expect(page.locator('.v4-editor-inspector')).toContainText('60 seconds');
-      for (let index = 12; index < 24; index++) await choices.nth(index).click();
-      await expect(choices.nth(24)).toBeDisabled();
-      await expect(choices.nth(23)).toBeEnabled();
-      await expect(page.locator('.v4-editor-inspector')).toContainText('120 seconds');
-      const useScenes = page.getByRole('button', { name: 'Use 24 scenes', exact: true });
+      await page.getByRole('button', { name: 'Select all scenes', exact: true }).click();
+      await expect(page.locator('.v4-scene-choice[aria-pressed="true"]')).toHaveCount(52);
+      await expect(page.locator('.v4-editor-inspector')).toContainText('260 seconds');
+      const useScenes = page.getByRole('button', { name: 'Use 52 scenes', exact: true });
       await expect(useScenes).toBeInViewport();
       await noPageOverflow(page);
-      await page.screenshot({ path: testInfo.outputPath(`walkthrough-24-scenes-${viewport.width}.png`), animations: 'disabled' });
+      await page.screenshot({ path: testInfo.outputPath(`walkthrough-52-scenes-${viewport.width}.png`), animations: 'disabled' });
       await useScenes.click();
-      await expect(page.locator('.v4-prep-card')).toHaveCount(24);
+      await expect(page.locator('.v4-prep-card')).toHaveCount(52);
       expect(generationRequests(state)).toEqual([]);
-      await page.getByRole('button', { name: 'Prepare 24 frames', exact: true }).click();
+      await page.getByRole('button', { name: 'Prepare 52 frames', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Preparing frames', exact: true })).toBeDisabled();
 
       const saved = state.workspaces.get(reel.id)!;
-      const ordered = [...media.slice(0, 6), media[7], media[6], ...media.slice(8, 24)];
-      expect(saved.config.duration).toBe(120);
+      const ordered = [...media.slice(0, 6), media[7], media[6], ...media.slice(8)];
+      expect(saved.config.duration).toBe(260);
       expect(saved.config.frames.map(frame => frame.mediaId)).toEqual(ordered.map(item => item.id));
       saved.status = 'ready';
       saved.progress = 100;
       saved.preparedFrames = saved.config.frames.map(frame => ({ mediaId: frame.mediaId, method: frame.method, url: '/studio-assets/hero-after.webp', status: 'completed', version: 1 }));
       await page.reload();
       await expect(page.locator('.v4-prepared-card .v4-card-caption strong')).toHaveText(ordered.map((item, i) => `${String(i + 1).padStart(2, '0')} ${item.name}`));
-      await expect(page.getByRole('button', { name: 'Use 24 frames', exact: true })).toBeDisabled();
-      await expect(page.locator('.v4-editor-inspector')).toContainText('120 seconds');
+      await expect(page.getByRole('button', { name: 'Use 52 frames', exact: true })).toBeDisabled();
+      await expect(page.locator('.v4-editor-inspector')).toContainText('260 seconds');
       await noPageOverflow(page);
       expect(generationRequests(state).map(r => r.path)).toEqual([`/studio/workspaces/${reel.id}/prepare`]);
       expect(state.unexpectedStudioRequests).toEqual([]);

@@ -234,7 +234,7 @@ export function PhotoWorkspace({ workspace, preset, busy, error, capabilities, o
   <Dialog open={scopeOpen} onOpenChange={setScopeOpen}><DialogContent className="v4-editor-dialog v4-scope-dialog">
     <DialogTitle>Apply this recipe to photos</DialogTitle>
     <DialogDescription>{selected.length} selected. Choose the exact photos to edit together.</DialogDescription>
-    <div className="v4-scope-grid auto-rows-max">{media.map(item => (
+    <div className="v4-scope-grid">{media.map(item => (
       <button type="button" key={item.id} aria-pressed={selectedIds.has(item.id)} onClick={() => toggleScope(item.id)}>
         <StudioImage src={item.thumbnailUrl || item.url} alt="" loading="lazy" />
         <span>{selectedIds.has(item.id) && <Check size={16} className="shrink-0" />}<strong className="truncate font-normal" title={item.name}>{item.name}</strong></span>
