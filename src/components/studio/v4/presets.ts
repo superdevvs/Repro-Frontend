@@ -1,5 +1,6 @@
 import { newTimeline, pruneTimeline } from '@/features/studio-video/editorOps';
 import type { V4Config, V4Media, V4Preset } from './types';
+import { DEFAULT_REEL_LIMIT, FRAME_SECONDS, reelDuration } from './reelSelection';
 
 export const V4_PRESETS: V4Preset[] = [
   { id: 'listing-ready', name: 'Listing ready', description: 'Balanced light. Natural color. Every photo ready.', kind: 'image', tag: 'Most used', icon: 'sparkles', color: 'workflow-photo-enhancement', workflow: 'photo-enhancement' },
@@ -18,21 +19,38 @@ export const V4_PRESETS: V4Preset[] = [
   { id: 'social-teaser', name: 'Social teaser', description: 'A short first impression, made for social.', kind: 'video', tag: 'New', icon: 'play', color: 'workflow-video-cleanup', workflow: 'reel-generator' },
 ];
 export const findPreset = (id?: string | null) => V4_PRESETS.find(p => p.id === id) || V4_PRESETS[0];
-/** Config after the user changes a workspace's photos. The video editor keeps its draft, minus removed photos. */
-export function reselectedConfig(preset: V4Preset, media: V4Media[], current: V4Config): V4Config {
-  if (preset.id === 'video-editor' && current.timeline) {
-    return { ...current, timeline: pruneTimeline(current.timeline, media.filter(m => m.kind !== 'video').map(m => m.id)) };
+/** Keep the draft order and append only new sources. A deselected photo stays deselected. */
+export function reselectedConfig(preset: V4Preset, media: V4Media[], current: V4Config, previousMedia: V4Media[], maxFrames = DEFAULT_REEL_LIMIT): V4Config {
+  const photos = media.filter(m => m.kind !== 'video');
+  if (preset.id === 'video-editor') {
+    return current.timeline
+      ? { ...current, timeline: pruneTimeline(current.timeline, photos.map(m => m.id)) }
+      : initialConfig(preset, media, current.prompt);
   }
-  return initialConfig(preset, media, current.prompt);
+  const available = new Set(photos.map(m => m.id));
+  const previous = new Set(previousMedia.map(m => m.id));
+  const retained = current.frames.filter(frame => available.has(frame.mediaId));
+  const added = photos.filter(m => !previous.has(m.id)).map(m => ({
+    mediaId: m.id, method: 'extend' as const, duration: FRAME_SECONDS,
+  }));
+  if (preset.kind === 'image') return { ...current, frames: [...retained, ...added] };
+
+  const frames = [...retained, ...added.slice(0, Math.max(0, maxFrames - retained.length))];
+  const mediaChanged = previousMedia.length !== media.length || previousMedia.some((item, index) => item.id !== media[index].id);
+  if (!mediaChanged) return current;
+  return { ...current, frames, duration: reelDuration(frames.length), reviewedFrameIds: [] };
 }
+
 export function initialConfig(preset: V4Preset, media: V4Media[], prompt = ''): V4Config {
   if (preset.id === 'video-editor') {
     // The editor keeps its whole draft in the timeline; the legacy frame list stays empty.
     return { prompt, ratio: '16:9', duration: 30, transition: 'none', transitionDuration: 0.5, text: { title: '', subtitle: '', style: 'none', position: 'bottom' }, adjustments: {}, frames: [],
       timeline: newTimeline(media.filter(m => m.kind !== 'video').map(m => m.id)) };
   }
-  const frames = media.filter(m => m.kind !== 'video').slice(0, preset.kind === 'image' ? undefined : preset.id === 'social-teaser' ? 3 : 6).map(m => ({ mediaId: m.id, method: 'extend' as const, duration: 5 }));
-  return { prompt, ratio: preset.kind === 'video' ? '9:16' : '16:9', duration: preset.kind === 'video' ? Math.max(5, frames.length * 5) : 30, transition: 'none', transitionDuration: 0.5,
+  const photos = media.filter(m => m.kind !== 'video');
+  const frames = (preset.kind === 'video' ? photos.slice(0, DEFAULT_REEL_LIMIT) : photos)
+    .map(m => ({ mediaId: m.id, method: 'extend' as const, duration: FRAME_SECONDS }));
+  return { prompt, ratio: preset.kind === 'video' ? '9:16' : '16:9', duration: preset.kind === 'video' ? reelDuration(frames.length) : 30, transition: 'none', transitionDuration: 0.5,
     text: { title: '', subtitle: '', style: 'none', position: 'bottom' }, adjustments: preset.id === 'virtual-staging'
       ? { roomType: 'living', furnitureStyle: 'modern', removal: 'off', addFurniture: true, variationCount: 1, watermark: false, resolution: 'default', useDetectedMask: false }
       : {}, frames };

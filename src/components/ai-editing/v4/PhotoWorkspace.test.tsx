@@ -311,6 +311,44 @@ describe('photo generation scope and selected versions', () => {
     expect(props.onGenerate).not.toHaveBeenCalled();
   });
 
+  it('opens the source picker with unsaved recipe settings and only the chosen photos', () => {
+    const props = makeProps();
+    props.onChangeMediaWithDraft = vi.fn();
+    props.workspace.media.push({ id: 'b', name: 'Interior', kind: 'image', url: '/b.jpg', thumbnailUrl: '/b-thumb.jpg' });
+    props.workspace.config.frames.push({ mediaId: 'b', duration: 5, method: 'fit' });
+    render(<PhotoWorkspace {...props} />);
+    fireEvent.change(screen.getByLabelText('Enhancement style'), { target: { value: 'warm' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Choose photos' }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Exterior' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Add photos' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(props.onChangeMediaWithDraft).toHaveBeenCalledExactlyOnceWith({
+      ...props.workspace.config, adjustments: { enhanceType: 'warm' }, frames: [props.workspace.config.frames[1]],
+    });
+    expect(props.onChangeMedia).not.toHaveBeenCalled();
+    expect(props.onSave).not.toHaveBeenCalled();
+    expect(props.onGenerate).not.toHaveBeenCalled();
+  });
+
+  it('can still add sources with the original picker callback', () => {
+    const props = makeProps();
+    render(<PhotoWorkspace {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to selected photos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add photos' }));
+    expect(props.onChangeMedia).toHaveBeenCalledExactlyOnceWith();
+    expect(props.onGenerate).not.toHaveBeenCalled();
+  });
+
+  it('keeps full shoot sources fixed', () => {
+    const props = makeProps();
+    props.preset = { ...props.preset, id: 'full-shoot', name: 'Full Shoot' };
+    props.workspace.presetId = 'full-shoot';
+    render(<PhotoWorkspace {...props} />);
+    expect(screen.getByRole('button', { name: 'Choose photos' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Apply to selected photos' })).not.toBeInTheDocument();
+  });
+
   it('allows deselecting the last photo without silently selecting the full shoot', () => {
     const props = makeProps();
     const { container } = render(<PhotoWorkspace {...props} />);

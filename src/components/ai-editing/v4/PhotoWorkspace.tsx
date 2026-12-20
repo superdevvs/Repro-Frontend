@@ -23,7 +23,7 @@ import { GenerationPhoto } from './GenerationPhoto';
 import { CustomPhotoControls } from './CustomPhotoControls';
 import { customPhotoTitles, type CustomPhotoTool } from './photoEditTools';
 import { studioWorkspaceService } from '@/services/studioWorkspaceService';
-export function PhotoWorkspace({ workspace, preset, busy, error, capabilities, onUpscale, onApplyEdits, onBack, onChangeMedia, onSave, onApproveShoot, onGenerate, onRefine, onCancel, onRefresh, onDetect }: V4WorkspaceProps) {
+export function PhotoWorkspace({ workspace, preset, busy, error, capabilities, onUpscale, onApplyEdits, onBack, onChangeMedia, onChangeMediaWithDraft, onSave, onApproveShoot, onGenerate, onRefine, onCancel, onRefresh, onDetect }: V4WorkspaceProps) {
   const sourceMedia = workspace.media.filter(item => item.kind !== 'video');
   const fullShoot = preset.id === 'full-shoot';
   const groups = fullShoot ? workspace.photoGroups : null;
@@ -136,6 +136,11 @@ export function PhotoWorkspace({ workspace, preset, busy, error, capabilities, o
     const next = new Set(selectedIds); if (next.has(id)) next.delete(id); else next.add(id);
     setConfig(current => ({ ...current, frames: media.filter(item => next.has(item.id)).map(item => ({ mediaId: item.id, duration: 5, method: 'fit' })) }));
   };
+  const addPhotos = () => {
+    setScopeOpen(false);
+    if (onChangeMediaWithDraft) onChangeMediaWithDraft(reviewDirty ? { ...config, reviewedOutputIds: [...reviewed] } : config);
+    else onChangeMedia();
+  };
   const markReviewed = (output?: V4Output) => {
     if (!output) return;
     const siblings = new Set(workspace.outputs.filter(item => item.mediaId === output.mediaId).map(item => item.id));
@@ -226,7 +231,20 @@ export function PhotoWorkspace({ workspace, preset, busy, error, capabilities, o
 
   </EditorShell>
   {feedback && <FeedbackEditor key={`${feedback.id}-${feedbackPrompt}`} initialPrompt={feedbackPrompt} mediaId={feedback.id} name={feedback.name} imageUrl={latest.get(feedback.id)?.url || feedback.url} busy={busy || running} referenceMedia={media} referenceImagesEnabled={customRevision?.referenceImages} detectionReady={capabilities?.detection?.ready ?? false} detectionUnavailableReason={capabilities?.detection?.reason} revisionReady={customRevision?.ready ?? true} unavailableReason={customRevision?.reason} detectOnOpen={detectOnOpen} onClose={() => setFeedback(null)} onSubmit={async request => { await photoOperation(request.mediaId, () => onRefine({ ...request, outputId: latest.get(request.mediaId)?.id, customEdit: true })); setEditPrompts(current => ({ ...current, [promptKey]: '' })); }} onDetect={onDetect} />}
-  <Dialog open={scopeOpen} onOpenChange={setScopeOpen}><DialogContent className="v4-editor-dialog v4-scope-dialog"><DialogTitle>Apply this recipe to photos</DialogTitle><DialogDescription>{selected.length} selected. Choose the exact photos to edit together.</DialogDescription><div className="v4-scope-grid">{media.map(item => <button type="button" key={item.id} aria-pressed={selectedIds.has(item.id)} onClick={() => toggleScope(item.id)}><StudioImage src={item.thumbnailUrl || item.url} alt="" /><span>{selectedIds.has(item.id) && <Check size={16} />}{item.name}</span></button>)}</div><Button data-variant="primary" disabled={!selected.length} onClick={() => setScopeOpen(false)}>Use {selected.length} photos</Button></DialogContent></Dialog>
+  <Dialog open={scopeOpen} onOpenChange={setScopeOpen}><DialogContent className="v4-editor-dialog v4-scope-dialog">
+    <DialogTitle>Apply this recipe to photos</DialogTitle>
+    <DialogDescription>{selected.length} selected. Choose the exact photos to edit together.</DialogDescription>
+    <div className="v4-scope-grid auto-rows-max">{media.map(item => (
+      <button type="button" key={item.id} aria-pressed={selectedIds.has(item.id)} onClick={() => toggleScope(item.id)}>
+        <StudioImage src={item.thumbnailUrl || item.url} alt="" loading="lazy" />
+        <span>{selectedIds.has(item.id) && <Check size={16} className="shrink-0" />}<strong className="truncate font-normal" title={item.name}>{item.name}</strong></span>
+      </button>
+    ))}</div>
+    <div className="v4-dialog-actions flex-wrap">
+      {!fullShoot && <Button variant="outline" disabled={busy || running} onClick={addPhotos}>Add photos</Button>}
+      <Button data-variant="primary" disabled={!selected.length} onClick={() => setScopeOpen(false)}>Use {selected.length} photos</Button>
+    </div>
+  </DialogContent></Dialog>
   <Dialog open={humanOpen} onOpenChange={setHumanOpen}><DialogContent className="v4-editor-dialog"><DialogTitle>Ask a human editor</DialogTitle><DialogDescription>Send the editing team a request for {active.name}.</DialogDescription><Textarea value={humanNote} onChange={event => setHumanNote(event.target.value)} placeholder="Describe the issue and the result you need." maxLength={4000} rows={4} /><Button data-variant="primary" disabled={!humanNote.trim() || humanBusy} onClick={() => void requestHuman()}>{humanBusy && <Loader2 aria-hidden="true" className="" />}Send request</Button></DialogContent></Dialog>
   </>;
 }

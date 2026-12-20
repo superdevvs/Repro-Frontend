@@ -131,6 +131,7 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
   const historyQuery = useRef('');
   const historySequence = useRef(0);
   const [picker, setPicker] = useState(false);
+  const pickerDraft = useRef<V4Config | null>(null);
   const pendingVideo = useRef<{ style?: string; effect?: string; prompt: string } | null>(null);
   const [pickerShoot, setPickerShoot] = useState<StudioShootRef | null>(null);
   const [entryLoading, setEntryLoading] = useState(false);
@@ -294,11 +295,18 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
     if (currentId.current === saved.id) setWorkspace(current => newestWorkspace(current, saved));
     return studioWorkspaceService.run(saved.id, action, body);
   });
+  const changeMedia = (draft?: V4Config) => {
+    if (!workspace || busy) return;
+    if (['preparing', 'generating'].includes(workspace.status)) {
+      setError('Wait for this job to finish, or cancel it before changing the source media.');
+      return;
+    }
+    pickerDraft.current = draft ?? null;
+    setPicker(true);
+  };
   const props: V4WorkspaceProps | null = workspace ? {
-    workspace, preset: findPreset(workspace.presetId), busy, error, capabilities, onBack: back, onChangeMedia: () => {
-      if (['preparing', 'generating'].includes(workspace.status)) setError('Wait for this job to finish, or cancel it before changing the source media.');
-      else setPicker(true);
-    },
+    workspace, preset: findPreset(workspace.presetId), busy, error, capabilities, onBack: back,
+    onChangeMedia: () => changeMedia(), onChangeMediaWithDraft: changeMedia,
     onSave: config => mutate(() => studioWorkspaceService.update(workspace.id, { config, version: workspace.version })),
     onApproveShoot: workspace.shootId && workspace.presetId === 'full-shoot' ? () => mutate(async () => {
       await approveEditingReview(workspace.shootId!, getApiHeaders());
@@ -327,9 +335,11 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
           busy={busy} workspaces={history} onResume={openWorkspace} onRefresh={() => void refreshHistory()} />}
       </>}
     </div>
-    <MediaPicker open={isActive && picker} onClose={() => { pendingVideo.current = null; setPicker(false); }} selected={media} preset={preset} initialShoot={pickerShoot} onSelect={(items, name) => {
-      if (workspace) { void mutate(() => studioWorkspaceService.update(workspace.id, { media: items, name, version: workspace.version, config: reselectedConfig(findPreset(workspace.presetId), items, workspace.config) })).catch(() => undefined); }
-      else {
+    <MediaPicker open={isActive && picker} onClose={() => { pendingVideo.current = null; pickerDraft.current = null; setPicker(false); }} selected={media} preset={preset} reelLimit={workspace?.capabilities?.video?.maxFrames} initialShoot={pickerShoot} onSelect={(items, name) => {
+      if (workspace) {
+        const config = reselectedConfig(findPreset(workspace.presetId), items, pickerDraft.current ?? workspace.config, workspace.media, workspace.capabilities?.video?.maxFrames);
+        void mutate(() => studioWorkspaceService.update(workspace.id, { media: items, name, version: workspace.version, config })).catch(() => undefined);
+      } else {
         const intent = pendingVideo.current;
         pendingVideo.current = null;
         setMedia(items); setLabel(name); requestId.current = crypto.randomUUID();

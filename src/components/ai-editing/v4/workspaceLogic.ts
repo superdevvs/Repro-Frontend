@@ -1,7 +1,6 @@
 import type { StudioRatio, V4Config, V4Frame, V4Media, V4Output, V4PreparedFrame, V4Region } from '@/components/studio/v4/types';
 
 export const RATIO_VALUES: Record<StudioRatio, number> = { '9:16': 9 / 16, '16:9': 16 / 9, '1:1': 1, '4:5': 4 / 5 };
-export const FRAME_SECONDS = 5;
 export const isWorkspaceRunning = (status: string) => status === 'preparing' || status === 'generating';
 export const methodLabel = (method: V4Frame['method']) => ({ extend: 'AI Extend', crop: 'Smart Crop', fit: 'Already fits' })[method];
 

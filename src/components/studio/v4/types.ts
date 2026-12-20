@@ -16,6 +16,7 @@ export interface V4Config {
 export interface V4Output { name?: string; sourceMediaIds?: string[]; sourceFileIds?: number[]; id: string; mediaId: string; url: string; thumbnailUrl?: string; kind: 'image' | 'video'; version: number; status: string; label?: string }
 export interface V4PreparedFrame { mediaId: string; url: string; method: 'extend' | 'crop' | 'fit'; ratio?: StudioRatio; status: string; version: number }
 export interface V4Workspace {
+  capabilities?: { video?: { maxFrames?: number } };
   photoGroups?: { mediaId: string; sourceMediaIds: string[]; sourceFileIds: number[]; name: string }[] | null;
   requiresReview?: boolean;
   shootId?: number | null;
@@ -47,6 +48,7 @@ export interface V4WorkspaceProps {
   workspace: V4Workspace; preset: V4Preset; busy: boolean; error: string | null;
   capabilities?: StudioCapabilities | null;
   onBack: () => void; onChangeMedia: () => void;
+  onChangeMediaWithDraft?: (config: V4Config) => void;
   onSave: (config: V4Config) => Promise<void>;
   onApproveShoot?: () => Promise<void>;
   /** `body` carries extra request fields, such as how a client pays for a video. */

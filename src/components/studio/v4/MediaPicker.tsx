@@ -10,13 +10,14 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { type SourceMedia, type StudioShootRef } from '@/services/studioService';
 import { sourceMedia, studioError, workspaceSources as studioService } from '@/services/studioWorkspaceService';
 import { usePickerSources, type SourceTab } from './usePickerSources';
+import { DEFAULT_REEL_LIMIT } from './reelSelection';
 import { PickerPhotoCard } from './PickerPhotoCard';
 import type { V4Media, V4Preset } from './types';
 import { useStudioUnitScope } from '@/features/shoot-units/useStudioUnitScope';
 import { ShootUnitScopeBar } from '@/features/shoot-units/ShootUnitScope';
 
-interface Props { open: boolean; onClose: () => void; selected: V4Media[]; preset: V4Preset; initialShoot?: StudioShootRef | null; onSelect: (media: V4Media[], label: string) => void }
-export function MediaPicker({ open, onClose, selected, preset, initialShoot, onSelect }: Props) {
+interface Props { open: boolean; onClose: () => void; selected: V4Media[]; preset: V4Preset; reelLimit?: number; initialShoot?: StudioShootRef | null; onSelect: (media: V4Media[], label: string) => void }
+export function MediaPicker({ open, onClose, selected, preset, reelLimit = DEFAULT_REEL_LIMIT, initialShoot, onSelect }: Props) {
   const fullShoot = preset.id === 'full-shoot';
   const [search, setSearch] = useState('');
   const [shoots, setShoots] = useState<StudioShootRef[]>([]);
@@ -100,6 +101,8 @@ export function MediaPicker({ open, onClose, selected, preset, initialShoot, onS
           {!loading && !error && !(active ? fullShoot ? selection : tiles : shoots).length && <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-center"><EmptyState icon={!active && search.trim() ? "search" : "photos"} title={<>{active ? `No compatible ${fullShoot ? 'original' : tab} media in this shoot.` : search.trim() ? 'No shoots match your search.' : 'No shoots are available to your account yet.'}</>} size="compact" />{!active && search.trim() ? <Button variant="outline" onClick={() => setSearch('')}>Clear Search</Button> : !fullShoot && <Button variant="outline" onClick={() => fileInput.current?.click()}>Upload media</Button>}</div>}
         </div>
     </section>
+    {preset.kind === 'video' && preset.id !== 'video-editor' && selection.length > reelLimit &&
+      <p role="status" className="shrink-0 border-t bg-card px-3 py-2 text-xs">All {selection.length} photos stay available. Choose up to {reelLimit} for this reel in the next step.</p>}
     <footer className="flex h-14 shrink-0 items-center gap-3 border-t bg-card px-3"><div className="hidden gap-1.5 sm:flex">{selection.slice(0, 3).map(m => <div key={m.id} className="relative"><StudioImage src={m.thumbnailUrl} alt="" className="h-8 w-10 rounded object-cover" /><button className="absolute -right-1 -top-1 rounded-full bg-background p-0.5" aria-label={`Remove ${m.name}`} disabled={fullShoot} onClick={() => toggle(m)}><X size={12} /></button></div>)}</div><p className="text-xs font-medium">{selection.length} {fullShoot ? 'included' : 'selected'}</p>{!fullShoot && <button onClick={() => setSelection([])} className="text-xs text-muted-foreground hover:text-foreground" aria-label="Clear selection">Clear</button>}<Button size="sm" className="ml-auto h-8" disabled={!selection.length || uploading || loading || (fullShoot && !active)} onClick={finish}>{fullShoot ? 'Use full shoot' : `Use ${selection.length} ${selection.length === 1 ? 'photo' : 'photos'}`}<ChevronRight size={16} className="ml-1" /></Button></footer>
     <input ref={fileInput} type="file" multiple className="hidden" accept="image/*,.cr2,.cr3,.nef,.arw,.dng,.raf,.orf,.rw2" onChange={e => e.target.files && void upload(e.target.files)} />
   </DialogContent></Dialog>;

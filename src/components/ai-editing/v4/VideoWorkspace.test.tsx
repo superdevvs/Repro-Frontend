@@ -19,6 +19,69 @@ const makeProps = (): V4WorkspaceProps => ({
 beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
+describe('story selection', () => {
+  function openStory() {
+    const props = makeProps();
+    const media = Array.from({ length: 25 }, (_, index) => ({
+      ...props.workspace.media[0], id: String(index), name: `Room ${index}`,
+    }));
+    const frames = media.slice(0, 6).map(item => ({ mediaId: item.id, method: 'crop' as const, duration: 5 }));
+    props.workspace = { ...props.workspace, status: 'draft', error: null, preparedFrames: [], media,
+      config: { ...props.workspace.config, frames, duration: 30 } };
+    const { container } = render(<VideoWorkspace {...props} />);
+    const actions = within(container.querySelector('.v4-editor-desktop-actions') as HTMLElement);
+    const choices = () => [...container.querySelectorAll<HTMLButtonElement>('.v4-scene-choice')];
+    return { props, choices, actions };
+  }
+
+  it('keeps five seconds per scene, supports swapping at capacity and blocks an empty story', async () => {
+    const { props, choices, actions } = openStory();
+    fireEvent.click(actions.getByRole('button', { name: 'Choose 6 scenes' }));
+    for (let i = 6; i < 24; i++) {
+      fireEvent.click(choices()[i]);
+      expect(actions.getByRole('button', { name: `Use ${i + 1} scenes` })).toBeEnabled();
+      expect(screen.getByText(`${(i + 1) * 5} seconds`)).toBeVisible();
+    }
+    expect(choices()[24]).toBeDisabled();
+    fireEvent.click(choices()[1]);
+    expect(choices()[24]).toBeEnabled();
+    fireEvent.click(choices()[24]);
+    expect(choices()[24]).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Add media' }));
+    expect(props.onChangeMedia).toHaveBeenCalledOnce();
+    for (const choice of choices().filter(item => item.getAttribute('aria-pressed') === 'true')) fireEvent.click(choice);
+    expect(actions.getByRole('button', { name: 'Use 0 scenes' })).toBeDisabled();
+    expect(props.onPrepare).not.toHaveBeenCalled();
+    expect(props.onSave).not.toHaveBeenCalled();
+  });
+
+  it('honors the workspace limit when an older server still advertises twelve', () => {
+    const props = makeProps();
+    const media = Array.from({ length: 13 }, (_, i) => ({ ...props.workspace.media[0], id: String(i) }));
+    props.workspace = { ...props.workspace, status: 'draft', preparedFrames: [], media, error: null,
+      capabilities: { video: { maxFrames: 12 } }, config: { ...props.workspace.config, frames: [], duration: 5 } };
+    const { container } = render(<VideoWorkspace {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: '60s' }));
+    fireEvent.click(within(container.querySelector('.v4-editor-desktop-actions') as HTMLElement).getByRole('button', { name: 'Choose 12 scenes' }));
+    expect(container.querySelectorAll('.v4-scene-choice')[12]).toBeDisabled();
+    expect(screen.getByText(/This reel fits 12 photos/)).toBeVisible();
+  });
+
+  it('persists an eight-scene sequence after using a length shortcut and refining the selection', async () => {
+    const { props, choices, actions } = openStory();
+    fireEvent.click(screen.getByRole('button', { name: '45s' }));
+    fireEvent.click(actions.getByRole('button', { name: 'Choose 9 scenes' }));
+    fireEvent.click(choices()[2]);
+    fireEvent.click(actions.getByRole('button', { name: 'Use 8 scenes' }));
+    await waitFor(() => expect(actions.getByRole('button', { name: 'Prepare 8 frames' })).toBeEnabled());
+    expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ duration: 40 }));
+    const saved = vi.mocked(props.onSave).mock.calls[0][0];
+    expect(saved.frames.map(frame => frame.mediaId)).toEqual(['0', '1', '3', '4', '5', '6', '7', '8']);
+    expect(props.onPrepare).not.toHaveBeenCalled();
+    expect(props.onGenerate).not.toHaveBeenCalled();
+  });
+});
+
 describe('video job recovery and live progress', () => {
   it('overlays progress on the video preview and removes the animation when the job completes', () => {
     const props = makeProps();

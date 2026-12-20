@@ -35,6 +35,7 @@ export function workspaceFixture(overrides: Partial<V4Workspace> = {}): V4Worksp
 
 export interface StudioRequest { method: string; path: string; body: Record<string, unknown> | null }
 export interface StudioFixtures {
+  availableMedia: V4Media[];
   requests: StudioRequest[];
   unexpectedStudioRequests: StudioRequest[];
   workspaces: Map<string, V4Workspace>;
@@ -48,7 +49,7 @@ export async function installStudioFixtures(page: Page, baseURL: string | undefi
   }
   const testUser = { ...user, role, ...(role === 'client' ? { name: 'Shubham soni', email: 'studio-client@example.test', email_verified_at: '2026-01-01T00:00:00Z' } : {}) };
   const state: StudioFixtures = {
-    requests: [], unexpectedStudioRequests: [], workspaces: new Map(initial.map(w => [w.id, structuredClone(w)])),
+    availableMedia: fixtureMedia, requests: [], unexpectedStudioRequests: [], workspaces: new Map(initial.map(w => [w.id, structuredClone(w)])),
     failures: { create: 0, update: 0, generate: 0, poll: 0, revise: 0, download: 0 }, denyShoot: false,
   };
   await page.addInitScript((testUser) => {
@@ -97,9 +98,9 @@ export async function installStudioFixtures(page: Page, baseURL: string | undefi
       return data(route, { destination: body?.destination, record: { ...fixtureShoot, recordType: 'shoot', status: 'delivered' } });
     }
     if (path === '/studio/workspaces/sources/shoots') return data(route, [fixtureShoot]);
-    if (path === '/studio/workspaces/sources/shoots/42/media') return data(route, fixtureMedia.map(m => ({
+    if (path === '/studio/workspaces/sources/shoots/42/media') return data(route, state.availableMedia.map(m => ({
       id: m.fileId, shootId: m.shootId, filename: m.name, mimeType: 'image/jpeg', mediaType: 'image',
-      fileSize: 120000, workflowStage: 'edited', workflow: 'photo-enhancement', previewUrl: m.url, thumbnailUrl: m.thumbnailUrl,
+      fileSize: 120000, workflowStage: 'verified', workflow: 'photo-enhancement', previewUrl: m.url, thumbnailUrl: m.thumbnailUrl,
     })));
     if (path === '/studio/workspaces' && method === 'GET') return data(route, [...state.workspaces.values()]);
     if (path === '/studio/workspaces' && method === 'POST') {
