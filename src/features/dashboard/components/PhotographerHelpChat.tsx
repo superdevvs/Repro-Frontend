@@ -4,7 +4,6 @@ import { ArrowUp, RotateCcw } from 'lucide-react';
 import { ChatText } from '@/components/ai/ChatText';
 import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Button } from '@/components/ui/button';
-import { InlineSpinner } from '@/components/ui/inline-spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { usePermission } from '@/hooks/usePermission';
 import { sendAiMessage } from '@/services/aiService';
@@ -125,7 +124,7 @@ export function PhotographerHelpChat({ chat, active, children }: PhotographerHel
         <div role="log" aria-label="Conversation with Robbie" aria-live="polite" aria-relevant="additions text" className="space-y-4 px-5 py-4 [@media(max-height:600px)]:px-4 [@media(max-height:600px)]:py-3">
         {messages.length === 0 && !chat.sending && (
           <div className="flex items-start gap-2.5 text-sm text-muted-foreground">
-            <ReproAiIcon className="h-7 w-7 shrink-0" />
+            <ReproAiIcon motion={active && chat.canChat && !chat.error ? 'auto' : 'off'} className="h-7 w-7 shrink-0" />
             <p className="pt-1">Hi, I’m Robbie. What can I help you with?</p>
           </div>
         )}
@@ -140,7 +139,10 @@ export function PhotographerHelpChat({ chat, active, children }: PhotographerHel
         {chat.sending && (
           <>
             <div className="flex justify-end"><p className="max-w-[95%] whitespace-pre-wrap break-words rounded-2xl bg-primary/10 px-3.5 py-3 text-sm [overflow-wrap:anywhere]">{chat.pendingQuestion}</p></div>
-            <p className="flex items-center gap-2 text-xs text-muted-foreground"><InlineSpinner className="h-3.5 w-3.5" aria-hidden="true" />Robbie is replying…</p>
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <ReproAiIcon state="thinking" motion={active && chat.canChat ? 'auto' : 'off'} className="h-7 w-7 shrink-0" />
+              Robbie is replying…
+            </p>
           </>
         )}
         </div>
@@ -154,7 +156,10 @@ export function PhotographerHelpChat({ chat, active, children }: PhotographerHel
           <form onSubmit={event => { event.preventDefault(); if (canSend) void chat.send(); }}>
             {chat.error && (
               <div role="alert" className="mb-3 rounded-xl border border-destructive/25 bg-destructive/5 p-3 text-sm [@media(max-height:600px)]:mb-2 [@media(max-height:600px)]:flex [@media(max-height:600px)]:items-center [@media(max-height:600px)]:gap-2 [@media(max-height:600px)]:p-2 [@media(max-height:600px)]:text-xs">
-                <p>{chat.error}</p>
+                <p className="flex items-start gap-2">
+                  <ReproAiIcon state="worried" motion="off" className="h-5 w-5 shrink-0" />
+                  {chat.error}
+                </p>
                 <Button type="button" variant="ghost" size="sm" className="mt-1 h-8 shrink-0 px-0 [@media(max-height:600px)]:mt-0" disabled={!canSend} onClick={() => void chat.send()}><RotateCcw className="mr-1.5 h-3.5 w-3.5" />Try again</Button>
               </div>
             )}
@@ -174,7 +179,7 @@ export function PhotographerHelpChat({ chat, active, children }: PhotographerHel
                 }}
               />
               <Button type="submit" size="icon" aria-label="Send message" disabled={!canSend} className="absolute bottom-2 right-2 h-9 w-9 rounded-xl">
-                {chat.sending ? <InlineSpinner className="h-4 w-4" aria-hidden="true" /> : <ArrowUp className="h-4 w-4" aria-hidden="true" />}
+                <ArrowUp className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
             <p className="mt-2 hidden text-[11px] text-muted-foreground sm:block [@media(max-height:600px)]:!hidden">Enter to send · Shift + Enter for a new line</p>

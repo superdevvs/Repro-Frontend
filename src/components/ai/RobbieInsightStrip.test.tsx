@@ -27,12 +27,13 @@ const insights = [
   { id: 'one', priority: 'blocking', message: 'A complete message about a shoot needing attention.', prompt: 'Show shoot one', action: 'Open shoot' },
   { id: 'two', priority: 'insight', message: 'A second complete insight about upcoming work.', prompt: 'Show shoot two' },
 ];
-let observerCallback: IntersectionObserverCallback;
-let observedNode: Element;
+const observers = new Map<Element, IntersectionObserverCallback>();
 let pageHidden = false;
 
 function setInView(visible: boolean) {
-  act(() => observerCallback([{ target: observedNode, isIntersecting: visible } as IntersectionObserverEntry], {} as IntersectionObserver));
+  act(() => observers.forEach((notify, target) => {
+    notify([{ target, isIntersecting: visible } as IntersectionObserverEntry], {} as IntersectionObserver);
+  }));
 }
 
 function setHidden(hidden: boolean) {
@@ -55,9 +56,10 @@ beforeEach(() => {
   mocks.reducedMotion = false;
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => pageHidden);
   vi.stubGlobal('IntersectionObserver', class {
-    constructor(callback: IntersectionObserverCallback) { observerCallback = callback; }
-    observe(node: Element) { observedNode = node; }
-    disconnect() {}
+    private node?: Element;
+    constructor(private callback: IntersectionObserverCallback) {}
+    observe(node: Element) { this.node = node; observers.set(node, this.callback); }
+    disconnect() { if (this.node) observers.delete(this.node); }
   });
   mocks.fetch.mockResolvedValue({ insights, error: null });
 });
@@ -70,6 +72,18 @@ afterEach(() => {
 });
 
 describe('Robbie insight idle work', () => {
+  it('limits Thinking to a visible pending insight and keeps passive status still', async () => {
+    const { container } = mount();
+    const icon = () => container.querySelector('[data-robbie]');
+    expect(icon()).toHaveAttribute('data-motion', 'off');
+    setInView(true);
+    expect(icon()).toHaveAttribute('data-state', 'thinking');
+    expect(icon()).toHaveAttribute('data-motion', 'loop');
+    await settle();
+    expect(icon()).toHaveAttribute('data-state', 'ready');
+    expect(icon()).toHaveAttribute('data-motion', 'off');
+  });
+
   it('shows the complete message without repeated character renders', async () => {
     const onRender = vi.fn();
     mount(onRender);

@@ -65,7 +65,19 @@ describe('Incoming business call actions', () => {
     expect(screen.queryByRole('button', { name: 'Answer in browser' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send to Robbie' })).not.toBeInTheDocument();
     expect(screen.queryByText('Robbie is on the call')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog').querySelectorAll('svg[data-state="working"]')).toHaveLength(1);
+    expect(screen.getByRole('dialog').querySelector('svg[data-state="listening"]')).toBeNull();
     expect(mocks.send).toHaveBeenCalledOnce();
+  });
+  it('keeps confirmed handoffs still without suggesting microphone capture or celebration', () => {
+    card({ ...offer(), status: 'robbie' });
+    expect(screen.getByRole('status')).toHaveTextContent('Handoff confirmed');
+    const icons = screen.getByRole('dialog').querySelectorAll('svg[data-robbie]');
+    expect(icons).toHaveLength(2);
+    icons.forEach(icon => {
+      expect(icon).toHaveAttribute('data-state', 'ready');
+      expect(icon).toHaveAttribute('data-motion', 'off');
+    });
   });
   it('closes actions for another winner even if an older claim flag is true', () => {
     card({ ...offer(), status: 'claimed', claimed_by: { id: 5, name: 'Ajay' }, can_claim: true });

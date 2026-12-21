@@ -95,7 +95,7 @@ export const MobileBottomNav = ({ toggleMenu, onBottomNavHeightChange }: MobileB
       case 'Link2':
         return <Link2 className={iconClass} />;
       case 'Robbie':
-        return <ReproAiIcon className={iconClass} useSolid />;
+        return <ReproAiIcon className={iconClass} useSolid motion="off" />;
       default:
         return <HomeIcon className={iconClass} />;
     }

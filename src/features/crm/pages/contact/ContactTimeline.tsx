@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Bot, CalendarClock, CheckCircle2, Clock, GitBranch, Mail, Pencil, StickyNote, UserRound } from 'lucide-react';
+import { CalendarClock, CheckCircle2, Clock, GitBranch, Mail, Pencil, StickyNote, UserRound } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { crmApi } from '../../api';
@@ -35,7 +36,7 @@ export function ActivityList({ contactId }: { contactId: number }) {
               {typeof a.data.message === 'string' && <p className="mt-0.5 line-clamp-3 text-xs text-muted-foreground">“{a.data.message}”</p>}
               <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                 {a.actor?.name ?? 'System'} · {when(a.occurred_at)}
-                {a.via_robbie && <Chip tone="blue"><Bot className="h-3 w-3" aria-hidden="true" />via Robbie</Chip>}
+                {a.via_robbie && <Chip tone="blue"><ReproAiIcon className="h-3.5 w-3.5" useSolid motion="off" />via Robbie</Chip>}
               </p>
             </div>
           </li>

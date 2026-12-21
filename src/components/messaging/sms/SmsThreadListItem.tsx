@@ -2,7 +2,8 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import type { SmsThreadSummary } from '@/types/messaging';
 import { format, isToday, isYesterday } from 'date-fns';
-import { Pause, Sparkles } from 'lucide-react';
+import { Pause } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { SmsThreadAvatar } from './SmsGroupAvatar';
 import { parseSmsReaction } from './smsReaction';
 import { smsSnippetPreview } from './smsAttachments';
@@ -108,7 +109,7 @@ export const SmsThreadListItem = ({ thread, active, onSelect, disabled }: SmsThr
             ) : null}
             {thread.aiSessionId && !aiPaused && !thread.contactOptedOut && (
               <Badge variant="secondary" className="h-5 gap-1 px-1.5 text-[10px] uppercase tracking-wide">
-                <Sparkles className="h-3 w-3" />
+                <ReproAiIcon className="h-3.5 w-3.5" useSolid motion="off" />
                 Robbie
               </Badge>
             )}

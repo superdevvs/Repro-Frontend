@@ -33,7 +33,7 @@ export function CrmRobbieStrip({ className }: { className?: string }) {
 
   return (
     <div className={cn('flex min-w-0 items-center gap-2.5 px-4', className)}>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-accent"><ReproAiIcon className="h-[18px] w-[18px]" /></span>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-accent"><ReproAiIcon className="h-[18px] w-[18px]" motion="off" /></span>
       <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[.2em] text-muted-foreground">Robbie</span>
       {current ? (
         <button type="button" onClick={() => robbie?.ask(current.prompt)} className="flex min-w-0 items-center gap-2 text-left" title={current.text}>

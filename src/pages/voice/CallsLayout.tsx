@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, ChevronLeft, ChevronRight, Clock, Headphones, Inbox, Phone, Settings2, Sparkles, Users } from 'lucide-react';
+import { BarChart3, ChevronLeft, ChevronRight, Clock, Headphones, Inbox, Phone, Settings2, Users } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
@@ -26,7 +27,7 @@ const tabs = [
   { to: '/calls/people', label: 'People', icon: Users },
   { to: '/calls/follow-ups', label: 'Follow-ups', icon: Clock },
   { to: '/calls/live', label: 'Team queue', icon: Headphones },
-  { to: '/calls/assistant', label: 'Robbie', icon: Sparkles },
+  { to: '/calls/assistant', label: 'Robbie', icon: ({ className }: { className?: string }) => <ReproAiIcon className={className} useSolid motion="off" /> },
   { to: '/calls/insights', label: 'Insights', icon: BarChart3 },
   { to: '/calls/settings', label: 'Audio & alerts' },
   { to: '/calls/settings?section=business', label: 'Business settings' },

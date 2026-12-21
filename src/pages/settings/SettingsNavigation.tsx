@@ -1,11 +1,12 @@
 import { useRef, type ReactNode } from 'react';
-import { UserRound, Palette, Camera, BriefcaseBusiness, Plug, Bot } from 'lucide-react';
+import { UserRound, Palette, Camera, BriefcaseBusiness, Plug } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AutoExpandingTabsList } from '@/components/ui/auto-expanding-tabs';
 import { visibleSettingsGroups, type SettingsTab, type SettingsGroupId } from './settingsSections';
 import styles from './SettingsLayout.module.css';
 
-const icons = { 'my-account': UserRound, branding: Palette, editing: Camera, business: BriefcaseBusiness, integrations: Plug, robbie: Bot };
+const icons = { 'my-account': UserRound, branding: Palette, editing: Camera, business: BriefcaseBusiness, integrations: Plug, robbie: ({ className }: { className?: string }) => <ReproAiIcon className={className} useSolid motion="off" /> };
 const navigationSize = 'pb-1 [&_[role=tab]]:h-11 [&_[role=tab]]:min-w-11 md:[&_[role=tab]]:h-10 md:[&_[role=tab]]:min-w-10';
 
 interface Props {

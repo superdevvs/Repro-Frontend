@@ -56,7 +56,9 @@ describe('Photographer help chat', () => {
     render(view());
     await user.type(composer(), 'How do I upload files?');
     await user.click(screen.getByRole('button', { name: 'Send message' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Your question is saved here.');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Your question is saved here.');
+    expect(alert.querySelector('[data-robbie]')).toHaveAttribute('data-state', 'worried');
     expect(composer()).toHaveValue('How do I upload files?');
     expect(screen.queryByText('Open your assigned shoot and choose Media.')).not.toBeInTheDocument();
     expect(mocks.send).toHaveBeenCalledTimes(1);
@@ -88,9 +90,12 @@ describe('Photographer help chat', () => {
     const mounted = render(view());
     await user.type(composer(), 'How do I upload files?');
     await user.click(screen.getByRole('button', { name: 'Send message' }));
+    expect(mounted.container.querySelectorAll('[data-robbie][data-motion="loop"]')).toHaveLength(1);
+    expect(mounted.container.querySelector('[data-robbie]')).toHaveAttribute('data-state', 'thinking');
     mounted.rerender(view({ visible: false }));
     await act(async () => { pending.resolve(reply()); await pending.promise; });
     mounted.rerender(view());
+    expect(mounted.container.querySelector('[data-robbie]')).not.toBeInTheDocument();
     expect(screen.getByText('Open your assigned shoot and choose Media.')).toBeInTheDocument();
     expect(composer()).toHaveValue('');
     expect(mocks.send).toHaveBeenCalledTimes(1);

@@ -7,6 +7,8 @@ import type { LucideIcon } from 'lucide-react';
 import { Archive, ArrowLeft, BookOpen, Clock, Code, FileIcon, FileText, Link as LinkIcon, MessageSquare, Mic, MoreVertical, Plus, Search, Send, Trash2, X } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 import { AiMessageBubble } from '@/components/ai/AiMessageBubble';
+import { useRobbieActionFeedback } from '@/components/ai/useRobbieActionFeedback';
+import { useIsXLarge } from '@/hooks/use-media-query';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Button } from '@/components/ui/button';
@@ -166,6 +168,13 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
     overviewShootTab,
   } = props;
 
+  const inlineGuides = useIsXLarge();
+  const covered = (guidesOpen && !inlineGuides) || Boolean(overviewShootId);
+  const actionFeedback = useRobbieActionFeedback(
+    sessionId,
+    tabMode === 'chat' && viewMode === 'chat' && !isLoading && !covered,
+  );
+
   return (
       <DashboardLayout hideNavbar={false} hideFooter className="!p-0 !pb-0 !min-h-0">
         {/* Let content grow naturally so <main> scrolls */}
@@ -312,8 +321,8 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
               "relative flex flex-col flex-1",
               tabMode === 'history'
                 ? "pb-16 md:pb-0"
-                : viewMode === 'chat' && isMobile
-                  ? "pb-56"
+                : isMobile
+                  ? viewMode === 'chat' ? "pb-56" : "pb-[calc(8rem+var(--mobile-bottom-nav-height,0px))]"
                   : ""
             )}
           >
@@ -339,8 +348,9 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
                         className="flex flex-col items-center space-y-2 md:space-y-3 text-center max-w-2xl px-2 mx-auto"
                       >
                         <ReproAiIcon
-                          className={`w-14 h-14 md:w-20 md:h-20 mx-auto ${isMobile ? 'text-blue-600' : ''}`}
-                          useSolid={isMobile}
+                          state="ready"
+                          paused={covered}
+                          className="w-14 h-14 md:w-20 md:h-20 mx-auto"
                         />
                         <div className="w-full">
                           <h2 className="text-xl md:text-3xl font-semibold mb-1 md:mb-2 text-center">
@@ -356,8 +366,9 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
                       {/* Suggested Cards */}
                       <div className="w-full max-w-4xl px-2">
                         {/* Mobile: Stacked cards with auto-rotation */}
-                        <div className="md:hidden relative mt-8">
-                          <div className="relative w-full max-w-[340px] mx-auto" style={{ minHeight: `${suggestedCards.length * 24 + 140}px` }}>
+                        <div className="md:hidden relative mt-4">
+                          {/* Keep the tallest card in flow so Recent chats clears the deck at every text size. */}
+                          <div className="grid grid-cols-1 w-full max-w-[340px] mx-auto" style={{ paddingBottom: Math.max(0, suggestedCards.length - 1) * 24 }}>
                             {suggestedCards.map((card, index) => {
                               // Calculate position relative to active card
                               const relativePosition = (index - activeCardIndex + suggestedCards.length) % suggestedCards.length;
@@ -381,7 +392,7 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
                                     stiffness: 300,
                                     damping: 30,
                                   }}
-                                  className="absolute left-0 right-0 mx-auto"
+                                  className="col-start-1 row-start-1 w-full"
                                   style={{ zIndex }}
                                 >
                                   <Card 
@@ -484,7 +495,7 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
                                 <button
                                   key={session.id}
                                   onClick={() => handleSessionClick(session)}
-                                  className="group w-full text-left"
+                                  className="group w-full text-left scroll-mb-48"
                                 >
                                   <div className="flex items-center gap-3 rounded-lg border border-transparent p-2.5 md:p-3 transition-colors hover:border-border hover:bg-secondary/50">
                                     <div className="flex h-8 w-8 md:h-9 md:w-9 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10 transition-colors group-hover:bg-primary/20">
@@ -539,7 +550,7 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
                               animate={{ opacity: 1, y: 0 }}
                               transition={{ delay: index * 0.05 }}
                             >
-                              <AiMessageBubble message={msg} />
+                              <AiMessageBubble message={msg} actionFeedback={actionFeedback} />
                             </motion.div>
                           ))}
                         </AnimatePresence>
@@ -550,12 +561,11 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
                           animate={{ opacity: 1 }}
                           className="flex justify-start"
                         >
-                          <div className="flex items-end gap-3">
+                          <div role="status" className="flex items-end gap-3">
                             <div className="flex-shrink-0 flex h-8 w-8 md:h-9 md:w-9 items-center justify-center">
-                              <ReproAiIcon className="h-8 w-8 md:h-9 md:w-9" />
+                              <ReproAiIcon state="thinking" paused={covered} className="h-8 w-8 md:h-9 md:w-9" />
                             </div>
                             <div className="rounded-[999px] px-4 py-2 flex items-center gap-2 bg-blue-100 text-slate-900 dark:bg-blue-500/20 dark:text-blue-100">
-                              <Loader2 className="h-4 w-4" />
                               <span className="text-sm">Thinking...</span>
                             </div>
                           </div>
@@ -893,11 +903,7 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
                           boxShadow: '0 4px 14px rgba(59, 130, 246, 0.5), inset 0px 2px 4px rgba(255, 255, 255, 0.25)',
                         }}
                       >
-                        {isLoading ? (
-                          <Loader2 aria-hidden="true" className="h-4 w-4 md:h-5 md:w-5 text-white" />
-                        ) : (
-                          <Send className="h-4 w-4 md:h-5 md:w-5 text-white" />
-                        )}
+                        <Send className="h-4 w-4 md:h-5 md:w-5 text-white" />
                       </Button>
                     </div>
                   </div>

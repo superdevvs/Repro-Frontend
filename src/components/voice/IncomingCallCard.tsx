@@ -64,7 +64,7 @@ function IncomingCallContent({ offer, onDismiss, onAnswer, answering = false, co
     </header>
     <div className="incoming-call-person">
       <div className="incoming-call-avatar-anchor" data-ringing={!closed && !handing && !answering || undefined}>
-        <div className="incoming-call-avatar">{handing || withRobbie ? <RobbieMark /> : offer.caller_avatar && !avatarFailed ? <img src={offer.caller_avatar} alt="" onError={() => setAvatarFailed(true)} /> : <span>{initials}</span>}</div>
+        <div className="incoming-call-avatar">{handing || withRobbie ? <RobbieMark working={handing} /> : offer.caller_avatar && !avatarFailed ? <img src={offer.caller_avatar} alt="" onError={() => setAvatarFailed(true)} /> : <span>{initials}</span>}</div>
         <span className="incoming-call-avatar-badge">{settled ? <Check size={12} /> : <Phone size={12} />}</span>
       </div>
       <h3 id={titleId}>{name}</h3>

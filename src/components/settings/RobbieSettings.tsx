@@ -1,5 +1,5 @@
 import { usePageLoading } from '@/hooks/use-page-loading';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Slider } from '@/components/ui/slider';
 import { useToast } from '@/hooks/use-toast';
 import { apiClient } from '@/services/api';
-import { Bot, Send, Settings2, Sparkles, Shield, Check, X } from 'lucide-react';
+import { Send, Settings2, Shield, Check, X } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 import { cn } from '@/lib/utils';
 import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
@@ -83,14 +83,10 @@ export function RobbieSettings() {
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetchSettings();
-  }, []);
-
-  useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chatMessages]);
 
-  const fetchSettings = async () => {
+  const fetchSettings = useCallback(async () => {
     try {
       setLoading(true);
       const response = await apiClient.get('/admin/robbie-settings');
@@ -99,16 +95,20 @@ export function RobbieSettings() {
         // Initialize with global config
         setEditedConfig(response.data.data.global || {});
       }
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: 'Failed to load settings',
-        description: error?.response?.data?.message || 'Could not load Robbie settings',
+        description: (error as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Could not load Robbie settings',
         variant: 'destructive',
       });
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
+
+  useEffect(() => {
+    void fetchSettings();
+  }, [fetchSettings]);
 
   const handleScopeChange = (scope: string) => {
     setSelectedScope(scope);
@@ -136,10 +136,10 @@ export function RobbieSettings() {
         });
         fetchSettings(); // Refresh
       }
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: 'Failed to save',
-        description: error?.response?.data?.message || 'Could not save Robbie settings',
+        description: (error as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Could not save Robbie settings',
         variant: 'destructive',
       });
     } finally {
@@ -312,7 +312,7 @@ What would you like to configure?`;
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Bot className="h-5 w-5 text-primary" />
+            <ReproAiIcon className="h-5 w-5" motion="off" />
             Robbie AI Configuration
           </CardTitle>
           <CardDescription>
@@ -323,7 +323,7 @@ What would you like to configure?`;
           <Tabs defaultValue="chat" className="space-y-4">
             <TabsList>
               <TabsTrigger value="chat" aria-label="Chat Config" className="min-w-0 gap-1 px-2 sm:gap-2 sm:px-3">
-                <Sparkles className="h-4 w-4" />
+                <ReproAiIcon className="h-4 w-4" motion="off" useSolid />
                 <span className="sm:hidden">Chat</span><span className="hidden sm:inline">Chat Config</span>
               </TabsTrigger>
               <TabsTrigger value="manual" aria-label="Manual Config" className="min-w-0 gap-1 px-2 sm:gap-2 sm:px-3">
@@ -338,7 +338,7 @@ What would you like to configure?`;
                 <Card className="border-primary/20">
                   <CardHeader className="pb-3">
                     <CardTitle className="text-base flex items-center gap-2">
-                      <ReproAiIcon className="h-5 w-5" />
+                      <ReproAiIcon className="h-5 w-5" motion="off" />
                       Configure via Chat
                     </CardTitle>
                     <CardDescription>
@@ -350,7 +350,7 @@ What would you like to configure?`;
                       <div className="flex-1 overflow-y-auto space-y-3 mb-4 p-3 bg-muted/30 rounded-lg">
                         {chatMessages.length === 0 && (
                           <div className="text-center text-muted-foreground text-sm py-8">
-                            <Sparkles className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                            <ReproAiIcon className="h-8 w-8 mx-auto mb-2" motion="off" />
                             <p>Ask me to configure Robbie!</p>
                             <p className="text-xs mt-1">Try: "help" to see options</p>
                           </div>
@@ -369,8 +369,8 @@ What would you like to configure?`;
                           </div>
                         ))}
                         {chatLoading && (
-                          <div className="flex items-center gap-2 text-muted-foreground text-sm">
-                            <Loader2 className="h-4 w-4" />
+                          <div role="status" className="flex items-center gap-2 text-muted-foreground text-sm">
+                            <ReproAiIcon state="thinking" className="h-5 w-5" />
                             Thinking...
                           </div>
                         )}

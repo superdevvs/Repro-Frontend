@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { SmsMessageDetail } from '@/types/messaging';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import { Sparkles } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { parseSmsReaction, type SmsReactionBadge } from './smsReaction';
 import type { MessageMediaFile } from '@/services/messageMedia';
 import { SmsMessageAttachments } from './SmsMessageAttachments';
@@ -77,7 +77,7 @@ export const SmsMessageBubble = ({ message, reactions = [], attachments = [], at
         >
           {message.aiGenerated && isOutbound && (
             <div className="mb-1 inline-flex items-center gap-1 rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide">
-              <Sparkles className="h-3 w-3" />
+              <ReproAiIcon className="h-3.5 w-3.5" useSolid motion="off" />
               Robbie AI
             </div>
           )}

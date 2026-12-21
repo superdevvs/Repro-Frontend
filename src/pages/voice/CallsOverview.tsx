@@ -3,7 +3,8 @@ import { usePageLoading } from '@/hooks/use-page-loading';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, CalendarClock, ChevronRight, Clock3, Delete, FileText, Flag, Headphones, MessageCircle, MoreVertical, Phone, PhoneCall, PhoneIncoming, PhoneMissed, PhoneOff, PhoneOutgoing, Search, Sparkles, Users } from 'lucide-react';
+import { CalendarClock, ChevronRight, Clock3, Delete, FileText, Flag, Headphones, MessageCircle, MoreVertical, Phone, PhoneCall, PhoneIncoming, PhoneMissed, PhoneOff, PhoneOutgoing, Search, Users } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Line, LineChart, ResponsiveContainer } from 'recharts';
 import {
   AlertDialog,
@@ -40,18 +41,20 @@ import {
   placeVoiceCall,
 } from '@/services/voice';
 import type { SmsContact, SmsThreadSummary } from '@/types/messaging';
-import type { VoiceCall, VoiceHealth, VoiceStatsCard } from '@/types/voice';
+import type { VoiceCall, VoiceHealth, VoiceInsights, VoiceStatsCard } from '@/types/voice';
 import MakeTestCallDialog from './MakeTestCallDialog';
 import ScheduleVoiceCallDialog from './ScheduleVoiceCallDialog';
 
 const CANONICAL_FROM_NUMBER = '+18888041663';
 
-const metricFallbacks: Array<VoiceStatsCard & { icon: typeof PhoneCall; color: string }> = [
+type CallMetric = VoiceStatsCard & { icon: React.ComponentType<{ className?: string }>; color: string };
+
+const metricFallbacks: CallMetric[] = [
   { key: 'total_calls', label: 'Total Calls', value: 0, icon: PhoneCall, color: '#1d8fff' },
   { key: 'answered', label: 'Answered', value: 0, icon: PhoneIncoming, color: '#22c55e' },
   { key: 'missed', label: 'Missed', value: 0, icon: PhoneMissed, color: '#f97316' },
   { key: 'avg_duration', label: 'Avg Duration', value: 0, suffix: 'sec', icon: Clock3, color: '#3b82f6' },
-  { key: 'ai_handled', label: 'AI Handled', value: 0, icon: Bot, color: '#8b5cf6' },
+  { key: 'ai_handled', label: 'AI Handled', value: 0, icon: ({ className }: { className?: string }) => <ReproAiIcon className={className} useSolid motion="off" />, color: '#8b5cf6' },
   { key: 'needs_follow_up', label: 'Needs Follow-up', value: 0, icon: Flag, color: '#f59e0b' },
 ];
 
@@ -359,7 +362,7 @@ export default function CallsOverview() {
   );
 }
 
-function MetricCard({ card }: { card: VoiceStatsCard & { icon: typeof PhoneCall; color: string } }) {
+function MetricCard({ card }: { card: CallMetric }) {
   const Icon = card.icon;
   const value = card.key.includes('duration') ? formatDuration(card.value) : card.value.toLocaleString();
   const trendPositive = !card.key.includes('miss') && !card.key.includes('follow');
@@ -389,8 +392,7 @@ function MetricCard({ card }: { card: VoiceStatsCard & { icon: typeof PhoneCall;
 }
 
 function CallInsightChips({ call }: { call: VoiceCall }) {
-  const metadata = (call.metadata ?? {}) as Record<string, any>;
-  const intel = (metadata.intel_final ?? metadata.intel_live) as Record<string, any> | undefined;
+  const intel = (call.metadata?.intel_final ?? call.metadata?.intel_live) as VoiceInsights | undefined;
   if (!intel) return null;
 
   return (
@@ -539,7 +541,7 @@ function AiSummaryPanel({ call, assistantId }: { call?: VoiceCall | null; assist
       <div className={subtlePanelClass}>
         <div className="grid gap-3 p-3 md:grid-cols-[60px_repeat(3,minmax(0,1fr))]">
           <div className="flex h-12 w-12 items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-primary">
-            <Sparkles className="h-6 w-6" />
+            <ReproAiIcon motion="off" className="h-6 w-6" />
           </div>
           <SummaryItem label="Voice Sentiment" value={call?.sentiment || (isPositive ? 'Positive' : 'Needs Review')} tone={isPositive ? 'green' : 'orange'} />
           <SummaryItem label="Caller Intent" value={intent} />
@@ -868,7 +870,7 @@ function SmartDialerPanel({
       </div>
 
       <div className={`${subtlePanelClass} mt-2.5 p-3`}>
-        <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground"><Bot className="h-4 w-4 text-primary" /> Robbie Suggests</div>
+        <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground"><ReproAiIcon motion="off" className="h-4 w-4" /> Robbie Suggests</div>
         <button type="button" className="flex w-full items-center justify-between rounded-md border border-border bg-background p-3 text-left text-sm text-muted-foreground hover:border-primary/40">
           Ask if this call is for a new listing shoot or an existing property.
           <ChevronRight className="ml-2 h-4 w-4 shrink-0" />

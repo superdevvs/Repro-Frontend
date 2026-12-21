@@ -81,6 +81,23 @@ describe('production email workspace', () => {
     }) })));
   });
 
+  it('animates only the pending Robbie request, leaving history and the email itself still', async () => {
+    let resolve!: (value: Partial<MessageTemplate>) => void;
+    mocks.suggest.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+    setup();
+    const panel = screen.getByRole('complementary', { name: 'Robbie assistant' });
+    fireEvent.change(screen.getByLabelText('Ask Robbie'), { target: { value: 'Improve the subject' } });
+    fireEvent.click(screen.getByRole('button', { name: /Ask Robbie ↑/ }));
+    expect(panel.querySelectorAll('svg[data-motion="loop"]')).toHaveLength(1);
+    expect(panel.querySelector('[role="status"] svg')).toHaveAttribute('data-state', 'thinking');
+    await act(async () => resolve({ subject: 'A revised subject', editor_document_json: template.editor_document_json }));
+    expect(await screen.findByText('Robbie’s suggestion')).toBeVisible();
+    expect(panel.querySelector('svg[data-motion="loop"]')).toBeNull();
+    expect(panel.querySelector('.ews-chat-assistant svg')).toHaveAttribute('data-motion', 'off');
+    expect(document.querySelector('.ews-editor svg[data-robbie]')).toBeNull();
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
   it('compares a Robbie suggestion, discards or applies it explicitly, and supports undo', async () => {
     setup();
     mocks.suggest.mockResolvedValue({ subject: 'A revised subject', editor_document_json: { ...template.editor_document_json } });

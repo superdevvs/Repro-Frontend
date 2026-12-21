@@ -1,0 +1,330 @@
+/* Animated parts inherit the clock from their own SVG. No page-wide timing rules. */
+[data-robbie] .rbm {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-duration: var(--rbm-duration);
+  animation-timing-function: cubic-bezier(.38, 0, .24, 1);
+  animation-fill-mode: both;
+}
+[data-robbie][data-motion="loop"] .rbm { animation-iteration-count: infinite; }
+[data-robbie][data-paused="true"] .rbm { animation-play-state: paused; }
+[data-robbie][data-motion="off"] .rbm { animation-name: none; }
+
+@media (prefers-reduced-motion: reduce), print {
+  svg[data-robbie][data-motion] .rbm { animation-name: none; }
+}
+
+/* Ready: one small glance, a quick blink and a second, softer blink. */
+[data-robbie] .rbm-gaze { animation-name: rbm-gaze; }
+@keyframes rbm-gaze {
+  0%, 12%, 39%, 100% { transform: translate(0, 0); }
+  18%, 32% { transform: translate(2.7px, -1.35px); }
+  68%, 77% { transform: translate(-1.65px, .45px); }
+}
+[data-robbie] .rbm-idle { animation-name: rbm-idle; }
+@keyframes rbm-idle {
+  0%, 7%, 11%, 63%, 68%, 100% { transform: none; }
+  8.5%, 9.1%, 65% { transform: scale(1.06, .24); }
+}
+
+
+/* Each window has its own three-bar rhythm. */
+[data-robbie] .rbm-bar0 { animation-name: rbm-bar0; }
+@keyframes rbm-bar0 {
+  0% { transform: scaleY(1); }
+  12.5% { transform: scaleY(1.52); }
+  25% { transform: scaleY(0.64); }
+  37.5% { transform: scaleY(1.26); }
+  50% { transform: scaleY(0.8); }
+  62.5% { transform: scaleY(1.45); }
+  75% { transform: scaleY(0.57); }
+  87.5% { transform: scaleY(1.14); }
+  100% { transform: scaleY(1); }
+}
+[data-robbie] .rbm-bar1 { animation-name: rbm-bar1; }
+@keyframes rbm-bar1 {
+  0% { transform: scaleY(1); }
+  12.5% { transform: scaleY(0.46); }
+  25% { transform: scaleY(0.85); }
+  37.5% { transform: scaleY(0.45); }
+  50% { transform: scaleY(1.12); }
+  62.5% { transform: scaleY(0.56); }
+  75% { transform: scaleY(0.81); }
+  87.5% { transform: scaleY(0.4); }
+  100% { transform: scaleY(1); }
+}
+[data-robbie] .rbm-bar2 { animation-name: rbm-bar2; }
+@keyframes rbm-bar2 {
+  0% { transform: scaleY(1); }
+  12.5% { transform: scaleY(1.8); }
+  25% { transform: scaleY(0.72); }
+  37.5% { transform: scaleY(2.1); }
+  50% { transform: scaleY(0.68); }
+  62.5% { transform: scaleY(1.46); }
+  75% { transform: scaleY(0.86); }
+  87.5% { transform: scaleY(1.65); }
+  100% { transform: scaleY(1); }
+}
+[data-robbie] .rbm-bar3 { animation-name: rbm-bar3; }
+@keyframes rbm-bar3 {
+  0% { transform: scaleY(1); }
+  12.5% { transform: scaleY(0.68); }
+  25% { transform: scaleY(1.91); }
+  37.5% { transform: scaleY(1.12); }
+  50% { transform: scaleY(1.86); }
+  62.5% { transform: scaleY(0.78); }
+  75% { transform: scaleY(1.98); }
+  87.5% { transform: scaleY(0.83); }
+  100% { transform: scaleY(1); }
+}
+[data-robbie] .rbm-bar4 { animation-name: rbm-bar4; }
+@keyframes rbm-bar4 {
+  0% { transform: scaleY(1); }
+  12.5% { transform: scaleY(0.78); }
+  25% { transform: scaleY(0.36); }
+  37.5% { transform: scaleY(1.07); }
+  50% { transform: scaleY(0.48); }
+  62.5% { transform: scaleY(0.97); }
+  75% { transform: scaleY(0.52); }
+  87.5% { transform: scaleY(0.81); }
+  100% { transform: scaleY(1); }
+}
+[data-robbie] .rbm-bar5 { animation-name: rbm-bar5; }
+@keyframes rbm-bar5 {
+  0% { transform: scaleY(1); }
+  12.5% { transform: scaleY(0.64); }
+  25% { transform: scaleY(1.24); }
+  37.5% { transform: scaleY(0.67); }
+  50% { transform: scaleY(1.59); }
+  62.5% { transform: scaleY(0.61); }
+  75% { transform: scaleY(1.44); }
+  87.5% { transform: scaleY(0.75); }
+  100% { transform: scaleY(1); }
+}
+
+/* A slow upward look followed by a second eyebrow lift. */
+[data-robbie] .rbm-think { animation-name: rbm-think; }
+@keyframes rbm-think {
+  0% { transform: none; }
+  15%, 44% { transform: translate(-3.6px, 1.8px) rotate(-3deg); }
+  56%, 80% { transform: translate(.8px, -1.2px); }
+  100% { transform: none; }
+}
+[data-robbie] .rbm-squint { animation-name: rbm-squint; }
+@keyframes rbm-squint {
+  0%, 39%, 67%, 100% { transform: none; }
+  22% { transform: scaleY(1.85); }
+  52% { transform: scaleY(.75); }
+}
+[data-robbie] .rbm-peek { animation-name: rbm-peek; }
+@keyframes rbm-peek {
+  0%, 44%, 52%, 100% { transform: none; }
+  48% { transform: scaleY(.22); }
+}
+[data-robbie] .rbm-brow { animation-name: rbm-brow; }
+@keyframes rbm-brow {
+  0%, 80%, 100% { transform: none; }
+  18%, 37% { transform: translateY(2.6px) rotate(9deg); }
+  58% { transform: translateY(-2.8px) rotate(-6deg); }
+  68% { transform: translateY(-1.2px); }
+}
+
+/* Dots pass the beat across the face without timers or animation delays. */
+[data-robbie] .rbm-focus { animation-name: rbm-focus; }
+@keyframes rbm-focus {
+  0%, 66%, 100% { transform: none; }
+  80% { transform: scale(.95, .82) translateY(1px); }
+}
+[data-robbie] .rbm-dot0 { animation-name: rbm-dot0; }
+@keyframes rbm-dot0 {
+  0% { transform: none; }
+  15% { transform: translateY(-5px) scale(1.08); }
+  31% { transform: translateY(.8px) scale(.94); }
+  41%, 100% { transform: none; }
+}
+[data-robbie] .rbm-dot1 { animation-name: rbm-dot1; }
+@keyframes rbm-dot1 {
+  0% { transform: none; }
+  15% { transform: none; }
+  30% { transform: translateY(-5px) scale(1.08); }
+  46% { transform: translateY(.8px) scale(.94); }
+  56%, 100% { transform: none; }
+}
+[data-robbie] .rbm-dot2 { animation-name: rbm-dot2; }
+@keyframes rbm-dot2 {
+  0% { transform: none; }
+  30% { transform: none; }
+  45% { transform: translateY(-5px) scale(1.08); }
+  61% { transform: translateY(.8px) scale(.94); }
+  71%, 100% { transform: none; }
+}
+
+/* Explicit blink returns to open eyes. The static icon is the closed pose. */
+[data-robbie] .rbm-blink { animation-name: rbm-blink; }
+@keyframes rbm-blink {
+  0%, 6%, 26%, 100% { transform: translateY(-1px) scale(.929, 2.778); rx: 1.67px; ry: .56px; }
+  11%, 14% { transform: none; rx: 2.7px; ry: 2.7px; }
+  21% { transform: translateY(-1.3px) scale(.91, 2.93); rx: 1.7px; ry: .58px; }
+}
+
+/* Fold the right pane into a wink before unfolding it again. */
+[data-robbie] .rbm-wink { animation-name: rbm-wink; }
+@keyframes rbm-wink {
+  0%, 52%, 100% { transform: none; }
+  14% { transform: translate(0, -1.5px) rotate(-5deg); }
+  31% { transform: translate(0, -.5px) rotate(-3deg); }
+}
+[data-robbie] .rbm-bright { animation-name: rbm-bright; }
+@keyframes rbm-bright {
+  0%, 38%, 100% { transform: none; }
+  15% { transform: scale(1.05, 1.15); }
+}
+[data-robbie] .rbm-open { animation-name: rbm-open; }
+@keyframes rbm-open {
+  0%, 4%, 41%, 100% { opacity: 1; transform: none; }
+  9%, 35% { opacity: 1; transform: scaleY(.19); }
+  10%, 34% { opacity: 0; transform: scaleY(.19); }
+}
+[data-robbie] .rbm-close { animation-name: rbm-close; }
+@keyframes rbm-close {
+  0%, 9%, 35%, 100% { opacity: 0; transform: scaleY(.2); }
+  10%, 34% { opacity: 1; transform: scaleY(.24); }
+  15% { opacity: 1; transform: scaleY(1.1); }
+  19%, 29% { opacity: 1; transform: none; }
+}
+
+/* The pupils look around inside the two windows. */
+[data-robbie] .rbm-pupils { animation-name: rbm-pupils; }
+@keyframes rbm-pupils {
+  0%, 10%, 82%, 100% { transform: none; }
+  19%, 41% { transform: translate(-4.4px, .4px); }
+  50%, 72% { transform: translate(-2px, 3.8px); }
+}
+[data-robbie] .rbm-question { animation-name: rbm-question; }
+@keyframes rbm-question {
+  0%, 10%, 76%, 100% { transform: none; }
+  23%, 41% { transform: translate(-1px, -2.4px) rotate(-10deg); }
+  57% { transform: translateY(1.5px) rotate(6deg); }
+}
+
+/* Quick recoil, overshoot and settle. */
+[data-robbie] .rbm-wide { animation-name: rbm-wide; }
+@keyframes rbm-wide {
+  0% { transform: scale(.89, .69); }
+  5% { transform: scale(.95, .24); }
+  14% { transform: translateY(-.85px) scale(1.08, 1.14); }
+  23% { transform: scale(.99, .96); }
+  30%, 82% { transform: none; }
+  100% { transform: var(--rbm-return, none); }
+}
+[data-robbie] .rbm-lift { animation-name: rbm-lift; }
+@keyframes rbm-lift {
+  0% { transform: translateY(4px) scaleX(.86); }
+  6% { transform: translateY(6px); }
+  15% { transform: translateY(-3.2px) scaleX(1.04); }
+  25% { transform: translateY(.6px); }
+  36%, 82% { transform: none; }
+  100% { transform: var(--rbm-return, none); }
+}
+[data-robbie][data-motion="loop"] .rbm-wide { --rbm-return: scale(.89, .69); }
+[data-robbie][data-motion="loop"] .rbm-lift { --rbm-return: translateY(4px) scaleX(.86); }
+
+/* Breathing, a hesitant glance, and a soft double blink. */
+[data-robbie] .rbm-doze { animation-name: rbm-doze; }
+@keyframes rbm-doze {
+  0%, 100% { transform: none; }
+  39% { transform: translateY(-2.35px) scale(1.04, 1.15); }
+  79% { transform: translateY(1.7px) scale(.98, .83); }
+}
+[data-robbie] .rbm-fret { animation-name: rbm-fret; }
+@keyframes rbm-fret {
+  0%, 84%, 100% { transform: none; }
+  12%, 28% { transform: translate(-2px, -.8px); }
+  40%, 67% { transform: translate(2px, 1.3px); }
+}
+[data-robbie] .rbm-flutter { animation-name: rbm-flutter; }
+@keyframes rbm-flutter {
+  0%, 22%, 30%, 33%, 41%, 100% { transform: none; }
+  25%, 36% { transform: scaleY(.24); }
+}
+[data-robbie] .rbm-knit { animation-name: rbm-knit; }
+@keyframes rbm-knit {
+  0%, 75%, 100% { transform: none; }
+  20% { transform: translateY(-1.65px) scaleX(.9); }
+  51% { transform: translateY(1.25px) scaleX(.94); }
+}
+
+/* Lift the eyes on two beats and stagger the five four-point stars. */
+[data-robbie] .rbm-smile { animation-name: rbm-smile; }
+@keyframes rbm-smile {
+  0%, 56%, 100% { transform: none; }
+  8% { transform: translateY(1.1px) scaleY(.83); }
+  19% { transform: translateY(-4.15px) scale(1.04, 1.19); }
+  29% { transform: translateY(.6px) scaleY(.92); }
+  40% { transform: translateY(-2.4px) scale(1.02, 1.1); }
+}
+[data-robbie] .rbm-star0 { animation-name: rbm-star0; }
+@keyframes rbm-star0 {
+  0%, 9% { transform: none; opacity: 1; }
+  20% { transform: rotate(-12deg) scale(.33); opacity: .38; }
+  33% { transform: rotate(5deg) scale(1.14); opacity: 1; }
+  48% { transform: none; opacity: 1; }
+  81%, 100% { transform: none; opacity: 1; }
+}
+[data-robbie] .rbm-star1 { animation-name: rbm-star1; }
+@keyframes rbm-star1 {
+  0%, 24% { transform: none; opacity: 1; }
+  35% { transform: rotate(-12deg) scale(.33); opacity: .38; }
+  48% { transform: rotate(5deg) scale(1.14); opacity: 1; }
+  63% { transform: none; opacity: 1; }
+  81%, 100% { transform: none; opacity: 1; }
+}
+[data-robbie] .rbm-star2 { animation-name: rbm-star2; }
+@keyframes rbm-star2 {
+  0%, 1% { transform: none; opacity: 1; }
+  12% { transform: rotate(-12deg) scale(.33); opacity: .38; }
+  25% { transform: rotate(5deg) scale(1.14); opacity: 1; }
+  40% { transform: none; opacity: 1; }
+  81%, 100% { transform: none; opacity: 1; }
+}
+[data-robbie] .rbm-star3 { animation-name: rbm-star3; }
+@keyframes rbm-star3 {
+  0%, 33% { transform: none; opacity: 1; }
+  44% { transform: rotate(-12deg) scale(.33); opacity: .38; }
+  57% { transform: rotate(5deg) scale(1.14); opacity: 1; }
+  72% { transform: none; opacity: 1; }
+  81%, 100% { transform: none; opacity: 1; }
+}
+[data-robbie] .rbm-star4 { animation-name: rbm-star4; }
+@keyframes rbm-star4 {
+  0%, 16% { transform: none; opacity: 1; }
+  27% { transform: rotate(-12deg) scale(.33); opacity: .38; }
+  40% { transform: rotate(5deg) scale(1.14); opacity: 1; }
+  55% { transform: none; opacity: 1; }
+  81%, 100% { transform: none; opacity: 1; }
+}
+
+/* Draw the tick, nod, then hold. Only looping renders fade the tick for replay. */
+[data-robbie] .rbm-check { animation-name: rbm-check; }
+@keyframes rbm-check {
+  0% { stroke-dasharray: 28; stroke-dashoffset: 28; opacity: 0; }
+  5% { stroke-dasharray: 28; stroke-dashoffset: 28; opacity: 1; }
+  23%, 100% { stroke-dasharray: 28; stroke-dashoffset: 0; opacity: 1; }
+}
+[data-robbie][data-motion="loop"] .rbm-reset { animation-name: rbm-reset; }
+@keyframes rbm-reset {
+  0%, 84% { opacity: 1; }
+  96%, 100% { opacity: 0; }
+}
+[data-robbie] .rbm-nod { animation-name: rbm-nod; }
+@keyframes rbm-nod {
+  0%, 15%, 48%, 100% { transform: none; }
+  22% { transform: translateY(-2.5px); }
+  30% { transform: translateY(2.2px) scale(1.015, .93); }
+  39% { transform: translateY(-.55px); }
+}
+[data-robbie] .rbm-approve { animation-name: rbm-approve; }
+@keyframes rbm-approve {
+  0%, 24%, 37%, 100% { transform: none; }
+  28%, 30% { transform: scaleY(.22); }
+}

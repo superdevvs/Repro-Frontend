@@ -1,10 +1,11 @@
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CrmMeta, Proposal } from './types';
+import { robbieDurations } from '@/components/icons/robbieStates';
 
 const get = vi.fn();
 const post = vi.fn();
@@ -100,6 +101,48 @@ describe('Robbie proposals', () => {
     id: 41, kind: 'note', summary: 'Add a note to Dana Whitfield', payload: { body: 'Prefers texts after 4pm' }, status: 'pending',
     contact: { id: 5, name: 'Dana Whitfield', company: null }, editable: ['body'], result: null, expires_at: null,
   };
+
+  it('only animates an in-flight confirmation and its fresh success', async () => {
+    const { ProposalCard } = await import('./robbie/ProposalCard');
+    let confirm!: (value: { proposal: Proposal }) => void;
+    post.mockReturnValueOnce(new Promise(resolve => { confirm = resolve; }));
+    const { container } = wrap(<ProposalCard proposal={proposal} />);
+    const icon = () => container.querySelector('svg[data-robbie]');
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+      expect(icon()).toHaveAttribute('data-state', 'working');
+      expect(screen.getByRole('button', { name: 'Dismiss' })).toBeDisabled();
+      await act(async () => {
+        confirm({ proposal: { ...proposal, status: 'confirmed' } });
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      expect(icon()).toHaveAttribute('data-state', 'done');
+      expect(icon()).toHaveAttribute('data-motion', 'once');
+      await act(async () => { await vi.advanceTimersByTimeAsync(robbieDurations.done); });
+      expect(icon()).toHaveAttribute('data-state', 'ready');
+      expect(icon()).toHaveAttribute('data-motion', 'off');
+      expect(post).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never celebrates failure, dismissal or reopened history', async () => {
+    const { ProposalCard } = await import('./robbie/ProposalCard');
+    const history = wrap(<ProposalCard proposal={{ ...proposal, status: 'confirmed' }} />);
+    expect(history.container.querySelector('svg[data-robbie]')).toHaveAttribute('data-motion', 'off');
+    history.unmount();
+    post.mockRejectedValueOnce(new Error('Failed')).mockResolvedValueOnce({ proposal: { ...proposal, status: 'dismissed' } });
+    const { container } = wrap(<ProposalCard proposal={proposal} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(container.querySelector('svg[data-state="done"]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(await screen.findByText('Dismissed')).toBeVisible();
+    expect(container.querySelector('svg[data-state="done"]')).toBeNull();
+  });
 
   it('does nothing until confirmed, then sends the edit', async () => {
     post.mockResolvedValue({ proposal: { ...proposal, status: 'confirmed' } });

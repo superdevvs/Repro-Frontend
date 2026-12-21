@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { InlineSpinner } from "@/components/ui/inline-spinner";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ReproAiIcon } from "@/components/icons/ReproAiIcon";
@@ -171,6 +170,7 @@ export const RobbieInsightStrip: React.FC<RobbieInsightStripProps> = ({ role, cl
   };
 
   const isThinking = isLoading && !activeInsight;
+  const showingRequest = active && isThinking && !isInputMode;
 
   // Display complete messages once; character-by-character updates kept the
   // dashboard rendering dozens of times a second even when nobody used it.
@@ -301,7 +301,11 @@ export const RobbieInsightStrip: React.FC<RobbieInsightStripProps> = ({ role, cl
         }}
       >
         <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10">
-          <ReproAiIcon className="h-4 w-4" />
+          <ReproAiIcon
+            state={showingRequest ? "thinking" : error && !isInputMode && !activeInsight ? "worried" : "ready"}
+            motion={showingRequest && !prefersReducedMotion ? "loop" : "off"}
+            className="h-4 w-4"
+          />
         </div>
         <div className="flex flex-col">
           <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
@@ -338,9 +342,7 @@ export const RobbieInsightStrip: React.FC<RobbieInsightStripProps> = ({ role, cl
           />
         ) : (
           <>
-            {isLoading && active ? (
-              <InlineSpinner className="h-4 w-4" />
-            ) : (
+            {!isThinking && (
               <span
                 className={cn("shrink-0 inline-block h-2 w-2 rounded-full", meta.dotClass)}
                 title={meta.label}
@@ -350,6 +352,7 @@ export const RobbieInsightStrip: React.FC<RobbieInsightStripProps> = ({ role, cl
             <AnimatePresence mode="wait">
               <motion.div
                 key={displayInsight.id}
+                role={showingRequest ? "status" : undefined}
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}

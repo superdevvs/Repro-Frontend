@@ -25,7 +25,6 @@ import { useAuth } from '@/components/auth/AuthProvider';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useUpload } from '@/context/UploadContext';
 import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
-import { AiMessageBubble } from '@/components/ai/AiMessageBubble';
 import { cn } from '@/lib/utils';
 import { sendAiMessage, fetchAiSessions, fetchAiSessionMessages, deleteAiSession, archiveAiSession } from '@/services/aiService';
 import type { AiActionPayload, AiChatRequest, AiMessage, AiChatSession } from '@/types/ai';
@@ -94,6 +93,8 @@ const ChatWithReproAi = () => {
   const mainScrollRef = useRef<HTMLElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const isSendingRef = useRef(false);
+  const latestRequest = useRef(0);
+  const conversation = useRef(0);
   const shouldAutoScrollRef = useRef(false);
   const messageInputRef = useRef<HTMLTextAreaElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
@@ -294,14 +295,27 @@ const ChatWithReproAi = () => {
     }
   }, [searchTerm]);
 
+  // A late reply must not restore a dismissed chat or clear a newer Thinking state.
+  const resetConversation = useCallback(() => {
+    conversation.current += 1;
+    latestRequest.current += 1;
+    isSendingRef.current = false;
+    setIsLoading(false);
+    setMessages([]);
+    setCurrentSuggestions([]);
+  }, []);
+
   const loadSessionMessages = useCallback(async (id: string) => {
+    const request = ++latestRequest.current;
     try {
       const response = await fetchAiSessionMessages(id);
+      if (request !== latestRequest.current) return;
       setMessages(response.messages);
       // Clear suggestions when loading a session (they'll come from next AI response)
       setCurrentSuggestions([]);
       shouldAutoScrollRef.current = false;
     } catch (error) {
+      if (request !== latestRequest.current) return;
       console.error('Failed to load session messages:', error);
       toast({
         title: 'Error',
@@ -331,6 +345,7 @@ const ChatWithReproAi = () => {
 
     const sendContext = context ?? (msg === undefined ? getGuideContext(messageToSend) : undefined);
     clearGuideContext();
+    const request = ++latestRequest.current;
     isSendingRef.current = true;
     shouldAutoScrollRef.current = true;
     setIsLoading(true);
@@ -369,10 +384,7 @@ const ChatWithReproAi = () => {
         context: finalContext,
       });
 
-      // Batch all state updates together to ensure suggestions render with messages
-      // Transition to chat view if coming from home (do this with other updates)
-      const isFirstMessage = viewMode === 'home';
-      
+      if (request !== latestRequest.current) return;
       setSessionId(response.sessionId);
       setMessages(response.messages);
       
@@ -383,13 +395,8 @@ const ChatWithReproAi = () => {
       } else {
         setCurrentSuggestions([]);
       }
-      
-      // Transition to chat view AFTER setting suggestions to ensure they render
-      if (isFirstMessage) {
-        setViewMode('chat');
-        setTabMode('chat');
-      }
     } catch (error: unknown) {
+      if (request !== latestRequest.current) return;
       console.error('Failed to send message:', error);
       const errorInfo = getApiErrorInfo(error);
       
@@ -425,20 +432,28 @@ const ChatWithReproAi = () => {
       }
       
       toast({
-        title: 'Error',
-        description: errorMessage,
+        title: 'Robbie couldn’t reply',
+        description: (
+          <span className="inline-flex items-start gap-2">
+            <ReproAiIcon useSolid state="worried" motion="off" className="h-5 w-5 shrink-0" />
+            {errorMessage}
+          </span>
+        ),
         variant: 'destructive',
       });
       // Remove optimistic message on error
       setMessages(prev => prev.filter(m => m.id !== userMessage.id));
     } finally {
-      setIsLoading(false);
-      isSendingRef.current = false;
+      if (request === latestRequest.current) {
+        setIsLoading(false);
+        isSendingRef.current = false;
+      }
     }
   }, [message, sessionId, viewMode, pageContext, user?.role, getIntentFromSuggestion, helpOnly, setGuidesOpen, getGuideContext, clearGuideContext]);
 
   const startConfirmedRobbieUpload = useCallback(async (action: AiActionPayload) => {
     if (helpOnly) return;
+    const sourceConversation = conversation.current;
     const shootId = typeof action?.shootId === 'string' || typeof action?.shootId === 'number'
       ? action.shootId
       : null;
@@ -455,6 +470,7 @@ const ChatWithReproAi = () => {
     let targetId: string;
     try {
       const targets = await getRobbieUploadTargets(shootId, files, { id: user?.id, role: user?.role || '' });
+      if (sourceConversation !== conversation.current) return;
       const requested = String(action.shoot_service_id ?? '');
       if (requested && !targets.some(target => target.id === requested)) throw new Error('This service is no longer available. Review the shoot before uploading.');
       if (!requested && targets.length > 1) { setUploadChoice({ action, targets }); return; }
@@ -547,15 +563,19 @@ const ChatWithReproAi = () => {
         }
       },
       onComplete: () => {
-        pendingUploadFilesRef.current = failedFiles;
-        setPendingUploadFiles(failedFiles);
-        setPendingUploadId(failedFiles.length > 0 ? createUploadBatchId() : null);
+        if (pendingUploadFilesRef.current === files) {
+          pendingUploadFilesRef.current = failedFiles;
+          setPendingUploadFiles(failedFiles);
+          setPendingUploadId(failedFiles.length > 0 ? createUploadBatchId() : null);
+        }
+        if (sourceConversation !== conversation.current) return;
         void handleSendMessage(`Upload finished for shoot #${shootId}.`, {
           uploadResult,
           targetShootId: shootId,
         });
       },
       onError: (error) => {
+        if (sourceConversation !== conversation.current) return;
         void handleSendMessage(`Upload failed for shoot #${shootId}: ${error}`, {
           uploadResult: {
             ...uploadResult,
@@ -679,6 +699,7 @@ const ChatWithReproAi = () => {
   }, [handleSendMessage, isLoading, viewMode, helpOnly, user?.role, setTabMode]);
 
   const handleSessionClick = async (session: AiChatSession) => {
+    resetConversation();
     setSessionId(session.id);
     setViewMode('chat');
     setTabMode('chat');
@@ -705,7 +726,7 @@ const ChatWithReproAi = () => {
       if (deletedSessionId === sessionId) {
         setViewMode('home');
         setSessionId(null);
-        setMessages([]);
+        resetConversation();
       }
     } catch (error: unknown) {
       console.error('Failed to delete session:', error);
@@ -715,7 +736,7 @@ const ChatWithReproAi = () => {
         variant: 'destructive',
       });
     }
-  }, [sessionId]);
+  }, [sessionId, resetConversation]);
 
   const handleArchiveSession = useCallback(async (sessionId: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -794,7 +815,7 @@ const ChatWithReproAi = () => {
       if (wasCurrentSession) {
         setViewMode('home');
         setSessionId(null);
-        setMessages([]);
+        resetConversation();
       }
     } catch (error: unknown) {
       console.error('Failed to delete sessions:', error);
@@ -804,16 +825,15 @@ const ChatWithReproAi = () => {
         variant: 'destructive',
       });
     }
-  }, [selectedSessions, sessionId, loadSessions]);
+  }, [selectedSessions, sessionId, loadSessions, resetConversation]);
 
   const handleBackToHome = useCallback(() => {
     setTabMode('chat');
     setViewMode('home');
-    setMessages([]);
+    resetConversation();
     setSessionId(null);
     setMessage('');
-    setCurrentSuggestions([]);
-  }, [setTabMode]);
+  }, [resetConversation]);
 
   const handleNavigateBack = useCallback(() => {
     try {

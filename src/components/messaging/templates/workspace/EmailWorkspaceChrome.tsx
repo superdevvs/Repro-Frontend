@@ -1,4 +1,5 @@
-import { ArrowLeft, Braces, ChevronDown, FolderOpen, History, ImagePlus, MoreHorizontal, Plus, Redo2, Save, Send, Settings2, Sparkles, Undo2, Upload } from 'lucide-react';
+import { ArrowLeft, Braces, ChevronDown, FolderOpen, History, ImagePlus, MoreHorizontal, Plus, Redo2, Save, Send, Settings2, Undo2, Upload } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -50,7 +51,7 @@ export function EmailWorkspaceChrome(props: Props) {
         <Tabs value={props.assistantOnly ? '' : props.mode} onValueChange={value => props.onMode(value as EmailWorkspaceMode)}>
           <TabsList className="ews-mode-tabs" aria-label="Email editing mode">{(['edit', 'html', 'preview'] as const).map(mode => <TabsTrigger key={mode} id={'ews-mode-'+mode} value={mode} aria-controls="ews-email-panel">{mode === 'edit' ? 'Edit email' : mode === 'html' ? 'HTML' : 'Preview'}</TabsTrigger>)}</TabsList>
         </Tabs>
-        <Button variant="ghost" className="ews-assistant-toggle" aria-label="Robbie assistant" aria-pressed={props.assistantActive} onClick={props.onAssistant}><Sparkles size={16}/>Robbie</Button>
+        <Button variant="ghost" className="ews-assistant-toggle" aria-label="Robbie assistant" aria-pressed={props.assistantActive} onClick={props.onAssistant}><ReproAiIcon size={16} motion="off" useSolid />Robbie</Button>
       </div>
       {!props.assistantOnly && <div className="ews-toolbar-tools" role="group" aria-label="Email editing tools">
         <Button size="icon" variant="ghost" aria-label="Undo" title="Undo" disabled={disabled || !props.canUndo} onClick={props.onUndo}><Undo2 size={17}/></Button>

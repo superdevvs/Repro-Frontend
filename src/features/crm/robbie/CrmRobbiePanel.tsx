@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUp, CalendarCheck, Loader2, Phone, Mail, X } from 'lucide-react';
+import { ArrowUp, CalendarCheck, Phone, Mail, X } from 'lucide-react';
 import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -87,7 +87,7 @@ export function CrmRobbiePanel({ className, onClose }: { className?: string; onC
   return (
     <aside aria-label="Robbie" className={cn('flex min-h-0 flex-col overflow-hidden rounded-[14px] border bg-card shadow-lg', className)}>
       <div className="flex min-h-[62px] items-center gap-2.5 border-b px-4 py-3">
-        <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-accent"><ReproAiIcon className="h-[18px] w-[18px]" /></span>
+        <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-accent"><ReproAiIcon className="h-6 w-6" state={busy ? 'thinking' : error ? 'worried' : 'ready'} motion={busy || !turns.length ? 'loop' : error ? 'once' : 'off'} /></span>
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-semibold leading-4">Robbie</p>
           <p className="truncate text-xs text-muted-foreground">{where.label ? `Looking at ${where.label}` : 'Your sales assistant'}</p>
@@ -98,7 +98,7 @@ export function CrmRobbiePanel({ className, onClose }: { className?: string; onC
       <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-4">
         {turns.length === 0 && (
           <div className="flex gap-2.5">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent"><ReproAiIcon className="h-4 w-4" /></span>
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent"><ReproAiIcon className="h-4 w-4" motion="off" /></span>
             <p className="text-[13px] leading-5">I can look up your contacts, plan your day and draft notes, follow-ups and emails. Nothing changes until you confirm it.</p>
           </div>
         )}
@@ -108,14 +108,14 @@ export function CrmRobbiePanel({ className, onClose }: { className?: string; onC
           return (
             <div key={i} className="flex flex-col gap-2.5">
               <div className="flex gap-2.5">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent"><ReproAiIcon className="h-4 w-4" /></span>
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent"><ReproAiIcon className="h-4 w-4" motion="off" /></span>
                 <p className="whitespace-pre-wrap text-[13px] leading-5">{t.content}</p>
               </div>
               {t.proposals?.map((p) => <ProposalCard key={p.id} proposal={p} />)}
             </div>
           );
         })}
-        {busy && <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status"><Loader2 className="h-3.5 w-3.5 animate-spin" />Robbie is thinking…</p>}
+        {busy && <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status">Robbie is thinking…</p>}
         {error && <p className="crm-text-red text-xs" role="alert">{error}</p>}
       </div>
 

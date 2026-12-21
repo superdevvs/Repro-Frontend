@@ -14,15 +14,19 @@ import { openCheckoutLink } from '@/utils/checkoutLaunch';
 import { Link } from 'react-router-dom';
 import { supportArticleUrl } from '@/services/supportKnowledge';
 import { ChatText } from './ChatText';
+import type { useRobbieActionFeedback } from './useRobbieActionFeedback';
 
 interface AiMessageBubbleProps {
   message: AiMessage;
   className?: string;
+  actionFeedback?: ReturnType<typeof useRobbieActionFeedback>;
 }
 
-export function AiMessageBubble({ message, className }: AiMessageBubbleProps) {
+export function AiMessageBubble({ message, className, actionFeedback }: AiMessageBubbleProps) {
   const isUser = message.sender === 'user';
   const isAssistant = message.sender === 'assistant';
+  const feedback = actionFeedback?.feedback;
+  const actionState = feedback?.messageId === message.id ? feedback.state : 'ready';
   const metadata = message.metadata || {};
   const toolStatus = metadata.tool_status as string | undefined;
   const actions = Array.isArray(metadata.actions) ? (metadata.actions as AiActionPayload[]) : [];
@@ -35,7 +39,7 @@ export function AiMessageBubble({ message, className }: AiMessageBubbleProps) {
   const { user } = useAuth();
   const userName = user?.name || user?.email?.split('@')[0] || 'You';
   const userAvatarUrl = user
-    ? getAvatarUrl(user.avatar, user.role, (user as any).gender, user.id)
+    ? getAvatarUrl(user.avatar, user.role, user.gender, user.id)
     : undefined;
   const userInitials = userName
     .split(' ')
@@ -61,9 +65,10 @@ export function AiMessageBubble({ message, className }: AiMessageBubbleProps) {
     setActionLoading((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleAction = async (action: AiActionPayload) => {
-    const actionKey = `${action.type}-${action.shootId ?? action.id ?? ''}`;
+  const handleAction = async (action: AiActionPayload, actionKey: string) => {
     setLoadingFor(actionKey, true);
+    const finish = actionFeedback?.beginAction?.(message.id);
+    let reaction: 'done' | 'worried' | undefined;
 
     try {
       switch (action.type) {
@@ -98,9 +103,17 @@ export function AiMessageBubble({ message, className }: AiMessageBubbleProps) {
         case 'save_cubicasa_identifiers':
         case 'apply_shoot_update': {
           const result = await executeShootOperatorAction(action);
+          const queued = result?.queued === true || Number(result?.queued_assets) > 0 ||
+            ['pending', 'queued', 'processing', 'running'].includes(String(result?.status));
+          // RAW finalization also returns 200 when the shoot was already submitted.
+          const confirmed = action.type === 'finalize_raw_upload'
+            ? result?.workflow_status_changed === true
+            : result?.success === true;
+          if (result?.success === false) reaction = 'worried';
+          else if (confirmed && !queued) reaction = 'done';
           toast({
-            title: result?.success === false ? 'Robbie action needs attention' : 'Robbie action complete',
-            description: result?.message || action.label || 'Done.',
+            title: reaction === 'worried' ? 'Robbie action needs attention' : reaction === 'done' ? 'Robbie action complete' : 'Robbie action update',
+            description: result?.message || action.label || 'Check the shoot for the latest status.',
             variant: result?.success === false ? 'destructive' : 'default',
           });
           if (action.shootId) {
@@ -114,13 +127,15 @@ export function AiMessageBubble({ message, className }: AiMessageBubbleProps) {
         }
         case 'approve_cancellation':
           if (action.shootId) {
-            await apiClient.post(`/shoots/${action.shootId}/approve-cancellation`);
+            const response = await apiClient.post(`/shoots/${action.shootId}/approve-cancellation`);
+            if (response.status === 200 && response.data?.data) reaction = 'done';
             toast({ title: 'Cancellation approved', description: `Shoot #${action.shootId} cancelled.` });
           }
           break;
         case 'reject_cancellation':
           if (action.shootId) {
-            await apiClient.post(`/shoots/${action.shootId}/reject-cancellation`);
+            const response = await apiClient.post(`/shoots/${action.shootId}/reject-cancellation`);
+            if (response.status === 200 && response.data?.data) reaction = 'done';
             toast({ title: 'Cancellation rejected', description: `Shoot #${action.shootId} kept active.` });
           }
           break;
@@ -150,29 +165,34 @@ export function AiMessageBubble({ message, className }: AiMessageBubbleProps) {
           break;
         case 'ready_for_review':
           if (action.shootId) {
-            await apiClient.post(`/shoots/${action.shootId}/ready-for-review`);
+            const response = await apiClient.post(`/shoots/${action.shootId}/ready-for-review`);
+            if (response.status === 200 && response.data?.data) reaction = 'done';
             toast({ title: 'Marked ready', description: `Shoot #${action.shootId} is ready for review.` });
           }
           break;
         case 'assign_editor':
           if (action.shootId) {
-            await apiClient.post(`/shoots/${action.shootId}/assign-editor`, {
+            const response = await apiClient.post(`/shoots/${action.shootId}/assign-editor`, {
               editor_id: action.editorId ?? null,
             });
+            if (response.status === 200 && response.data?.data) reaction = 'done';
             toast({ title: 'Editor assigned', description: `Shoot #${action.shootId} assigned to an editor.` });
           }
           break;
         default:
           console.warn('Unknown action type:', action.type);
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
+      reaction = 'worried';
+      const failure = error as { response?: { data?: { message?: string } }; message?: string };
       toast({
         title: 'Action failed',
-        description: error?.response?.data?.message || error?.message || 'Please try again.',
+        description: failure?.response?.data?.message || failure?.message || 'Please try again.',
         variant: 'destructive',
       });
     } finally {
       setLoadingFor(actionKey, false);
+      finish?.(reaction);
     }
   };
 
@@ -186,19 +206,12 @@ export function AiMessageBubble({ message, className }: AiMessageBubbleProps) {
       >
         {isAssistant && (
           <div className="flex-shrink-0">
-            <svg 
-              width="28" 
-              height="28" 
-              viewBox="0 0 87 87" 
-              fill="none" 
-              xmlns="http://www.w3.org/2000/svg"
+            <ReproAiIcon
+              state={actionState}
+              motion={actionState === 'ready' ? 'off' : actionState === 'working' ? 'loop' : 'once'}
+              size={28}
               className="w-7 h-7 md:w-9 md:h-9"
-            >
-              <path 
-                d="M74.0137 30.8125V79.75H8.76367V30.8125L41.3887 7.25L74.0137 30.8125ZM40.0312 29.8799C38.5156 37.268 32.5833 42.9459 25.1357 44.1357L19.6387 45.0137L25.1357 45.8916C32.5832 47.0815 38.5155 52.7595 40.0312 60.1475L41.3887 66.7637L42.7461 60.1475C44.2618 52.7595 50.1942 47.0815 57.6416 45.8916L63.1387 45.0137L57.6416 44.1357C50.1941 42.9458 44.2618 37.2679 42.7461 29.8799L41.3887 23.2637L40.0312 29.8799ZM41.3887 40.0186C42.759 41.9179 44.4046 43.6014 46.2666 45.0137C44.4046 46.4259 42.759 48.1093 41.3887 50.0088C40.0182 48.1092 38.372 46.426 36.5098 45.0137C38.3721 43.6013 40.0182 41.9182 41.3887 40.0186Z" 
-                fill="#3B82F6"
-              />
-            </svg>
+            />
           </div>
         )}
         {isUser && (
@@ -237,7 +250,7 @@ export function AiMessageBubble({ message, className }: AiMessageBubbleProps) {
                   key={actionKey}
                   size="sm"
                   variant="outline"
-                  onClick={() => handleAction(action)}
+                  onClick={() => handleAction(action, actionKey)}
                   disabled={actionLoading[actionKey]}
                   className="h-8 text-xs"
                 >

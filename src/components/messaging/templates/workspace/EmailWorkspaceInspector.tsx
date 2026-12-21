@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { ArrowDown, ArrowUp, Copy, Trash2, X } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -72,7 +73,7 @@ export function EmailWorkspaceInspector({ selected, draft, template, disabled, o
         {block && <><p className="ews-help">Connected fields use current recipient data. Keep the fields you need in this section.</p><div className="ews-field-list">{block.variables_json?.map(field => <button key={field} onClick={() => updateHtml((format === 'html' ? blockHtml : plainText(blockHtml))+` {{${field}}}`)}>{`{{${field}}}`}</button>)}</div></>}
       </>}
       {section?.type !== 'divider' && section?.type !== 'image' && <Button variant="outline" onClick={onPersonalize}>Insert personal field</Button>}
-      <Button variant="outline" onClick={onAsk}>✧ Ask Robbie about this section</Button>
+      <Button variant="outline" onClick={onAsk}><ReproAiIcon size={16} useSolid motion="off" />Ask Robbie about this section</Button>
     </fieldset>
   </aside>;
 }

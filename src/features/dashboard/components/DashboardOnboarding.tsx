@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, CheckCircle2, PlayCircle, Send, X } from "lucide-react";
-import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 
 import { Button } from "@/components/ui/button";
 import {
@@ -213,6 +212,7 @@ export const DashboardOnboarding: React.FC<DashboardOnboardingProps> = ({
   ]);
   const [helpSessionId, setHelpSessionId] = useState<string | null>(null);
   const [helpSending, setHelpSending] = useState(false);
+  const [helpFailed, setHelpFailed] = useState(false);
   const wasTourOpenRef = useRef(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const currentStep = steps[activeStep];
@@ -357,6 +357,7 @@ export const DashboardOnboarding: React.FC<DashboardOnboardingProps> = ({
 
     setHelpMessages((current) => [...current, userMessage]);
     setHelpMessage("");
+    setHelpFailed(false);
     setHelpSending(true);
     onHelpMessage?.();
 
@@ -385,6 +386,7 @@ export const DashboardOnboarding: React.FC<DashboardOnboardingProps> = ({
         },
       ]);
     } catch {
+      setHelpFailed(true);
       setHelpMessages((current) => [
         ...current,
         {
@@ -554,7 +556,7 @@ export const DashboardOnboarding: React.FC<DashboardOnboardingProps> = ({
             )}
             {onOpenHelp && (
               <Button variant="ghost" size="sm" className="mt-3 gap-2" onClick={onOpenHelp}>
-                <ReproAiIcon className="h-4 w-4" />
+                <ReproAiIcon motion="off" className="h-4 w-4" />
                 Ask Robbie
               </Button>
             )}
@@ -581,7 +583,11 @@ export const DashboardOnboarding: React.FC<DashboardOnboardingProps> = ({
               <div className="w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-background shadow-2xl">
                 <div className="flex items-center justify-between border-b border-border px-3 py-2">
                   <div className="flex items-center gap-2">
-                    <ReproAiIcon className="h-5 w-5" />
+                    <ReproAiIcon
+                      state={helpSending ? "thinking" : helpFailed ? "worried" : "ready"}
+                      motion={helpSending ? "auto" : "off"}
+                      className="h-5 w-5"
+                    />
                     <div>
                       <p className="text-sm font-semibold text-foreground">Robbie help</p>
                       <p className="text-[11px] text-muted-foreground">Ask about this tour</p>
@@ -607,8 +613,7 @@ export const DashboardOnboarding: React.FC<DashboardOnboardingProps> = ({
                     </div>
                   ))}
                   {helpSending && (
-                    <div className="mr-8 flex items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-xs text-muted-foreground">
-                      <Loader2 className="h-3.5 w-3.5" />
+                    <div role="status" className="mr-8 flex items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-xs text-muted-foreground">
                       Robbie is typing
                     </div>
                   )}
@@ -631,14 +636,14 @@ export const DashboardOnboarding: React.FC<DashboardOnboardingProps> = ({
                     className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
                   />
                   <Button type="submit" size="icon" className="h-9 w-9" disabled={helpSending || !helpMessage.trim()}>
-                    {helpSending ? <Loader2 aria-hidden="true" className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+                    <Send className="h-4 w-4" />
                     <span className="sr-only">Send message</span>
                   </Button>
                 </form>
               </div>
             )}
             <Button className="gap-2 rounded-full shadow-2xl" onClick={handleToggleHelp}>
-              <ReproAiIcon className="h-4 w-4" />
+              <ReproAiIcon useSolid motion="off" className="h-4 w-4" />
               Help
             </Button>
           </div>}

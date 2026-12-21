@@ -1,9 +1,12 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DashboardOnboarding } from "./DashboardOnboarding";
 import { dashboardOnboardingConfig } from "../config/dashboardOnboardingConfig";
+import { sendAiMessage } from "@/services/aiService";
+
+vi.mock("@/services/aiService", () => ({ sendAiMessage: vi.fn() }));
 
 afterEach(cleanup);
 
@@ -81,5 +84,21 @@ describe("dashboard onboarding with the shared help hub", () => {
     expect(screen.queryByRole("button", { name: "Ask Robbie" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Help" }));
     expect(screen.getByLabelText("Ask Robbie about this tour")).toBeVisible();
+  });
+
+  it("uses one Thinking icon while waiting and shows a static error after a failed reply", async () => {
+    let reject!: (error: Error) => void;
+    vi.mocked(sendAiMessage).mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+    render(<DashboardOnboarding {...makeProps()} {...dashboardOnboardingConfig.client} />);
+    fireEvent.click(screen.getByRole("button", { name: "Help" }));
+    fireEvent.change(screen.getByLabelText("Ask Robbie about this tour"), { target: { value: "Help with this step" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Robbie is typing");
+    expect(document.querySelectorAll('[data-robbie][data-motion="loop"]')).toHaveLength(1);
+    expect(document.querySelector('[data-robbie][data-state="thinking"]')).toBeVisible();
+    await act(async () => reject(new Error("Offline")));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(document.querySelector('[data-state="worried"]')).toHaveAttribute("data-motion", "off");
+    expect(screen.getByText(/I couldn’t reach Robbie/)).toBeVisible();
   });
 });

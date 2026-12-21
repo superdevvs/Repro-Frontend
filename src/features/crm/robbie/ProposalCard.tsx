@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
+import { robbieDurations } from '@/components/icons/robbieStates';
 import { Link } from 'react-router-dom';
 import { CalendarPlus, Check, GitBranch, Mail, Repeat, StickyNote, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -23,16 +26,38 @@ export function ProposalCard({ proposal, onDone }: { proposal: Proposal; onDone?
   const [editing, setEditing] = useState(false);
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [state, setState] = useState(proposal);
+  const [showDone, setShowDone] = useState(false);
+
+  useEffect(() => {
+    if (!showDone) return;
+    const reset = () => setShowDone(false);
+    const timer = window.setTimeout(reset, robbieDurations.done);
+    document.addEventListener('visibilitychange', reset);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', reset);
+    };
+  }, [showDone]);
+
   const p = state.payload as Record<string, string | number | undefined>;
   const value = (k: string) => edits[k] ?? String(p[k] ?? '');
 
   const confirm = useCrmMutation(
     () => crmApi.post<{ proposal: Proposal }>(`/robbie/proposals/${proposal.id}/confirm`, { edits: Object.keys(edits).length ? normalise(edits) : undefined }),
-    { success: 'Done' },
   );
   const dismiss = useCrmMutation(() => crmApi.post<{ proposal: Proposal }>(`/robbie/proposals/${proposal.id}/dismiss`), { invalidate: [] });
 
-  const finish = (r: { proposal: Proposal }) => { setState(r.proposal); setEditing(false); onDone?.(r.proposal); };
+  const finish = (result: Proposal, action: 'confirm' | 'dismiss') => {
+    if (result.id !== proposal.id) return;
+    if (action === 'confirm' && state.status === 'pending' && result.status === 'confirmed') {
+      toast.success('Done');
+      if (!document.hidden) setShowDone(true);
+    }
+    setState(result);
+    setEditing(false);
+    onDone?.(result);
+  };
+  const pending = confirm.isPending || dismiss.isPending;
   const decided = state.status !== 'pending';
 
   return (
@@ -58,16 +83,25 @@ export function ProposalCard({ proposal, onDone }: { proposal: Proposal; onDone?
       <div className="flex items-center gap-1.5 border-t px-3 py-2">
         {state.status === 'pending' ? (
           <>
-            <Button size="sm" className="h-7 px-2.5 text-xs" disabled={confirm.isPending} onClick={() => confirm.mutate(undefined, { onSuccess: finish })}>
-              <Check className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{proposal.kind === 'email' ? 'Send' : 'Confirm'}
+            <Button size="sm" className="h-7 px-2.5 text-xs" aria-busy={confirm.isPending || undefined} disabled={pending} onClick={() => confirm.mutate(undefined, { onSuccess: (r) => finish(r.proposal, 'confirm') })}>
+              {confirm.isPending
+                ? <ReproAiIcon useSolid state="working" className="mr-1 h-4 w-4" />
+                : <Check className="mr-1 h-3.5 w-3.5" aria-hidden="true" />}
+              {proposal.kind === 'email' ? 'Send' : 'Confirm'}
             </Button>
             {proposal.editable.length > 0 && <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => setEditing((e) => !e)}>{editing ? 'Done editing' : 'Edit'}</Button>}
-            <Button size="sm" variant="ghost" className="ml-auto h-7 px-2 text-xs text-muted-foreground" disabled={dismiss.isPending} onClick={() => dismiss.mutate(undefined, { onSuccess: finish })}>
+            <Button size="sm" variant="ghost" className="ml-auto h-7 px-2 text-xs text-muted-foreground" disabled={pending} onClick={() => dismiss.mutate(undefined, { onSuccess: (r) => finish(r.proposal, 'dismiss') })}>
               <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Dismiss
             </Button>
           </>
         ) : (
-          <span className="text-xs text-muted-foreground">{state.status === 'confirmed' ? 'Done · logged via Robbie' : state.status === 'dismissed' ? 'Dismissed' : 'Expired'}</span>
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
+            {state.status === 'running' && <ReproAiIcon size={22} state="working" />}
+            {state.status === 'confirmed' && (
+              <ReproAiIcon size={22} state={showDone ? 'done' : 'ready'} motion={showDone ? 'once' : 'off'} />
+            )}
+            {state.status === 'confirmed' ? 'Done · logged via Robbie' : state.status === 'dismissed' ? 'Dismissed' : state.status === 'running' ? 'Working…' : 'Expired'}
+          </span>
         )}
       </div>
     </div>

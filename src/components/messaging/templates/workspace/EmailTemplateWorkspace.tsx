@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, Code, Download, Monitor, Moon, Smartphone, Sparkles, Sun } from 'lucide-react';
+import { ChevronDown, Code, Download, Monitor, Moon, Smartphone, Sun } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -105,6 +106,8 @@ export function EmailTemplateWorkspace({ template: initialTemplate, open, onClos
   const visible = pending && proposed ? pending : draft;
   const previewDraft = useMemo(() => savePayload(visible, template), [visible, template]);
   const disabled = Boolean(pending || busy);
+  const assistantVisible = open && (isMobile ? mobilePanel === 'robbie' : assistantOpen);
+  const animateHeader = assistantVisible && !busy && (chat.length === 0 || suggestedArtwork.running);
   const deliveryBlocked = Boolean(mediaTransfers || media.running || suggestedArtwork.running);
   const document = visible.editor_document_json;
   const connected = Boolean(template?.editable_content_blocks?.length);
@@ -310,7 +313,7 @@ export function EmailTemplateWorkspace({ template: initialTemplate, open, onClos
   return <Dialog open={open} onOpenChange={value => { if (!value) close(); }}><DialogContent className="ews-shell" onKeyDown={event => { if (!disabled && (event.ctrlKey || event.metaKey) && ['z','y'].includes(event.key.toLowerCase())) { event.preventDefault(); if (event.shiftKey || event.key.toLowerCase() === 'y') editor.redo(); else editor.undo(); } }} data-mobile={isMobile} onInteractOutside={event => event.preventDefault()}>
     <DialogTitle className="sr-only">Robbie email workspace</DialogTitle><DialogDescription className="sr-only">Create and edit email templates manually, in HTML, or with Robbie.</DialogDescription>
     <EmailWorkspaceChrome v2={v2} name={draft.name} status={dirty ? 'Unsaved changes' : template ? 'All changes saved' : 'New template'} saving={busy === 'save'} disabled={disabled}
-      mode={mode} assistantOnly={isMobile && mobilePanel === 'robbie'} assistantActive={isMobile ? mobilePanel === 'robbie' : assistantOpen}
+      mode={mode} assistantOnly={isMobile && mobilePanel === 'robbie'} assistantActive={assistantVisible}
       reviewDisabled={deliveryBlocked} canUndo={Boolean(editor.past.length)} canRedo={Boolean(editor.future.length)} canAdd={document.format === 'sections'}
       onClose={close} onSave={() => void save()} onPanel={setPanel} onUndo={editor.undo} onRedo={editor.redo}
       onMode={value => { setMode(value); setSelected(null); setMobilePanel('email'); }}
@@ -318,7 +321,26 @@ export function EmailTemplateWorkspace({ template: initialTemplate, open, onClos
     {v2 && draftSync.status && <p className="ews-draft-status" role="status">{draftSync.status}{draftSync.status.includes('another tab') && <Button size="sm" variant="ghost" onClick={() => void draftSync.reload().catch(() => toast.error('Could not load the latest server draft. Your current changes are kept.'))}>Load latest server draft</Button>}</p>}
     {v2 && draftSync.recovery && <div className="ews-recovery">A saved draft is available from your workspace.<Button size="sm" onClick={() => { change({ ...draftSync.recovery!.draft, workspace_revision: template?.workspace_revision }, 'Restore server draft', false); draftSync.accept(); }}>Restore server draft</Button><Button size="sm" variant="ghost" onClick={() => void draftSync.clear().catch(error => toast.error(getTemplateErrorMessage(error, 'Could not discard the server draft.')))}>Discard server draft</Button></div>}
     <main className="ews-workspace" data-mobile-panel={mobilePanel} data-assistant-open={assistantOpen}>
-      <aside className="ews-robbie" aria-label="Robbie assistant" hidden={isMobile ? mobilePanel !== 'robbie' : !assistantOpen}><div className="ews-robbie-heading"><span><Sparkles size={19}/></span><div><h2>Robbie</h2><p>Draft and refine your email</p></div></div><div className="ews-conversation" aria-live="polite"><div className="ews-welcome"><h3>How can I help?</h3><p>Start fresh, open a template, or select a section. Tell me what you need and we’ll shape it together.</p>{['Write a helpful email with photographer preparation tips', 'Create a client update using the details I provide', 'Make this email shorter and warmer'].map(text => <button key={text} disabled={disabled} onClick={() => { setInstruction(text); promptRef.current?.focus(); }}>{text}<span>↗</span></button>)}</div>{chat.map((message, index) => <div key={index} className={'ews-chat ews-chat-'+message.role}>{message.role === 'assistant' && <strong>✧ Robbie</strong>}<p>{message.text}</p></div>)}{busy === 'robbie' && <p role="status">✧ Robbie is preparing a suggestion…</p>}</div><div className="ews-composer"><label>Change<select value={scope} disabled={disabled} onChange={event => setScope(event.target.value as typeof scope)}><option value="email">Whole email</option><option value="subject">Subject & preview text</option><option value="section" disabled={!selected || selected === '__body'}>Selected section</option></select></label><Textarea ref={promptRef} rows={4} aria-label="Ask Robbie" placeholder="Tell Robbie what to create or change…" value={instruction} disabled={disabled} onChange={event => setInstruction(event.target.value)} onKeyDown={event => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') void askRobbie(); }}/><label className="ews-auto-artwork"><input type="checkbox" checked={autoArtwork} disabled={disabled} onChange={event => setAutoArtwork(event.target.checked)}/>Generate suggested artwork <span>up to 3 images</span></label>{v2 && <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => { setSectionPanelOpen(false); setPanel('media'); }}>Add image or video</Button>}<div><span>Review every change.</span><Button onClick={() => void askRobbie()} disabled={disabled || Boolean(mediaTransfers) || !instruction.trim()}><Sparkles size={14}/>Ask Robbie ↑</Button></div></div></aside>
+      <aside className="ews-robbie" aria-label="Robbie assistant" hidden={!assistantVisible}>
+        <div className="ews-robbie-heading">
+          <span><ReproAiIcon size={24} state={suggestedArtwork.running ? 'working' : 'ready'} motion={animateHeader ? 'loop' : 'off'} /></span>
+          <div><h2>Robbie</h2><p>Draft and refine your email</p></div>
+        </div>
+        <div className="ews-conversation" aria-live="polite"><div className="ews-welcome"><h3>How can I help?</h3><p>Start fresh, open a template, or select a section. Tell me what you need and we’ll shape it together.</p>{['Write a helpful email with photographer preparation tips', 'Create a client update using the details I provide', 'Make this email shorter and warmer'].map(text => <button key={text} disabled={disabled} onClick={() => { setInstruction(text); promptRef.current?.focus(); }}>{text}<span>↗</span></button>)}</div>
+          {chat.map((message, index) => (
+            <div key={index} className={'ews-chat ews-chat-'+message.role}>
+              {message.role === 'assistant' && <strong><ReproAiIcon size={16} className="inline-block align-middle" motion="off" /> Robbie</strong>}
+              <p>{message.text}</p>
+            </div>
+          ))}
+          {busy === 'robbie' && (
+            <p role="status" className="flex items-center gap-1">
+              <ReproAiIcon state="thinking" size={20} className="shrink-0" paused={!assistantVisible} />
+              Robbie is preparing a suggestion…
+            </p>
+          )}
+        </div>
+        <div className="ews-composer"><label>Change<select value={scope} disabled={disabled} onChange={event => setScope(event.target.value as typeof scope)}><option value="email">Whole email</option><option value="subject">Subject & preview text</option><option value="section" disabled={!selected || selected === '__body'}>Selected section</option></select></label><Textarea ref={promptRef} rows={4} aria-label="Ask Robbie" placeholder="Tell Robbie what to create or change…" value={instruction} disabled={disabled} onChange={event => setInstruction(event.target.value)} onKeyDown={event => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') void askRobbie(); }}/><label className="ews-auto-artwork"><input type="checkbox" checked={autoArtwork} disabled={disabled} onChange={event => setAutoArtwork(event.target.checked)}/>Generate suggested artwork <span>up to 3 images</span></label>{v2 && <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => { setSectionPanelOpen(false); setPanel('media'); }}>Add image or video</Button>}<div><span>Review every change.</span><Button onClick={() => void askRobbie()} disabled={disabled || Boolean(mediaTransfers) || !instruction.trim()}><ReproAiIcon size={16} useSolid motion="off" />Ask Robbie ↑</Button></div></div></aside>
       <section className="ews-editor" aria-label="Email editor" hidden={isMobile && mobilePanel === 'robbie'} onFocusCapture={event => { const element = event.target; if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) { richTarget.current = null; fieldTarget.current = { element, start: element.selectionStart ?? element.value.length, end: element.selectionEnd ?? element.value.length }; } }} onSelectCapture={event => { const element = event.target; if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) { richTarget.current = null; fieldTarget.current = { element, start: element.selectionStart ?? element.value.length, end: element.selectionEnd ?? element.value.length }; } }}>
         {editor.recovery && <div className="ews-recovery"><span>An unsaved local draft is available.</span><button onClick={() => editor.recover(true)}>Restore</button><button onClick={() => editor.recover(false)}>Discard</button></div>}
         {pending && <div className="ews-suggestion"><div><strong>Robbie’s suggestion</strong><span>Your current email is kept until you apply.</span></div><div className="ews-small-tabs"><button aria-pressed={!proposed} onClick={() => setProposed(false)}>Original</button><button aria-pressed={proposed} onClick={() => setProposed(true)}>Proposed</button></div><Button size="sm" onClick={() => { const proposal = pendingDraft.current; if (!proposal) return; setPending(null); editor.replace(proposal, 'Apply Robbie suggestion'); setMode('edit'); }}>Apply changes</Button><Button size="sm" variant="ghost" onClick={() => { setPending(null); setAssistantContext(null); }}>Discard</Button></div>}

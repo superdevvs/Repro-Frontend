@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Bot, CheckCircle2, Sparkles } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { usePageLoading } from '@/hooks/use-page-loading';
@@ -104,7 +105,7 @@ export default function CallsAssistant() {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_360px]">
         <section className="calls-panel p-5">
           <p className="flex items-center gap-2 text-sm font-medium">
-            <Bot className="h-4 w-4 text-[var(--calls-brand)]" />
+            <ReproAiIcon motion="off" className="h-4 w-4" />
             Greeting & disclosure
           </p>
           <label className="mt-4 block text-sm font-medium">What callers hear first</label>
@@ -143,7 +144,7 @@ export default function CallsAssistant() {
           </section>
           <section className="calls-panel bg-[var(--calls-ai-soft)] p-5">
             <p className="flex items-center gap-2 text-sm font-medium text-[var(--calls-ai)]">
-              <Sparkles className="h-4 w-4" />
+              <ReproAiIcon motion="off" className="h-4 w-4" />
               Live identity
             </p>
             <p className="mt-2 text-sm leading-6">

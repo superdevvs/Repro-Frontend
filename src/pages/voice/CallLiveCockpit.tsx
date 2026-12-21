@@ -6,8 +6,8 @@ import {
   PhoneForwarded,
   PhoneOff,
   Search,
-  Sparkles,
 } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -111,6 +111,7 @@ export default function CallLiveCockpit() {
   );
   const shoot = relatedShoot(call.data);
   const ended = Boolean(call.data?.ended_at || ['completed', 'failed', 'missed', 'cancelled'].includes(call.data?.status || ''));
+  const robbieWorking = !ended && call.data?.handled_by === 'ai' && call.data.status === 'tool_running';
   const elapsed = !ended && call.data?.answered_at
     ? Math.max(0, Math.floor((now - new Date(call.data.answered_at).getTime()) / 1000))
     : call.data?.duration_seconds || 0;
@@ -207,7 +208,7 @@ export default function CallLiveCockpit() {
           <section className="calls-panel bg-[var(--calls-brand-soft)] p-5"><h3 className="font-semibold">Help during this call</h3><p className="mt-2 text-sm text-[var(--calls-muted)]">Search verified guides or record an issue for the support team.</p><div className="mt-3 flex flex-wrap gap-2"><Button asChild className="calls-secondary h-11"><Link to="/chat-with-reproai?tab=help" target="_blank" rel="noopener noreferrer">Open guides</Link></Button><Button asChild className="calls-secondary h-11"><Link to="/messaging/email/inbox?tab=support" target="_blank" rel="noopener noreferrer">Support request</Link></Button></div></section>
           <section className="calls-panel bg-[var(--calls-ai-soft)] p-5">
             <p className="flex items-center gap-2 text-sm font-medium text-[var(--calls-ai)]">
-              <Sparkles className="h-4 w-4" />
+              <ReproAiIcon className="h-5 w-5" state={robbieWorking ? 'working' : 'ready'} motion={robbieWorking ? 'loop' : 'off'} />
               Robbie’s call insights
             </p>
             <h3 className="mt-3 text-xl font-semibold">{insights?.intent?.replace(/_/g, ' ') || 'Waiting for a clear next step'}</h3>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Inbox, ShieldAlert, Sparkles } from 'lucide-react';
+import { Inbox, ShieldAlert } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Button } from '@/components/ui/button';
 import { crmApi } from '../api';
 import { useCrmMeta, useCrmMutation, useCrmQuery } from '../hooks';
@@ -53,7 +54,7 @@ export default function UnassignedPage() {
                   {c.inquiry?.message && <p className="mt-2 line-clamp-3 rounded-lg crm-bg-thead p-2.5 text-[13px]">“{c.inquiry.message}”</p>}
                 </div>
                 <div className="flex w-full flex-col gap-2 sm:w-64">
-                  {c.suggestion && <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />Robbie suggests <b className="text-foreground">{c.suggestion.rep.name}</b>: {c.suggestion.reason}</p>}
+                  {c.suggestion && <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><ReproAiIcon className="mt-0.5 h-4 w-4 shrink-0" motion="off" />Robbie suggests <b className="text-foreground">{c.suggestion.rep.name}</b>: {c.suggestion.reason}</p>}
                   <div className="flex gap-2">
                     <Select aria-label={`Rep for ${c.name}`} value={picked} onChange={(e) => setChoice({ ...choice, [c.id]: e.target.value })} placeholder="Choose a rep…" options={(meta?.reps ?? []).map((r) => ({ value: String(r.id), label: r.name }))} />
                     <Button size="sm" className="h-8 shrink-0" disabled={!picked || assign.isPending} onClick={() => assign.mutate({ id: c.id, rep: Number(picked) })}>Assign</Button>

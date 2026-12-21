@@ -57,7 +57,7 @@ export const MenuItem = ({ to, icon, label, isActive, onClick, external = false,
       case 'Phone':
         return <Phone className="h-5 w-5" />;
       case 'Robbie':
-        return <ReproAiIcon className="h-5 w-5" useSolid />;
+        return <ReproAiIcon className="h-5 w-5" useSolid motion="off" />;
       case 'User':
         return <UserIcon className="h-5 w-5" />;
       case 'Building':

@@ -34,44 +34,6 @@
   background: radial-gradient(circle, #b89bff55, #8468cd17 53%, transparent 71%);
 }
 
-.photo-processing-robbie { width: 27px; height: 27px; color: #f5edff; }
-.photo-processing-orbit {
-  position: absolute;
-  inset: 4px;
-  border-radius: 50%;
-  transform: rotate(40deg);
-}
-.photo-processing-orbit::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  border-left-color: #ccadfc45;
-  border-top-color: #ede0ffb5;
-  transform: rotate(-44deg);
-}
-.photo-processing-comet {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: 10px;
-  height: 10px;
-  translate: -50% -50%;
-  color: #ffe5c9;
-}
-.photo-processing-glint { position: absolute; color: #e3cfff; opacity: .55; }
-.glint-a { width: 6px; height: 6px; left: 1px; top: 12px; }
-.glint-b { width: 5px; height: 5px; right: 0; bottom: 11px; animation-delay: -1.7s; }
-.glint-c { width: 4px; height: 4px; left: 12px; bottom: 1px; animation-delay: -.9s; }
+.photo-processing-robbie { width: 38px; height: 38px; }
 .photo-processing-caption { min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.3; }
 .photo-processing-caption small { display: block; margin-top: 2px; color: #d5ccde; font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .photo-processing-orbit { animation: robbie-orbit 4s linear infinite; }
-  .photo-processing-robbie { animation: robbie-float 3s ease-in-out infinite; }
-  .photo-processing-glint { animation-name: robbie-glint; animation-duration: 3.4s; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
-  @keyframes robbie-orbit { to { transform: rotate(400deg); } }
-  @keyframes robbie-float { 50% { transform: translateY(-1.5px) scale(1.06); } }
-  @keyframes robbie-glint { 0%, 100% { opacity: .25; transform: scale(.76); } 50% { opacity: .74; transform: scale(1.08); } }
-}

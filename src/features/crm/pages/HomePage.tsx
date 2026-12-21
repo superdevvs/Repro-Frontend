@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowUpRight, Bell, CalendarCheck, Check, FileText, Inbox, Sparkles, UserPlus } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, Bell, CalendarCheck, Check, FileText, Inbox, UserPlus } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { crmApi } from '../api';
@@ -49,7 +50,7 @@ export default function HomePage() {
     <CrmPage
       title="My work today"
       description={`${todayLabel} · ${scheduleTimeLabel()}`}
-      actions={<Button size="sm" variant="outline" className="h-8" onClick={() => robbie?.ask('Plan my day')}><Sparkles className="mr-1.5 h-3.5 w-3.5" />Plan my day</Button>}
+      actions={<Button size="sm" variant="outline" className="h-8" onClick={() => robbie?.ask('Plan my day')}><ReproAiIcon className="mr-1.5 h-4 w-4" motion="off" />Plan my day</Button>}
     >
       <nav aria-label="Today's work" className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {[

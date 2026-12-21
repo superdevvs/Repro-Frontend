@@ -2,7 +2,6 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MediaGenerationOverlay } from './MediaGenerationOverlay';
-import { REPRO_AI_ICON_PATH } from '@/components/icons/ReproAiIcon';
 
 beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -24,7 +23,11 @@ describe('on-media generation progress', () => {
 
   it('uses the shared Robbie artwork without logo satellites or a circle', () => {
     const { container } = render(<MediaGenerationOverlay label="Editing photos" progress={0} />);
-    expect(container.querySelector('.v4-generation-mark path')).toHaveAttribute('d', REPRO_AI_ICON_PATH);
+    const mark = container.querySelector('.v4-generation-mark');
+    expect(mark?.querySelectorAll('svg')).toHaveLength(1);
+    expect(mark?.querySelector('svg')).toHaveAttribute('data-state', 'working');
+    expect(mark?.querySelector('path')).toHaveAttribute('fill', 'currentColor');
+    expect(mark?.querySelector('.v4-generation-shimmer')).toBeNull();
     expect(container.querySelector('canvas')).toBeNull();
     expect(container.querySelector('.robbie-sparks')).toBeNull();
   });

@@ -47,7 +47,7 @@ export function MediaGenerationOverlay({ progress, label, detail, compact = fals
       {!compact && motes.map(([x, y], i) => <i key={`mote-${i}`} className="v4-generation-mote" style={{ left: `${x}%`, top: `${y}%`, '--star-duration': `${9 + i * .6}s`, '--star-delay': `${-i * 2.1}s` } as CSSProperties} />)}
       {!compact && [[18,27], [67,22], [77,64]].map(([x,y],i) => <i key={`trail-${i}`} className="v4-generation-trail" style={{ left: `${x}%`, top: `${y}%`, '--star-duration': `${10 + i * 2}s`, '--star-delay': `${-(i * 3.7 + 2)}s` } as CSSProperties}>{starIcon}</i>)}
     </div>
-    {!compact && <div className="v4-generation-robbie" aria-hidden="true"><div className="v4-generation-mark"><ReproAiIcon useSolid /><span className="v4-generation-shimmer"><ReproAiIcon useSolid /></span></div><span>{/photo|stag|edit/i.test(label) ? 'Robbie is editing' : 'Robbie is working'}</span></div>}
+    {!compact && <div className="v4-generation-robbie" aria-hidden="true"><div className="v4-generation-mark"><ReproAiIcon state="working" useSolid /></div><span>{/photo|stag|edit/i.test(label) ? 'Robbie is editing' : 'Robbie is working'}</span></div>}
     {!compact && <div className="v4-generation-edge" aria-hidden="true" />}
     {!compact && <><i className="v4-generation-corner a" aria-hidden="true" /><i className="v4-generation-corner b" aria-hidden="true" /></>}
     {!compact && <div className="v4-generation-working" aria-hidden="true"><i />Working</div>}

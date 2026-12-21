@@ -3,7 +3,8 @@ import { pageSearchResults } from '@/components/search/pageSearchResults';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, Calendar, ChevronRight, CircleAlert, Headphones, Phone, RefreshCw, Search, Send, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Calendar, ChevronRight, CircleAlert, Headphones, Phone, RefreshCw, Search, Send } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -298,7 +299,7 @@ export default function CallsInbox() {
                 <div className="rounded-lg border border-border bg-muted/30 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <p className="flex items-center gap-2 text-sm font-medium text-[var(--calls-ai)]">
-                      <Sparkles className="h-4 w-4" />
+                      <ReproAiIcon motion="off" className="h-4 w-4" />
                       Robbie brief
                     </p>
                     <span className="text-xs text-[var(--calls-muted)]">

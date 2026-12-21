@@ -118,7 +118,7 @@ export default function OngoingCallPopup() {
       <div className="pointer-events-auto rounded-xl border border-border bg-card text-card-foreground shadow-xl">
         <div className="flex items-center gap-3 border-b border-border px-4 py-3">
           <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500">
-            {ongoing.handled_by === 'ai' ? <RobbieMark /> : <PhoneCall className="h-4 w-4" />}
+            {ongoing.handled_by === 'ai' ? <RobbieMark working={status === 'tool_running'} /> : <PhoneCall className="h-4 w-4" />}
             <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Eye, Send, Sparkles } from 'lucide-react';
+import { AlertTriangle, Eye, Send } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { crmApi, toApiError } from '../api';
@@ -101,7 +102,7 @@ export function ComposeEmailDialog({ open, onOpenChange, contactId, contactName,
               <RichText label="Message" value={body} onChange={(html) => { setBody(html); setPreview(null); }} />
             </div>
             <div className="rounded-[10px] border crm-bg-thead p-3">
-              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold"><Sparkles className="h-3.5 w-3.5 text-primary" />Draft with Robbie</p>
+              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold"><ReproAiIcon className="h-5 w-5" state={drafting ? 'working' : 'ready'} motion={drafting ? 'loop' : 'off'} />Draft with Robbie</p>
               <div className="flex gap-2">
                 <TextInput aria-label="What should Robbie mention?" value={instruction} onChange={(e) => setInstruction(e.target.value)} placeholder="e.g. mention spring listings and twilight shoots" />
                 <Button variant="outline" size="sm" className="h-8 shrink-0" disabled={drafting || !templateId} onClick={() => void draft()}>{drafting ? 'Drafting…' : 'Draft'}</Button>

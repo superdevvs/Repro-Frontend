@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Repeat, Sparkles, StopCircle } from 'lucide-react';
+import { Repeat, StopCircle } from 'lucide-react';
 import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -42,14 +42,14 @@ export function ContactSide({ contact }: { contact: Contact }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex gap-3 rounded-[10px] border crm-bg-thead p-3.5">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent"><ReproAiIcon className="h-4 w-4" /></span>
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent"><ReproAiIcon className="h-5 w-5" state={briefing ? 'thinking' : briefError ? 'worried' : 'ready'} motion={briefing ? 'loop' : 'off'} /></span>
         <div className="min-w-0 flex-1 text-[13px] leading-[18px]">
           <p className="mb-1 text-xs font-semibold">Robbie’s brief</p>
           {brief ? <p>{brief.summary}</p> : <p className="text-muted-foreground">A quick summary before you call: stage, last contact, emails, shoots and what’s next.</p>}
           {briefError && <p className="crm-text-red mt-1">{briefError}</p>}
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Button size="sm" variant="outline" className="h-7 text-xs" disabled={briefing} onClick={() => void loadBrief(Boolean(brief))}>
-              <Sparkles className="mr-1 h-3 w-3" />{briefing ? 'Thinking…' : brief ? 'Robbie’s take' : 'Brief me'}
+              <ReproAiIcon className="mr-1 h-3.5 w-3.5" useSolid motion="off" />{briefing ? 'Thinking…' : brief ? 'Robbie’s take' : 'Brief me'}
             </Button>
             <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => robbie?.ask(`What should I do next with ${contact.name}?`)}>Ask Robbie</Button>
           </div>

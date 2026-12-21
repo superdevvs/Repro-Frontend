@@ -333,6 +333,7 @@ export function SidebarLinks({ isCollapsed, role }: SidebarLinksProps) {
           )}
         >
           <ReproAiIcon
+            motion="off"
             useSolid={isChatActive}
             className={cn(
               'relative z-20 h-5 w-5 flex-shrink-0',

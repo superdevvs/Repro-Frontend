@@ -1,4 +1,5 @@
-import { AlertCircle, Check, Plus, Send, Sparkles, Trash2 } from 'lucide-react';
+import { AlertCircle, Check, Plus, Send, Trash2 } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
@@ -232,7 +233,7 @@ export function SmsSettingsPanel({
           <div className="space-y-2">
             <div className="flex items-center gap-3">
               <div className="rounded-full bg-primary/10 p-2 text-primary">
-                <Sparkles className="h-5 w-5" />
+                <ReproAiIcon className="h-5 w-5" motion="off" />
               </div>
               <div>
                 <h3 className="font-semibold">Robbie AI SMS Agent</h3>

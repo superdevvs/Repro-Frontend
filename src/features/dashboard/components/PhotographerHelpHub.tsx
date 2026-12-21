@@ -41,7 +41,7 @@ export function PhotographerHelpHub({ active, tourActive, bottomInset, onOpen, o
       aria-hidden={active !== null || undefined} tabIndex={active ? -1 : 0}
       style={{ bottom }}
       className={cn('fixed right-4 flex h-14 items-center gap-2.5 rounded-full border border-blue-500/50 bg-gradient-to-r from-background via-background to-blue-50 pl-3 pr-5 text-base font-medium text-foreground shadow-lg shadow-blue-950/10 transition hover:border-blue-400 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-reduce:transition-none dark:to-blue-950/80 sm:right-6', tourActive ? 'z-[80]' : 'z-40', active && 'pointer-events-none invisible')}>
-      <ReproAiIcon className="block h-8 w-8 shrink-0 -translate-y-px" />
+      <ReproAiIcon motion="off" className="block h-8 w-8 shrink-0 -translate-y-px" />
       <span className="leading-none">Need help?</span>
     </button>, document.body)}
     <Dialog.Root open={active === 'library'} onOpenChange={open => { if (!open) onClose(); }}>
@@ -60,7 +60,7 @@ export function PhotographerHelpHub({ active, tourActive, bottomInset, onOpen, o
           onEscapeKeyDown={event => event.stopPropagation()}>
           <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border/60 px-5 py-5 [@media(max-height:600px)]:px-4 [@media(max-height:600px)]:py-3">
             <div className="flex items-center gap-3">
-              <div className="rounded-2xl border border-primary/15 bg-primary/5 p-1.5 [@media(max-height:600px)]:p-1"><ReproAiIcon className="h-9 w-9 [@media(max-height:600px)]:h-7 [@media(max-height:600px)]:w-7" /></div>
+              <div className="rounded-2xl border border-primary/15 bg-primary/5 p-1.5 [@media(max-height:600px)]:p-1"><ReproAiIcon motion="off" className="h-9 w-9 [@media(max-height:600px)]:h-7 [@media(max-height:600px)]:w-7" /></div>
               <div>
                 <Dialog.Title ref={panelTitle} tabIndex={-1} className="text-lg font-semibold tracking-tight outline-none [@media(max-height:600px)]:pt-1 [@media(max-height:600px)]:text-base">How can we help?</Dialog.Title>
                 <Dialog.Description id="photographer-help-description" className="mt-0.5 text-xs text-muted-foreground [@media(max-height:600px)]:sr-only">Your guides and Robbie, in one place.</Dialog.Description>

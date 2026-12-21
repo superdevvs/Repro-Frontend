@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { addDays, setHours, setMinutes } from 'date-fns';
-import { Sparkles } from 'lucide-react';
+import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { crmApi, toApiError } from '../api';
@@ -122,7 +122,7 @@ export function CompleteEventDialog({ event, onClose }: { event: CrmEvent | null
               {(id, d) => <TextArea id={id} aria-describedby={d} value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="Left a voicemail; she’s listing two homes in March." />}
             </Field>
             <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => void draft()} disabled={drafting}>
-              <Sparkles className="mr-1.5 h-3.5 w-3.5" />{drafting ? 'Drafting…' : 'Draft with Robbie'}
+              <ReproAiIcon className="mr-1.5 h-4 w-4" state={drafting ? 'working' : draftError ? 'worried' : 'ready'} motion={drafting ? 'loop' : 'off'} />{drafting ? 'Drafting…' : 'Draft with Robbie'}
             </Button>
             <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={next} onChange={(e) => setNext(e.target.checked)} className="h-4 w-4 accent-[hsl(var(--primary))]" />Schedule the next follow-up</label>
             {next && (
