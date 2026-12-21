@@ -7,6 +7,7 @@ import { StudioBilling } from './StudioBilling';
 import { listingStudioClient } from '@/services/listingStudioClientService';
 import type { StudioAccount, StudioCatalog } from '@/types/listingStudioClient';
 import fixtures from './studioFixtures.test-data.json';
+import { billingRequest } from '../staff/staffFixtures.test-data';
 
 vi.mock('@/services/listingStudioClientService', () => ({ listingStudioClient: { transactions: vi.fn(), subscriptionCheckout: vi.fn(), billingPortal: vi.fn() }, studioCheckoutUrl: vi.fn((value: string) => value) }));
 let queryClient: QueryClient;
@@ -19,6 +20,45 @@ beforeEach(() => {
   vi.mocked(listingStudioClient.subscriptionCheckout).mockResolvedValue({ status: 'awaiting_webhook', url: null, nextAction: { type: 'await_payment' } });
 });
 afterEach(() => { cleanup(); queryClient.clear(); });
+describe('read-only billing preview', () => {
+  it('shows credit activity and plan comparisons without opening billing or payment requests', async () => {
+    const subscribed = { ...fixtures.account, pendingBilling: { count: 1, requests: [billingRequest] } } as StudioAccount;
+    vi.mocked(listingStudioClient.transactions).mockResolvedValueOnce({
+      transactions: [{
+        id: 'tx-1', kind: 'credit_grant', status: 'succeeded', amountCents: 13500,
+        balanceType: 'editing_credit', currency: 'usd', description: 'Monthly editing credit',
+        orderId: null, subscriptionId: '42', createdAt: '2026-10-31T12:00:00Z', expiresAt: null,
+      }],
+      pagination: { page: 1, perPage: 20, total: 21, hasMore: true },
+    });
+    render(<QueryClientProvider client={queryClient}>
+      <StudioBilling readOnly accountId="42" account={subscribed} catalog={catalog} onNewEdit={vi.fn()} />
+    </QueryClientProvider>);
+    expect(await screen.findByText('Monthly editing credit')).toBeVisible();
+    expect(screen.getByText('$113')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /manage subscription/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Pending billing changes' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Compare plans' }));
+    expect(screen.getByText('Pro · Current plan')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Start an edit' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(listingStudioClient.transactions).toHaveBeenLastCalledWith(2);
+    expect(listingStudioClient.billingPortal).not.toHaveBeenCalled();
+  });
+
+  it('ignores a linked plan even when the client can subscribe', async () => {
+    const onPlanConsumed = vi.fn();
+    render(<QueryClientProvider client={queryClient}>
+      <StudioBilling readOnly accountId="42" account={account} catalog={catalog} initialPlanCode="pro" onPlanConsumed={onPlanConsumed} />
+    </QueryClientProvider>);
+    await screen.findByText('No Studio transactions yet.');
+    expect(screen.getByRole('button', { name: 'Choose Pro' })).toBeDisabled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onPlanConsumed).not.toHaveBeenCalled();
+    expect(listingStudioClient.subscriptionCheckout).not.toHaveBeenCalled();
+  });
+});
+
 describe('subscription checkout recovery', () => {
   it('reviews a linked plan without starting checkout, then waits for the verified payment event', async () => {
     view('pro'); await screen.findByRole('dialog');

@@ -17,14 +17,18 @@ export function StudioCreditSummary({ account }: { account: StudioAccount }) {
   </section>;
 }
 
-export function StudioBilling({ accountId, account, catalog, initialPlanCode, onPlanConsumed, onNewEdit }: { accountId: string; account: StudioAccount; catalog: StudioCatalog; initialPlanCode?: string | null; onPlanConsumed?: () => void; onNewEdit?: () => void }) {
-  const [page, setPage] = useState(1); const [selectedPlan, setSelectedPlan] = useState<StudioPlan | null>(() => account.capabilities.canSubscribe ? catalog.plans.find(plan => plan.code === initialPlanCode) ?? null : null);
+export function StudioBilling({ accountId, account, catalog, initialPlanCode, onPlanConsumed, onNewEdit, readOnly = false }: {
+  accountId: string; account: StudioAccount; catalog: StudioCatalog; initialPlanCode?: string | null;
+  onPlanConsumed?: () => void; onNewEdit?: () => void; readOnly?: boolean;
+}) {
+  const [page, setPage] = useState(1);
+  const [selectedPlan, setSelectedPlan] = useState<StudioPlan | null>(() => !readOnly && account.capabilities.canSubscribe ? catalog.plans.find(plan => plan.code === initialPlanCode) ?? null : null);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const lock = useRef(false);
   const [notice, setNotice] = useState(''); const queryClient = useQueryClient();
   const history = useQuery({ queryKey: ['studio-client', accountId, 'transactions', page], queryFn: () => listingStudioClient.transactions(page) });
-  useEffect(() => { if (initialPlanCode) onPlanConsumed?.(); }, [initialPlanCode, onPlanConsumed]);
+  useEffect(() => { if (!readOnly && initialPlanCode) onPlanConsumed?.(); }, [readOnly, initialPlanCode, onPlanConsumed]);
   const navigateBilling = async (plan?: StudioPlan) => {
-    if (lock.current) return; lock.current = true; setBusy(true); setError(''); setNotice('');
+    if (readOnly || lock.current) return; lock.current = true; setBusy(true); setError(''); setNotice('');
     try {
       const result = plan
         ? await listingStudioClient.subscriptionCheckout(plan.code, studioActionKey(accountId, `subscription:${plan.code}`))
@@ -41,5 +45,5 @@ export function StudioBilling({ accountId, account, catalog, initialPlanCode, on
       setError(details.message);
     } finally { lock.current = false; setBusy(false); }
   };
-  return <StudioBillingView account={account} catalog={catalog} selectedPlan={selectedPlan} setSelectedPlan={plan => { setError(''); setSelectedPlan(plan); }} busy={busy} error={error} notice={notice} navigateBilling={plan => void navigateBilling(plan)} history={history} page={page} setPage={setPage} onNewEdit={onNewEdit} />;
+  return <StudioBillingView account={account} catalog={catalog} readOnly={readOnly} selectedPlan={selectedPlan} setSelectedPlan={plan => { setError(''); setSelectedPlan(plan); }} busy={busy} error={error} notice={notice} navigateBilling={plan => void navigateBilling(plan)} history={history} page={page} setPage={setPage} onNewEdit={onNewEdit} />;
 }

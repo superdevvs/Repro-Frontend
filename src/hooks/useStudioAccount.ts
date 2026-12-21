@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { canManageStudioBilling, studioBillingRole } from '@/lib/studioBillingAccess';
+import { canManageStudioBilling, studioClientScope } from '@/lib/studioBillingAccess';
 import { listingStudioClient } from '@/services/listingStudioClientService';
 import { listingStudioStaff } from '@/services/listingStudioStaffService';
 import type { StudioAccount } from '@/types/listingStudioClient';
 import type { StudioManagedAccount } from '@/types/listingStudioStaff';
 
 export function useStudioAccount(managedClientId?: string | null) {
-  const { user, isAuthenticated, isLoading, isImpersonating } = useAuth();
+  const auth = useAuth();
+  const { user, isAuthenticated, isLoading, isImpersonating } = auth;
   const actorId = String(user?.id ?? '');
-  const ownClient = studioBillingRole(user?.role) === 'client' && !managedClientId;
-  const managed = canManageStudioBilling(user?.role) && Boolean(managedClientId);
-  const eligible = Boolean(isAuthenticated && !isLoading && !isImpersonating && user?.isActive !== false && actorId && (ownClient || managed));
+  const clientScope = managedClientId ? null : studioClientScope(auth);
+  const managed = !isImpersonating && canManageStudioBilling(user?.role) && Boolean(managedClientId);
+  const eligible = Boolean(isAuthenticated && !isLoading && user?.isActive !== false && actorId && (clientScope || managed));
   const [visible, setVisible] = useState(() => typeof document === 'undefined' || document.visibilityState !== 'hidden');
 
   useEffect(() => {
@@ -24,10 +25,13 @@ export function useStudioAccount(managedClientId?: string | null) {
   const query = useQuery<StudioAccount | StudioManagedAccount>({
     queryKey: managed
       ? ['studio-managed-client', actorId, managedClientId, 'account']
-      : ['studio-client', actorId, 'account'],
-    queryFn: ({ signal }) => {
+      : ['studio-client', clientScope, 'account'],
+    queryFn: async ({ signal }) => {
       if (!eligible) throw new Error('Use an eligible account to view editing credit.');
-      return managed ? listingStudioStaff.account(managedClientId!, signal) : listingStudioClient.account(signal);
+      if (managed) return listingStudioStaff.account(managedClientId!, signal);
+      const account = await listingStudioClient.account(signal);
+      if (Boolean(account.readOnly) !== isImpersonating) throw new Error('Studio account access changed. Reload to continue.');
+      return account;
     },
     enabled: eligible,
     staleTime: 30_000,
@@ -41,5 +45,5 @@ export function useStudioAccount(managedClientId?: string | null) {
     },
   });
   // A disabled observer can still have cached data. Never expose it in another auth context.
-  return { ...query, data: eligible ? query.data : undefined, eligible };
+  return { ...query, data: eligible && !(isImpersonating && query.isError) ? query.data : undefined, eligible };
 }

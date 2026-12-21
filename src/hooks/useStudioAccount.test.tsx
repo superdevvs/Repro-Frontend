@@ -7,7 +7,10 @@ import { listingStudioClient } from '@/services/listingStudioClientService';
 import { listingStudioStaff } from '@/services/listingStudioStaffService';
 import { useStudioAccount } from './useStudioAccount';
 
-const auth = vi.hoisted(() => ({ user: { id: 42, role: 'client', isActive: true }, isAuthenticated: true, isLoading: false, isImpersonating: false }));
+const auth = vi.hoisted(() => ({
+  user: { id: 42, role: 'client', isActive: true }, isAuthenticated: true, isLoading: false, isImpersonating: false,
+  originalUser: null as { id: number; role: string; isActive?: boolean; secondary_roles?: string[] } | null,
+}));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => auth }));
 vi.mock('@/services/listingStudioClientService', () => ({ listingStudioClient: { account: vi.fn() } }));
 vi.mock('@/services/listingStudioStaffService', () => ({ listingStudioStaff: { account: vi.fn() } }));
@@ -20,6 +23,7 @@ function wrapper() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  auth.originalUser = null;
   auth.user = { id: 42, role: 'client', isActive: true }; auth.isAuthenticated = true; auth.isLoading = false; auth.isImpersonating = false;
   vi.mocked(listingStudioClient.account).mockResolvedValue(fixture.account as Awaited<ReturnType<typeof listingStudioClient.account>>);
 });
@@ -45,7 +49,34 @@ describe('shared Studio account query', () => {
     expect(listingStudioClient.account).not.toHaveBeenCalled();
     expect(client.getQueryData(['studio-managed-client', '42', '81', 'account'])).toEqual(managed);
   });
-  it('masks cached financial data immediately when impersonation begins', async () => {
+  it('keeps preview balances isolated from direct clients and drops them on actor changes', async () => {
+    const { client, Wrapper } = wrapper();
+    client.setQueryData(['studio-client', '42', 'account'], fixture.account);
+    auth.isImpersonating = true;
+    auth.originalUser = { id: 55, role: 'superadmin' };
+    vi.mocked(listingStudioClient.account).mockResolvedValueOnce({ ...fixture.account, readOnly: true } as Awaited<ReturnType<typeof listingStudioClient.account>>);
+    const hook = renderHook(() => useStudioAccount(), { wrapper: Wrapper });
+    expect(hook.result.current.data).toBeUndefined();
+    await waitFor(() => expect(hook.result.current.data?.readOnly).toBe(true));
+    expect(client.getQueryData(['studio-client', '42', 'account'])).toEqual(fixture.account);
+    auth.originalUser = { id: 56, role: 'admin', secondary_roles: ['superadmin'] };
+    hook.rerender();
+    expect(hook.result.current.data).toBeUndefined();
+    expect(hook.result.current.eligible).toBe(false);
+    expect(listingStudioClient.account).toHaveBeenCalledOnce();
+  });
+  it.each([
+    { id: 11, role: 'salesRep' }, { id: 11, role: 'admin' }, { id: 11, role: 'superadmin', isActive: false },
+    { id: 42, role: 'superadmin' },
+  ])('denies an ineligible impersonator $role ($id)', actor => {
+    const { Wrapper } = wrapper();
+    auth.isImpersonating = true;
+    auth.originalUser = actor;
+    const hook = renderHook(() => useStudioAccount(), { wrapper: Wrapper });
+    expect(hook.result.current.eligible).toBe(false);
+    expect(listingStudioClient.account).not.toHaveBeenCalled();
+  });
+  it('masks cached financial data immediately when the impersonating actor is missing', async () => {
     const { Wrapper } = wrapper();
     const hook = renderHook(() => useStudioAccount(), { wrapper: Wrapper });
     await waitFor(() => expect(hook.result.current.data).toBeTruthy());

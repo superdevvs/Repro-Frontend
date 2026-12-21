@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useStudioAccount } from '@/hooks/useStudioAccount';
-import { studioBillingRole } from '@/lib/studioBillingAccess';
+import { studioClientScope } from '@/lib/studioBillingAccess';
 import { cn } from '@/lib/utils';
 import { studioDate, studioMoney } from '@/components/listing-studio/client/studioPresentation';
 
@@ -11,8 +11,8 @@ interface Props { isCollapsed?: boolean; onNavigate?: () => void }
 const planNames: Record<string, string> = { starter: 'Starter', pro: 'Pro', studio: 'Studio' };
 
 export function StudioCreditCard({ isCollapsed = false, onNavigate }: Props) {
-  const { user, isAuthenticated, isLoading, isImpersonating } = useAuth();
-  if (!isAuthenticated || isLoading || isImpersonating || user?.isActive === false || studioBillingRole(user?.role) !== 'client') return null;
+  const auth = useAuth();
+  if (!auth.isAuthenticated || auth.isLoading || !studioClientScope(auth)) return null;
   return <AccountCreditCard isCollapsed={isCollapsed} onNavigate={onNavigate} />;
 }
 

@@ -1,5 +1,7 @@
 # Listing Studio client and team workspace
 
+Superadmins can use **View as** to preview an active client's Listing Studio. The preview includes the client's presets, saved edits, photo comparisons, credit balance, plans and transaction history. Uploads, orders, revisions, downloads and billing actions are unavailable in the preview. Use **Exit View** to return to the staff workflow. Other staff roles cannot open the client's paid workspace through impersonation.
+
 Client accounts open `/listing-studio` from the dashboard navigation. The workspace shows owned projects, completed free trials, monthly editing credit, reservations and transaction history. The existing guest claim page remains outside the verification-gated dashboard layout; paid editing uses the normal authenticated client layout.
 
 Prices, availability, upload limits and plan options come from the dashboard catalog. An edit requires a server quote followed by explicit credit or card confirmation. A card order never falls back to credits, and insufficient credits never cause an automatic card charge. New monthly subscriptions have a separate recurring-payment confirmation. Existing subscriptions use the billing portal.

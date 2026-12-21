@@ -1,5 +1,21 @@
 import type { StudioAccount } from '@/types/listingStudioClient';
 import type { StudioManagedAccount } from '@/types/listingStudioStaff';
+import type { UserData } from '@/types/auth';
+
+type StudioIdentity = Pick<UserData, 'id' | 'role' | 'isActive'>;
+
+/** Keep preview data separate from the client's own orders and checkout state. */
+export function studioClientScope({ user, isImpersonating, originalUser }: {
+  user: StudioIdentity | null;
+  isImpersonating: boolean;
+  originalUser: StudioIdentity | null;
+}): string | null {
+  if (!user?.id || user.role !== 'client' || user.isActive === false) return null;
+  if (!isImpersonating) return String(user.id);
+  if (!originalUser?.id || originalUser.role !== 'superadmin' || originalUser.isActive === false
+    || String(originalUser.id) === String(user.id)) return null;
+  return `preview:${originalUser.id}:${user.id}`;
+}
 
 /** Financial access follows the account's primary role, never a secondary-role hint. */
 export function studioBillingRole(role?: string | null): string {

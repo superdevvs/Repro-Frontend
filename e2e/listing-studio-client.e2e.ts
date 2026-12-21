@@ -10,11 +10,11 @@ async function install(page: Page, baseURL: string | undefined) {
   await page.addInitScript(() => { localStorage.setItem('theme', 'dark'); localStorage.setItem('onboarding_complete', 'true'); });
   const account = structuredClone(fixtures.account) as StudioAccount;
   const order: StudioOrder = { ...(structuredClone(fixtures.order) as StudioOrder), funding: { ...fixtures.order.funding, method: 'card', status: 'settled', paidAmountCents: 700, reservedCreditCents: 0 }, item: { ...fixtures.order.item, status: 'completed', previewAvailable: true, downloadAvailable: true, completedAt: '2026-11-04T00:00:00Z' }, actions: { canCheckout: false, canCancel: false, canDownload: true, canRequestRevision: true }, aiRevisions: { limit: 3, used: 0, remaining: 3, canRequest: true, active: null, versions: [{ id: 'initial', number: 0, createdAt: '2026-11-04T00:00:00Z' }] } };
-  const requests: { method: string; path: string; key?: string }[] = [];
+  const requests: { method: string; path: string; key?: string; target?: string }[] = [];
   let failRevision = false;
   await page.route('**/api/listing-studio/**', async route => {
     const request = route.request(); const url = new URL(request.url()); const path = url.pathname.replace('/api/listing-studio/', ''); const method = request.method();
-    requests.push({ method, path, key: request.headers()['idempotency-key'] });
+    requests.push({ method, path, key: request.headers()['idempotency-key'], target: request.headers()['x-impersonate-user-id'] });
     const data = (value: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ success: true, data: value }) });
     if (path === 'client/catalog') return data(fixtures.catalog);
     if (path === 'client/account') return data(account);
@@ -40,6 +40,48 @@ async function capture(page: Page, name: string) {
   await page.screenshot({ path: resolve(process.env.STUDIO_SCREENSHOT_DIR, name + '.png'), animations: 'disabled' });
 }
 async function noOverflow(page: Page) { expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1); }
+
+test('superadmin can preview a client Studio on mobile without purchase or editing actions', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const state = await install(page, baseURL);
+  state.account.readOnly = true;
+  await page.addInitScript(() => {
+    localStorage.setItem('originalUser', JSON.stringify({ id: '701', name: 'Test actor', role: 'superadmin', isActive: true }));
+  });
+  await page.goto('/listing-studio');
+  await expect(page.getByText('Read-only preview.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Hey Shubham/ })).toBeVisible();
+  await expect(page.getByLabel('Upload your listing photo')).toHaveCount(0);
+  await noOverflow(page);
+  await capture(page, 'superadmin-preview-mobile');
+  await page.getByRole('tab', { name: 'Credits and plans' }).click();
+  await expect(page.getByRole('heading', { name: 'Credit activity' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /manage billing|checkout|subscribe/i })).toHaveCount(0);
+  await noOverflow(page);
+  await capture(page, 'superadmin-credits-mobile');
+  await page.getByRole('tab', { name: 'My edits' }).click();
+  await page.getByRole('button', { name: /Green grass.*1 photo/ }).click();
+  await expect(page.getByTestId('before-after-control')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('before-after-control')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Download|New edit|Pay .* securely/ })).toHaveCount(0);
+  await noOverflow(page);
+  await capture(page, 'superadmin-comparison-mobile');
+  expect(state.requests.some(request => request.path === 'client/transactions')).toBe(true);
+  expect(state.requests.filter(request => request.method !== 'GET' || request.target !== '900042')).toEqual([]);
+});
+
+for (const role of ['admin', 'salesRep']) {
+  test(`${role} cannot preview the paid Studio by viewing a client`, async ({ page, baseURL }) => {
+    const state = await install(page, baseURL);
+    await page.addInitScript(actor => {
+      localStorage.setItem('originalUser', JSON.stringify({ id: '702', role: actor, secondary_roles: ['superadmin'] }));
+    }, role);
+    await page.goto('/listing-studio?tab=billing&plan=pro');
+    await expect(page.getByText('Use your own client account to manage paid photo edits and billing.')).toBeVisible();
+    expect(state.requests.filter(request => request.path.startsWith('client/'))).toEqual([]);
+  });
+}
 
 for (const viewport of [{ width: 1728, height: 1117 }, { width: 1440, height: 900 }, { width: 390, height: 844 }]) {
   test(`client Studio tabs and default comparison fit ${viewport.width}px`, async ({ page, baseURL }) => {
