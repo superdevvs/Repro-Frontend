@@ -1,3 +1,4 @@
+import "@/features/dashboard/dashboardMobile.css";
 import { useRequestedShoots } from '@/features/dashboard/hooks/useRequestedShoots';
 import { openShootMediaUpload } from '@/services/shootMediaUploadIntent';
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
@@ -159,7 +160,7 @@ const LazyCancellationRequestsDialog = lazy(() =>
 const Dashboard = () => {
   const { role, session, user, isLoading: authLoading } = useAuth();
   const { can, isLoading: permissionsLoading } = usePermission();
-  const { shoots, fetchShoots, isInitialLoading: shootsLoading } = useShoots();
+  const { shoots, fetchShoots, isInitialLoading: shootsLoading, refreshIssue } = useShoots();
   const isMobile = useIsMobile();
   const isCompactDashboardViewport = useMediaQuery("(max-width: 1024px)");
   const isEditingManager = role === "editing_manager";
@@ -706,6 +707,9 @@ const Dashboard = () => {
       return (
         <Suspense fallback={<DashboardViewFallback />}>
           <ClientDashboardView
+            key={user?.id}
+            shootsReady={!shootsLoading && !refreshIssue}
+            shootDetailsOpen={Boolean(selectedShoot)}
             clientRequests={clientRequests}
             clientRequestsLoading={clientRequestsLoading}
             clientCompletedRecords={clientCompletedRecords}

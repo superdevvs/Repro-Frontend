@@ -4,6 +4,8 @@ import { CreditCard } from "lucide-react";
 import { format } from "date-fns";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { ClientCheckin } from "@/features/checkins/Checkin";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RescheduleDialog } from "@/components/dashboard/RescheduleDialog";
 import { StripePaymentDialog } from "@/components/payments/StripePaymentDialog";
@@ -45,6 +47,7 @@ import { resolveClientCancelEndpoint } from "../utils/clientCancelRequest";
 import { DashboardOnboarding } from "../components/DashboardOnboarding";
 import { dashboardOnboardingConfig } from "../config/dashboardOnboardingConfig";
 import { ClientInvoicesCard } from "../components/ClientInvoicesCard";
+import { ClientBookingPrompt } from "../components/ClientBookingPrompt";
 import { ClientMyShoots } from "../components/ClientMyShoots";
 import { DashboardMobileToolbarContext } from '../components/dashboardMobileToolbarContext';
 import { ClientAccessInfoDialog } from "../components/ClientAccessInfoDialog";
@@ -61,6 +64,7 @@ import {
   DASHBOARD_MOBILE_TAB_TRIGGER_CLASS,
 } from "../utils/dashboardMobilePanel";
 import { useDashboardOnboarding } from "../hooks/useDashboardOnboarding";
+import { hasPendingVisit, useClientShootTabs } from "../hooks/useClientShootTabs";
 import { useClientDashboardMetrics } from "../hooks/useDashboardMetrics";
 import { useClientDeliveryNotifications } from "../hooks/useClientDeliveryNotifications";
 import type { MobileClientDashboardTab } from "../types";
@@ -72,6 +76,8 @@ const LazyInvoiceViewDialog = React.lazy(() =>
 );
 
 interface ClientDashboardViewProps {
+  shootsReady: boolean;
+  shootDetailsOpen: boolean;
   clientRequests: DashboardClientRequest[];
   clientRequestsLoading: boolean;
   clientCompletedRecords: ClientShootRecord[];
@@ -101,6 +107,8 @@ interface ClientDashboardViewProps {
 }
 
 export const ClientDashboardView = ({
+  shootsReady,
+  shootDetailsOpen,
   clientRequests,
   clientRequestsLoading,
   clientCompletedRecords,
@@ -129,7 +137,16 @@ export const ClientDashboardView = ({
   onSetSelectedShoot,
 }: ClientDashboardViewProps) => {
   const navigate = useNavigate();
-  const { can } = usePermission();
+  const { can, isLoading: permissionsLoading } = usePermission();
+  const { isImpersonating } = useAuth();
+  const [downloadFor, setDownloadFor] = useState<string | null>(null);
+  // Details and payment dialogs unmount the check-in, so defer at the visit level.
+  useEffect(() => {
+    const defer = () => setDownloadFor(String(user?.id));
+    window.addEventListener("shoot-media-download-started", defer);
+    return () => window.removeEventListener("shoot-media-download-started", defer);
+  }, [user?.id]);
+  const promptsAllowed = !isImpersonating && downloadFor !== String(user?.id);
   const studioRevisions = useStudioRevisionRequests();
   const canViewClientBillingWidget = can("dashboard-client-billing", "view");
   const { data: clientBillingData, loading: clientBillingLoading } = useClientBilling();
@@ -154,7 +171,11 @@ export const ClientDashboardView = ({
   const [multiPaymentOpen, setMultiPaymentOpen] = useState(false);
   const [accessInfoOpen, setAccessInfoOpen] = useState(false);
   const [accessInfoRecord, setAccessInfoRecord] = useState<ClientShootRecord | null>(null);
-  const [clientShootsTab, setClientShootsTab] = useState<'upcoming' | 'completed' | 'hold'>('upcoming');
+  const { clientShootsTab, setClientShootsTab, showDelivered } = useClientShootTabs(
+    shootsReady,
+    clientUpcomingRecords.length,
+    clientCompletedRecords.length,
+  );
   const [mobileToolbarHost, setMobileToolbarHost] = useState<HTMLDivElement | null>(null);
   const deliveryNotifications = useClientDeliveryNotifications();
   const clientOnboarding = useDashboardOnboarding(user, "client");
@@ -453,6 +474,18 @@ export const ClientDashboardView = ({
           {isMobile ? clientMobileContent : clientDesktopContent}
         </div>
       </DashboardLayout>
+      {user?.id && promptsAllowed && shootsReady && !shootDetailsOpen && !clientOnboarding.welcomeOpen && !clientOnboarding.tourOpen &&
+        !rescheduleDialogOpen && !paymentModalOpen && !stripePaymentOpen && !paymentSelectionOpen &&
+        !multiPaymentOpen && !accessInfoOpen && !selectedClientInvoice && <ClientCheckin key={`checkin-${user.id}`} />}
+      <ClientBookingPrompt
+        key={`booking-${user?.id}`}
+        userId={user?.id}
+        ready={shootsReady && !permissionsLoading && promptsAllowed}
+        eligible={promptsAllowed && showDelivered && can("book-shoot", "create") &&
+          !clientCompletedRecords.some(({ data }) => hasPendingVisit(data))}
+        paused={clientOnboarding.welcomeOpen || clientOnboarding.tourOpen || shootDetailsOpen || rescheduleDialogOpen || paymentModalOpen || stripePaymentOpen || paymentSelectionOpen || multiPaymentOpen || accessInfoOpen || !!selectedClientInvoice}
+        onBook={() => navigate("/book-shoot")}
+      />
       <DashboardOnboarding
         roleKey="client"
         steps={dashboardOnboardingConfig.client.steps}

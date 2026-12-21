@@ -17,10 +17,8 @@ import {
 const src = (...parts: string[]) =>
   readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), ...parts), 'utf8');
 
-const indexCss = readFileSync(
-  resolve(dirname(fileURLToPath(import.meta.url)), '../../../index.css'),
-  'utf8',
-);
+const dashboardCss = src('../dashboardMobile.css');
+const indexCss = src('../../../index.css');
 
 describe('resolveDashboardListMaxHeight', () => {
   it('does not stretch compact viewports to a multi-card desktop window', () => {
@@ -87,20 +85,20 @@ describe('DASHBOARD_MOBILE_PANEL_CLASS', () => {
 
 describe('dashboard mobile tab CSS', () => {
   it('hides inactive tab panels so they cannot share the filled viewport', () => {
-    expect(indexCss).toMatch(/dashboard-mobile-tabs \[role="tabpanel"\]\[hidden\]/);
-    expect(indexCss).toMatch(/dashboard-mobile-tabs \[role="tabpanel"\]\[data-state="inactive"\]/);
-    expect(indexCss).toMatch(/dashboard-mobile-tabs \[role="tabpanel"\]\[data-state="active"\] > div > div/);
-    expect(indexCss).not.toMatch(/dashboard-mobile-tabs \[role="tabpanel"\]\[data-state="active"\] > div > \*/);
-    expect(indexCss).toMatch(/dashboard-mobile-tabs \[role="tabpanel"\]\[data-state="active"\] #requests-queue/);
-    expect(indexCss).toMatch(/dashboard-mobile-tabs \[role="tabpanel"\]\[data-state="active"\] #ready-to-deliver/);
-    expect(indexCss).toMatch(/dashboard-mobile-tabs \[role="tabpanel"\]\[data-state="active"\] #pipeline-section/);
-    expect(indexCss).toMatch(
+    expect(dashboardCss).toMatch(/dashboard-mobile-tabs \[role="tabpanel"\]\[hidden\]/);
+    expect(dashboardCss).toMatch(/dashboard-mobile-tabs \[role="tabpanel"\]\[data-state="inactive"\]/);
+    expect(dashboardCss).toMatch(/dashboard-mobile-tabs \[role="tabpanel"\]\[data-state="active"\] > div > div/);
+    expect(dashboardCss).not.toMatch(/dashboard-mobile-tabs \[role="tabpanel"\]\[data-state="active"\] > div > \*/);
+    expect(dashboardCss).toMatch(/dashboard-mobile-tabs \[role="tabpanel"\]\[data-state="active"\] #requests-queue/);
+    expect(dashboardCss).toMatch(/dashboard-mobile-tabs \[role="tabpanel"\]\[data-state="active"\] #ready-to-deliver/);
+    expect(dashboardCss).toMatch(/dashboard-mobile-tabs \[role="tabpanel"\]\[data-state="active"\] #pipeline-section/);
+    expect(dashboardCss).toMatch(
       /#pipeline-section \{[\s\S]*?overflow-y:\s*auto/,
     );
   });
 
   it('insets the compact page with the measured bottom nav so last cards stay above it', () => {
-    const pageRule = indexCss.match(/@media \(max-width: 1024px\) \{[\s\S]*?\.dashboard-mobile-page \{([\s\S]*?)\}/)?.[1] ?? '';
+    const pageRule = dashboardCss.match(/@media \(max-width: 1024px\) \{[\s\S]*?\.dashboard-mobile-page \{([\s\S]*?)\}/)?.[1] ?? '';
     expect(pageRule).toMatch(/flex:\s*1 1 0%/);
     expect(pageRule).toMatch(/min-width:\s*0/);
     expect(pageRule).toMatch(/overflow-x:\s*hidden/);
@@ -109,13 +107,13 @@ describe('dashboard mobile tab CSS', () => {
   });
 
   it('keeps tab panels and lists from growing wider than the viewport', () => {
-    expect(indexCss).toMatch(
+    expect(dashboardCss).toMatch(
       /\.dashboard-mobile-tabs \[role="tabpanel"\]\[data-state="active"\] > div > div \{[\s\S]*?min-width:\s*0/,
     );
-    expect(indexCss).toMatch(
+    expect(dashboardCss).toMatch(
       /\.dashboard-mobile-list-shell\s*\{[\s\S]*?min-width:\s*0/,
     );
-    expect(indexCss).toMatch(
+    expect(dashboardCss).toMatch(
       /\.dashboard-mobile-page \.overflow-y-auto[\s\S]*?overflow-x:\s*hidden/,
     );
   });
@@ -134,7 +132,7 @@ describe('dashboard mobile tab CSS', () => {
 
   it('bounds the inner shoots list so compact viewports can scroll cards', () => {
     expect(DASHBOARD_MOBILE_LIST_SHELL_CLASS).toBe('dashboard-mobile-list-shell');
-    expect(indexCss).toMatch(
+    expect(dashboardCss).toMatch(
       /\.dashboard-mobile-list-shell\s*\{[\s\S]*?min-height:\s*0[\s\S]*?overflow:\s*hidden/,
     );
 

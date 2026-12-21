@@ -1,0 +1,24 @@
+/* Load the one-off booking dialog styles with the client dashboard. */
+.booking-prompt-scrim {
+  z-index: 70;
+  background: rgb(35 56 92 / 40%);
+  backdrop-filter: blur(8px);
+}
+.booking-prompt-dialog {
+  z-index: 71;
+  max-height: 92dvh;
+  width: min(calc(100% - 2rem), 610px);
+}
+.booking-prompt-hero {
+  background: linear-gradient(to bottom right, #eff7ff, #cde4ff, #edf6ff);
+}
+.booking-prompt-calendar { width: 41%; }
+.booking-prompt-label { color: #075ccc; }
+.booking-prompt-title {
+  color: #102449;
+  font-size: clamp(1.375rem, 6vw, 2.25rem);
+  line-height: 1.1;
+  letter-spacing: -.045em;
+}
+.booking-prompt-action { background-color: #1264ec; }
+.booking-prompt-close { color: #304a70; }

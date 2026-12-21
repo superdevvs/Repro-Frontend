@@ -38,6 +38,7 @@ import { getOnboardingConfig, type RoleKey } from '@/features/dashboard/config/d
 import { requestDashboardOnboardingReplay } from '@/lib/dashboardOnboardingEvents';
 import { SettingsBrandingTab } from '@/pages/settings/SettingsBrandingTab';
 import { NotificationPreferencesCard } from '@/components/settings/NotificationPreferencesCard';
+import { CheckinSettings } from '@/features/checkins/Settings';
 import { photographerSettingsDestination } from '@/pages/photographerAccountNavigation';
 import { AiEditingProviderSettings } from '@/components/settings/AiEditingProviderSettings';
 import { DesktopEditingSettings } from '@/components/settings/DesktopEditingSettings';
@@ -712,6 +713,7 @@ const Settings = () => {
             />
 
             <TabsContent value="notifications" className="space-y-4">
+              {!clientIdFromUrl && !isImpersonating && user?.id && role && <CheckinSettings key={user.id} role={role} />}
               <NotificationPreferencesCard />
             </TabsContent>
 

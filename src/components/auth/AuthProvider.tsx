@@ -17,6 +17,7 @@ import { hasUploadsProtectedFromNavigation, stopUploadsForAuthChange, subscribeU
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { trackTelemetryBlocker } from '@/features/system-overview/telemetryClient';
 import { fetchCurrentUserProfile } from '@/utils/userProfileClient';
+import { CLIENT_BOOKING_PROMPT_KEY } from '@/features/dashboard/utils/clientBookingLogin';
 import { dismissDashboardInstallSuggestion, startDashboardInstallSuggestion } from '@/hooks/useDashboardInstallSuggestion';
 import { canImpersonateAccount } from '@/utils/impersonation';
 
@@ -165,7 +166,7 @@ const AUTH_SESSION_FINGERPRINT_KEY = 'auth_session_fingerprint';
 
 const clearSessionScopedCaches = () => {
   if (typeof window === 'undefined') return;
-  const keysToRemove = ['photographers_cache', 'photographers_cache_time'];
+  const keysToRemove = ['photographers_cache', 'photographers_cache_time', CLIENT_BOOKING_PROMPT_KEY];
 
   keysToRemove.forEach((key) => sessionStorage.removeItem(key));
 
@@ -431,6 +432,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     setRole(roleToUse);
 
     if (tokenToUse) {
+      if (roleToUse === 'client') {
+        sessionStorage.setItem(CLIENT_BOOKING_PROMPT_KEY, String(normalizedUser.id));
+      }
       startDashboardInstallSuggestion();
       syncSessionForUser(normalizedUser, roleToUse);
     } else {
