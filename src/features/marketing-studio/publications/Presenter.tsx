@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { ArrowLeft, ArrowRight, Pause, Play, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Publication } from './publication';
-import type { Spread } from './layout';
+import { faces, type Picture, type Spread } from './layout';
 import type { Sources } from './photos';
 import Artboard from './Artboard';
 import { studio } from '../social/studioApi';
@@ -26,6 +26,7 @@ export default function Presenter({
   const [phone, small] = useState(() => matchMedia('(max-width:680px)').matches);
   const [reduced, reduce] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [playing, play] = useState(d.motion && !book && !reduced);
+  const [animatedSlide, animate] = useState<number>();
   const [index, move] = useState(start);
   const [side, turn] = useState(0);
   const [zoom, size] = useState(1);
@@ -90,7 +91,7 @@ export default function Presenter({
         }}
       />
     ) : null;
-  const single = book && phone;
+  const single = book && phone && !reading;
   const previous = index === 0 && !(single && side === 1);
   const last = index === spreads.length - 1;
   const focus = useRef<HTMLButtonElement>(null);
@@ -101,13 +102,28 @@ export default function Presenter({
     focus.current?.focus();
     return () => q.removeEventListener('change', onChange);
   }, []);
+  const clock = useRef({ index: start, elapsed: 0, finished: false });
   useEffect(() => {
+    if (index !== clock.current.index) {
+      clock.current = { index, elapsed: 0, finished: false };
+      animate(undefined);
+    }
     if (!playing || (clipId && !url && !failure)) return;
-    const t = setTimeout(() => {
-      if (last) play(false);
-      else move(index + 1);
-    }, section.seconds * 1000);
-    return () => clearTimeout(t);
+    animate(index);
+    const mark = performance.now();
+    const t = setTimeout(
+      () => {
+        if (last) {
+          clock.current.finished = true;
+          play(false);
+        } else move(index + 1);
+      },
+      Math.max(0, section.seconds * 1000 - clock.current.elapsed),
+    );
+    return () => {
+      clearTimeout(t);
+      clock.current.elapsed += Math.max(0, performance.now() - mark);
+    };
   }, [playing, last, index, section.seconds, clipId, url, failure]);
   function advance(delta: number) {
     play(false);
@@ -136,13 +152,19 @@ export default function Presenter({
     .map((s, i) => ({
       i,
       title: s.title,
-      match: [s.title, s.body, s.caption, ...s.photos.map((p) => p.alt)]
+      match: [s.title, s.body, s.caption, i === 0 ? addressOf(d) : '', ...s.photos.map((p) => p.alt)]
         .join(' ')
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
     }))
     .filter((s) => s.match);
   const chosen = single ? [spread[side] || spread[0]] : spread;
+  const pictures = reading
+    ? spread
+        .flatMap((page) => page.layers)
+        .filter((l): l is Picture => l.kind === 'image')
+        .sort((a, b) => a.slot - b.slot)
+    : [];
   return (
     <div
       className="pub-player"
@@ -168,7 +190,7 @@ export default function Presenter({
             </button>
             <button
               onClick={() => {
-                if (last && !playing) move(0);
+                if (last && !playing && clock.current.finished) move(0);
                 play(!playing);
               }}
             >
@@ -180,23 +202,51 @@ export default function Presenter({
         {book && (
           <>
             <button onClick={() => read(!reading)}>{reading ? 'Page view' : 'Reading view'}</button>
-            <button aria-label="Zoom out" onClick={() => size(Math.max(1, zoom - 0.25))}>
+            <button
+              aria-label="Zoom out"
+              disabled={zoom <= 1}
+              onClick={() => size(Math.max(1, zoom - 0.25))}
+            >
               <ZoomOut size={16} />
             </button>
-            <button aria-label="Zoom in" onClick={() => size(Math.min(3, zoom + 0.25))}>
+            <button
+              aria-label="Zoom in"
+              disabled={zoom >= 3}
+              onClick={() => size(Math.min(3, zoom + 0.25))}
+            >
               <ZoomIn size={16} />
             </button>
           </>
         )}
       </div>
-      <div className="pub-viewer" key={index + '-' + side}>
+      <div className="pub-viewer" data-paused={!playing} key={index + '-' + side}>
         {reading ? (
-          <article style={{ fontSize: zoom + 'em' }}>
-            <h2>{section.title}</h2>
+          <article style={{ fontSize: zoom + 'rem', color: d.ink }}>
+            <small>{d.brand}</small>
+            <h2 style={{ fontFamily: faces[d.font] }}>{section.title}</h2>
             <p>{section.body || (!index ? addressOf(d) : '')}</p>
-            {section.photos.map(
-              (p, i) => sources[p.assetId] && <img key={i} src={sources[p.assetId]!.url} alt={p.alt} />,
-            )}
+            {pictures.map(({ slot, width, height, photo }) => {
+              if (!photo) return null;
+              const src = sources[photo.assetId];
+              const anchor = photo.x + '% ' + photo.y + '%';
+              return (
+                <figure key={slot} style={{ aspectRatio: width + '/' + height }}>
+                  {src ? (
+                    <img
+                      src={src.url}
+                      alt={photo.alt}
+                      style={{
+                        objectPosition: anchor,
+                        transformOrigin: anchor,
+                        transform: 'scale(' + photo.zoom / 100 + ')',
+                      }}
+                    />
+                  ) : (
+                    <span>{src === null ? 'Photo unavailable' : 'Loading photo…'}</span>
+                  )}
+                </figure>
+              );
+            })}
             <p>{section.caption}</p>
             <small>{d.contact}</small>
           </article>
@@ -207,7 +257,7 @@ export default function Presenter({
               sources={sources}
               section={section}
               spread={chosen}
-              animate={!book && d.motion && !reduced}
+              animate={!book && d.motion && !reduced && animatedSlide === index}
             />
           </div>
         )}

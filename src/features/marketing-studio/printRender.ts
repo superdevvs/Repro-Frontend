@@ -126,8 +126,16 @@ export function drawPage(
     rect(-edge, h - height, w + edge * 2, height + edge, ink);
     const start = images.logo ? 211 : 67;
     logo(58, h - height + 18, 120, height - 36);
-    line(credit, start, h - height * 0.67, h > 1000 ? 34 : 26, 930 - start, contrast);
-    line(contact, start, h - height * 0.32, h > 1000 ? 29 : 23, 930 - start, contrast, '400 Arial');
+    line(credit, start, h - height * (contact ? 0.67 : 0.5), h > 1000 ? 34 : 26, 930 - start, contrast);
+    line(
+      contact,
+      start,
+      h - height * (credit ? 0.32 : 0.5),
+      h > 1000 ? 29 : 23,
+      930 - start,
+      contrast,
+      '400 Arial',
+    );
   }
   rect(-edge, -edge, w + 2 * edge, h + 2 * edge, white);
   if (art.format === 'card') {
@@ -189,16 +197,31 @@ export function drawPage(
     rect(-edge, -edge, w + 2 * edge, 82 + edge, ink);
     line((art.firm || art.agent).toUpperCase(), 50, 41, 25, 550, contrast);
     line(art.phone, 816, 41, 26, 298, contrast, '400 Arial', true);
-    photo(-edge, 82, w + 2 * edge, 548);
-    rect(51, 134, 302, 68, '#f6e6b5');
-    line(art.title.toUpperCase(), 202, 169, 26, 259, '#103d34', '700 Arial', true);
-    line(art.address, 500, 730, 87 * large, 895, ink, headline, true);
-    rect(58, 803, 884, 2, '#d5d0c4');
-    if (art.details || art.price) {
-      line(art.details, art.price ? 337 : 500, 862, 32, art.price ? 538 : 875, black, '400 Arial', true);
-      line(art.price, 792, 862, 42, 289, ink, headline, true);
+    const facts = !!(art.details.trim() || art.price.trim());
+    const copy = !!art.description.trim();
+    // Give the listing image the unused text area when the listing only has an address.
+    const extra = copy ? 0 : facts ? 192 : 274;
+    photo(-edge, 82, w + 2 * edge, 548 + extra);
+    if (art.title.trim()) {
+      rect(51, 134, 302, 68, '#f6e6b5');
+      line(art.title.toUpperCase(), 202, 169, 26, 259, '#103d34', '700 Arial', true);
     }
-    paragraph(65, art.details || art.price ? 942 : 874, 870, art.details || art.price ? 5 : 6, 28);
+    line(art.address, 500, 730 + extra + (!facts && !copy ? 16 : 0), 87 * large, 895, ink, headline, true);
+    if (facts || copy) rect(58, 803 + extra, 884, 2, '#d5d0c4');
+    if (facts) {
+      line(
+        art.details,
+        art.price ? 337 : 500,
+        862 + extra,
+        32,
+        art.price ? 538 : 875,
+        black,
+        '400 Arial',
+        true,
+      );
+      line(art.price, art.details ? 792 : 500, 862 + extra, 42, art.details ? 289 : 875, ink, headline, true);
+    }
+    if (copy) paragraph(65, facts ? 942 : 874, 870, facts ? 5 : 6, 28);
     footer();
   } else if (art.format === 'modern' || art.format === 'poster') {
     photo(-edge, -edge, w + edge * 2, h * 0.57 + edge);

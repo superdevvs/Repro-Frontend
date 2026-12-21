@@ -394,6 +394,7 @@
   background: #10161f;
   color: white;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 46px minmax(0, 1fr) 50px;
   padding: 5px 10px;
   z-index: 10;
@@ -411,18 +412,43 @@
 .pub-viewer {
   overflow: auto;
 }
+.pub-viewer[data-paused='true'] .pub-art * {
+  animation-play-state: paused !important;
+}
 .pub-viewer article {
   margin: auto;
   max-width: 760px;
   line-height: 1.55;
-  padding: 5%;
+  background: #faf5eb;
+  overflow-wrap: anywhere;
+  padding: clamp(20px, 5%, 52px);
   font-weight: 400;
 }
 .pub-viewer article h2 {
-  font-size: 1.7em;
+  font-size: 2em;
+  margin: 0.55em 0 0.45em;
+  font-weight: 400;
+}
+.pub-viewer article p {
+  white-space: pre-line;
+  margin: 0.75em 0;
+}
+.pub-viewer article small {
+  color: inherit;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-size: 0.75em;
+}
+.pub-viewer article figure {
+  overflow: hidden;
+  margin: 1em 0;
+  background: #ede9e1;
 }
 .pub-viewer article img {
-  margin: 12px 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .pub .pub-mobile {
   display: none;

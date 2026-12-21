@@ -45,6 +45,7 @@ export function useFootage(recipe: Recipe | undefined, check: () => AbortSignal)
   const [urls, setUrls] = useState<Record<string, string>>(previews);
   const [missing, setMissing] = useState<string[]>([]);
   const owned = useRef(new Map<string, string>());
+  const metadata = useRef(new Map<string, Source>());
   const sources = useMemo(
     () => new Map((recipe?.shots || []).filter((s) => !!s.source).map((s) => [sourceKey(s), s.source])),
     [recipe],
@@ -56,6 +57,7 @@ export function useFootage(recipe: Recipe | undefined, check: () => AbortSignal)
       check();
       const key = sourceKey({ source: src, clip: 0, line: '', sec: 1, fx: 'cut' });
       if (owned.current.has(key)) return;
+      if (src.kind === 'social') metadata.current.set(src.id, src);
       const url = URL.createObjectURL(blob);
       owned.current.set(key, url);
       setUrls((record) => ({ ...record, [key]: url }));
@@ -94,6 +96,8 @@ export function useFootage(recipe: Recipe | undefined, check: () => AbortSignal)
 
   async function importVideo(name: string, input: File | string): Promise<Source> {
     const signal = check();
+    if (typeof input === 'string' && metadata.current.has(input) && owned.current.has('asset:' + input))
+      return metadata.current.get(input);
     const file = typeof input === 'string' ? await studio.asset(input, signal) : input;
     if (file.size > 150 * 1024 * 1024) throw Error('Choose a video up to 150 MB.');
     const duration = await inspect(file);

@@ -9,11 +9,13 @@ import {
 } from 'mediabunny';
 import type { RenderOptions } from './editorModel';
 
-const fps = 30,
-  bitrate = 8_000_000;
+const fps = 30;
+const defaultBitrate = 8_000_000;
 interface EncodeJob extends RenderOptions {
   canvas: HTMLCanvasElement;
   duration: number;
+  /** Optional video rate for a destination with a file size limit. */
+  bitrate?: number;
   frame: (time: number) => Promise<void>;
   audio?: AudioBuffer;
 }
@@ -22,7 +24,11 @@ async function webCodecs(job: EncodeJob) {
   const { canvas, frame, duration, audio, signal, onProgress } = job;
   const target = new BufferTarget();
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
-  const video = new CanvasSource(canvas, { codec: 'avc', bitrate, keyFrameInterval: 2 });
+  const video = new CanvasSource(canvas, {
+    codec: 'avc',
+    bitrate: job.bitrate ?? defaultBitrate,
+    keyFrameInterval: 2,
+  });
   output.addVideoTrack(video, { frameRate: fps });
   const sound = audio && new AudioBufferSource({ codec: 'aac', bitrate: 128000 });
   if (sound) output.addAudioTrack(sound);
@@ -78,7 +84,7 @@ async function record(job: EncodeJob) {
     const chunks: Blob[] = [];
     recorder = new MediaRecorder(stream, {
       mimeType,
-      videoBitsPerSecond: bitrate,
+      videoBitsPerSecond: job.bitrate ?? defaultBitrate,
       audioBitsPerSecond: 128000,
     });
     let failed = false;
@@ -131,6 +137,8 @@ async function record(job: EncodeJob) {
 
 export async function encodeReel(job: EncodeJob) {
   const { width, height } = job.canvas;
+  const bitrate = job.bitrate ?? defaultBitrate;
+  job.signal?.throwIfAborted();
   try {
     if (
       (await canEncodeVideo('avc', { width, height, bitrate, frameRate: fps })) &&

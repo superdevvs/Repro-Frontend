@@ -112,6 +112,28 @@ it('replays an uncertain save with the same idempotency key and no second quote'
   expect(post.mock.calls).toHaveLength(3);
   expect(post.mock.calls[2][1]).toEqual(post.mock.calls[1][1]);
 });
+it.each([
+  {},
+  { version: 2, amount_cents: 180 },
+  { version: 1, amount_cents: 360 },
+  { version: 1, amount_cents: 180, project_id: 'different' },
+])('keeps the confirmed request available after an invalid receipt %o', async (receipt) => {
+  post
+    .mockImplementationOnce(() => response(quote))
+    .mockImplementationOnce(() => response(receipt))
+    .mockImplementationOnce(() => response({ version: 1, amount_cents: 180 }));
+  render(<Example />);
+  click('Accept');
+  click('Draft');
+  await screen.findByText('Save draft · $1.80');
+  click('Save draft · $1.80');
+  await screen.findByText('Save needs attention');
+  expect(screen.getByText('Pending')).toBeTruthy();
+  click('Keep editing');
+  click('Draft');
+  await screen.findByText('Ready');
+  expect(post.mock.calls[2][1]).toEqual(post.mock.calls[1][1]);
+});
 it('does not send a save after the signed-in client changes', async () => {
   localStorage.setItem('authToken', 'test-one');
   render(<Example />);

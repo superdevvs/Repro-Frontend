@@ -67,6 +67,7 @@ export interface EditorProps {
   onReview: () => void;
   onTitleChange?: (title: string) => void;
   saving?: boolean;
+  savedVersion?: number;
   unavailable?: boolean;
   status?: string;
   loadMore?: () => void;

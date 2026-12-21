@@ -4,7 +4,18 @@ import type { Listing } from '../social/studioApi';
 import type { Proposal, useStudioProject } from '../studioProject';
 import { ReelDialog } from './ReelDialog';
 import { recipes, samples } from './recipes';
-import { duration, fromPlan, label, samplePath, scores, shotName, type Recipe, type Shot } from './reelModel';
+import {
+  fillSamples,
+  duration,
+  fromPlan,
+  label,
+  samplePath,
+  scores,
+  shotName,
+  type Recipe,
+  type Shot,
+  type Source,
+} from './reelModel';
 
 const prompts = [
   [
@@ -18,11 +29,18 @@ const prompts = [
 type Props = {
   recipe?: Recipe;
   listing?: Listing;
+  importVideo: (name: string, id: string) => Promise<Source>;
+  waiting?: boolean;
   studio: ReturnType<typeof useStudioProject>;
   close: () => void;
   adopt: (recipe: Recipe, editId: string) => void;
 };
-export function RobbieBrief({ recipe, listing, studio, close, adopt }: Props) {
+export function RobbieBrief({ recipe, listing, studio, close, adopt, importVideo, waiting }: Props) {
+  const videos = listing?.assets.filter((a) => a.mime.startsWith('video/')) || [];
+  const owned = recipe?.shots.filter((s) => s.source) || [];
+  const [videoId, choose] = useState<string>();
+  const chosen = videoId ?? (owned.length ? 'current' : (videos[0]?.id ?? 'sample'));
+  const [preparing, setPreparing] = useState(false);
   const [brief, write] = useState('');
   const [len, setLen] = useState(12);
   const [hook, setHook] = useState('');
@@ -32,17 +50,23 @@ export function RobbieBrief({ recipe, listing, studio, close, adopt }: Props) {
   const [error, fail] = useState('');
   async function propose() {
     fail('');
+    setPreparing(true);
     try {
       const base = recipe || recipes[0];
-      const owned = recipe?.shots.filter((s) => s.source) || [];
-      const assets: Shot[] = owned.length
-        ? owned
-        : samples.map((_, clip) => ({ clip, sec: 3, fx: 'cut', line: '' }));
+      const file = videos.find((v) => v.id === chosen);
+      const source = file ? await importVideo(file.name, file.id) : undefined;
+      if (source && source.duration - 0.05 < len * 0.25)
+        throw Error('The chosen walkthrough is too short. Choose another video or a shorter reel.');
+      const assets: Shot[] = source
+        ? [{ clip: 0, source, sec: 3, fx: 'cut', line: '' }]
+        : chosen === 'current'
+          ? owned
+          : samples.map((_, clip) => ({ clip, sec: 3, fx: 'cut', line: '' }));
       const edit = await studio.generate(brief, {
         assets: assets.map((s) => shotName(s).slice(0, 120)),
         direction:
           '9:16 vertical. Start with a hook, a clear motion direction in each shot and one closing invitation. ' +
-          (owned.length
+          (chosen !== 'sample'
             ? 'Use only the available video slots.'
             : 'Use the sample effects only as motion references.'),
         ...(listing ? { listing: listing.address } : {}),
@@ -52,20 +76,25 @@ export function RobbieBrief({ recipe, listing, studio, close, adopt }: Props) {
         score,
         seconds: len,
       });
-      const cut = fromPlan(edit.plan, assets, base);
+      const plan = fromPlan(edit.plan, assets, base);
+      const cut = source
+        ? fillSamples({ ...plan, shots: plan.shots.map((s) => ({ ...s, source: undefined })) }, [source])
+        : plan;
       if (hook) cut.shots[0].line = hook;
       if (end) cut.shots.at(-1).line = end;
       cut.sound = score;
       preview({ edit, recipe: cut });
     } catch (e) {
       fail((e as Error).message);
+    } finally {
+      setPreparing(false);
     }
   }
   return (
     <ReelDialog
       title={candidate ? 'Review the shot plan' : recipe ? 'Remix with Robbie' : 'Create with Robbie'}
       close={close}
-      locked={studio.busy}
+      locked={preparing}
     >
       {!candidate ? (
         <>
@@ -73,6 +102,22 @@ export function RobbieBrief({ recipe, listing, studio, close, adopt }: Props) {
             {listing?.address || 'Describe the property and what happens on camera.'} Review the plan before
             applying it. A plan doesn’t order video generation.
           </p>
+          {!!(videos.length || owned.length || waiting) && (
+            <label>
+              Footage
+              <select value={chosen} onChange={(e) => choose(e.target.value)} disabled={preparing || waiting}>
+                {!!owned.length && <option value="current">Current shots</option>}
+                {videos.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+                <option value="sample">
+                  {waiting ? 'Finding listing footage…' : 'Sample motion references'}
+                </option>
+              </select>
+            </label>
+          )}
           <label>
             Direction
             <textarea
@@ -131,12 +176,12 @@ export function RobbieBrief({ recipe, listing, studio, close, adopt }: Props) {
             </label>
           </div>
           <button
-            disabled={!brief.trim() || studio.busy}
+            disabled={!brief.trim() || preparing || waiting}
             className="rs-primary"
             onClick={() => void propose()}
           >
             <Sparkles />
-            {studio.busy ? 'Building shot plan…' : 'Build shot plan'}
+            {preparing ? 'Building shot plan…' : 'Build shot plan'}
           </button>
         </>
       ) : (

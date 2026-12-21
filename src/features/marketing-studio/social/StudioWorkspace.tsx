@@ -20,6 +20,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
     [title, rename] = useState('');
   const [media, library] = useState<SocialMedia[]>([]),
     [more, sources] = useState<Asset[]>([]);
+  const [conflict, setConflict] = useState<Saved>();
   const [error, fail] = useState(''),
     [saving, busy] = useState(false),
     [review, show] = useState(false),
@@ -34,6 +35,9 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
   const socialVersion = useRef(0);
   const robbie = useStudioProject('social', undefined, {
     id,
+    // A Robbie save atomically increments the Social revision. A brand new
+    // design cannot have a previous Robbie receipt to fetch.
+    version: saved?.version === 1 ? 0 : undefined,
     editIds: design?.pendingEdits ?? [],
     onSaved: (r) => {
       socialVersion.current = r.social_version!;
@@ -57,13 +61,10 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       let restored: Saved | undefined;
       try {
         const cached = JSON.parse(sessionStorage.getItem(recoveryKey) || 'null') as Saved | null;
-        if (
-          cached &&
-          cached.id === row.id &&
-          cached.version === row.version &&
-          cached.listingId === row.listingId
-        )
-          restored = cached;
+        if (cached?.id === row.id && cached.document && Array.isArray(cached.assetIds)) {
+          if (cached.version === row.version && cached.listingId === row.listingId) restored = cached;
+          else if (cached.version < row.version) setConflict(cached);
+        }
       } catch {
         /* A corrupt recovery record must not prevent opening the saved version. */
       }
@@ -145,7 +146,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
     };
   }, [id, recoveryKey, check, current]);
   useEffect(() => {
-    if (saved && design && dirty.current && current()) {
+    if (!conflict && saved && design && dirty.current && current()) {
       try {
         sessionStorage.setItem(
           recoveryKey,
@@ -155,7 +156,41 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
         fail('Save before leaving the editor. This browser could not keep a recovery copy.');
       }
     }
-  }, [title, saved, design, recoveryKey, current]);
+  }, [title, saved, design, recoveryKey, current, conflict]);
+  async function resolveConflict(copy: boolean) {
+    if (!conflict || savingNow.current || !current()) return;
+    const { document, format, listingId, assetIds, title } = conflict;
+    if (copy && 'scenes' in document && document.pendingEdits?.length) return;
+    savingNow.current = true;
+    busy(true);
+    fail('');
+    try {
+      const draft = copy
+        ? await studio.create({
+            document,
+            format,
+            listingId,
+            assetIds,
+            title: title.slice(0, 148) + ' · Copy',
+          })
+        : undefined;
+      check();
+      try {
+        sessionStorage.removeItem(recoveryKey);
+      } catch {
+        /* The saved versions are safe. */
+      }
+      if (draft) {
+        void queries.invalidateQueries({ queryKey: ['social', scope, 'drafts'] });
+        nav(root + '/designs/' + draft.id, { replace: true });
+      } else setConflict(undefined);
+    } catch (e) {
+      fail(describeError(e));
+    } finally {
+      busy(false);
+      savingNow.current = false;
+    }
+  }
   async function loadMore() {
     fetching(true);
     try {
@@ -177,8 +212,18 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       return;
     }
     if (robbie.pending && next !== 'stay') {
-      if (next === 'back') nav(root);
-      else fail('Choose Save or Save draft to review your new Robbie edits first.');
+      if (next === 'back') {
+        // A full or unavailable session store must never silently drop an accepted edit.
+        try {
+          sessionStorage.setItem(
+            recoveryKey,
+            JSON.stringify({ ...saved, ...packDesign(title, updated, saved.listingId) }),
+          );
+          nav(root);
+        } catch {
+          fail('This browser could not keep a recovery copy. Save your changes before leaving.');
+        }
+      } else fail('Choose Save or Save draft to review your new Robbie edits first.');
       return;
     }
     savingNow.current = true;
@@ -200,8 +245,12 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
         check();
         setSaved(s);
         change(clean);
-        sessionStorage.removeItem(recoveryKey);
         dirty.current = false;
+        try {
+          sessionStorage.removeItem(recoveryKey);
+        } catch {
+          // The server save already succeeded. The new version invalidates old recovery records.
+        }
         await queries.invalidateQueries({ queryKey: ['social', scope, 'drafts'] });
         check();
       }
@@ -216,6 +265,45 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
     }
   }
   if (expired) return <p role="alert">{sessionChanged}</p>;
+  if (conflict && design && saved) {
+    const pending = 'scenes' in conflict.document && !!conflict.document.pendingEdits?.length;
+    return (
+      <section className="ss-page">
+        <div className="mx-auto my-8 max-w-lg space-y-4 rounded-2xl border bg-card p-6">
+          <h2>A newer version was saved</h2>
+          <p>
+            This tab has unsaved changes to “{conflict.title}” from version {conflict.version}. The saved
+            design is now at version {saved.version}.
+          </p>
+          {pending ? (
+            <p>
+              Robbie suggestions belong to the earlier version. Recreate them on the latest version before
+              saving.
+            </p>
+          ) : (
+            <button
+              className="w-full rounded-lg bg-blue-600 px-3 py-2 text-white"
+              disabled={saving}
+              onClick={() => resolveConflict(true)}
+            >
+              Keep my changes as a new draft
+            </button>
+          )}
+          <button
+            className="w-full rounded-lg border px-3 py-2"
+            disabled={saving}
+            onClick={() => resolveConflict(false)}
+          >
+            Discard local changes and open latest
+          </button>
+          {error && <p role="alert">{error}</p>}
+          <Link to={root} className="inline-block underline">
+            Decide later
+          </Link>
+        </div>
+      </section>
+    );
+  }
   if (!saved || !design)
     return (
       <div className="ss-page">
@@ -229,9 +317,11 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       {error && (
         <p className="ss-error" role="alert">
           {error}{' '}
-          <Link className="underline" to={root}>
-            All designs
-          </Link>
+          {!dirty.current && (
+            <Link className="underline" to={root}>
+              All designs
+            </Link>
+          )}
         </p>
       )}
       {review ? (
@@ -250,6 +340,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
               design={design}
               media={media}
               saving={saving}
+              savedVersion={saved.version}
               status={saving ? 'Saving…' : notice}
               loadMore={loadMore}
               loadingMore={loading}

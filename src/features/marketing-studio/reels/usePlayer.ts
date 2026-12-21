@@ -105,6 +105,12 @@ export function usePlayer(r: Recipe, urls: Record<string, string>, enabled: bool
       }
     }
   }
+  function moveToShot(next: Recipe, selected: number) {
+    // Seek beyond the transition tail using the NEW cut lengths. The old cut may be shorter.
+    const target = startAt(next, selected) + Math.min(0.4, next.shots[selected].sec * 0.4);
+    clock.current = target;
+    setTime(target);
+  }
   const index = r ? indexAt(r, time) : 0;
   return {
     canvas,
@@ -120,6 +126,7 @@ export function usePlayer(r: Recipe, urls: Record<string, string>, enabled: bool
       setMuted(!muted);
       score.current.volume(muted ? 1 : 0);
     },
-    select: (i: number) => seek(startAt(r, clamp(i, 0, r.shots.length - 1)) + 0.02),
+    moveToShot,
+    select: (i: number) => seek(startAt(r, clamp(i, 0, r.shots.length - 1)) + 0.4),
   };
 }

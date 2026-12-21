@@ -94,6 +94,7 @@ export function isPublication(raw: unknown): raw is Publication {
     ['book', 'presentation'].includes(d.edition) &&
     Object.hasOwn(trims, d.trim) &&
     ['serif', 'sans'].includes(d.font) &&
+    typeof d.ink === 'string' &&
     /^#[\da-f]{6}$/i.test(d.ink) &&
     [d.title, d.brand, d.contact].every((t) => typeof t === 'string') &&
     Array.isArray(d.assets) &&
@@ -148,6 +149,22 @@ export function linkListing(d: Publication, l: Listing): Publication {
   const assets = l.assets.map(({ id, mime, name }) => ({ id, mime, name }));
   const photos = assets.filter((a) => a.mime.startsWith('image/'));
   const linked = { id, address: address || '', city: city || '', state: state || '', zip: zip || '' };
+  if (d.listing?.id === id) {
+    const uploaded = d.assets.filter((a) => isUpload(a.id));
+    const fresh = [...assets, ...uploaded.filter((a) => !assets.some((v) => a.id === v.id))];
+    const allowed = new Set(fresh.map((a) => a.id));
+    return {
+      ...d,
+      listing: linked,
+      title: d.title === d.listing.address ? address || d.title : d.title,
+      assets: fresh,
+      sections: d.sections.map((s) => ({
+        ...s,
+        photos: s.photos.filter((p) => allowed.has(p.assetId)),
+        ...(s.clipId && !allowed.has(s.clipId) ? { clipId: undefined, clipMode: undefined } : {}),
+      })),
+    };
+  }
   return {
     ...d,
     listing: linked,
@@ -160,6 +177,17 @@ export function linkListing(d: Publication, l: Listing): Publication {
       photos: photos[i] ? [photo(photos[i].id)] : [],
     })),
   };
+}
+
+// The social media library uses UUIDs for private uploads and opaque shoot
+// references for listing assets. Access to either is enforced by the server.
+const isUpload = (id: string) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+export function removedSources(d: Publication, listing: Listing) {
+  const available = new Set(listing.assets.map((a) => a.id));
+  const missing = (id: string) => !isUpload(id) && !available.has(id);
+  return d.sections.filter(
+    (s) => s.photos.some((p) => missing(p.assetId)) || (s.clipId && missing(s.clipId)),
+  );
 }
 export const images = (d: Publication) => d.assets.filter((a) => a.mime.startsWith('image/'));
 export function planDocument(d: Publication, plan: StudioPlan, selected?: number): Publication {

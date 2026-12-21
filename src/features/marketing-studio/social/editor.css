@@ -265,3 +265,14 @@
   .se-editor .se-header button{font-size:13px;min-height:32px;height:32px;padding:6px 10px}
 }
 @media(max-height:600px) and (min-width:900px){.se-editor .se-rail button{min-height:46px;gap:3px}}
+@container (max-width: 540px) {
+  .se-editor .se-header {height:49px;gap:3px;padding:5px 6px}
+  .se-editor .se-header button {flex-shrink:0;min-height:34px;height:34px;white-space:nowrap;line-height:1.1;min-width:30px;padding:5px;font-size:12px!important}
+  .se-editor .se-header svg {width:16px;height:16px}
+  .se-editor .se-title input:not([type]) {text-overflow:ellipsis;font-size:13px!important}
+  .se-editor .se-footer {padding:6px 10px max(8px,env(safe-area-inset-bottom));gap:6px}
+  .se-editor .se-footer button {white-space:nowrap;min-height:38px;padding-inline:5px;font-size:13px!important}
+}
+@container (max-width: 375px) {
+  .se-editor .se-header:has(.se-draft) .se-actions {position:absolute;top:54px;right:10px;z-index:3;background:var(--panel);border:1px solid var(--line);border-radius:9px}
+}

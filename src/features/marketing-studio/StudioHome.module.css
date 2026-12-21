@@ -173,16 +173,66 @@
   padding: 0;
   overflow: hidden;
 }
-.grid a > div {
+.grid .preview {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
   align-items: end;
   gap: 7px;
-  height: 98px;
-  padding: 12px;
+  height: clamp(114px, 15cqw, 170px);
+  padding: 8px;
   color: white;
-  background-position: center;
-  background-size: cover;
+  background: linear-gradient(122deg, #c5e2db, #e4f3ef);
   text-transform: capitalize;
+}
+.preview[data-kind='reel'] {
+  background: linear-gradient(130deg, #2f2869, #7771c9);
+}
+.preview[data-kind='book'] {
+  background: linear-gradient(130deg, #a47c58, #eee2cf);
+}
+.preview[data-kind='social'] {
+  background: linear-gradient(130deg, #183f71, #a4c2df);
+}
+.cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: -1;
+}
+.cover img {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  object-fit: cover;
+}
+.cover :global(.ps-proof) {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.cover canvas {
+  height: clamp(94px, calc(15cqw - 20px), 150px);
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  box-shadow: 0 5px 13px #17334942;
+}
+.cover :global(.ps-proof) p {
+  display: none;
+}
+.kind {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #10233fd9;
+  font-weight: 550;
 }
 .grid b {
   display: block;
@@ -240,7 +290,10 @@
   .tiles a {
     padding: 9px;
   }
-  .grid a > div {
-    height: 70px;
+  .grid .preview {
+    height: 100px;
+  }
+  .cover canvas {
+    height: 84px;
   }
 }

@@ -5,7 +5,7 @@ import { createDesign } from '../social/editorModel';
 import { studio, packDesign, describeError, root } from '../social/studioApi';
 import { createMotion } from './motion';
 import { mix } from './sound';
-import { duration, stamp, type Recipe } from './reelModel';
+import { deliveryBitrate, duration, stamp, type Recipe } from './reelModel';
 import { ReelDialog } from './ReelDialog';
 
 type Output = 'movie' | 'cover' | 'social';
@@ -14,6 +14,7 @@ type Props = {
   urls: Record<string, string>;
   time: number;
   close: () => void;
+  replace: () => void;
   check: () => AbortSignal;
 };
 async function exportReel(
@@ -22,6 +23,7 @@ async function exportReel(
   signal: AbortSignal,
   progress: (n: number) => void,
   cover?: number,
+  bitrate = 8_000_000,
 ) {
   const canvas = document.createElement('canvas');
   const stage = createMotion(canvas, urls, 2);
@@ -62,6 +64,7 @@ async function exportReel(
       signal,
       onProgress: progress,
       duration: duration(recipe),
+      bitrate,
     });
     if ((await file.slice(4, 8).text()) !== 'ftyp') throw Error('The MP4 could not be verified.');
     return file;
@@ -71,13 +74,14 @@ async function exportReel(
   }
 }
 
-export function ExportReel({ recipe, urls, time, check, close }: Props) {
+export function ExportReel({ recipe, urls, time, check, close, replace }: Props) {
   const [progress, update] = useState<number>();
   const [post, setPost] = useState('');
   const [caption, setCaption] = useState('');
   const [error, fail] = useState('');
   const controller = useRef<AbortController>();
   const output = useRef<Blob>();
+  const smallCopy = useRef<Blob>();
   const count = recipe.shots.filter((s) => !s.source).length;
   const mixed = count > 0 && count < recipe.shots.length;
   const busy = progress !== undefined;
@@ -90,21 +94,22 @@ export function ExportReel({ recipe, urls, time, check, close }: Props) {
     try {
       const signal = AbortSignal.any([check(), cancel.signal]);
       const cover = target === 'cover';
+      const social = target === 'social';
+      const rate = social ? deliveryBitrate(duration(recipe)) : 8_000_000;
+      const cached = social && rate < 8_000_000 ? smallCopy : output;
       const blob =
-        (!cover && output.current) ||
-        (await exportReel(recipe, urls, signal, update, cover ? time : undefined));
+        (!cover && cached.current) ||
+        (await exportReel(recipe, urls, signal, update, cover ? time : undefined, rate));
       signal.throwIfAborted();
       check();
-      if (!cover) output.current = blob;
+      if (!cover) cached.current = blob;
       const name =
         (recipe.name.replace(/[^\p{L}\p{N}_-]+/gu, '-').slice(0, 72) || 'reel') +
         (cover ? '-cover.jpg' : '.mp4');
       if (target === 'social') {
         if (count) throw Error('Replace all samples with approved footage.');
         if (blob.size > 30000000)
-          throw Error(
-            'Shorten the reel to stay within the 30 MB TikTok limit. Your master is ready to download.',
-          );
+          throw Error('This copy exceeds 30 MB. Shorten the reel for TikTok, or download the master.');
         const asset = await studio.upload(new File([blob], name, { type: 'video/mp4' }), signal);
         check();
         signal.throwIfAborted();
@@ -158,6 +163,11 @@ export function ExportReel({ recipe, urls, time, check, close }: Props) {
           copy. Keep this project to edit the original shots.
         </p>
       )}
+      {!!count && !busy && (
+        <button className="rs-primary" onClick={replace}>
+          Use my footage
+        </button>
+      )}
       {busy ? (
         <>
           <progress max="1" value={progress} />
@@ -196,6 +206,9 @@ export function ExportReel({ recipe, urls, time, check, close }: Props) {
                   </button>
                   <p>
                     Choose TikTok or another destination during review. Creating a draft doesn’t publish it.
+                    {deliveryBitrate(duration(recipe)) < 8_000_000
+                      ? ' A smaller copy will be prepared for Social. The MP4 download keeps its full quality.'
+                      : ''}
                   </p>
                 </>
               ))}

@@ -16,8 +16,7 @@ vi.mock('./Editor', () => ({
       <button onClick={() => onSave?.()}>Save</button>
       <button
         onClick={() => {
-          if (isSessionCurrent?.())
-            void onUpload(new File(['video'], 'clip.mp4', { type: 'video/mp4' }));
+          if (isSessionCurrent?.()) void onUpload(new File(['video'], 'clip.mp4', { type: 'video/mp4' }));
         }}
       >
         Upload clip
@@ -39,12 +38,49 @@ function open() {
       <MemoryRouter initialEntries={['/designs/one']}>
         <Routes>
           <Route path="/designs/:id" element={<Workspace scope="client" />} />
+          <Route path="/marketing-studio/social/designs/copy" element={<p>Recovered copy</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
+it.each([false, true])(
+  'resolves stale drafts explicitly and never copies unpaid edits (pending %s)',
+  async (pending) => {
+    const key = 'social-edits:client:one';
+    const row = {
+      id: 'one',
+      version: 2,
+      updatedAt: '',
+      ...packDesign('Latest', createDesign('custom'), null),
+    };
+    const design = createDesign('custom');
+    if (pending) design.pendingEdits = ['edit'];
+    sessionStorage.setItem(
+      key,
+      JSON.stringify({ ...row, version: 1, ...packDesign('Earlier', design, null) }),
+    );
+    vi.spyOn(studio, 'load').mockResolvedValue(row);
+    const create = vi.spyOn(studio, 'create').mockResolvedValue({ ...row, id: 'copy' });
+    const save = vi.spyOn(studio, 'save');
+    open();
+    await screen.findByText('A newer version was saved');
+    expect(sessionStorage.getItem(key)).toContain('Earlier');
+    if (pending) {
+      expect(screen.queryByText('Keep my changes as a new draft')).toBeNull();
+      fireEvent.click(screen.getByText('Discard local changes and open latest'));
+      await screen.findByDisplayValue('Latest');
+      expect(create).not.toHaveBeenCalled();
+    } else {
+      fireEvent.click(screen.getByText('Keep my changes as a new draft'));
+      await screen.findByText('Recovered copy');
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Earlier · Copy' }));
+    }
+    expect(save).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(key)).toBeNull();
+  },
+);
 it('checks the active stored client before uploading selected media', async () => {
   vi.spyOn(studio, 'load').mockResolvedValue({
     id: 'one',
@@ -61,33 +97,30 @@ it('checks the active stored client before uploading selected media', async () =
   expect(upload).not.toHaveBeenCalled();
 });
 
-it.each([503, 404, 403])(
-  'restores edits across navigation after a %i listing lookup',
-  async (status) => {
-    const row = {
-      id: 'one',
-      version: 1,
-      updatedAt: '2026-12-18T15:00:00Z',
-      ...packDesign('Original', createDesign('custom'), 'listing'),
-    };
-    vi.spyOn(studio, 'load').mockResolvedValue(row);
-    vi.spyOn(studio, 'listing').mockRejectedValue({ response: { status } });
-    const save = vi
-      .spyOn(studio, 'save')
-      .mockImplementation(async (_id, changes) => ({ ...row, ...changes, version: 2 }));
-    const view = open();
-    fireEvent.change(await screen.findByDisplayValue('Original'), { target: { value: 'My work' } });
-    view.unmount();
-    open();
-    expect(await screen.findByDisplayValue('My work')).toBeTruthy();
-    fireEvent.click(screen.getByText('Save'));
-    await waitFor(() =>
-      expect(save).toHaveBeenCalledWith(
-        'one',
-        expect.objectContaining({ title: 'My work', listingId: status === 503 ? 'listing' : null }),
-        1,
-      ),
-    );
-    await waitFor(() => expect(sessionStorage.getItem('social-edits:client:one')).toBeNull());
-  },
-);
+it.each([503, 404, 403])('restores edits across navigation after a %i listing lookup', async (status) => {
+  const row = {
+    id: 'one',
+    version: 1,
+    updatedAt: '2026-12-18T15:00:00Z',
+    ...packDesign('Original', createDesign('custom'), 'listing'),
+  };
+  vi.spyOn(studio, 'load').mockResolvedValue(row);
+  vi.spyOn(studio, 'listing').mockRejectedValue({ response: { status } });
+  const save = vi
+    .spyOn(studio, 'save')
+    .mockImplementation(async (_id, changes) => ({ ...row, ...changes, version: 2 }));
+  const view = open();
+  fireEvent.change(await screen.findByDisplayValue('Original'), { target: { value: 'My work' } });
+  view.unmount();
+  open();
+  expect(await screen.findByDisplayValue('My work')).toBeTruthy();
+  fireEvent.click(screen.getByText('Save'));
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith(
+      'one',
+      expect.objectContaining({ title: 'My work', listingId: status === 503 ? 'listing' : null }),
+      1,
+    ),
+  );
+  await waitFor(() => expect(sessionStorage.getItem('social-edits:client:one')).toBeNull());
+});

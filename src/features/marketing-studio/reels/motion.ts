@@ -1,4 +1,4 @@
-import { sourceWindow, sourceKey, type Recipe, type Shot } from './reelModel';
+import { cameras, sourceWindow, sourceKey, type Recipe, type Shot } from './reelModel';
 // Timeline time is authoritative for playback, still previews and export.
 export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, string>, scale = 1) {
   const W = 540,
@@ -70,21 +70,11 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     return player;
   }
 
-  function sources(shots, index) {
-    const shot = shots[index],
-      clips = [sourceKey(shot)];
-    if (shot.fx === 'split') {
-      // Pair with the next distinct take, including after wrapping the sequence.
-      for (let i = 1; i < shots.length; ++i) {
-        const other = sourceKey(shots[(index + i) % shots.length]);
-        if (other !== sourceKey(shot) && videos[other]) {
-          clips.push(other);
-          break;
-        }
-      }
-      if (clips.length === 1) clips.push(sourceKey(shot));
-    }
-    return clips.map((clip, role) => ({ clip, player: acquire(index, clip, role) }));
+  function sources(shots: Shot[], index: number) {
+    return cameras(shots, index).map((camera, role) => ({
+      camera,
+      player: acquire(index, sourceKey(camera), role),
+    }));
   }
 
   // Integrate a velocity curve over the shot. The middle of a reveal gets
@@ -170,10 +160,10 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
   async function ready(recipe: Recipe, time = 0) {
     const s = locate(recipe, time);
     if (disposed || !s) return false;
-    const waiting = sources(s.shots, s.index).map((x) => warm(x.player, s.shot, s.p));
+    const waiting = sources(s.shots, s.index).map((x) => warm(x.player, x.camera, s.p));
     if (needsTail(s)) {
       const old = s.index - 1;
-      for (const x of sources(s.shots, old)) waiting.push(warm(x.player, s.shots[old], 1));
+      for (const x of sources(s.shots, old)) waiting.push(warm(x.player, x.camera, 1));
     }
     // Load the next shot without delaying the first paint.
     if (s.shots.length > 1) {
@@ -183,7 +173,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     return (await Promise.all(waiting)).every(Boolean);
   }
 
-  function cover(source, y, height, zoom = 1) {
+  function cover(source, y, height, zoom = 1, camera?: Shot) {
     const iw = source && (source.videoWidth || source.naturalWidth || source.width);
     const ih = source && (source.videoHeight || source.naturalHeight || source.height);
     if (!iw || !ih) {
@@ -191,10 +181,20 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
       ctx.fillRect(0, y, W, height);
       return;
     }
-    const scale = Math.max(W / iw, height / ih) * zoom;
+    const scale = Math.max(W / iw, height / ih) * zoom * (camera?.zoom ?? 1);
     const sw = W / scale,
       sh = height / scale;
-    ctx.drawImage(source, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, y, W, height);
+    ctx.drawImage(
+      source,
+      (iw - sw) * (camera?.focalX ?? 0.5),
+      (ih - sh) * (camera?.focalY ?? 0.5),
+      sw,
+      sh,
+      0,
+      y,
+      W,
+      height,
+    );
   }
 
   function pill(x, y, w, h, r, color) {
@@ -206,11 +206,12 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
 
   function footage(shots, index, p, playing, jump, recipe) {
     const shot = shots[index];
-    const media = sources(shots, index).map(({ player }) => at(player, shot, p, playing, jump));
+    const views = sources(shots, index);
+    const media = views.map(({ player, camera }) => at(player, camera, p, playing, jump));
     if (media.length === 2) {
       const edge = Math.round(476 + Math.sin(TAU * p) * 11);
-      cover(media[0], 0, edge, 1.02);
-      cover(media[1], edge, H - edge, 1.02);
+      cover(media[0], 0, edge, 1.02, views[0].camera);
+      cover(media[1], edge, H - edge, 1.02, views[1].camera);
       ctx.fillStyle = paper;
       ctx.fillRect(0, edge - 2, W, 4);
       if (recipe.showText !== false) {
@@ -228,7 +229,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
       }
     } else {
       const hit = shot.fx === 'snap' ? 0.19 * (1 - ease((p * span(shot)) / 0.27)) : 0;
-      cover(media[0], 0, H, 1 + hit);
+      cover(media[0], 0, H, 1 + hit, shot);
     }
   }
 
@@ -372,7 +373,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     if (recipe.showText === false) return;
     const { shot, index, local, length, shots } = s;
     const id = Number(recipe.id),
-      voting = shot.fx === 'split';
+      voting = cameras(shots, index).length === 2;
     const bubble = id === 9 && index === 0;
     const countdown = id === 7 && index === shots.length - 2;
     const winner = id === 7 && index === shots.length - 1;
@@ -561,7 +562,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     const next = (s.index + 1) % s.shots.length;
     if (next !== s.index && (!needsTail(s) || next !== s.index - 1)) {
       if (s.index !== lastIndex || jump || s.length - s.local < 0.45) {
-        for (const { player } of sources(s.shots, next)) at(player, s.shots[next], 0, false, false);
+        for (const { player, camera } of sources(s.shots, next)) at(player, camera, 0, false, false);
       }
     }
     for (const player of players.values()) {

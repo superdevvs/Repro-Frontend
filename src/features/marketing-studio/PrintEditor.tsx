@@ -39,6 +39,7 @@ import { EditFields, TextField } from './PrintFields';
 import { PrintPreview } from './PrintPreview';
 import { exportArtwork } from './printExport';
 import { sharePrintAssets } from './printStore';
+import { savedHistory } from './printSync';
 import { LayerHandles, LayerPanel } from './LayerEditor';
 import { RobbiePanel } from './RobbiePanel';
 import { useStudioProject, projectApi } from './studioProject';
@@ -64,6 +65,7 @@ export function PrintEditor({
   close,
   copy,
   saveStatus,
+  resolveConflict,
 }: {
   project: Project;
   scope: string;
@@ -71,6 +73,7 @@ export function PrintEditor({
   close: () => void;
   copy: (f: Format) => void;
   saveStatus: string;
+  resolveConflict?: () => void;
 }) {
   const [params] = useSearchParams();
   const { expired, check } = useStudioSession(scope);
@@ -119,8 +122,8 @@ export function PrintEditor({
     },
   });
   const disabled = busy || client.busy;
-  const update = (patch: Partial<Artwork>, force = false) => {
-    const key = Object.keys(patch).join(',');
+  const update = (patch: Partial<Artwork>, force = false, gesture = '') => {
+    const key = Object.keys(patch).join(',') + gesture;
     const now = Date.now();
     const snapshot = force || key !== group.current.key || now - group.current.time > 550;
     group.current = { key, time: now };
@@ -128,8 +131,8 @@ export function PrintEditor({
     notify('');
     save(edit(project, patch, snapshot));
   };
-  const tools = useLayers(back ? art.reverseLayers : art.layers, (layers) =>
-    update(back ? { reverseLayers: layers } : { layers }),
+  const tools = useLayers(back ? art.reverseLayers : art.layers, (layers, gesture) =>
+    update(back ? { reverseLayers: layers } : { layers }, !gesture, gesture),
   );
   const history = (forward = false) => {
     if (disabled) return;
@@ -163,6 +166,10 @@ export function PrintEditor({
     return () => window.removeEventListener('keydown', key);
   });
   const saveCloud = async (mode: 'save' | 'draft') => {
+    if (resolveConflict) {
+      resolveConflict();
+      return;
+    }
     if (disabled) return;
     setBusy(true);
     notify('');
@@ -170,18 +177,15 @@ export function PrintEditor({
       const next = await sharePrintAssets(scope, { ...art, pendingEdits: undefined }, check);
       check();
       if (!(await client.save(project.name, { art: next }, mode))) return;
-      const clean = (p: Artwork) => ({
-        ...p,
-        pendingEdits: p.pendingEdits?.filter((id) => !art.pendingEdits?.includes(id)),
-      });
-      redo(future.map(clean));
+      redo(savedHistory(future, art.pendingEdits));
+      group.current.key = '';
       selectVersion(held.current);
       save({
         ...project,
         version: held.current,
         modified: Date.now(),
         art: next,
-        history: project.history.map(clean),
+        history: savedHistory(project.history, art.pendingEdits),
       });
       notify(mode === 'draft' ? 'Draft saved to Marketing Studio.' : 'Saved to Marketing Studio.');
     } catch {
@@ -224,7 +228,13 @@ export function PrintEditor({
   return (
     <>
       {client.dialog}
-      <fieldset disabled={disabled} className={'pe-shell' + (mobile ? ' pe-expanded' : '')}>
+      <fieldset
+        disabled={disabled}
+        ref={(node) => {
+          if (node) node.inert = disabled;
+        }}
+        className={'pe-shell' + (mobile ? ' pe-expanded' : '')}
+      >
         <header>
           <button aria-label="Back to projects" onClick={close}>
             <ArrowLeft size={17} />
@@ -306,6 +316,7 @@ export function PrintEditor({
             </div>
           ) : section === 'Robbie' ? (
             <RobbiePanel
+              key={project.version}
               generate={client.generate}
               pending={client.pending}
               initial={
@@ -535,14 +546,20 @@ export function PrintEditor({
             </div>
           </div>
           <footer>
-            <small role="status">
-              {message ||
-                (client.pending
-                  ? 'Save to review new Robbie edits.'
-                  : guides
-                    ? 'Blue marks the trim. Keep text inside orange.'
-                    : 'Local recovery on this device · Save to sync photos and design.')}
-            </small>
+            {resolveConflict ? (
+              <button className="ps-blue" onClick={resolveConflict}>
+                Resolve conflict
+              </button>
+            ) : (
+              <small role="status">
+                {message ||
+                  (client.pending
+                    ? 'Save to review new Robbie edits.'
+                    : guides
+                      ? 'Blue marks the trim. Keep text inside orange.'
+                      : 'Local recovery on this device · Save to sync photos and design.')}
+              </small>
+            )}
             <button aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => scale(zoom - 0.25)}>
               <Minus size={14} />
             </button>

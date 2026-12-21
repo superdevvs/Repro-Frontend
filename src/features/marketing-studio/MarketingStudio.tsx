@@ -32,6 +32,9 @@ function StudioRoute({ scope, agent }: { scope: string; agent: string }) {
     queryKey: ['marketing', scope, 'project', projectId],
     queryFn: ({ signal }) => projectApi.open(projectId!, signal),
     enabled: !!projectId,
+    // A focus refetch must never replace the document under an active editor.
+    // Saves use the version opened here and the server checks for conflicts.
+    staleTime: Infinity,
     retry: false,
     gcTime: 0,
   });

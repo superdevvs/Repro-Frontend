@@ -132,6 +132,7 @@ export type Project = {
   art: Artwork;
   history: Artwork[];
   version?: number;
+  unsynced?: boolean;
 };
 export type Library = { brand: Brand; projects: Project[] };
 export function createArt(format: Format, brand: Brand): Artwork {

@@ -21,6 +21,9 @@ export type Shot = {
   audio?: string;
   clipVolume?: number;
   cutSound?: boolean;
+  zoom?: number;
+  focalX?: number;
+  focalY?: number;
 };
 export type Recipe = {
   id: number;
@@ -92,6 +95,9 @@ export function validRecipe(value: unknown): value is Recipe {
         effects.includes(s.fx) &&
         (s.source === undefined || validSource(s.source)) &&
         (s.motion === undefined || text(s.motion, 300)) &&
+        valid(s.zoom ?? 1, 1, 2.5) &&
+        valid(s.focalX ?? 0.5, 0, 1) &&
+        valid(s.focalY ?? 0.5, 0, 1) &&
         valid(s.clipVolume ?? 0, 0, 1) &&
         (s.audio === undefined || text(s.audio, 300)) &&
         valid(s.trim ?? 0, 0, s.source?.duration ?? 5) &&
@@ -127,11 +133,18 @@ export function asTemplate(r: Recipe, name: string): Recipe {
 
 export function fromPlan(plan: StudioPlan, assets: Shot[], base: Recipe): Recipe {
   if (!plan.shots?.length) throw Error('Ask Robbie for a sequence of moving shots.');
-  const shots: Shot[] = plan.shots.slice(0, maxShots).map((s, i) => {
-    const slot = assets[s.assetIndex] || base.shots[i % base.shots.length];
+  const shots: Shot[] = plan.shots.slice(0, maxShots).map((s) => {
+    const slot = assets[s.assetIndex];
+    if (!slot) throw Error('A proposed video is missing. Revise the plan or choose another listing.');
     return {
       clip: slot.clip,
       source: slot.source,
+      trim: slot.trim,
+      speed: slot.speed,
+      zoom: slot.zoom,
+      focalX: slot.focalX,
+      focalY: slot.focalY,
+      clipVolume: slot.clipVolume,
       line: (s.caption || s.title).slice(0, 100),
       motion: s.motion?.slice(0, 300),
       audio: s.audio?.slice(0, 300),
@@ -184,7 +197,7 @@ export function sourceWindow(shot: Shot, duration: number) {
   const rate = span / shot.sec;
   // Preserve unmodified speech tempo when a client enables the source track.
   const ramp =
-    rate >= 6 || shot.clipVolume
+    rate >= 6 || shot.clipVolume || shot.speed
       ? 0
       : ['flash', 'snap'].includes(shot.fx)
         ? 0.3
@@ -192,4 +205,57 @@ export function sourceWindow(shot: Shot, duration: number) {
           ? 0.24
           : 0.15;
   return { trim, span, rate, ramp };
+}
+// Assign non-overlapping intervals when a walkthrough supplies multiple shots.
+// Shorter sources play proportionally slower; never pad an ending with a still frame.
+export function fillSamples(recipe: Recipe, sources: Source[]) {
+  if (!sources.length) throw Error('Choose at least one video.');
+  let next = 0;
+  const slots = recipe.shots.filter((s) => !s.source);
+  const offsets = sources.map(() => 0);
+  const rates = sources.map((source, j) => {
+    const requested = slots.reduce((sum, s, i) => sum + (i % sources.length === j ? s.sec : 0), 0);
+    if (!requested) return 1;
+    const rate = Math.min(1, (source.duration - 0.05) / requested);
+    if (rate < 0.25)
+      throw Error(
+        'This clip is too short to fill the remaining shots. Add it to one shot or choose longer footage.',
+      );
+    return rate;
+  });
+  return {
+    ...recipe,
+    shots: recipe.shots.map((s) => {
+      if (s.source) return s;
+      const j = next++ % sources.length;
+      const trim = offsets[j];
+      offsets[j] += rates[j] * s.sec;
+      return { ...s, source: sources[j], trim, speed: rates[j], clipVolume: 0 };
+    }),
+  };
+}
+
+// Split-screen cameras retain their own source window, including two cuts from the same walkthrough.
+export function cameras(shots: Shot[], index: number): Shot[] {
+  const shot = shots[index];
+  if (shot.fx !== 'split') return [shot];
+  for (let offset = 1; offset < shots.length; offset++) {
+    const other = shots[(index + offset) % shots.length];
+    if (sourceKey(other) !== sourceKey(shot) || (other.trim ?? 0) !== (shot.trim ?? 0)) {
+      return [
+        shot,
+        {
+          ...other,
+          sec: shot.sec,
+          speed: clamp(((other.speed ?? (other.source ? 1 : 8)) * other.sec) / shot.sec, 0.125, 8),
+        },
+      ];
+    }
+  }
+  return [shot];
+}
+
+export function deliveryBitrate(length: number) {
+  // Leave room for AAC audio, MP4 headers and the encoder's variable-rate overshoot.
+  return clamp(Math.floor((26_000_000 * 8) / length - 128_000), 600_000, 8_000_000);
 }

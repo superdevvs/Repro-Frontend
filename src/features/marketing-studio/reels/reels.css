@@ -247,7 +247,7 @@
   padding: 0;
 }
 .rs-card :is(img, video),
-.rs-clips :is(img, video) {
+.rs-clips :is(img, canvas) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -255,6 +255,9 @@
   object-fit: cover;
   z-index: -2;
   pointer-events: none;
+}
+.rs-clips canvas {
+  object-fit: fill;
 }
 .rs-card img.rs-second {
   inset: 50% 0 auto;
@@ -445,7 +448,7 @@
   align-items: center;
   justify-content: center;
 }
-.rs-badge,
+.rs-ui .rs-badge,
 .rs-warning {
   position: absolute;
   background: #202a3bd9;
@@ -876,7 +879,7 @@
   .rs-tracks .rs-wave {
     gap: 1px;
   }
-  .rs-badge {
+  .rs-ui .rs-badge {
     font-size: 9px;
     left: 7px;
     top: 8px;
@@ -904,5 +907,42 @@
   }
   .rs-dialog .rs-samples {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.rs-ui .rs-badge {
+  display: grid;
+  text-align: left;
+  justify-content: start;
+  gap: 0;
+  max-width: 26%;
+}
+.rs-badge small {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rs-frame {
+  overflow: hidden;
+}
+.rs-safe {
+  box-shadow:
+    0 0 0 1px #0006,
+    0 0 0 100vmax #080f21a6;
+  pointer-events: none;
+}
+@media (max-width: 760px) {
+  .rs-ui .rs-badge {
+    max-width: 22%;
+    white-space: normal;
+    line-height: 1.2;
+  }
+  .rs-badge small {
+    font-size: 9px;
+  }
+  .rs-ui .rs-toast {
+    width: max-content;
+    max-width: 90%;
+    text-align: center;
   }
 }

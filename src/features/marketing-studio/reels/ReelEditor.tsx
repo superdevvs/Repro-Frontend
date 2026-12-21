@@ -38,14 +38,13 @@ import {
   clamp,
   duration,
   effects,
+  fillSamples,
   label,
   maxShots,
-  samplePath,
   scores,
   shotName,
   sourceKey,
   stamp,
-  startAt,
   validRecipe,
   type Recipe,
   type Shot,
@@ -58,10 +57,11 @@ import { RobbieBrief } from './RobbieBrief';
 import { Replace } from './Replace';
 import { Takes } from './Takes';
 import { ExportReel } from './ExportReel';
+import { Framing, Thumb, FilmStrip } from './ReelFrame';
 import './reels.css';
 
 type Props = { onExit: () => void; project?: StudioProject };
-type Snapshot = { recipe: Recipe; editIds: string[] };
+import { readRecovery, writeRecovery, recoveryKey, type Snapshot } from './reelRecovery';
 type Overlay = 'brief' | 'replace' | 'add' | 'takes' | 'export' | 'template' | 'save' | 'leave';
 const tabs = [
   ['Shots', Film],
@@ -77,40 +77,48 @@ function readTemplates(key: string): Recipe[] {
     return [];
   }
 }
-function Thumb({ shot: s, urls }: { shot: Shot; urls: Record<string, string> }) {
-  return s.source ? (
-    <video muted preload="metadata" playsInline src={urls[sourceKey(s)]} />
-  ) : (
-    <img src={samplePath(s.clip)} alt="" />
-  );
-}
 
 export default function ReelEditor({ onExit, project }: Props) {
   const { user } = useAuth();
-  const { expired, check } = useStudioSession(String(user.id));
+  const { expired, check, run } = useStudioSession(String(user.id));
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const library = 'reel-templates:v1:' + user.id;
   const [templates, setTemplates] = useState(() => readTemplates(library));
   const [templateName, setName] = useState('');
   const initial = project?.document?.recipe;
-  const [current, setCurrent] = useState<Snapshot>(() =>
-    validRecipe(initial) ? { recipe: initial, editIds: [] } : undefined,
+  const initialListing =
+    typeof project?.document?.listing === 'string'
+      ? project.document.listing
+      : params.get('listing') || undefined;
+  const [key] = useState(() => recoveryKey(String(user.id), project?.project_id, initialListing));
+  const [resume] = useState(() => readRecovery(key, project?.project_id, project?.version));
+  const [revision, setRevision] = useState(project?.version ?? 0);
+  const [current, setCurrent] = useState<Snapshot>(
+    () =>
+      resume ||
+      (validRecipe(initial) ? { recipe: initial, editIds: [], listingId: initialListing } : undefined),
   );
+  const [pristine, setPristine] = useState<Recipe>();
   const r = current?.recipe;
   const [saved, setSaved] = useState(initial);
   const [listing, setListing] = useState<Listing>();
-  const listingId =
-    typeof project?.document?.listing === 'string' ? project.document.listing : params.get('listing');
-  const studio = useStudioProject('reel', project, { editIds: current?.editIds });
+  const listingId = current ? current.listingId : initialListing;
+  const [waiting, wait] = useState(!!listingId);
+  const studio = useStudioProject('reel', project, {
+    editIds: current?.editIds,
+    id: resume?.projectId,
+    version: revision,
+    onSaved: (receipt) => setRevision(receipt.version),
+  });
   const [overlay, open] = useState<Overlay>(() =>
-    !project && params.get('robbie') === '1' ? 'brief' : undefined,
+    !project && !resume && params.get('robbie') === '1' ? 'brief' : undefined,
   );
   const [tab, setTab] = useState<string>('Shots');
   const [wide, expand] = useState(false);
   const [safe, showSafe] = useState(false);
   const [error, fail] = useState('');
-  const [notice, notify] = useState('');
+  const [notice, notify] = useState(resume ? 'Recovered unsaved changes in this tab.' : '');
   const past = useRef<Snapshot[]>([]),
     future = useRef<Snapshot[]>([]);
   const drag = useRef<number>();
@@ -119,27 +127,48 @@ export default function ReelEditor({ onExit, project }: Props) {
   const unavailable = footage.loading || !!footage.errors.length;
   const player = usePlayer(r, urls, !!r && !unavailable);
   const { index, playing, time, select, seek, pause } = player;
-  const dirty = r && r !== saved;
+  const dirty = !!r && r !== saved && r !== pristine;
   const shot = r?.shots[index] || r?.shots[0];
   const demo = r?.shots.filter((s) => !s.source).length;
   const total = r ? duration(r) : 0;
 
   useEffect(() => {
-    if (!listingId) return;
+    if (!listingId) {
+      setListing(undefined);
+      wait(false);
+      return;
+    }
+    if (listingId === listing?.id) {
+      wait(false);
+      return;
+    }
+    wait(true);
     let alive = true;
-    check();
-    social
-      .listing(listingId)
+    run(() => social.listing(listingId))
       .then((list) => {
         if (alive) setListing(list);
       })
       .catch(() => {
-        if (alive) notify('This listing could not be opened. Choose another in Replace.');
+        if (alive) {
+          setListing(undefined);
+          notify('This listing could not be opened. Choose another in Replace.');
+        }
+      })
+      .finally(() => {
+        if (alive) wait(false);
       });
     return () => {
       alive = false;
     };
-  }, [listingId, check]);
+  }, [listingId, listing?.id, run]);
+  useEffect(() => {
+    if (expired) return;
+    const ok = writeRecovery(
+      key,
+      dirty ? { ...current, projectId: studio.id, version: revision } : undefined,
+    );
+    if (!ok && dirty) notify('Local recovery is unavailable. Save before leaving this tab.');
+  }, [current, dirty, key, expired, studio.id, revision]);
   useEffect(() => {
     if (!dirty) return;
     const block = (e: BeforeUnloadEvent) => {
@@ -160,13 +189,14 @@ export default function ReelEditor({ onExit, project }: Props) {
     fail('');
     open(view);
   }
-  function update(next: Recipe, edit?: string, target?: number) {
+  function update(next: Recipe, edit?: string, target?: number, selected?: Listing) {
     pause();
     if (current) past.current = [...past.current.slice(-59), current];
     future.current = [];
     const ids = current?.editIds || [];
-    setCurrent({ recipe: next, editIds: edit ? [...ids, edit] : ids });
-    if (target != null) void seek(startAt(next, target) + 0.02);
+    if (selected) setListing(selected);
+    setCurrent({ recipe: next, editIds: edit ? [...ids, edit] : ids, listingId: selected?.id ?? listingId });
+    if (target != null) player.moveToShot(next, target);
   }
   function patch(changes: Partial<Recipe>) {
     update({ ...r, ...changes });
@@ -191,11 +221,11 @@ export default function ReelEditor({ onExit, project }: Props) {
     shots.splice(to, 0, shots.splice(from, 1)[0]);
     update({ ...r, shots }, undefined, to);
   }
-  function attach(s: Shot, add = false) {
+  function attach(s: Shot, add = false, selected?: Listing) {
     const shots = [...r.shots];
     if (add) shots.splice(index + 1, 0, s);
     else shots[index] = s;
-    update({ ...r, shots }, undefined, index + Number(add));
+    update({ ...r, shots }, undefined, index + Number(add), selected);
     modal();
   }
   function remove() {
@@ -221,12 +251,13 @@ export default function ReelEditor({ onExit, project }: Props) {
     modal();
     const ok = await studio.save(
       r.name,
-      { v: 1, recipe: r, ...(listing ? { listing: listing.id } : {}) },
+      { v: 1, recipe: r, ...(listingId ? { listing: listingId } : {}) },
       mode,
     );
     if (ok) {
+      writeRecovery(key);
       setSaved(r);
-      setCurrent({ recipe: r, editIds: [] });
+      setCurrent({ recipe: r, editIds: [], listingId });
       past.current = [];
       future.current = [];
       if (!project) navigate('/marketing-studio/reel/' + studio.id, { replace: true });
@@ -239,6 +270,7 @@ export default function ReelEditor({ onExit, project }: Props) {
   function goBack() {
     modal();
     pause();
+    writeRecovery(key);
     if (project || !r || saved) onExit();
     else {
       setCurrent(undefined);
@@ -251,12 +283,13 @@ export default function ReelEditor({ onExit, project }: Props) {
   useEffect(() => {
     if (!r || overlay || studio.busy) return;
     const shortcut = (e: KeyboardEvent) => {
-      if (
-        e.target instanceof HTMLElement &&
-        e.target.closest('input,textarea,select,[contenteditable=true],button')
-      )
+      if (e.target instanceof HTMLElement && e.target.closest('input,textarea,select,[contenteditable=true]'))
         return;
-      if (e.code === 'Space' && !unavailable) {
+      if (
+        e.code === 'Space' &&
+        !unavailable &&
+        !(e.target instanceof HTMLElement && e.target.closest('button'))
+      ) {
         e.preventDefault();
         void player.play();
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
@@ -338,8 +371,8 @@ export default function ReelEditor({ onExit, project }: Props) {
         <Library
           onExit={onExit}
           select={(next) => {
+            setPristine(next);
             update(next);
-            void seek(0);
           }}
           robbie={brief}
           templates={templates}
@@ -361,7 +394,7 @@ export default function ReelEditor({ onExit, project }: Props) {
                 if (!r.name.trim()) patch({ name: 'Untitled reel' });
               }}
             />
-            <span className="rs-hide">{dirty ? 'Unsaved' : saved ? 'Saved' : ''}</span>
+            <span className="rs-hide">{dirty ? 'Unsaved' : saved ? 'Saved' : 'Preview'}</span>
             <div className="rs-fill" />
             <button
               aria-label="Undo"
@@ -474,6 +507,9 @@ export default function ReelEditor({ onExit, project }: Props) {
                         onChange={(e) => patchShot({ speed: Number(e.target.value) || undefined })}
                       >
                         <option value={0}>{shot.source ? 'Auto' : 'Fit clip'}</option>
+                        {shot.speed && ![0.25, 0.5, 1, 1.5, 2, 3, 4].includes(shot.speed) ? (
+                          <option value={shot.speed}>{shot.speed.toFixed(2)}×</option>
+                        ) : null}
                         {[0.25, 0.5, 1, 1.5, 2, 3, 4].map((n) => (
                           <option key={n} value={n}>
                             {n}×
@@ -482,6 +518,7 @@ export default function ReelEditor({ onExit, project }: Props) {
                       </select>
                     </label>
                   </div>
+                  {shot.source && <Framing shot={shot} patchShot={patchShot} />}
                   <div className="rs-box">
                     <b>{shot.motion ? 'Camera direction' : r.category}</b>
                     <p>{shot.motion || r.brief}</p>
@@ -634,9 +671,14 @@ export default function ReelEditor({ onExit, project }: Props) {
           </aside>
           <div className="rs-stage">
             <div className="rs-screen">
-              <span className="rs-badge">
-                9:16 · {demo ? demo + ' sample shot' + (demo === 1 ? '' : 's') : 'Your footage'}
-              </span>
+              <button
+                className="rs-badge"
+                title={listing?.address || 'Choose footage'}
+                onClick={() => modal('replace')}
+              >
+                {demo ? demo + ' sample shot' + (demo === 1 ? '' : 's') : 'Your footage'}
+                <small>{listing?.address || 'Replace'}</small>
+              </button>
               <div className="rs-frame">
                 <canvas ref={player.canvas} aria-label="Vertical reel preview" />
                 {safe && <div className="rs-safe" />}
@@ -712,7 +754,7 @@ export default function ReelEditor({ onExit, project }: Props) {
                       aria-pressed={i === index}
                       onClick={() => void select(i)}
                     >
-                      <Thumb shot={s} urls={urls} />
+                      <FilmStrip shot={s} urls={urls} />
                       <b>{String(i + 1).padStart(2, '0')}</b>
                       <span>{s.sec}s</span>
                     </button>
@@ -755,6 +797,8 @@ export default function ReelEditor({ onExit, project }: Props) {
         <RobbieBrief
           recipe={r}
           listing={listing}
+          importVideo={footage.importVideo}
+          waiting={waiting}
           studio={studio}
           close={close}
           adopt={(next, id) => {
@@ -775,7 +819,16 @@ export default function ReelEditor({ onExit, project }: Props) {
                 ...r,
                 shots: r.shots.map((s, i) =>
                   clips[i - start]
-                    ? { ...s, source: clips[i - start], clipVolume: 0, trim: 0, speed: undefined }
+                    ? {
+                        ...s,
+                        source: clips[i - start],
+                        zoom: 1,
+                        focalX: 0.5,
+                        focalY: 0.5,
+                        clipVolume: 0,
+                        trim: 0,
+                        speed: undefined,
+                      }
                     : s,
                 ),
               },
@@ -791,7 +844,12 @@ export default function ReelEditor({ onExit, project }: Props) {
           shot={overlay === 'add' ? { clip: 0, line: '', sec: 3, fx: 'cut' } : shot}
           add={overlay === 'add'}
           available={available}
-          attach={(s) => attach(s, overlay === 'add')}
+          attach={(s, chosen) => attach(s, overlay === 'add', chosen)}
+          samplesLeft={demo}
+          fill={(sources, chosen) => {
+            update(fillSamples(r, sources), undefined, index, chosen);
+            modal();
+          }}
           close={close}
           check={check}
           listing={listing}
@@ -799,7 +857,18 @@ export default function ReelEditor({ onExit, project }: Props) {
         />
       )}
       {overlay === 'export' && !studio.pending && !unavailable && (
-        <ExportReel recipe={r} urls={urls} time={time} close={close} check={check} />
+        <ExportReel
+          recipe={r}
+          urls={urls}
+          time={time}
+          close={close}
+          check={check}
+          replace={() => {
+            const first = r.shots.findIndex((s) => !s.source);
+            if (first >= 0) void select(first);
+            modal('replace');
+          }}
+        />
       )}
       {(overlay === 'save' ||
         (overlay === 'export' && (studio.pending || unavailable)) ||

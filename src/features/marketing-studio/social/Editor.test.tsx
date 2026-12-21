@@ -55,6 +55,42 @@ const fileDrop = {
 };
 
 describe('Editor media recovery', () => {
+  it('preserves unmatched carousel pages and retires accepted work on a confirmed save', async () => {
+    const { design, onChange, reopen } = setup();
+    Object.assign(design.scenes[0], { zoom: 2, alt: 'Original photo' });
+    const generate = vi.fn().mockResolvedValue({
+      edit_id: 'edit',
+      plan: {
+        title: 'A new direction',
+        summary: 'Open house',
+        accent: '#125555',
+        shots: [],
+        pages: [{ id: 'front', title: 'Come in', body: 'Post copy', caption: 'See inside', assetIndex: 0 }],
+      },
+    });
+    const click = (name: string) => fireEvent.click(screen.getAllByRole('button', { name })[0]);
+    reopen({ savedVersion: 1, generate });
+    click('Robbie');
+    click('Create with Robbie');
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply editable design' }));
+    const proposed = onChange.mock.lastCall![0];
+    expect(proposed.scenes[1]).toEqual(design.scenes[1]);
+    expect(proposed.scenes[0]).toMatchObject({
+      media: { id: 'other' },
+      alt: '',
+      zoom: 1,
+      headline: 'Come in',
+    });
+    expect(proposed.pendingEdits).toEqual(['edit']);
+    reopen({ design: proposed, savedVersion: 1, generate });
+    click('Add page');
+    const edited = onChange.mock.lastCall![0];
+    expect(edited.scenes).toHaveLength(3);
+    reopen({ design: edited, savedVersion: 1, generate });
+    reopen({ design: { ...edited, pendingEdits: undefined }, savedVersion: 2, generate });
+    click('Undo');
+    expect(onChange.mock.lastCall![0]).toEqual({ ...proposed, pendingEdits: undefined });
+  });
   it.each(['unmount', 'client switch'])(
     'discards a selected video if ownership changes while reading metadata (%s)',
     async (change) => {
@@ -153,9 +189,7 @@ describe('Editor media recovery', () => {
     expect(download().disabled).toBe(true);
     expect((screen.getByLabelText('Play') as HTMLButtonElement).disabled).toBe(true);
     expect(
-      screen
-        .getAllByRole('button', { name: 'Review reel' })
-        .every((b) => (b as HTMLButtonElement).disabled),
+      screen.getAllByRole('button', { name: 'Review reel' }).every((b) => (b as HTMLButtonElement).disabled),
     ).toBe(true);
     const incomplete = {
       ...design,

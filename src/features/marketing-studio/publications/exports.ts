@@ -1,7 +1,7 @@
 import { createScene, type SocialDesign } from '../social/editorModel';
 import { studio } from '../social/studioApi';
 import { face, pagesFor, photoPosition, type Leaf, type Picture } from './layout';
-import { addressOf, bindingIssues, type Publication } from './publication';
+import { addressOf, bindingIssues, removedSources, type Publication } from './publication';
 import { openOriginal } from './photos';
 
 export type OutputKind = 'pdf' | 'handout' | 'pptx' | 'mp4' | 'srt' | 'reader' | 'interior' | 'wrap';
@@ -19,6 +19,8 @@ export async function verifyListing(d: Publication, signal: AbortSignal) {
   signal.throwIfAborted();
   if (addressOf({ ...d, listing: fresh }) !== addressOf(d))
     throw Error('This listing changed. Review the new address in Linked facts before exporting.');
+  if (removedSources(d, fresh).length)
+    throw Error('Some photos or clips are no longer available. Check for updates in Linked facts.');
 }
 async function jpeg(l: Picture, dpi: number, signal: AbortSignal) {
   const source = await openOriginal(l.photo!.assetId, signal);
@@ -328,11 +330,14 @@ async function reader({ d, signal, progress }: Job) {
   const chapters = [];
   for (const [n, leaves] of spreads.entries()) {
     const s = d.sections[n];
-    const photos = [];
+    // A right-hand feature can follow its detail photos in print reading order.
+    // Preserve the assigned lead photo in the reflowed digital edition.
+    const photos: string[] = [];
     for (const layer of leaves.flatMap((l) => l.layers)) {
       if (layer.kind === 'image' && layer.photo) {
         const src = await jpeg(layer, 128, signal);
-        photos.push('<img src="' + src + '" alt="' + escapeHTML(layer.photo.alt) + '" loading="lazy">');
+        photos[layer.slot] =
+          '<img src="' + src + '" alt="' + escapeHTML(layer.photo.alt) + '" loading="lazy">';
       }
     }
     const detail = photos.slice(1).join('');

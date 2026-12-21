@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -25,9 +25,40 @@ import { studio, type Listing } from './social/studioApi';
 import { MediaThumb } from './social/StudioParts';
 import { projectApi } from './studioProject';
 import { loadLibrary } from './printStore';
+import { PrintPreview } from './PrintPreview';
+import type { Artwork } from './printModel';
 import css from './StudioHome.module.css';
 
 const root = '/marketing-studio';
+// Only resolve media for visible tiles. The private asset endpoint serves full
+// originals, so don't preload a whole movie for a library cover.
+function Cover({ scope, art, photo }: { scope: string; art?: Artwork; photo?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [visible, show] = useState(false);
+  useEffect(() => {
+    if (!ref.current || typeof IntersectionObserver === 'undefined') {
+      show(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          show(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '80px' },
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <span className={css.cover} ref={ref} aria-hidden="true">
+      {visible &&
+        (art ? <PrintPreview scope={scope} art={art} small /> : photo ? <MediaThumb id={photo} /> : null)}
+    </span>
+  );
+}
 const choices = [
   ['Flyer', 'print?template=heritage', FileText, 'US Letter', 'workflow-photo-enhancement'],
   ['Postcard', 'print?template=postcard', Mail, '6 × 4 in', 'hero-after'],
@@ -71,15 +102,22 @@ export function StudioHome({ scope }: { scope: string }) {
     gcTime: 0,
   });
   const listing = selected ?? listings.data?.listings[0];
+  const local = new Map(prints.data?.projects.map((p) => [p.id, p]));
+  const cloud = new Map(projects.data?.projects.map((p) => [p.project_id, p]));
   const rows = [
-    ...(projects.data ?? [])
-      .filter((p) => p.format !== 'social')
+    ...(projects.data?.projects ?? [])
+      .filter((p) => p.format !== 'social' && !(p.format === 'print' && local.get(p.project_id)?.archived))
       .map((p) => ({
         title: p.title,
         kind: p.format,
         link: p.format + '/' + p.project_id,
         modified: Date.parse(p.updated_at),
         id: p.project_id,
+        art:
+          p.format === 'print' && local.get(p.project_id)?.version === p.version
+            ? local.get(p.project_id)?.art
+            : undefined,
+        photo: p.preview_mime?.startsWith('image/') ? p.preview_asset_id : undefined,
         subtitle: p.mode === 'draft' ? 'Draft' : 'Saved',
       })),
     ...(social.data ?? []).map((d) => ({
@@ -88,19 +126,33 @@ export function StudioHome({ scope }: { scope: string }) {
       link: 'social/designs/' + d.id,
       modified: Date.parse(d.updatedAt),
       id: d.id,
+      art: undefined,
+      photo:
+        'scenes' in d.document && d.document.scenes[d.document.cover]?.media?.kind === 'image'
+          ? d.document.scenes[d.document.cover].media?.id
+          : undefined,
       subtitle: d.format,
     })),
     ...(page === 1 ? (prints.data?.projects ?? []) : [])
-      .filter((p) => !p.archived)
+      .filter(
+        (p) =>
+          !p.archived &&
+          (!cloud.has(p.id) ||
+            (cloud.get(p.id)?.version ?? 0) < (p.version ?? 0) ||
+            (p.unsynced && cloud.get(p.id)?.version === p.version)),
+      )
       .map((p) => ({
         title: p.name,
         kind: 'print',
         link: 'print?edit=' + p.id,
         modified: p.modified,
         id: p.id,
-        subtitle: 'On this device',
+        art: p.art,
+        photo: undefined,
+        subtitle: p.unsynced && p.version ? 'Local changes' : 'On this device',
       })),
   ].sort((a, b) => b.modified - a.modified);
+  const hasOlder = !!projects.data?.has_more || social.data?.length === 30;
   const visible = rows.filter(
     (p, i) =>
       rows.findIndex((r) => r.kind === p.kind && p.id === r.id) === i &&
@@ -208,18 +260,16 @@ export function StudioHome({ scope }: { scope: string }) {
         {!!visible.length && (
           <div className={css.grid}>
             {visible.map((p) => {
-              const [, , Icon, , photo] =
+              const [, , Icon] =
                 choices[{ print: 0, reel: 3, book: 6, presentation: 4, social: 2 }[p.kind] ?? 0];
               return (
                 <Link key={p.link} to={root + '/' + p.link}>
-                  <div
-                    style={{
-                      backgroundImage:
-                        'linear-gradient(90deg,#08192fb3,transparent),url(/studio-assets/' + photo + '.webp)',
-                    }}
-                  >
-                    <Icon size={21} />
-                    {p.kind}
+                  <div className={css.preview} data-kind={p.kind}>
+                    <Cover scope={scope} art={p.art} photo={p.photo} />
+                    <span className={css.kind}>
+                      <Icon size={14} />
+                      {p.kind}
+                    </span>
                   </div>
                   <b>{p.title || 'Untitled'}</b>
                   <small>
@@ -239,12 +289,12 @@ export function StudioHome({ scope }: { scope: string }) {
                 : 'Your saved designs and drafts will appear here.'}
           </p>
         )}
-        {(page > 1 || (projects.data?.length ?? 0) >= 30 || social.data?.length === 30) && (
+        {(page > 1 || hasOlder) && (
           <div className={css.buttons}>
             <button disabled={page === 1} onClick={() => showPage(page - 1)}>
               Newer
             </button>
-            <button disabled={!rows.length} onClick={() => showPage(page + 1)}>
+            <button disabled={!hasOlder} onClick={() => showPage(page + 1)}>
               Older
             </button>
           </div>

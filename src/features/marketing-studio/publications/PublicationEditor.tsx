@@ -56,6 +56,7 @@ import Artboard from './Artboard';
 import { ListingPicker, Photos, Robbie } from './Inspector';
 import Presenter from './Presenter';
 import MotionTrack from './MotionTrack';
+import RecoveryComparison from './RecoveryComparison';
 import './publication.css';
 
 const panels = {
@@ -82,6 +83,7 @@ type Props = {
 };
 export default function PublicationEditor(props: Props) {
   const { user } = useAuth();
+  const [params] = useSearchParams();
   if (props.project && !isPublication(props.project.document)) {
     return (
       <section role="alert">
@@ -92,7 +94,13 @@ export default function PublicationEditor(props: Props) {
   }
   return (
     <Workspace
-      key={String(user.id) + props.project?.project_id}
+      key={[
+        user.id,
+        props.format,
+        props.project?.project_id,
+        params.get('listing'),
+        props.animated,
+      ].join(':')}
       {...props}
       scope={String(user.id)}
       name={user.name || ''}
@@ -229,7 +237,43 @@ function Workspace({
       ?.querySelector('[aria-pressed=true]')
       ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
   }, [active]);
+  useEffect(() => {
+    if (expired || playing || controller.conflict) return;
+    const shortcuts = (event: KeyboardEvent) => {
+      if (
+        !(event.ctrlKey || event.metaKey) ||
+        event.altKey ||
+        event.isComposing ||
+        event.defaultPrevented
+      )
+        return;
+      const key = event.key.toLowerCase();
+      if (key === 's' && !event.shiftKey) {
+        event.preventDefault();
+        if (!busy && !reviewing && !event.repeat && !document.querySelector('[role="dialog"]'))
+          void save('save');
+        return;
+      }
+      if (busy || reviewing || document.querySelector('[role="dialog"]')) return;
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.closest('input,textarea,select,[contenteditable=true]')
+      )
+        return;
+      if (key === 'z' || key === 'y') {
+        event.preventDefault();
+        if (key === 'y' || event.shiftKey) redo();
+        else undo();
+      }
+    };
+    window.addEventListener('keydown', shortcuts);
+    return () => window.removeEventListener('keydown', shortcuts);
+  }, [busy, controller.conflict, expired, playing, redo, reviewing, save, undo]);
   function open(p: Panel) {
+    if (panel === 'robbie' && p === panel) {
+      show(true);
+      return;
+    }
     setPanel(p);
     show(true);
     fail('');
@@ -348,6 +392,7 @@ function Workspace({
     }
   }
   if (expired) return <div role="alert">Your sign-in changed. Reopen Marketing Studio to continue.</div>;
+  if (controller.conflict) return <RecoveryComparison controller={controller} onExit={onExit} />;
   const item = (Icon: LucideIcon, title: string, sub: string, go: () => void, on = false) => (
     <button className="pub-item" aria-pressed={on} onClick={go}>
       <Icon size={16} />
@@ -378,14 +423,15 @@ function Workspace({
             {v}
           </button>
         ))}
-      {issues.map(({ index, reason, blocking }, i) => (
+      {issues.map(({ index, reason, blocking, slot }, i) => (
         <button
           className="pub-note"
           data-block={blocking}
           key={i}
           onClick={() => {
             go(index);
-            open(/photo|ppi/i.test(reason) ? 'photos' : 'text');
+            pick(slot ?? 0);
+            open(/photo|ppi/i.test(reason) ? 'photos' : /header|footer/.test(reason) ? 'brand' : 'text');
           }}
         >
           {index + 1} · {reason}
@@ -703,7 +749,7 @@ function Workspace({
   ) : panel === 'robbie' ? (
     <Robbie
       {...{ controller, d, fail, index: current }}
-      compare={(doc, index) => compare({ doc, index: index ?? 0 })}
+      compare={(doc, index) => compare(doc === undefined ? undefined : { doc, index: index ?? 0 })}
       done={(n) => {
         go(n);
         open('outline');
@@ -836,7 +882,7 @@ function Workspace({
   return (
     <div className="pub" data-open={mobile}>
       {studio.dialog}
-      <fieldset disabled={busy || playing} className="pub-work">
+      <fieldset disabled={busy || playing} aria-hidden={playing || undefined} className="pub-work">
         <header className="pub-row">
           <button aria-label="Back to Marketing Studio" onClick={() => leave()}>
             <ArrowLeft size={16} />
@@ -845,6 +891,7 @@ function Workspace({
           <input
             className="pub-name"
             aria-label="Project title"
+            disabled={!!preview}
             maxLength={160}
             value={d.title}
             onChange={(e) => patch({ title: e.target.value })}
@@ -892,6 +939,9 @@ function Workspace({
             </button>
           </div>
           <div className="pub-scroll" ref={inspectorRef} key={panel}>
+            {controller.recoveryFailed && (
+              <p role="alert">This tab could not keep a recovery copy. Save a draft before leaving.</p>
+            )}
             {inspector}
           </div>
           <div className="pub-bottom">

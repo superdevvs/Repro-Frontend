@@ -133,6 +133,7 @@ export function Editor({
   generate,
   onReview,
   saving,
+  savedVersion,
   unavailable,
   status,
   loadMore,
@@ -154,14 +155,14 @@ export function Editor({
   const startRobbie = !!generate && new URLSearchParams(location.search).has('robbie');
   const [panel, setPanel] = useState<Panel>(startRobbie ? 'Robbie' : 'Design');
   const [sheet, show] = useState(startRobbie);
-  const toolsForScene = useLayers(s.layers, (layers) => edit({ layers }));
+  const toolsForScene = useLayers(s.layers, (layers, gesture) =>
+    commit(
+      { ...d, scenes: d.scenes.map((scene, i) => (i === index ? { ...scene, layers } : scene)) },
+      index,
+      gesture && s.id + ':' + gesture,
+    ),
+  );
   const pending = !!d.pendingEdits?.length;
-  const paid = useRef(new Set<string>());
-  const previous = useRef(d);
-  useLayoutEffect(() => {
-    if (saving && !pending) previous.current.pendingEdits?.forEach((id) => paid.current.add(id));
-    previous.current = d;
-  }, [d, saving, pending]);
   const [safe, setSafe] = useState(true);
   const [zoom, scale] = useState(1);
   const [exporting, download] = useState(false);
@@ -191,6 +192,21 @@ export function Editor({
     ).values(),
   ).filter((item) => item.url);
   const disabled = uploading || saving;
+  const previous = useRef({ version: savedVersion, design: d });
+  useLayoutEffect(() => {
+    if (previous.current.version !== savedVersion) {
+      // A receipt retires only the suggestions included in that save. Redo
+      // cannot re-apply a suggestion rejected on the previous revision.
+      const paid = new Set(previous.current.design.pendingEdits);
+      const retain = (list: SocialDesign[]) =>
+        list
+          .filter((doc) => doc.pendingEdits?.every((id) => paid.has(id)) ?? true)
+          .map((doc) => (doc.pendingEdits ? { ...doc, pendingEdits: undefined } : doc));
+      const h = history.current;
+      history.current = { past: retain(h.past), future: retain(h.future) };
+    }
+    previous.current = { version: savedVersion, design: d };
+  }, [d, savedVersion]);
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -229,17 +245,14 @@ export function Editor({
     notify('');
   }
   function undo(redo = false) {
+    if (disabled) return;
     const h = history.current;
     const next = (redo ? h.future : h.past).pop();
-    if (!next || disabled) return;
+    if (!next) return;
     (redo ? h.past : h.future).push(d);
     h.last = undefined;
     player.go(Math.min(index, next.scenes.length - 1));
-    onChange(
-      next.pendingEdits
-        ? { ...next, pendingEdits: next.pendingEdits.filter((id) => !paid.current.has(id)) }
-        : next,
-    );
+    onChange(next);
   }
   function change(patch: Partial<SocialDesign>) {
     commit({ ...d, ...patch }, index, Object.keys(patch).join(','));
@@ -484,7 +497,13 @@ export function Editor({
         {saving ? 'Saving…' : 'Save'}
       </button>
       {pending && (
-        <button className="se-outline" onClick={() => onSave('draft')}>
+        <button
+          className="se-outline se-draft"
+          onClick={() => {
+            player.pause();
+            onSave('draft');
+          }}
+        >
           Save draft
         </button>
       )}
@@ -835,6 +854,7 @@ export function Editor({
               <LayerPanel tools={toolsForScene} />
             ) : panel === 'Robbie' && generate ? (
               <RobbiePanel
+                key={savedVersion}
                 pending={pending}
                 generate={generate}
                 initial={
@@ -850,18 +870,20 @@ export function Editor({
                 }}
                 apply={(result, style) => {
                   const { plan, edit_id } = result;
-                  const pages = vertical
-                    ? d.scenes.map((_, i) => plan.pages[i])
+                  // Keep any existing pages beyond the proposal, including hand-edited layers.
+                  const count = vertical
+                    ? d.scenes.length
                     : d.format === 'image'
-                      ? plan.pages.slice(0, 1)
-                      : plan.pages;
+                      ? 1
+                      : Math.max(d.scenes.length, plan.pages.length);
+                  const pages = Array.from({ length: count }, (_, i) => plan.pages[i]);
                   const scenes = pages.map((p, i) => {
                     const source = d.scenes[i] || createScene();
                     if (!p) return source;
                     const choice = allMedia[p.assetIndex];
+                    const replace = !vertical && choice?.kind === 'image' && source.media?.id !== choice.id;
                     return {
-                      ...source,
-                      media: vertical ? source.media : choice?.kind === 'image' ? choice : source.media,
+                      ...(replace ? replaceMedia(source, choice) : source),
                       headline: p.title.slice(0, 100),
                       subtitle: p.caption.slice(0, 120),
                       caption: vertical ? p.body.slice(0, 90) : '',

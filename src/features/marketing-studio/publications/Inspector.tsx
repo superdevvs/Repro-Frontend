@@ -3,7 +3,15 @@ import { ChevronLeft, ChevronRight, Images, Lock, Search, Sparkles, Upload } fro
 import { studio, describeError, type Listing, type Asset } from '../social/studioApi';
 import { MediaThumb } from '../social/StudioParts';
 import type { Sources } from './photos';
-import { type Publication, images, linkListing, photo, addressOf, planDocument } from './publication';
+import {
+  type Publication,
+  images,
+  linkListing,
+  photo,
+  addressOf,
+  planDocument,
+  removedSources,
+} from './publication';
 import type { Proposal } from '../studioProject';
 import type { usePublication } from './usePublication';
 
@@ -20,6 +28,25 @@ export function ListingPicker({ d, check, change, fail, done }: Common & { done:
   const [page, setPage] = useState(1);
   const [results, setResults] = useState<{ listings: Listing[]; hasMore: boolean }>();
   const [error, setError] = useState('');
+  const [fresh, setFresh] = useState<Listing>();
+  const [checking, setChecking] = useState(false);
+  const [refreshError, setRefreshError] = useState('');
+  const missing = fresh ? removedSources(d, fresh) : [];
+  async function refresh() {
+    if (!d.listing) return;
+    setChecking(true);
+    setRefreshError('');
+    try {
+      check();
+      const result = await studio.listing(d.listing.id);
+      check();
+      setFresh(result);
+    } catch (e) {
+      setRefreshError(describeError(e));
+    } finally {
+      setChecking(false);
+    }
+  }
   useEffect(() => {
     const controller = new AbortController();
     const update = setTimeout(async () => {
@@ -51,6 +78,37 @@ export function ListingPicker({ d, check, change, fail, done }: Common & { done:
           Listing facts stay linked to the selected property.
         </p>
       )}
+      {d.listing && (
+        <button disabled={checking} onClick={refresh}>
+          {checking ? 'Checking…' : 'Check for updates'}
+        </button>
+      )}
+      {refreshError && <p role="alert">{refreshError}</p>}
+      {fresh && (
+        <section className="pub-compare">
+          <strong>Current listing</strong>
+          {addressOf({ ...d, listing: fresh })}
+          {missing.length ? (
+            <p role="alert">
+              These sections have media that is no longer available. Updating removes it from{' '}
+              {missing.map((s) => s.title).join(', ')}.
+            </p>
+          ) : (
+            <p>Your selected media, crops and captions will stay in place.</p>
+          )}
+          <button
+            disabled={missing.some((s) => s.locked)}
+            onClick={() => {
+              check();
+              change(linkListing(d, fresh));
+              done();
+            }}
+          >
+            Update listing
+          </button>
+          {missing.some((s) => s.locked) && <p>Unlock affected sections before removing media.</p>}
+        </section>
+      )}
       {locked ? (
         <p>Unlock all sections before replacing listing photos.</p>
       ) : (
@@ -81,10 +139,14 @@ export function ListingPicker({ d, check, change, fail, done }: Common & { done:
                   key={l.id}
                   className="pub-item"
                   onClick={() => {
+                    if (d.listing?.id === l.id) {
+                      setFresh(l);
+                      return;
+                    }
                     if (
                       d.assets.length &&
                       !window.confirm(
-                        'Replace current photos with this listing’s photos? Your text will stay in place.',
+                        'Replace all media and crops, including uploaded photos and narration? Check existing text for details about the previous listing.',
                       )
                     )
                       return;
@@ -163,7 +225,8 @@ export function Photos({
     selected = s.photos[slot];
   const photos = s.photos.slice();
   function put(asset: Asset, assets = d.assets) {
-    photos[slot] = photo(asset.id);
+    if (photos[slot]?.assetId === asset.id && assets.length === d.assets.length) return;
+    if (photos[slot]?.assetId !== asset.id) photos[slot] = photo(asset.id);
     change({ ...d, assets, sections: d.sections.map((v, i) => (i === index ? { ...v, photos } : v)) });
   }
   const apply = () =>
@@ -317,11 +380,12 @@ export function Robbie({
   fail: Common['fail'];
   index: number;
   done: (n: number) => void;
-  compare: (doc: Publication | null, n?: number) => void;
+  compare: (doc?: Publication | null, n?: number) => void;
 }) {
   const [scope, setScope] = useState('whole');
   const [style, setStyle] = useState('Warm editorial');
-  const [length, setLength] = useState(6);
+  const stitched = d.edition === 'book' && d.binding === 'Saddle stitch';
+  const [length, setLength] = useState(stitched ? 7 : 6);
   const [brief, setBrief] = useState('');
   const [purpose, setPurpose] = useState('Buyer tour');
   const [preview, setPreview] = useState<{ doc: Publication; proposal: Proposal }>();
@@ -364,7 +428,9 @@ export function Robbie({
       <>
         <p className="pub-tip">{preview.proposal.plan.summary}</p>
         <div className="pub-row">
-          <button onClick={() => compare(null, Math.min(which, d.sections.length - 1))}>Before</button>
+          <button disabled={!previous} onClick={() => compare(null, which)}>
+            Before
+          </button>
           <button onClick={() => compare(preview.doc, which)}>Proposed</button>
         </div>
         <p>
@@ -398,7 +464,7 @@ export function Robbie({
           <button
             onClick={() => {
               setPreview(undefined);
-              compare(null, index);
+              compare();
             }}
           >
             Discard
@@ -446,8 +512,11 @@ export function Robbie({
         <label>
           Sections
           <select value={length} onChange={(e) => setLength(+e.target.value)}>
-            {[4, 5, 6, 7, 8, 9, 10].map((n) => (
-              <option key={n}>{n}</option>
+            {(stitched ? [5, 7, 9, 11, 13] : [4, 5, 6, 7, 8, 9, 10]).map((n) => (
+              <option value={n} key={n}>
+                {n}
+                {d.edition === 'book' ? ' · ' + (2 * n - 2) + ' pages' : ''}
+              </option>
             ))}
           </select>
         </label>

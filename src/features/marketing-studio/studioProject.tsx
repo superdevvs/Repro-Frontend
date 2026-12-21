@@ -14,6 +14,8 @@ export type ProjectInfo = {
   format: StudioFormat;
   mode: StudioMode;
   updated_at: string;
+  preview_asset_id?: string;
+  preview_mime?: string;
 };
 export type StudioProject = ProjectInfo & { document: Record<string, unknown> };
 export type StudioPlan = {
@@ -57,8 +59,12 @@ type Receipt = ProjectInfo & {
 const base = '/marketing-studio/robbie';
 export const projectApi = {
   list: async (page = 1, signal?: AbortSignal) =>
-    (await apiClient.get<{ projects: ProjectInfo[] }>(base + '/projects', { params: { page }, signal })).data
-      .projects,
+    (
+      await apiClient.get<{ projects: ProjectInfo[]; has_more: boolean }>(base + '/projects', {
+        params: { page },
+        signal,
+      })
+    ).data,
   open: async (id: string, signal?: AbortSignal, version?: number) =>
     (
       await apiClient.get<StudioProject>(base + '/projects/' + encodeURIComponent(id), {
@@ -134,6 +140,7 @@ export function useStudioProject(format: StudioFormat, project?: StudioProject, 
     return signal;
   }
   async function revision() {
+    if (version.current === undefined && options.version !== undefined) version.current = options.version;
     if (version.current === undefined) {
       try {
         version.current = (await projectApi.open(id, check())).version;
@@ -191,7 +198,14 @@ export function useStudioProject(format: StudioFormat, project?: StudioProject, 
       const input = JSON.stringify(payload);
       const previous = retry.current?.input === input ? retry.current : undefined;
       const quote = previous?.quote ?? (await post<Quote>('/quote', request));
-      if (!quote.quote_id || !Number.isSafeInteger(quote.amount_cents) || quote.amount_cents < 0)
+      if (
+        !quote.quote_id ||
+        typeof quote.can_save !== 'boolean' ||
+        ![quote.amount_cents, quote.available_cents, quote.remaining_cents].every(
+          (n) => Number.isSafeInteger(n) && n >= 0,
+        ) ||
+        (quote.can_save && quote.amount_cents > quote.available_cents)
+      )
         throw Error('Invalid quote');
       if (!previous && (quote.amount_cents || !quote.can_save)) {
         const agreed = await new Promise<boolean>((resolve) => {
@@ -207,6 +221,16 @@ export function useStudioProject(format: StudioFormat, project?: StudioProject, 
         quote_id: quote.quote_id,
         idempotency_key: key,
       });
+      // A gateway can return an empty or stale success response. Keep the original
+      // request available for replay until the application confirms this exact save.
+      if (
+        receipt.version !== request.version + 1 ||
+        receipt.amount_cents !== quote.amount_cents ||
+        (receipt.project_id !== undefined && receipt.project_id !== id) ||
+        (receipt.format !== undefined && receipt.format !== format) ||
+        (format === 'social' && (!Number.isSafeInteger(receipt.social_version) || !receipt.social_version))
+      )
+        throw Error('Unconfirmed save');
       version.current = receipt.version;
       retry.current = undefined;
       setAccepted([]);

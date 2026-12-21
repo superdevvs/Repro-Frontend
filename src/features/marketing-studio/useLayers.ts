@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Layer } from './layers';
-export function useLayers(layers: Layer[] = [], change: (layers: Layer[]) => void) {
+export function useLayers(layers: Layer[] = [], change: (layers: Layer[], group?: string) => void) {
   const [selected, select] = useState('');
   const [drawing, draw] = useState(false);
   const index = layers.findIndex((l) => l.id === selected);
@@ -11,7 +11,17 @@ export function useLayers(layers: Layer[] = [], change: (layers: Layer[]) => voi
     change([...layers, l]);
   }
   function edit(id: string, props: Partial<Layer>) {
-    change(layers.map((l) => (l.id === id ? { ...l, ...props } : l)));
+    // Group a continuous drag, slider or typing gesture, never separate structural actions.
+    const fields = Object.keys(props);
+    const group = fields.every((key) =>
+      ['text', 'x', 'y', 'w', 'h', 'size', 'opacity', 'angle', 'color', 'fill'].includes(key),
+    )
+      ? id + ':' + fields.join(',')
+      : undefined;
+    change(
+      layers.map((l) => (l.id === id ? { ...l, ...props } : l)),
+      group,
+    );
   }
   function remove() {
     if (!item?.locked) {

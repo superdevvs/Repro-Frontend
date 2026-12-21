@@ -3,7 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import PublicationEditor from './PublicationEditor';
-import { initialDocument } from './publication';
+import { initialDocument, photo } from './publication';
+import { studio } from '../social/studioApi';
 import type { StudioProject } from '../studioProject';
 
 const post = vi.hoisted(() => vi.fn());
@@ -57,17 +58,18 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   post.mockReset();
 });
-function open() {
+function open(document = initialDocument('presentation'), version = 1) {
   const project: StudioProject = {
     project_id: 'test',
     format: 'presentation',
     title: 'Buyer tour',
     mode: 'draft',
     updated_at: '',
-    version: 1,
-    document: initialDocument('presentation'),
+    version,
+    document,
   };
   return render(
     <MemoryRouter>
@@ -137,4 +139,105 @@ it('supports keyboard navigation, exit, static and animated presenter without ex
   expect(screen.getByRole('dialog')).toHaveTextContent('2 / 5');
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+it('leaves editing and saving available after rejecting a proposal', async () => {
+  open();
+  press('Robbie');
+  press('Propose outline');
+  await screen.findByText('Warm editorial direction');
+  press('Before');
+  expect(screen.getByText('Save')).toBeDisabled();
+  expect(screen.getByLabelText('Project title')).toBeDisabled();
+  press('Discard');
+  expect(screen.getByText('Save')).toBeEnabled();
+  expect(screen.getByLabelText('Project title')).toHaveValue('Buyer tour');
+  expect(screen.getByLabelText(/Section 1/)).toBeEnabled();
+  expect(post).toHaveBeenCalledTimes(1);
+});
+it('keeps a manual recovery copy across a concurrent save until its owner chooses a version', () => {
+  const draft = open();
+  fireEvent.change(screen.getByLabelText('Project title'), { target: { value: 'Recovered title' } });
+  draft.unmount();
+  const key = 'publication:v1:42:presentation:test';
+  const backup = sessionStorage.getItem(key);
+  expect(backup).toContain('Recovered title');
+  open(initialDocument('presentation'), 2);
+  expect(screen.getByText('A newer version was saved')).toBeVisible();
+  expect(screen.getByText('Recovered title')).toBeVisible();
+  expect(sessionStorage.getItem(key)).toBe(backup);
+  press('Keep local edits');
+  expect(screen.getByLabelText('Project title')).toHaveValue('Recovered title');
+  expect(JSON.parse(sessionStorage.getItem(key)!).version).toBe(2);
+  press('Undo');
+  expect(screen.getByLabelText('Project title')).toHaveValue('Buyer tour');
+  expect(post).not.toHaveBeenCalled();
+});
+it('never attaches stale paid work to a different version or client', async () => {
+  const draft = open();
+  press('Robbie');
+  press('Propose outline');
+  await screen.findByText('Warm editorial direction');
+  press('Use changes');
+  draft.unmount();
+  open(initialDocument('presentation'), 2);
+  expect(screen.queryByText('Keep local edits')).toBeNull();
+  expect(screen.getByText('Robbie proposal')).toBeVisible();
+  press('Discard local draft');
+  expect(screen.getByLabelText('Project title')).toHaveValue('Buyer tour');
+  expect(sessionStorage.getItem('publication:v1:42:presentation:test')).toBeNull();
+  expect(post).toHaveBeenCalledTimes(1);
+});
+it('retains a crop and its alt text when selecting the active photo again', () => {
+  vi.spyOn(studio, 'asset').mockRejectedValue(Error('Preview unavailable'));
+  const d = initialDocument('presentation');
+  d.assets = [{ id: 'img', name: 'House facade', mime: 'image/jpeg' }];
+  d.sections[0].photos = [{ ...photo('img'), alt: 'Twilight facade', zoom: 165 }];
+  open(d);
+  press('Listing photos');
+  press('House facade');
+  expect(screen.getByLabelText('Photo description')).toHaveValue('Twilight facade');
+  expect(screen.getByLabelText(/Zoom/)).toHaveValue('165');
+});
+it('ignores a recovery entry from a different client or project', () => {
+  const doc = { ...initialDocument('presentation'), title: 'Another property' };
+  const cached = JSON.stringify({ doc, edits: ['private-edit'], version: 1, id: 'other' });
+  sessionStorage.setItem('publication:v1:18:presentation:test', cached);
+  sessionStorage.setItem('publication:v1:42:presentation:test', cached);
+  open();
+  expect(screen.getByLabelText('Project title')).toHaveValue('Buyer tour');
+  expect(screen.queryByText(/Recovered edits/)).toBeNull();
+  expect(sessionStorage.getItem('publication:v1:18:presentation:test')).toBe(cached);
+  expect(post).not.toHaveBeenCalled();
+});
+it('respects native input undo and sends shortcut saves through review', async () => {
+  open();
+  const title = screen.getByLabelText('Project title');
+  fireEvent.change(title, { target: { value: 'Evening tour' } });
+  fireEvent.keyDown(title, { ctrlKey: true, key: 'z' });
+  expect(title).toHaveValue('Evening tour');
+  fireEvent.keyDown(window, { ctrlKey: true, key: 'z' });
+  expect(title).toHaveValue('Buyer tour');
+  fireEvent.keyDown(window, { metaKey: true, shiftKey: true, key: 'Z' });
+  expect(title).toHaveValue('Evening tour');
+  fireEvent.keyDown(window, { ctrlKey: true, key: 's' });
+  expect(await screen.findByText('Review your save')).toBeVisible();
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(post.mock.calls[0][0]).toMatch(/\/quote$/);
+  press('Keep editing');
+  expect(post).toHaveBeenCalledTimes(1);
+});
+it('advances one chapter per tap in the phone reading view', () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  open(initialDocument('book'));
+  press('Digital edition');
+  press('Reading view');
+  const next = screen.getByLabelText('Next page');
+  fireEvent.click(next);
+  expect(screen.getByRole('article')).toHaveTextContent('First impressions.');
+  fireEvent.click(next);
+  expect(screen.getByRole('article')).toHaveTextContent('Room to gather.');
 });

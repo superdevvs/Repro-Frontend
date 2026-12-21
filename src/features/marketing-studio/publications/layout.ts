@@ -113,7 +113,7 @@ export function pagesFor(d: Publication): Spread[] {
     const details = s.photos.slice(1);
     const photoTop = th * 0.57;
     const photoHeight = th * 0.27;
-    const thumbWidth = (tw - 10 * (details.length - 1)) / details.length;
+    const thumbWidth = (tw - 10 * (details.length - 1)) / Math.max(1, details.length);
     details.forEach((_, i) =>
       target.layers.push(
         paint(tx + i * (thumbWidth + 10), ty + photoTop, thumbWidth, photoHeight, i + 1),
@@ -131,25 +131,30 @@ export function pagesFor(d: Publication): Spread[] {
     ) => {
       if (!value.trim()) return;
       const serif = field === 'title' && d.font === 'serif';
-      let size = base;
-      let lines: string[] = [];
-      for (;;) {
-        lines = wrap(value, maxWidth * 0.98, size, serif);
-        if (
-          size <= min ||
-          (lines.length * size * 1.12 <= maxHeight &&
-            lines.every((v) => widthOf(v, size, serif) < maxWidth))
-        )
-          break;
-        size = Math.max(min, size - 0.5);
+      // Find the largest fitting size without measuring every half-point on every keystroke.
+      const fits = (lines: string[], size: number) =>
+        lines.length * size * 1.12 <= maxHeight &&
+        lines.every((v) => widthOf(v, size, serif) <= maxWidth);
+      const at = (size: number) => wrap(value, maxWidth * 0.98, size, serif);
+      let size = base,
+        lines = at(base);
+      if (!fits(lines, base)) {
+        size = min;
+        lines = at(min);
+        let high = base;
+        while (high - size > 0.25) {
+          const mid = (size + high) / 2;
+          const attempt = at(mid);
+          if (fits(attempt, mid)) {
+            size = mid;
+            lines = attempt;
+          } else high = mid;
+        }
       }
-      if (
-        lines.length * size * 1.12 > maxHeight + 0.1 ||
-        lines.some((v) => widthOf(v, size, serif) > maxWidth)
-      ) {
+      if (!fits(lines, size)) {
         target.errors.push('Shorten the ' + field + ' to fit this layout.');
       }
-      lines.slice(0, Math.max(1, Math.floor(maxHeight / size / 1.12))).forEach((text, n) => {
+      lines.slice(0, Math.max(1, Math.floor(maxHeight / (size * 1.12) + 1e-8))).forEach((text, n) => {
         const highlight = field === 'title' && n !== 0 && n === lines.length - 1;
         target.layers.push({
           kind: 'text',
@@ -215,10 +220,11 @@ export function inspectPages(
   sources: Record<string, Dimension | null>,
   proof: boolean,
 ) {
-  const issues: { index: number; reason: string; blocking: boolean }[] = [];
+  const issues: { index: number; reason: string; blocking: boolean; slot?: number }[] = [];
   for (const leaf of spreads.flat()) {
     const { index } = leaf;
-    const add = (reason: string, blocking = false) => issues.push({ index, reason, blocking });
+    const add = (reason: string, blocking = false, slot?: number) =>
+      issues.push({ index, reason, blocking, slot });
     leaf.errors.forEach((e) => add(e, true));
     const s = d.sections[index];
     if (!proof && d.motion && s.clipId && s.clipMode !== 'voice' && !s.photos.length)
@@ -229,7 +235,7 @@ export function inspectPages(
     for (const layer of leaf.layers) {
       if (layer.kind !== 'image' || !layer.photo) continue;
       const dim = sources[layer.photo.assetId];
-      if (dim === null) add('Replace an unavailable photo.', true);
+      if (dim === null) add('Replace unavailable photo ' + (layer.slot + 1) + '.', true, layer.slot);
       else if (dim && proof && ppi(layer, dim) < 300)
         add(
           'Photo ' +
@@ -237,9 +243,12 @@ export function inspectPages(
             ' is ' +
             Math.floor(ppi(layer, dim)) +
             ' ppi after cropping. Aim for 300 ppi.',
+          false,
+          layer.slot,
         );
-      if (!layer.photo.alt.trim()) add('Add a description for photo ' + (layer.slot + 1) + '.');
+      if (!layer.photo.alt.trim())
+        add('Add a description for photo ' + (layer.slot + 1) + '.', false, layer.slot);
     }
   }
-  return issues;
+  return issues.sort((a, b) => Number(b.blocking) - Number(a.blocking));
 }

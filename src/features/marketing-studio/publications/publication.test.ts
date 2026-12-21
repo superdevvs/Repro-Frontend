@@ -10,6 +10,7 @@ import {
   moveSection,
   photo,
   planDocument,
+  removedSources,
   section,
   type Section,
   type Publication,
@@ -55,6 +56,44 @@ function plan(): StudioPlan {
   };
 }
 describe('Publication structure', () => {
+  it('refreshes the same listing without replacing approved crops, voice takes or a custom project title', () => {
+    const d = create();
+    d.title = 'Buyer presentation';
+    d.sections[1].photos[0].zoom = 180;
+    d.sections[1].photos[0].alt = 'Evening exterior';
+    const clip = { id: '02b72526-d21b-4c1b-b800-dd538450d97b', name: 'Narration', mime: 'video/webm' };
+    d.assets.push(clip);
+    d.sections[1].clipId = clip.id;
+    d.sections[1].clipMode = 'voice';
+    const listingUpdate = {
+      ...listing,
+      address: '19 Hawthorne Lane',
+      assets: [...listing.assets].reverse(),
+    };
+    expect(removedSources(d, listingUpdate)).toHaveLength(0);
+    const next = linkListing(d, listingUpdate);
+    expect(next.title).toBe(d.title);
+    expect(next.listing?.address).toBe(listingUpdate.address);
+    expect(next.sections).toEqual(d.sections);
+    expect(isPublication(next)).toBe(true);
+  });
+  it('flags removed photos and clips before allowing the current edition to be exported', async () => {
+    const d = create();
+    d.sections[1].clipId = 'img7';
+    d.sections[1].clipMode = 'sound';
+    const revoked = {
+      ...listing,
+      assets: listing.assets.filter((a) => !['img7', 'img2'].includes(a.id)),
+    };
+    expect(removedSources(d, revoked)).toHaveLength(2);
+    vi.spyOn(studio, 'listing').mockResolvedValueOnce(revoked);
+    await expect(verifyListing(d, new AbortController().signal)).rejects.toThrow('no longer available');
+    const updated = linkListing(d, revoked);
+    expect(updated.sections[1].clipId).toBeUndefined();
+    expect(updated.sections[2].photos).toHaveLength(0);
+    expect(isPublication(updated)).toBe(true);
+    vi.restoreAllMocks();
+  });
   it('round trips editable fields while keeping media as private source references', () => {
     const d = create();
     d.sections[0].notes = 'Remember to ask about timing.';
