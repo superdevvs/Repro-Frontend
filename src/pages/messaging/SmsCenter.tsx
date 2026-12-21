@@ -103,12 +103,15 @@ export default function SmsCenter() {
     return () => clearTimeout(timeout);
   }, [search]);
 
-  const threadsKey = ['sms-threads', { userId: user?.id, role, scope, filter, search: debouncedSearch, page }];
+  const requestedLine = searchParams.get('line') ?? '';
+  const line = /^\+\d{11,15}$/.test(requestedLine) ? requestedLine : '';
+  const threadsKey = ['sms-threads', { userId: user?.id, role, scope, line, filter, search: debouncedSearch, page }];
 
   const threadsQuery = useQuery({
     queryKey: threadsKey,
     queryFn: () =>
       getSmsThreads({
+        line: line || undefined,
         filter: filter === 'all' ? undefined : filter,
         scope,
         search: debouncedSearch || undefined,
@@ -134,6 +137,12 @@ export default function SmsCenter() {
     setDrafts(previous => ({ ...previous, [draftKey]: typeof value === 'function' ? value(previous[draftKey] ?? '') : value }));
   };
 
+  // Read a deep link only when navigation changes it. Clearing the desktop
+  // selection can render before the router removes the previous thread.
+  useEffect(() => {
+    if (!isMobile && !composeOpen && requestedThreadId) setDesktopThreadId(requestedThreadId);
+  }, [isMobile, composeOpen, requestedThreadId]);
+
   useEffect(() => {
     if (isMobile || composeOpen) return;
     if (pendingScope.current) {
@@ -141,12 +150,7 @@ export default function SmsCenter() {
       return;
     }
 
-    if (requestedThreadId) {
-      setDesktopThreadId(requestedThreadId);
-      return;
-    }
-
-    if (autoSelectThread.current && !desktopThreadId && threads.length > 0) {
+    if (!requestedThreadId && autoSelectThread.current && !desktopThreadId && threads.length > 0) {
       setDesktopThreadId(threads[0].id);
     }
   }, [isMobile, composeOpen, threads, desktopThreadId, requestedThreadId, scope]);
@@ -272,6 +276,7 @@ export default function SmsCenter() {
       if (result.thread?.id && (result.thread.id !== sent.threadId || scope === 'system')) {
         const nextParams = new URLSearchParams(searchParams);
         nextParams.delete('scope');
+        if (line && result.thread?.businessNumber) nextParams.set('line', result.thread.businessNumber);
         nextParams.set('thread', result.thread.id);
         setSearchParams(nextParams, { replace: true });
         if (!isMobile) setDesktopThreadId(result.thread.id);
@@ -332,6 +337,7 @@ export default function SmsCenter() {
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('compose');
       nextParams.delete('scope');
+      if (line && result.thread?.businessNumber) nextParams.set('line', result.thread.businessNumber);
       nextParams.delete('thread');
       if (result.thread?.id) {
         nextParams.set('thread', result.thread.id);
@@ -500,6 +506,21 @@ export default function SmsCenter() {
     setSearchParams(nextParams, { replace: true });
   };
 
+  const changeLineView = (number: string) => {
+    if (composeSending || composeOpen || replySending) return;
+    const params = new URLSearchParams(searchParams);
+    if (number) params.set('line', number);
+    else params.delete('line');
+    setContactPanelOpen(false);
+    setContactDrawerOpen(false);
+    params.delete('thread');
+    params.delete('compose');
+    autoSelectThread.current = false;
+    setDesktopThreadId(null);
+    setPage(1);
+    setSearchParams(params, { replace: true });
+  };
+
   const changeScope = (nextScope: SmsInboxScope, nextFilter: SmsThreadFilter = 'all') => {
     if (composeSending) return;
     if (nextScope === 'system' && !systemSmsAllowed) return;
@@ -532,6 +553,10 @@ export default function SmsCenter() {
             <SmsThreadList
               threads={threads}
               activeThreadId={activeThreadId ?? undefined}
+              lines={threadsQuery.data?.lines ?? []}
+              line={line}
+              lineViewDisabled={composeOpen || replySending}
+              onLineViewChange={changeLineView}
               filter={filter}
               onFilterChange={(value) => { setFilter(value); setPage(1); }}
               search={search}

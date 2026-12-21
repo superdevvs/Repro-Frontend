@@ -55,6 +55,60 @@ beforeEach(() => {
 afterEach(() => { cleanup(); clients.splice(0).forEach(client => client.clear()); });
 
 describe('SMS inbox scopes and search', () => {
+  it('retains the line through search, pagination and live refresh', async () => {
+    const user = userEvent.setup();
+    mount('/messaging/sms?line=%2B12025550101');
+    await user.type(screen.getByRole('textbox', { name: 'Search SMS' }), 'kitchen');
+    const filters = { line: '+12025550101', search: 'kitchen' };
+    await waitFor(() => expect(getSmsThreads).toHaveBeenLastCalledWith(expect.objectContaining({ ...filters, page: 1 })));
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(getSmsThreads).toHaveBeenLastCalledWith(expect.objectContaining({ ...filters, page: 2 })));
+    await screen.findByText('Page 2 of 2');
+    vi.mocked(getSmsThreads).mockClear();
+    act(() => state.onThreadUpdated?.(active));
+    await waitFor(() => expect(getSmsThreads).toHaveBeenLastCalledWith(expect.objectContaining({ ...filters, page: 2 })));
+    await user.selectOptions(screen.getByLabelText('Business phone line'), '');
+    await waitFor(() => expect(getSmsThreads).toHaveBeenLastCalledWith(expect.objectContaining({ ...filters, line: undefined, page: 1 })));
+  });
+
+  it('ignores malformed line links without breaking inbox access', async () => {
+    mount('/messaging/sms?line=broken');
+    await screen.findByRole('button', { name: /Client conversation/ });
+    expect(getSmsThreads).toHaveBeenLastCalledWith(expect.objectContaining({ line: undefined }));
+    expect(screen.getByLabelText('Business phone line')).toHaveValue('');
+  });
+
+  it('keeps the business line across inbox and system views', async () => {
+    const user = userEvent.setup();
+    const number = '+12025550101';
+    vi.mocked(getSmsThreads).mockResolvedValue({ data: [active], meta: {}, lines: [{ number, label: 'Main' }] });
+    mount();
+    await user.selectOptions(await screen.findByLabelText('Business phone line'), await screen.findByText('Main (202) 555-0101'));
+    await waitFor(() => expect(getSmsThreads).toHaveBeenLastCalledWith(expect.objectContaining({ line: number, page: 1 })));
+    await user.click(screen.getByRole('tab', { name: 'System' }));
+    await waitFor(() => expect(getSmsThreads).toHaveBeenLastCalledWith(expect.objectContaining({ line: number, scope: 'system' })));
+  });
+
+  it('clears the old conversation and restores a reply draft only in its own thread', async () => {
+    state.mobile = false;
+    const user = userEvent.setup();
+    const number = '+12025550102';
+    vi.mocked(getSmsThreads).mockImplementation(async params => ({
+      data: params?.line ? [] : [active], meta: {}, lines: [{ number, label: 'Editing' }],
+    }));
+    mount('/messaging/sms?thread=active');
+    const reply = await screen.findByPlaceholderText('Write a message to Client conversation');
+    await user.type(reply, 'Draft for this client');
+    const picker = screen.getByLabelText('Business phone line');
+    await user.selectOptions(picker, number);
+    expect(await screen.findByText('No matching conversations.')).toBeInTheDocument();
+    expect(screen.getByText('Select a conversation')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('Draft for this client')).toBeNull();
+    await user.selectOptions(picker, '');
+    await user.click(await screen.findByRole('button', { name: /Client conversation/ }));
+    expect(await screen.findByDisplayValue('Draft for this client')).toBeInTheDocument();
+  });
+
   it('preserves the conversation sender and opens the returned pair when superadmin changes From', async () => {
     state.role = 'superadmin';
     const user = userEvent.setup();

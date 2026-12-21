@@ -90,6 +90,17 @@ beforeEach(() => {
 afterEach(() => { cleanup(); clients.splice(0).forEach(client => client.clear()); });
 
 describe('SMS compose in the conversation pane', () => {
+  it('keeps the configured sender and protects the draft when a line is filtered', async () => {
+    state.role = 'superadmin';
+    const user = userEvent.setup();
+    mount('/messaging/sms?line=%2B12025550102&compose=new');
+    await waitFor(() => expect(screen.getByLabelText('SMS sender number')).toHaveValue('1'));
+    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Still writing');
+    expect(screen.getByLabelText('Business phone line')).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Still writing');
+    expect(sendSms).not.toHaveBeenCalled();
+  });
+
   it.each([false, true])('starts a new, unselected compose pane without fetching or reading another thread (mobile: %s)', async mobile => {
     state.mobile = mobile;
     const user = userEvent.setup(); mount();

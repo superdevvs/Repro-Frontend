@@ -506,16 +506,25 @@ export const getSmsSenders = async (): Promise<SmsNumberConfig[]> => {
   return response.data.numbers ?? [];
 };
 
+export type SmsLine = { number: string; label?: string | null };
+
 export const getSmsThreads = async (params?: {
+  line?: string;
   scope?: 'inbox' | 'system';
   per_page?: number;
   page?: number;
   filter?: string;
   search?: string;
-}): Promise<{ data: SmsThreadSummary[]; meta: PaginatedResponseMeta }> => {
+}): Promise<{ data: SmsThreadSummary[]; lines?: SmsLine[]; meta: PaginatedResponseMeta }> => {
   const response = await apiClient.get('/messaging/sms/threads', { params });
+  // Older APIs ignore unknown filters. Never present a mixed inbox as one business line.
+  const rows: SmsThreadSummary[] = response.data.data ?? [];
+  if (params?.line && (!Array.isArray(response.data.lines) || rows.some(row => row.businessNumber !== params.line))) {
+    throw new Error('The SMS inbox did not confirm the selected phone line.');
+  }
   return {
-    data: response.data.data ?? [],
+    lines: response.data.lines ?? [],
+    data: rows,
     meta: response.data.meta ?? {},
   };
 };

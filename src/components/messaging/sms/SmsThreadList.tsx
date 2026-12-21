@@ -6,10 +6,9 @@ import { useQuery } from '@tanstack/react-query';
 import { EmptyState } from '@/components/ui/empty-state';
 import { InlineSpinner } from '@/components/ui/inline-spinner';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Plus, RefreshCcw, Search, MoreHorizontal, X } from 'lucide-react';
-import { getSmsGroups } from '@/services/messaging';
+import { getSmsGroups, type SmsLine } from '@/services/messaging';
 import { SmsThreadListItem } from './SmsThreadListItem';
 import type { PaginatedResponseMeta, SmsInboxScope, SmsThreadFilter, SmsThreadSummary } from '@/types/messaging';
 import { SmsThreadFilterTabs } from './SmsThreadListTabs';
@@ -17,6 +16,10 @@ import { useAuth } from '@/components/auth/AuthProvider';
 
 interface SmsThreadListProps {
   threads: SmsThreadSummary[];
+  lines: SmsLine[];
+  line: string;
+  lineViewDisabled: boolean;
+  onLineViewChange: (line: string) => void;
   activeThreadId?: string;
   filter: SmsThreadFilter;
   onFilterChange: (filter: SmsThreadFilter) => void;
@@ -36,7 +39,7 @@ interface SmsThreadListProps {
 }
 
 export const SmsThreadList = ({
-  threads,
+  threads, lines, line, lineViewDisabled, onLineViewChange,
   activeThreadId,
   filter,
   onFilterChange,
@@ -125,6 +128,24 @@ export const SmsThreadList = ({
           </div>
         </div>
 
+        <div className="mt-3 flex items-center gap-2">
+          <select
+            aria-label="Business phone line"
+            className="h-10 min-w-0 flex-1 truncate rounded-md border border-input bg-background px-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring"
+            value={line}
+            disabled={navigationDisabled || lineViewDisabled}
+            onChange={event => onLineViewChange(event.target.value)}
+          >
+            <option value="">All phone lines</option>
+            {line && !lines.some(item => item.number === line) && <option value={line}>Selected line unavailable</option>}
+            {lines.map(item => (
+              <option key={item.number} value={item.number}>
+                {item.label ? item.label + ' ' : ''}{item.number.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3')}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <SmsThreadFilterTabs
           value={scope === 'system' ? 'system' : filter === 'clients' ? 'all' : filter}
           canViewSystem={canViewSystem}
@@ -139,7 +160,7 @@ export const SmsThreadList = ({
         <div className="mt-3">
           <div data-page-search-container className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <PageSearch scope="sms" onResultOpen={result => onSelectThread(result.id)} scopeLabel="SMS inbox" searchId="sms" priority={20} filters={{ scope, filter }} searchLoading={isRefreshing} searchError={error} searchResults={pageSearchResults(threads, 'sms', '/messaging/sms?thread={id}')}
+            <PageSearch scope="sms" onResultOpen={result => onSelectThread(result.id)} scopeLabel="SMS inbox" searchId="sms" priority={20} filters={{ scope, filter, line }} searchLoading={isRefreshing} searchError={error} searchResults={pageSearchResults(threads, 'sms', '/messaging/sms?thread={id}')}
               className="pl-9 pr-9"
               placeholder="Search name, phone, or message..."
               aria-label="Search SMS"
@@ -155,7 +176,7 @@ export const SmsThreadList = ({
 
       <div ref={paginationListRef} data-pagination-list className="flex-1 overflow-y-auto">
         {error ? <div role="alert" className="p-4 text-sm">Could not load conversations. <Button variant="link" onClick={onRefresh}>Retry</Button></div> : threads.length === 0 ? (
-          <EmptyState icon="conversations" title={isRefreshing ? 'Loading conversations…' : search.trim() ? 'No matching conversations.' : scope === 'system' ? 'No system messages.' : 'No conversations yet.'} size="compact" />
+          <EmptyState icon="conversations" title={isRefreshing ? 'Loading conversations…' : search.trim() || line ? 'No matching conversations.' : scope === 'system' ? 'No system messages.' : 'No conversations yet.'} size="compact" />
         ) : (
           enrichedThreads.map((thread) => (
             <SmsThreadListItem
