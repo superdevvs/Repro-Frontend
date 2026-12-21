@@ -122,6 +122,9 @@
     "zod": "^4.6.7"
   },
   "overrides": {
+    "pptxgenjs": {
+      "image-size": "2.4.0"
+    },
     "semver@>=7.0.0 <7.8.6": "7.8.6",
     "semver@<5.7.3": "5.7.3",
     "@electron/asar@3.4.1": {
