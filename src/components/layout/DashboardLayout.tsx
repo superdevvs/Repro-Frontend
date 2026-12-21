@@ -108,9 +108,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, clas
       : 'p-3';
   // Shoot History applies the top inset to its heading so the sticky tabs can
   // reach the header in both the main scroller and the desktop inner scroller.
-  const shootHistorySpacing = isShootHistoryRoute
-    ? `!pt-0 ${useCompactShell ? '[--shoot-history-title-inset:0.375rem]' : '[--shoot-history-title-inset:0.75rem]'}`
-    : '';
+  const shootHistorySpacing = isShootHistoryRoute ? '!pt-0' : '';
   // Filled dashboard cards ignore main padding-bottom on phones. Publish the
   // measured nav height as a variable; .dashboard-mobile-page consumes it.
   const compactMainStyle = compactBottomInset > 0

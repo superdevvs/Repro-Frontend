@@ -562,8 +562,8 @@ describe('Shoot History mobile chrome', () => {
     expect(all.className).not.toMatch(/min-h-\[(?:34|36|39)px\]/)
     // Phone-only spacing: page top/stack gaps, no doubled flex margin under the sub-tab rail.
     const page = container.querySelector('.shoot-history-tabs')
-    expect(page?.className).toMatch(/(?:^|\s)max-md:-mt-1\.5(?:\s|$)/)
-    expect(page?.className).toMatch(/(?:^|\s)max-md:pt-0(?:\s|$)/)
+    expect(page?.className).not.toMatch(/(?:^|\s)(?:max-md:)?(?:-mt-|pt-)/)
+    expect(page?.querySelector('h1')?.parentElement?.parentElement).toHaveClass('md:pt-3')
     expect(page?.className).toMatch(/(?:^|\s)max-md:!space-y-2(?:\s|$)/)
     expect(page?.className).toMatch(/(?:^|\s)sm:space-y-6(?:\s|$)/)
     expect(sticky?.className).toMatch(/(?:^|\s)max-md:pb-2\.5(?:\s|$)/)
@@ -590,7 +590,8 @@ describe('Shoot History mobile chrome', () => {
 
     expect(sticky).not.toBeNull()
     expect(sticky?.className).toMatch(/\bsticky\b/)
-    expect(sticky?.className).toMatch(/-top-2/)
+    expect(sticky).toHaveClass('top-0')
+    expect(sticky?.className).not.toMatch(/-top-/)
     expect(sticky?.className).toMatch(/(?:^|\s)pt-0\.5(?:\s|$)/)
     expect(sticky?.className).toMatch(/\bbg-background\b/)
     expect(sticky?.className).not.toMatch(/bg-background\/90/)
@@ -600,7 +601,7 @@ describe('Shoot History mobile chrome', () => {
   })
 
   it('lets the active Shoot History panel grow so short lists can dock pagination', () => {
-    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../index.css'), 'utf8')
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), './shootHistoryTabs.css'), 'utf8')
     const rule = css.match(/\.shoot-history-tabs \[role="tabpanel"\]\[data-state="active"\] \{[\s\S]*?\}/)
 
     expect(rule?.[0]).toMatch(/flex:\s*1 0 auto/)

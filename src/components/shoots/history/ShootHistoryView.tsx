@@ -1,3 +1,4 @@
+import './shootHistoryTabs.css'
 import { usePaginationScrollReset } from '@/hooks/usePaginationScrollReset';
 import { PageSearch } from '@/components/search/PageSearch';
 import { PaymentStatusFilter } from './PaymentStatusFilter'
@@ -547,7 +548,7 @@ export function ShootHistoryView(props: ShootHistoryViewProps) {
           client_id: activeTab === 'history' ? historyFilters.clientId : operationalFilters.clientId,
           photographer_id: activeTab === 'history' ? historyFilters.photographerId : operationalFilters.photographerId,
           sales_rep_id: activeTab === 'history' ? historyFilters.salesRepId : operationalFilters.salesRepId }} />
-      <div className={cn('flex items-start justify-between gap-3 md:pt-[var(--shoot-history-title-inset)]', isCalendarFill && 'flex-shrink-0')}>
+      <div className={cn('flex items-start justify-between gap-3 md:pt-3', isCalendarFill && 'flex-shrink-0')}>
         {/* Compact title on phones (no description); full heading on desktop.
             Calendar fill drops the description to free vertical space. */}
         <div className={cn('min-w-0', isCalendarFill ? 'space-y-0' : 'space-y-1')}>

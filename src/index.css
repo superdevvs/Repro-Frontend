@@ -644,48 +644,8 @@ body {
   overflow-y: auto !important;
 }
 
-/* Shoot History tabs must NOT create their own clamped (max-height:100%) nested
-   scroll context — that traps tall content and breaks touch scrolling on mobile
-   landscape (QA #18). Let the single <main> scrollbar own all scrolling here.
-   NOTE: Radix Tabs renders the panel as [role="tabpanel"] and never emits a
-   `data-radix-tabs-content` attribute, so the old selector matched nothing and
-   this protection was inert. Use the role selector so the rule actually applies. */
-.shoot-history-tabs [role="tabpanel"][data-state="active"] {
-  display: flex !important;
-  flex-direction: column;
-  flex: 1 0 auto !important;
-  min-height: auto !important;
-  max-height: none !important;
-  overflow: visible !important;
-}
-
-/* Desktop Shoot History calendar fill: bound the active panel so the week
-   grid + day list can flex-1/min-h-0 and overflow-y scroll inside the viewport
-   (same shell lesson as Availability ba720d31). List/grid/map omit is-calendar-fill. */
-.shoot-history-tabs.is-calendar-fill {
-  display: flex !important;
-  flex-direction: column;
-  flex: 1 1 0 !important;
-  min-height: 0 !important;
-  overflow: hidden !important;
-}
-.shoot-history-tabs.is-calendar-fill [role="tabpanel"][data-state="active"] {
-  flex: 1 1 0 !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  overflow: hidden !important;
-}
-
-/* Phone landscape widths often clear Tailwind `md` (768px) while height stays
-   phone-short. Keep intentional horizontal rails scrollable and never let a
-   nested max-height:100% panel recreate the QA #18 touch-scroll trap outside
-   filled dashboard cards (those keep .dashboard-mobile-tabs rules). */
+/* Keep the main scroller responsive on phones in landscape. */
 @media (max-height: 500px) and (max-width: 1024px) {
-  .shoot-history-tabs [role="tabpanel"][data-state="active"] {
-    max-height: none !important;
-    overflow: visible !important;
-  }
-
   /* Prefer the single <main> scroller on short landscape shells. */
   .dashboard-viewport > div > main.overflow-y-auto,
   .dashboard-viewport main.overflow-y-auto {

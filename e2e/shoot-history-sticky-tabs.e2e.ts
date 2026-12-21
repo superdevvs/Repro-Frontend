@@ -23,13 +23,14 @@ const viewports = [
   { width: 1440, view: 'list' },
   { width: 1440, view: 'photos' },
   { width: 1100, view: 'photos' },
+  { width: 844, height: 390, view: 'photos' },
   { width: 720, view: 'photos' },
   { width: 390, view: 'photos' },
 ];
 
-for (const { width, view } of viewports) {
+for (const { width, height = 700, view } of viewports) {
   test(`Delivered ${view} tabs stay flush when scrolling up and down at ${width}px`, async ({ page, baseURL }) => {
-    await page.setViewportSize({ width, height: 700 });
+    await page.setViewportSize({ width, height });
     await installDashboardMobileFixtures(page, baseURL, 'admin', true);
     await page.route('**/api/shoots?**', async route => {
       const request = route.request();
@@ -78,6 +79,7 @@ for (const { width, view } of viewports) {
       await expect.poll(async () => Math.abs(await gap())).toBeLessThanOrEqual(1);
     }
 
+    await page.screenshot({ path: test.info().outputPath('after-scroll-up.png') });
     await scrollTo(0);
     await expect.poll(async () => Math.abs(await gap() - restingGap)).toBeLessThanOrEqual(1);
   });
