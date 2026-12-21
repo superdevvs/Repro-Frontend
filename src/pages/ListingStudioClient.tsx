@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { Eye, History, Loader2 } from 'lucide-react';
+import { Eye, Loader2 } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -74,7 +74,14 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
 
   const canvas = (activeTab === 'photos' && Boolean(selectedOrderId)) || (activeTab === 'new' && Boolean(file) && !revision);
   const newEdit = () => { setRevision(null); setFile(null); changeTab('new'); };
-  return <div className={canvas ? 'studio-client-page flex min-h-0 flex-1 flex-col' : 'studio-client-page w-full min-w-0 space-y-6 px-1 pb-10 pt-5 sm:px-5 sm:pt-8 xl:px-9'}>
+  const pageRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // The dashboard keeps the same scroll container across tab query changes.
+    const main = pageRef.current?.closest('main');
+    if (main && !canvas) main.scrollTop = 0;
+  }, [activeTab, canvas]);
+
+  return <div ref={pageRef} className={canvas ? 'studio-client-page flex min-h-0 flex-1 flex-col' : 'studio-client-page flex w-full min-w-0 flex-auto flex-col space-y-6 px-1 pt-3 sm:px-5 lg:pt-8 xl:px-9'}>
     {readOnly && <div className="flex shrink-0 items-center gap-2 rounded-xl border bg-muted/40 px-3 py-2 text-xs leading-5 text-muted-foreground sm:text-sm">
       <Eye aria-hidden="true" className="h-4 w-4 shrink-0" />
       <p><strong className="font-medium text-foreground">Read-only preview.</strong> Editing, downloads and billing changes are disabled.</p>
@@ -85,7 +92,14 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
       {account.data.notice && <p role="status" className="rounded-xl border bg-muted/50 p-4 text-sm leading-6">{account.data.notice}</p>}
       {error && <p role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">{error}</p>}
       {paymentNotice && <p role="status" className="rounded-xl border bg-muted/50 p-4 text-sm">{paymentNotice}</p>}
-      <Tabs value={activeTab} onValueChange={tab => changeTab(tab)} className={canvas ? 'flex min-h-0 flex-1 flex-col' : ''}><div className={canvas ? 'hidden' : 'relative mb-9 flex justify-center'}><TabsList aria-label="Listing Studio" className="h-auto max-w-full rounded-full bg-muted/40 p-1"><TabsTrigger value="new" className="rounded-full px-4 py-2.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:px-6 sm:text-sm">Studio</TabsTrigger><TabsTrigger value="photos" className="rounded-full px-4 py-2.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:px-6 sm:text-sm">My edits</TabsTrigger><TabsTrigger value="billing" className="rounded-full px-4 py-2.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:px-6 sm:text-sm">Credits and plans</TabsTrigger></TabsList><Button variant="ghost" size="icon" className="absolute right-0 hidden rounded-full sm:inline-flex" aria-label="Editing history" onClick={() => changeTab('photos')}><History className="h-5 w-5" /></Button></div>
+      <Tabs value={activeTab} onValueChange={tab => changeTab(tab)} className={canvas ? 'flex min-h-0 flex-1 flex-col' : 'studio-client-tabs flex flex-auto flex-col'}>
+        {!canvas && (
+          <TabsList aria-label="Listing Studio" className="studio-client-dock">
+            <TabsTrigger value="new">Studio</TabsTrigger>
+            <TabsTrigger value="photos">My edits</TabsTrigger>
+            <TabsTrigger value="billing">Credits and plans</TabsTrigger>
+          </TabsList>
+        )}
         <TabsContent value="photos" className={canvas ? 'm-0 flex min-h-0 flex-1 flex-col' : 'm-0'}><StudioPhotos readOnly={readOnly} accountId={accountId} catalog={catalog.data} selectedOrderId={selectedOrderId} onSelectOrder={id => changeTab('photos', id)} onBack={() => changeTab('photos')} onRevision={beginRevision} onNewEdit={newEdit} onCheckout={order => void checkout(order)} checkoutBusy={checkoutBusy} /></TabsContent>
         <TabsContent value="new" className={canvas ? 'm-0 flex min-h-0 flex-1 flex-col' : 'm-0'}>{!readOnly && (file || revision || recovering) ? <StudioNewEdit key={revision ? `${revision.source.kind}:${revision.source.id}` : file ? `${file.name}:${file.lastModified}` : 'recover'} accountId={accountId} account={account.data} catalog={catalog.data} revision={revision} presentation={canvas ? 'canvas' : 'default'} initialFile={file ?? undefined} initialService={service} onBack={() => { setFile(null); changeTab('photos'); }} onCancelRevision={newEdit} onCreated={created} /> : <StudioClientHome readOnly={readOnly} accountId={accountId} catalog={catalog.data} name={user?.name?.split(' ')[0] || 'there'} onFile={(photo, preset) => { setService(preset); setFile(photo); setParams(current => { const next = new URLSearchParams(current); next.set('tab', 'new'); next.set('edit', '1'); next.delete('order'); return next; }); }} onHistory={() => changeTab('photos')} onOrder={id => changeTab('photos', id)} />}</TabsContent>
         <TabsContent value="billing" className="m-0"><StudioBilling readOnly={readOnly} onNewEdit={newEdit} accountId={accountId} account={account.data} catalog={params.get('source') === 'lightbox' ? { ...catalog.data, plans: catalog.data.plans.filter(plan => plan.code === 'pro' || plan.code === 'studio') } : catalog.data} initialPlanCode={params.get('plan')} onPlanConsumed={() => setParams(current => { const next = new URLSearchParams(current); next.delete('plan'); return next; }, { replace: true })} /></TabsContent>

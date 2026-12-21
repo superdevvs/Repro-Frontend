@@ -5,9 +5,9 @@ import { installStudioFixtures } from './helpers/studio-v4-fixtures';
 import fixtures from '../src/components/listing-studio/client/studioFixtures.test-data.json' with { type: 'json' };
 import type { StudioAccount, StudioOrder } from '../src/types/listingStudioClient';
 
-async function install(page: Page, baseURL: string | undefined) {
+async function install(page: Page, baseURL: string | undefined, theme: 'light' | 'dark' = 'dark') {
   await installStudioFixtures(page, baseURL, [], 'client');
-  await page.addInitScript(() => { localStorage.setItem('theme', 'dark'); localStorage.setItem('onboarding_complete', 'true'); });
+  await page.addInitScript(value => { localStorage.setItem('theme', value); localStorage.setItem('onboarding_complete', 'true'); }, theme);
   const account = structuredClone(fixtures.account) as StudioAccount;
   const order: StudioOrder = { ...(structuredClone(fixtures.order) as StudioOrder), funding: { ...fixtures.order.funding, method: 'card', status: 'settled', paidAmountCents: 700, reservedCreditCents: 0 }, item: { ...fixtures.order.item, status: 'completed', previewAvailable: true, downloadAvailable: true, completedAt: '2026-11-04T00:00:00Z' }, actions: { canCheckout: false, canCancel: false, canDownload: true, canRequestRevision: true }, aiRevisions: { limit: 3, used: 0, remaining: 3, canRequest: true, active: null, versions: [{ id: 'initial', number: 0, createdAt: '2026-11-04T00:00:00Z' }] } };
   const requests: { method: string; path: string; key?: string; target?: string }[] = [];
@@ -40,6 +40,57 @@ async function capture(page: Page, name: string) {
   await page.screenshot({ path: resolve(process.env.STUDIO_SCREENSHOT_DIR, name + '.png'), animations: 'disabled' });
 }
 async function noOverflow(page: Page) { expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1); }
+
+for (const [width, height, theme] of [[1366, 560, 'light'], [1280, 540, 'dark'], [844, 390, 'light'], [390, 844, 'light'], [320, 740, 'dark']] as const) {
+  test(`floating Studio tabs stay reachable at ${width}px`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height });
+    await install(page, baseURL, theme);
+    await page.goto('/listing-studio');
+    const tabs = page.getByRole('tablist', { name: 'Listing Studio' });
+    await expect(tabs).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Available photo edits' }).locator('img')).toHaveCount(4);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('main > div').first()).toHaveCSS('transform', 'none');
+    const main = page.locator('main');
+    const position = () => tabs.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      const area = el.closest('main')!.getBoundingClientRect();
+      const nav = document.querySelector('[data-mobile-bottom-nav]');
+      return {
+        centered: Math.abs(box.left + box.width / 2 - (area.left + area.width / 2)) < 10,
+        compact: box.width <= 300 && box.height <= 44 && box.left >= area.left && box.right <= area.right,
+        clear: Math.abs((nav?.getBoundingClientRect().top ?? area.bottom) - box.bottom - 18) < 3,
+      };
+    });
+    const expected = { centered: true, compact: true, clear: true };
+    await expect.poll(position).toEqual(expected);
+    await expect(tabs).toHaveCSS('background-color', /^rgba\(/);
+    const dockTop = await tabs.evaluate(el => el.getBoundingClientRect().top);
+    const preset = page.getByRole('combobox', { name: 'Editing preset' });
+    expect(await preset.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(dockTop);
+    await noOverflow(page);
+    await capture(page, `tabs-${width}-${theme}`);
+    await main.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect.poll(() => main.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect.poll(position).toEqual(expected);
+    const lastContent = page.getByRole('tabpanel').locator(':scope > :last-child');
+    expect(await lastContent.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(dockTop);
+
+    await tabs.getByRole('tab', { name: 'Studio', exact: true }).press('ArrowRight');
+    await expect(tabs.getByRole('tab', { name: 'My edits' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('button', { name: /Green grass.*1 photo/ })).toBeVisible();
+    await expect.poll(() => main.evaluate(el => el.scrollTop)).toBe(0);
+    await expect.poll(position).toEqual(expected);
+    await tabs.getByRole('tab', { name: 'Credits and plans' }).click();
+    await expect(page.getByRole('heading', { name: 'Credit activity' })).toBeVisible();
+    await main.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect.poll(position).toEqual(expected);
+    expect(await lastContent.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(dockTop);
+    await tabs.getByRole('tab', { name: 'Studio', exact: true }).click();
+    await expect(page.getByRole('heading', { name: /Hey Shubham/ })).toBeInViewport();
+    await expect.poll(() => main.evaluate(el => el.scrollTop)).toBe(0);
+  });
+}
 
 test('superadmin can preview a client Studio on mobile without purchase or editing actions', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -100,6 +151,7 @@ for (const viewport of [{ width: 1728, height: 1117 }, { width: 1440, height: 90
     await page.getByRole('tab', { name: 'My edits' }).click(); await expect(page.getByRole('heading', { name: 'My edits', exact: true })).toBeVisible(); await noOverflow(page);
     await page.getByRole('button', { name: /Green grass.*1 photo/ }).click();
     const controls = page.getByRole('group', { name: 'Photo view' });
+    await expect(page.getByRole('tablist', { name: 'Listing Studio' })).toHaveCount(0);
     await expect(controls.getByRole('button').first()).toHaveText('Compare'); await expect(controls.getByRole('button', { name: 'Compare', exact: true })).toHaveAttribute('aria-pressed', 'true');
     const slider = page.getByTestId('before-after-control'); await expect(slider).toBeVisible(); await slider.focus(); await slider.press('End'); await expect(slider).toHaveValue('100');
     await controls.getByRole('button', { name: 'Before', exact: true }).click(); await expect(slider).toHaveCount(0);
@@ -123,6 +175,7 @@ test('a local photo is reviewed without spending credit and duplicate revision r
   const state = await install(page, baseURL); await page.goto('/listing-studio');
   await page.getByLabel('Upload your listing photo').setInputFiles(resolve('public/studio-assets/listing-studio/staging.png'));
   await expect(page.getByRole('heading', { name: 'Review your edit' })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Listing Studio' })).toHaveCount(0);
   await expect(page.getByLabel('Room', { exact: true })).toHaveValue('living');
   await page.getByRole('button', { name: 'Review price', exact: true }).first().click();
   await expect(page.getByRole('radio', { name: /Editing credit/ })).toBeChecked();
