@@ -1,16 +1,32 @@
 // @vitest-environment jsdom
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createDesign } from './editorModel';
-import { studio, packDesign, weekDates, names, scheduleDate, root, type Post } from './studioApi';
+import { apiClient } from '@/services/api';
+import { createDesign, type SocialFormat } from './editorModel';
+import {
+  studio,
+  packDesign,
+  weekDates,
+  names,
+  scheduleDate,
+  root,
+  type Post,
+  type LinkState,
+} from './studioApi';
 import { StudioShell } from './SocialStudio';
 import { Review } from './StudioReview';
-vi.mock('@/services/api', () => ({ apiClient: {} }));
+import { Accounts, Calendar } from './StudioManage';
+import { renderBlob } from './render';
+vi.mock('@/services/api', () => ({ apiClient: { post: vi.fn() } }));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({}) }));
-vi.mock('./render', () => ({ renderBlob: async () => new Blob(['photo'], { type: 'image/jpeg' }) }));
+vi.mock('./render', () => ({
+  renderBlob: vi.fn(async () => new Blob(['photo'], { type: 'image/jpeg' })),
+}));
 beforeEach(() => {
+  localStorage.setItem('user', JSON.stringify({ id: 7, role: 'client' }));
+  localStorage.setItem('authToken', 'session-for-test');
   vi.stubGlobal(
     'URL',
     class extends URL {
@@ -25,20 +41,34 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   sessionStorage.clear();
+  vi.mocked(apiClient.post).mockReset();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 function open(node: React.ReactNode, route = root) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const tree = (content: React.ReactNode) => (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[route]}>
         <Routes>
-          <Route path={root + '/*'} element={node} />
+          <Route path={root + '/*'} element={content} />
         </Routes>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(tree(node));
+  return {
+    client,
+    unmount: view.unmount,
+    change: (content: React.ReactNode) => view.rerender(tree(content)),
+  };
+}
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
 }
 it('keeps private media IDs and drops expiring URLs and posters from the server document', () => {
   const media = {
@@ -135,8 +165,420 @@ it('prevents a fresh schedule after reload until an interrupted approval has bee
   );
   fireEvent.click(screen.getByText('Check existing receipt'));
   await screen.findByText(/No matching receipt/);
-  expect(check).toHaveBeenCalledWith('existing-key');
+  expect(check).toHaveBeenCalledWith('existing-key', expect.any(AbortSignal));
   expect(localStorage.getItem('social-confirm:7:a')).toBe('existing-key');
   expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
   expect(send).not.toHaveBeenCalled();
 });
+
+const linkedin: LinkState = {
+  configured: true,
+  channels: ['linkedin'],
+  accounts: [
+    { id: 'p1', channel: 'linkedin', label: 'Personal', formats: ['image'] },
+    { id: 'p2', channel: 'linkedin', label: 'Agency', formats: ['image'] },
+  ],
+};
+function popup() {
+  const tab = {
+    location: { href: 'about:blank', replace: vi.fn() },
+    close: vi.fn(),
+    opener: window as Window | null,
+  };
+  vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+  return tab;
+}
+it('opens the selected network in an isolated tab, refreshes and disconnects only the chosen profile', async () => {
+  const tab = popup();
+  const url = 'https://app.postforme.dev/connect/linkedin?state=test';
+  const connections = vi.spyOn(studio, 'connections').mockResolvedValue({ ...linkedin, accounts: [] });
+  const post = vi
+    .mocked(apiClient.post)
+    .mockResolvedValueOnce({ data: { data: { url } } })
+    .mockResolvedValueOnce({ data: { data: linkedin } })
+    .mockResolvedValueOnce({ data: { data: { ...linkedin, accounts: [linkedin.accounts[0]] } } });
+  open(<Accounts scope="7" />);
+  fireEvent.click(await screen.findByRole('button', { name: /LinkedIn .*Connect$/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Connect LinkedIn/ }));
+  await screen.findByText(/Finish linking/);
+  expect(post).toHaveBeenCalledWith(
+    '/social-studio/accounts/link',
+    { channel: 'linkedin' },
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  );
+  expect(tab.opener).toBeNull();
+  expect(tab.location.replace).toHaveBeenCalledWith(url);
+  fireEvent.click(screen.getByText('Refresh accounts'));
+  fireEvent.click(await screen.findByText('2 connected profiles'));
+  expect(screen.getByRole('button', { name: /Add another profile/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Disconnect Agency' }));
+  await screen.findByText(/Account disconnected/);
+  expect(post.mock.calls.map(([path]) => path)).toEqual([
+    '/social-studio/accounts/link',
+    '/social-studio/accounts/refresh',
+    '/social-studio/accounts/p2/disconnect',
+  ]);
+  expect(screen.getByText('Personal')).toBeTruthy();
+  expect(connections).toHaveBeenCalledTimes(1);
+});
+it('closes the empty tab on a mismatched channel and never sends it to an unverified URL', async () => {
+  const tab = popup();
+  vi.spyOn(studio, 'connections').mockResolvedValue(linkedin);
+  vi.spyOn(studio, 'link').mockResolvedValue({ url: 'https://www.facebook.com/' });
+  open(<Accounts scope="7" />);
+  fireEvent.click(await screen.findByText('2 connected profiles'));
+  fireEvent.click(screen.getByRole('button', { name: /Add another profile/ }));
+  await screen.findByText(/Could not open a verified/);
+  expect(tab.close).toHaveBeenCalled();
+  expect(tab.location.replace).not.toHaveBeenCalled();
+});
+it('does not create a connection request when pop-ups are blocked', async () => {
+  vi.spyOn(window, 'open').mockReturnValue(null);
+  vi.spyOn(studio, 'connections').mockResolvedValue(linkedin);
+  open(<Accounts scope="7" />);
+  fireEvent.click(await screen.findByText('2 connected profiles'));
+  fireEvent.click(screen.getByRole('button', { name: /Add another profile/ }));
+  await screen.findByText(/Allow pop-ups/);
+  expect(apiClient.post).not.toHaveBeenCalled();
+});
+it('keeps all sixteen manual channels available when connections are disabled', async () => {
+  vi.spyOn(studio, 'connections').mockResolvedValue({ ...linkedin, configured: false, accounts: [] });
+  open(<Accounts scope="7" />);
+  await screen.findByText(/Direct connections are currently off/);
+  expect(screen.getAllByText('Finish in app')).toHaveLength(16);
+  expect((screen.getByText('Refresh accounts') as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByText('LinkedIn'));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByText(/save a reminder/)).toBeTruthy();
+  expect(dialog.queryByText(/Post for Me/)).toBeNull();
+  expect(apiClient.post).not.toHaveBeenCalled();
+});
+
+function openReview(links: LinkState, format: SocialFormat = 'image', direct = links.channels) {
+  vi.spyOn(studio, 'connections').mockResolvedValue(links);
+  vi.spyOn(studio, 'channels').mockResolvedValue(
+    links.channels.map((code) => ({
+      code,
+      name: names[code],
+      manual: true,
+      direct: direct.includes(code),
+    })),
+  );
+  vi.spyOn(studio, 'upload').mockResolvedValue({ id: 'asset', name: 'image', mime: 'image/jpeg' });
+  const send = vi.spyOn(studio, 'schedule').mockResolvedValue([{ id: 'post' } as Post]);
+  const design = createDesign(format);
+  const view = (scope: string) => (
+    <Review
+      scope={scope}
+      design={design}
+      row={{ ...packDesign('Home', design, null), id: 'a', version: 1, updatedAt: '' }}
+      onBack={() => {}}
+    />
+  );
+  const { client, change, unmount } = open(view('7'));
+  return { client, unmount, changeScope: (scope: string) => change(view(scope)), send };
+}
+it('requires new consent when switching profiles and submits only the approved destination', async () => {
+  const { send } = openReview(linkedin);
+  fireEvent.click(await screen.findByRole('button', { name: 'LinkedIn' }));
+  const delivery = screen.getByLabelText('LinkedIn delivery') as HTMLSelectElement;
+  expect(delivery.value).toBe('');
+  expect(delivery.options).toHaveLength(3);
+  fireEvent.change(delivery, { target: { value: 'p1' } });
+  const agree = screen.getByRole('checkbox') as HTMLInputElement;
+  fireEvent.click(agree);
+  expect(agree.checked).toBe(true);
+  fireEvent.change(delivery, { target: { value: 'p2' } });
+  expect(agree.checked).toBe(false);
+  expect(screen.getByText('LinkedIn · Agency')).toBeTruthy();
+  const submit = screen.getByText('Approve and schedule') as HTMLButtonElement;
+  expect(submit.disabled).toBe(true);
+  fireEvent.click(agree);
+  fireEvent.click(submit);
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+  expect(send).toHaveBeenCalledWith(
+    expect.objectContaining({
+      approved: true,
+      rightsConfirmed: true,
+      destinations: [
+        expect.objectContaining({
+          channel: 'linkedin',
+          connectionId: 'p2',
+          mode: 'direct',
+          assetIds: ['asset'],
+        }),
+      ],
+    }),
+    expect.any(String),
+    expect.any(AbortSignal),
+  );
+});
+it.each([
+  ['unavailable', { ...linkedin, accounts: [] }, 'image', ['linkedin']],
+  ['disabled', { ...linkedin, configured: false }, 'image', ['linkedin']],
+  ['manual-only channel', linkedin, 'image', []],
+  ['unsupported format', linkedin, 'reel', ['linkedin']],
+] satisfies [string, LinkState, SocialFormat, string[]][])(
+  'preserves stale direct selections until explicitly switched to manual (%s)',
+  async (_, links, format, direct) => {
+    sessionStorage.setItem(
+      'social-review:7:a',
+      JSON.stringify({ targets: { linkedin: { connectionId: 'p2' } } }),
+    );
+    const { send } = openReview(links, format, direct);
+    await screen.findByRole('button', { name: 'LinkedIn' });
+    const delivery = screen.getByLabelText('LinkedIn delivery') as HTMLSelectElement;
+    expect(delivery.value).toBe('p2');
+    expect(delivery.selectedOptions[0].disabled).toBe(true);
+    const agree = screen.getByRole('checkbox') as HTMLInputElement;
+    expect(agree.disabled).toBe(true);
+    fireEvent.change(delivery, { target: { value: '' } });
+    expect(delivery.options).toHaveLength(1);
+    fireEvent.click(agree);
+    fireEvent.click(screen.getByText('Save sharing reminders'));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0][0].destinations).toMatchObject([
+      { channel: 'linkedin', mode: 'manual', connectionId: undefined },
+    ]);
+  },
+);
+it('blocks direct uploads over 30 MB before calling the server', async () => {
+  const { send } = openReview(linkedin);
+  fireEvent.click(await screen.findByRole('button', { name: 'LinkedIn' }));
+  fireEvent.change(screen.getByLabelText('LinkedIn delivery'), { target: { value: 'p1' } });
+  vi.mocked(renderBlob).mockResolvedValueOnce({ size: 30000001 } as Blob);
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByText('Approve and schedule'));
+  await screen.findByText(/files over 30 MB/);
+  expect(studio.upload).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
+});
+it('stops before approval if the selected profile disappears during upload', async () => {
+  const { client, send } = openReview(linkedin);
+  let complete!: () => void;
+  vi.mocked(studio.upload).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        complete = () => resolve({ id: 'asset', name: 'image', mime: 'image/jpeg' });
+      }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'LinkedIn' }));
+  fireEvent.change(screen.getByLabelText('LinkedIn delivery'), { target: { value: 'p1' } });
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByText('Approve and schedule'));
+  await screen.findByText('Saving file 1 of 1');
+  client.setQueryData(['social', '7', 'links'], { ...linkedin, accounts: [] });
+  await screen.findByText(/Profile unavailable for this design/);
+  complete();
+  await screen.findByText(/Review your destinations again/);
+  expect(send).not.toHaveBeenCalled();
+  expect(localStorage.getItem('social-confirm:7:a')).toBeNull();
+  expect((screen.getByLabelText('LinkedIn delivery') as HTMLSelectElement).matches(':disabled')).toBe(
+    false,
+  );
+});
+it('requires explicit YouTube settings and sends the selected Pinterest board', async () => {
+  const { send } = openReview(
+    {
+      configured: true,
+      channels: ['youtube', 'pinterest'],
+      accounts: [
+        { id: 'yt', label: 'Channel', channel: 'youtube', formats: ['reel'] },
+        { id: 'pin', label: 'Ideas', channel: 'pinterest', formats: ['reel'] },
+      ],
+    },
+    'reel',
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'YouTube' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Pinterest' }));
+  fireEvent.change(screen.getByLabelText('YouTube delivery'), { target: { value: 'yt' } });
+  fireEvent.change(screen.getByLabelText('Pinterest delivery'), { target: { value: 'pin' } });
+  const agree = screen.getByRole('checkbox') as HTMLInputElement;
+  fireEvent.click(agree);
+  fireEvent.click(screen.getByText('Approve and schedule'));
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Home tour' } });
+  fireEvent.change(screen.getByLabelText(/Visibility/), { target: { value: 'unlisted' } });
+  fireEvent.change(screen.getByLabelText(/Audience/), { target: { value: 'adults' } });
+  fireEvent.change(screen.getByLabelText('Board ID'), { target: { value: '123' } });
+  expect(agree.checked).toBe(false);
+  fireEvent.click(agree);
+  fireEvent.click(screen.getByText('Approve and schedule'));
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+  expect(send.mock.calls[0][0].destinations).toMatchObject([
+    { channel: 'youtube', options: { title: 'Home tour', privacy: 'unlisted', audience: 'adults' } },
+    { channel: 'pinterest', options: { boardId: '123' } },
+  ]);
+});
+it('shows TikTok as an inbox draft during review and after sending', async () => {
+  const { send } = openReview(
+    {
+      configured: true,
+      channels: ['tiktok'],
+      accounts: [{ id: 'tok', label: '@studio', channel: 'tiktok', formats: ['reel'] }],
+    },
+    'reel',
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'TikTok' }));
+  fireEvent.change(screen.getByLabelText('TikTok delivery'), { target: { value: 'tok' } });
+  expect(screen.getByText('TikTok · @studio · Inbox draft')).toBeTruthy();
+  expect(send).not.toHaveBeenCalled();
+  cleanup();
+  const post = {
+    id: 'tt',
+    title: 'Tour',
+    channel: 'tiktok',
+    mode: 'direct',
+    status: 'manual_ready',
+    scheduledAt: new Date().toISOString(),
+    receiptId: 'receipt',
+    assetIds: [],
+  } as unknown as Post;
+  open(<Calendar posts={[post]} refresh={vi.fn()} />);
+  fireEvent.click(screen.getByText('Draft sent to inbox'));
+  expect(screen.getByText(/Finish publishing your draft/)).toBeTruthy();
+  expect(screen.queryByText('Published')).toBeNull();
+});
+
+it.each(['unmount', 'scope', 'storage', 'storage-event', 'different-tab'])(
+  'cancels pending authorization without navigating after a change (%s)',
+  async (change) => {
+    const tab = popup();
+    const launch = deferred<{ url: string }>();
+    vi.spyOn(studio, 'connections').mockResolvedValue(linkedin);
+    const link = vi.spyOn(studio, 'link').mockReturnValue(launch.promise);
+    const view = open(<Accounts scope="7" />);
+    fireEvent.click(await screen.findByText('2 connected profiles'));
+    fireEvent.click(screen.getByRole('button', { name: /Add another profile/ }));
+    const signal = link.mock.calls[0][1]!;
+    if (change === 'unmount') view.unmount();
+    if (change === 'different-tab') {
+      tab.location.href = 'https://example.test';
+      view.unmount();
+    }
+    if (change === 'scope') view.change(<Accounts scope="8" />);
+    if (change.startsWith('storage')) {
+      localStorage.setItem('user', JSON.stringify({ id: 9, role: 'client' }));
+      if (change === 'storage-event') fireEvent(window, new StorageEvent('storage', { key: 'user' }));
+    }
+    if (change !== 'storage') expect(signal.aborted).toBe(true);
+    await act(async () => launch.resolve({ url: 'https://auth.postforme.dev/oauth' }));
+    expect(signal.aborted).toBe(true);
+    expect(tab.close).toHaveBeenCalledTimes(change === 'different-tab' ? 0 : 1);
+    expect(tab.location.replace).not.toHaveBeenCalled();
+  },
+);
+it('refetches the local state after remote disconnect fails and offers the exact retry', async () => {
+  const pending = { ...linkedin.accounts[1], formats: [], disconnectPending: true };
+  const lookup = vi
+    .spyOn(studio, 'connections')
+    .mockResolvedValueOnce(linkedin)
+    .mockResolvedValue({ ...linkedin, accounts: [pending] });
+  const disconnect = vi
+    .spyOn(studio, 'disconnect')
+    .mockRejectedValueOnce(new Error('Remote disconnect unavailable'))
+    .mockResolvedValue({ ...linkedin, accounts: [] });
+  open(<Accounts scope="7" />);
+  fireEvent.click(await screen.findByText('2 connected profiles'));
+  fireEvent.click(screen.getByRole('button', { name: 'Disconnect Agency' }));
+  await screen.findByText('Remote disconnect unavailable');
+  expect(lookup).toHaveBeenCalledTimes(2);
+  fireEvent.click(await screen.findByText('Retry disconnect'));
+  fireEvent.click(screen.getByRole('button', { name: 'Retry disconnect Agency' }));
+  await screen.findByText(/Already submitted posts may still publish/);
+  expect(disconnect.mock.calls.map(([id]) => id)).toEqual(['p2', 'p2']);
+});
+async function approveLinkedIn() {
+  fireEvent.click(await screen.findByRole('button', { name: 'LinkedIn' }));
+  fireEvent.change(screen.getByLabelText('LinkedIn delivery'), { target: { value: 'p1' } });
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByText('Approve and schedule'));
+}
+it.each(['unmount', 'scope', 'storage', 'token', 'impersonation'])(
+  'does not confirm a post after login or scope changes during upload (%s)',
+  async (change) => {
+    const view = openReview(linkedin);
+    const file = deferred<Awaited<ReturnType<typeof studio.upload>>>();
+    vi.mocked(studio.upload).mockReturnValueOnce(file.promise);
+    await approveLinkedIn();
+    await screen.findByText('Saving file 1 of 1');
+    const signal = vi.mocked(studio.upload).mock.calls[0][1]!;
+    if (change === 'unmount') view.unmount();
+    if (change === 'scope') {
+      localStorage.setItem('user', JSON.stringify({ id: 9, role: 'client' }));
+      view.changeScope('9');
+    }
+    if (change === 'storage') localStorage.setItem('user', JSON.stringify({ id: 9, role: 'client' }));
+    if (change === 'token') localStorage.setItem('authToken', 'new-session');
+    if (change === 'impersonation') localStorage.setItem('originalUser', '{}');
+    await act(async () => file.resolve({ id: 'asset', name: 'image', mime: 'image/jpeg' }));
+    expect(signal.aborted).toBe(true);
+    expect(view.send).not.toHaveBeenCalled();
+    expect(localStorage.getItem('social-confirm:7:a')).toBeNull();
+    expect(localStorage.getItem('social-confirm:9:a')).toBeNull();
+    if (change === 'scope') {
+      expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+      expect(screen.queryByLabelText('LinkedIn delivery')).toBeNull();
+    } else if (change !== 'unmount')
+      expect(screen.getByRole('alert').textContent).toMatch(/sign-in changed/);
+  },
+);
+it('permanently revokes an active render when the profile disappears then reappears', async () => {
+  const { client, send } = openReview(linkedin);
+  const render = deferred<Blob>();
+  await screen.findByAltText('Rendered design');
+  vi.mocked(renderBlob).mockReturnValueOnce(render.promise);
+  await approveLinkedIn();
+  await screen.findByText('Rendering 1 of 1');
+  client.setQueryData(['social', '7', 'links'], { ...linkedin, accounts: [] });
+  await screen.findByText(/Profile unavailable for this design/);
+  client.setQueryData(['social', '7', 'links'], linkedin);
+  await screen.findByText('LinkedIn · Personal');
+  await act(async () => render.resolve(new Blob(['photo'], { type: 'image/jpeg' })));
+  expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+  expect(studio.upload).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
+  expect((screen.getByText('Approve and schedule') as HTMLButtonElement).disabled).toBe(true);
+});
+it('reconciles the original immediate post after a lost response and a rate-limited retry', async () => {
+  const { send } = openReview(linkedin);
+  send.mockRejectedValueOnce(new Error('Lost response')).mockRejectedValueOnce({
+    response: { status: 429 },
+  });
+  const receipts = vi.spyOn(studio, 'receipts').mockResolvedValue([
+    { id: 'accepted', scheduledAt: '2026-12-19T14:00:00Z' } as Post,
+  ]);
+  fireEvent.click(screen.getByText('Next available run'));
+  await approveLinkedIn();
+  fireEvent.click(await screen.findByText('Confirm same request'));
+  const check = await screen.findByText('Check existing receipt');
+  const key = send.mock.calls[0][1];
+  expect(key).toBeTruthy();
+  expect(send.mock.calls[1][1]).toBe(key);
+  expect(send.mock.calls[1][0]).toEqual(send.mock.calls[0][0]);
+  expect(localStorage.getItem('social-confirm:7:a')).toBe(key);
+  expect((screen.getByText('Approve and schedule') as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(check);
+  await waitFor(() => expect(localStorage.getItem('social-confirm:7:a')).toBeNull());
+  expect(receipts).toHaveBeenCalledWith(key, expect.any(AbortSignal));
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+it.each(['scope', 'storage'])(
+  'never retries another client’s interrupted request (%s)',
+  async (change) => {
+    const view = openReview(linkedin);
+    view.send.mockRejectedValueOnce(new Error('Connection interrupted'));
+    await approveLinkedIn();
+    const retry = await screen.findByText('Confirm same request');
+    const key = localStorage.getItem('social-confirm:7:a');
+    expect(key).toBeTruthy();
+    localStorage.setItem('user', JSON.stringify({ id: 9, role: 'client' }));
+    if (change === 'scope') view.changeScope('9');
+    else fireEvent.click(retry);
+    expect(screen.queryByText('Confirm same request')).toBeNull();
+    expect(view.send).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('social-confirm:7:a')).toBe(key);
+    expect(localStorage.getItem('social-confirm:9:a')).toBeNull();
+  },
+);

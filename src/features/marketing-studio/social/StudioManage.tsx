@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import {
   studio,
@@ -11,7 +11,8 @@ import {
   describeError,
   localInput,
   scheduleDate,
-  status,
+  postStatus,
+  isTikTokDraft,
   timezone,
   weekDates,
   type Post,
@@ -19,57 +20,96 @@ import {
   type LinkState,
 } from './studioApi';
 import { Badge, Icon, MediaThumb } from './StudioParts';
+import { canConnect, verifiedAccountLink } from './accountLinks';
+import { sessionChanged, useStudioSession } from './useStudioSession';
 
 export function Accounts({ scope }: { scope: string }) {
+  return <AccountManager key={scope} scope={scope} />;
+}
+
+function AccountManager({ scope }: { scope: string }) {
+  const { expired, check, current: active, run } = useStudioSession(scope);
   const [action, busy] = useState(''),
     [error, fail] = useState(''),
     [message, notify] = useState('');
   const [target, select] = useState('');
+  const client = useQueryClient();
+  const queryKey = ['social', scope, 'links'];
   const query = useQuery({
-    queryKey: ['social', scope, 'links'],
-    queryFn: studio.connections,
+    queryKey,
+    queryFn: () => run(studio.connections),
+    enabled: !expired,
     gcTime: 0,
     retry: 1,
   });
-  const state = query.data;
-  async function perform(code: string, execute: () => Promise<LinkState | { url: string }>) {
-    if (action) return;
+  const state = query.error ? undefined : query.data;
+  async function perform(
+    code: 'link' | 'refresh' | 'disconnect',
+    execute: (signal: AbortSignal) => Promise<LinkState | { url: string }>,
+  ) {
+    if (action || !active()) return;
+    const signal = check();
     busy(code);
     fail('');
     notify('');
-    const tab = code === 'link' ? window.open('about:blank', '_blank') : null;
-    if (tab) tab.opener = null;
+    let tab: Window | null = null;
+    const closeBlank = () => {
+      try {
+        if (tab && !tab.closed && tab.location.href === 'about:blank') tab.close();
+      } catch {
+        // The user already navigated away from our empty tab.
+      }
+      tab = null;
+    };
     try {
-      if (code === 'link' && !tab) throw Error('Allow pop-ups to connect this account.');
-      const result = await execute();
+      if (code === 'link') {
+        tab = window.open('about:blank', '_blank');
+        if (!tab) throw Error('Allow pop-ups to connect this account.');
+        tab.opener = null;
+        signal.addEventListener('abort', closeBlank, { once: true });
+      }
+      const result = await run(execute);
       if ('url' in result) {
-        if (!tab || new URL(result.url).origin !== 'https://profile.ayrshare.com')
+        if (
+          !tab ||
+          tab.closed ||
+          tab.location.href !== 'about:blank' ||
+          !verifiedAccountLink(target, result.url)
+        )
           throw Error('Could not open a verified account link.');
         tab.location.replace(result.url);
         notify('Finish linking in the new tab, then refresh accounts here.');
       } else {
-        await query.refetch();
+        await client.cancelQueries({ queryKey, exact: true });
+        check();
+        client.setQueryData(queryKey, result);
         notify(
           code === 'refresh'
             ? 'Accounts refreshed.'
-            : 'Account disconnected. Pending direct posts to it will stop.',
+            : 'Account disconnected. Unsent scheduled posts have stopped. Already submitted posts may still publish.',
         );
       }
     } catch (e) {
-      tab?.close();
+      closeBlank();
+      if (!active()) return;
+      // Local access may already be revoked while the remote disconnect still needs a retry.
+      if (code === 'disconnect') await query.refetch();
+      if (!active()) return;
       fail(describeError(e));
     } finally {
+      signal.removeEventListener('abort', closeBlank);
       busy('');
       select('');
     }
   }
-  const current = state?.accounts.find((a) => a.channel === target);
+  if (expired) return <p role="alert">{sessionChanged}</p>;
+  const current = state?.accounts.filter((a) => a.channel === target) ?? [];
   return (
     <section className="ss-page">
       <div className="ss-lead">
         <div>
           <h1>Accounts and permissions</h1>
-          <p>Connect a profile to schedule posts, or export a file to finish in the original app.</p>
+          <p>Choose where to share. You can always export a file and finish in the original app.</p>
         </div>
         <button
           className="ss-btn"
@@ -102,8 +142,8 @@ export function Accounts({ scope }: { scope: string }) {
       )}
       <div className="ss-grid">
         {Object.entries(names).map(([code, name]) => {
-          const a = state?.accounts.find((x) => x.channel === code),
-            canLink = state?.channels.includes(code);
+          const profiles = state?.accounts.filter((x) => x.channel === code) ?? [],
+            canLink = canConnect(state, code);
           return (
             <button
               className="ss-card ss-channel"
@@ -115,9 +155,19 @@ export function Accounts({ scope }: { scope: string }) {
                 <Badge code={code} />
                 <strong>{name}</strong>
               </span>
-              <p>{a?.label || description[code]}</p>
-              <span className={'ss-tag ' + (a ? 'published' : canLink ? 'scheduled' : '')}>
-                {a ? 'Manage account' : canLink ? 'Connect' : 'Finish in app'}
+              <p>
+                {profiles.length > 1
+                  ? profiles.length + ' connected profiles'
+                  : profiles[0]?.label || description[code]}
+              </p>
+              <span className={'ss-tag ' + (profiles.length ? 'published' : canLink ? 'scheduled' : '')}>
+                {profiles.some((account) => account.disconnectPending)
+                  ? 'Retry disconnect'
+                  : profiles.length
+                    ? 'Manage accounts'
+                    : canLink
+                      ? 'Connect'
+                      : 'Finish in app'}
               </span>
             </button>
           );
@@ -139,32 +189,43 @@ export function Accounts({ scope }: { scope: string }) {
         <DialogContent className="ss-shell">
           <DialogTitle>{names[target]}</DialogTitle>
           <DialogDescription>{description[target]}</DialogDescription>
-          {current ? (
-            <>
-              <strong>{current.label}</strong>
+          {current.length > 0 && (
+            <div className="ss-stack ss-scroll">
+              {current.map((account) => (
+                <div key={account.id} className="ss-between">
+                  <strong>{account.label}</strong>
+                  <button
+                    className="ss-btn"
+                    aria-label={
+                      (account.disconnectPending ? 'Retry disconnect ' : 'Disconnect ') + account.label
+                    }
+                    disabled={!!action}
+                    onClick={() =>
+                      perform('disconnect', (signal) => studio.disconnect(account.id, signal))
+                    }
+                  >
+                    {account.disconnectPending ? 'Retry disconnect' : 'Disconnect'}
+                  </button>
+                </div>
+              ))}
               <p>
-                Disconnecting stops future direct posts to this account. Already published content stays
-                where it is.
+                Disconnecting a profile stops unsent scheduled posts. Already submitted posts may still
+                publish. Previously published posts stay in place.
               </p>
-              <button
-                className="ss-btn"
-                disabled={!!action}
-                onClick={() => perform('disconnect', () => studio.disconnect(current.id))}
-              >
-                Disconnect account
-              </button>
-            </>
-          ) : state?.channels.includes(target) ? (
+            </div>
+          )}
+          {canConnect(state, target) ? (
             <>
               <p>
-                Authorize only your intended profile through Ayrshare. No post will be sent during setup.
+                Authorize the {names[target]} profile you want to use through Post for Me. Connecting
+                does not publish anything. Return here and refresh accounts when you finish.
               </p>
               <button
                 className="ss-btn primary"
                 disabled={!!action}
-                onClick={() => perform('link', () => studio.link(target))}
+                onClick={() => perform('link', (signal) => studio.link(target, signal))}
               >
-                Continue to Ayrshare
+                {current.length ? 'Add another profile' : 'Connect ' + names[target]} ↗
               </button>
             </>
           ) : (
@@ -246,7 +307,7 @@ export function Calendar({
           <Badge code={p.channel} />
           {names[p.channel]}
         </span>
-        <b className={'ss-tag ' + p.status}>{status[p.status] || p.status}</b>
+        <b className={'ss-tag ' + p.status}>{postStatus(p)}</b>
       </button>
     );
   }
@@ -351,7 +412,7 @@ export function Calendar({
         <DialogContent className="ss-shell">
           <DialogTitle>{selected?.title}</DialogTitle>
           <DialogDescription>
-            {selected && names[selected.channel]} · {selected && status[selected.status]}
+            {selected && names[selected.channel]} · {selected && postStatus(selected)}
           </DialogDescription>
           {selected && (
             <div className="ss-scroll ss-stack">
@@ -359,9 +420,7 @@ export function Calendar({
                 {new Date(selected.scheduledAt).toLocaleString()} · {timezone()} · Version{' '}
                 {selected.version}
               </p>
-              {selected.mode === 'direct' && selected.channel === 'tiktok' && (
-                <p>Finish publishing your draft in the TikTok inbox.</p>
-              )}
+              {isTikTokDraft(selected) && <p>Finish publishing your draft in the TikTok inbox.</p>}
               {selected.status === 'unknown' && (
                 <p>Confirm the post on the selected account before trying again to avoid duplicates.</p>
               )}

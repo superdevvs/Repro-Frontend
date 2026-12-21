@@ -5,12 +5,14 @@ import { Editor } from './Editor';
 import { createDesign, type SocialDesign, type SocialMedia } from './editorModel';
 import { describeError, root, studio, packDesign, type Saved, type Asset } from './studioApi';
 import { Review } from './StudioReview';
+import { sessionChanged, useStudioSession } from './useStudioSession';
 
 export default function Workspace({ scope }: { scope: string }) {
   const { id } = useParams();
-  return <OpenDesign key={id} id={id!} scope={scope} />;
+  return <OpenDesign key={scope + ':' + id} id={id!} scope={scope} />;
 }
 function OpenDesign({ id, scope }: { id: string; scope: string }) {
+  const { expired, current, check, run } = useStudioSession(scope);
   const recoveryKey = 'social-edits:' + scope + ':' + id;
   const [saved, setSaved] = useState<Saved>(),
     [design, change] = useState<SocialDesign>(),
@@ -40,7 +42,9 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       signal = controller.signal,
       owned = urls.current;
     async function init() {
+      check();
       const row = await studio.load(id);
+      if (signal.aborted || !current()) return;
       let restored: Saved | undefined;
       try {
         const cached = JSON.parse(sessionStorage.getItem(recoveryKey) || 'null') as Saved | null;
@@ -64,12 +68,13 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
             return null;
           })
         : null;
+      if (signal.aborted || !current()) return;
       const available = listing?.assets ?? [];
       const byId = new Map<string, SocialMedia>();
       const hydrated: SocialMedia[] = [];
       for (const key of source.assetIds) {
         const file = await studio.asset(key, signal).catch(() => null);
-        if (signal.aborted) return;
+        if (signal.aborted || !current()) return;
         const name =
           available.find((s) => s.id === key)?.name ||
           ('scenes' in doc ? doc.scenes.find((s) => s.media?.id === key)?.media?.name : null) ||
@@ -129,9 +134,9 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       owned.forEach((u) => URL.revokeObjectURL(u));
       owned.clear();
     };
-  }, [id, recoveryKey]);
+  }, [id, recoveryKey, check, current]);
   useEffect(() => {
-    if (saved && design && dirty.current) {
+    if (saved && design && dirty.current && current()) {
       try {
         sessionStorage.setItem(
           recoveryKey,
@@ -141,12 +146,12 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
         fail('Save before leaving the editor. This browser could not keep a recovery copy.');
       }
     }
-  }, [title, saved, design, recoveryKey]);
+  }, [title, saved, design, recoveryKey, current]);
   async function loadMore() {
     fetching(true);
     try {
       for (const a of more.slice(0, 5)) {
-        const m = attach(a.id, await studio.asset(a.id), a.name);
+        const m = attach(a.id, await run((signal) => studio.asset(a.id, signal)), a.name);
         library((prev) => [...prev, m]);
         sources((prev) => prev.filter((x) => x.id !== a.id));
       }
@@ -157,7 +162,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
     }
   }
   async function save(next: 'back' | 'review' | 'stay', updated = design) {
-    if (!saved || !updated || savingNow.current) return;
+    if (!saved || !updated || savingNow.current || !current()) return;
     if (updated.scenes.some((s) => s.media && !s.media.url)) {
       fail('Replace unavailable media before saving, exporting or scheduling.');
       return;
@@ -173,11 +178,13 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
         if (listingRemoved.current && changes.assetIds.every((key) => /^[a-f\d-]{36}$/i.test(key)))
           changes.listingId = null;
         const s = await studio.save(saved.id, changes, saved.version);
+        check();
         setSaved(s);
         change(updated);
         sessionStorage.removeItem(recoveryKey);
         dirty.current = false;
         await queries.invalidateQueries({ queryKey: ['social', scope, 'drafts'] });
+        check();
       }
       if (next === 'back') nav(root);
       else if (next === 'review') show(true);
@@ -189,6 +196,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       savingNow.current = false;
     }
   }
+  if (expired) return <p role="alert">{sessionChanged}</p>;
   if (!saved || !design)
     return (
       <div className="ss-page">
@@ -236,8 +244,9 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
               onBack={() => save('back')}
               onSave={() => save('stay')}
               onReview={() => save('review')}
+              isSessionCurrent={current}
               onUpload={async (file) => {
-                const a = await studio.upload(file);
+                const a = await run((signal) => studio.upload(file, signal));
                 const m = attach(a.id, file, file.name);
                 library((prev) => [...prev, m]);
                 return m;

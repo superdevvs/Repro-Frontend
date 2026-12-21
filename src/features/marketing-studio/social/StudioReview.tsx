@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { renderBlob } from './render';
@@ -16,6 +16,8 @@ import {
   type Destination,
 } from './studioApi';
 import { Badge, Icon } from './StudioParts';
+import { canConnect } from './accountLinks';
+import { sessionChanged, useStudioSession } from './useStudioSession';
 
 type Choice = { connectionId?: string; caption?: string; options?: Record<string, string> };
 type Pending = { intent: Intent; key: string };
@@ -33,25 +35,28 @@ function storedSettings(key: string): Settings | undefined {
     return undefined;
   }
 }
-export function Review({
-  scope,
-  design,
-  row,
-  onBack,
-}: {
+type ReviewProps = {
   scope: string;
   design: SocialDesign;
   row: Saved;
   onBack: () => void;
-}) {
+};
+export function Review(props: ReviewProps) {
+  const { scope, row } = props;
+  return <Approval key={scope + ':' + row.id + ':' + row.version} {...props} />;
+}
+function Approval({ scope, design, row, onBack }: ReviewProps) {
+  const { expired, current, check, run } = useStudioSession(scope);
   const accounts = useQuery({
     queryKey: ['social', scope, 'links'],
-    queryFn: studio.connections,
+    queryFn: () => run(studio.connections),
+    enabled: !expired,
     gcTime: 0,
   });
   const channels = useQuery({
     queryKey: ['social', scope, 'channels'],
-    queryFn: studio.channels,
+    queryFn: () => run(studio.channels),
+    enabled: !expired,
     gcTime: 0,
   });
   const nav = useNavigate(),
@@ -76,32 +81,51 @@ export function Review({
   const video = isVideoDesign(design),
     destinations = Object.keys(targets),
     direct = destinations.filter((c) => targets[c].connectionId);
-  const valid = direct.every(
-    (code) =>
-      accounts.data?.accounts.some(
-        (a) =>
-          a.id === targets[code].connectionId && a.channel === code && a.formats.includes(design.format),
-      ) && channels.data?.some((c) => c.code === code && c.direct),
-  );
+  const links = accounts.error ? undefined : accounts.data;
+  function profiles(code: string) {
+    if (!canConnect(links, code) || !channels.data?.some((c) => c.code === code && c.direct)) return [];
+    return links?.accounts.filter((a) => a.channel === code && !a.disconnectPending) ?? [];
+  }
+  function selectedProfile(code: string) {
+    return profiles(code).find(
+      (a) => a.id === targets[code].connectionId && a.formats.includes(design.format),
+    );
+  }
+  const valid =
+    !channels.error &&
+    destinations.every((code) =>
+      targets[code].connectionId
+        ? !!selectedProfile(code)
+        : channels.data?.some((c) => c.code === code && c.manual),
+    );
+  useLayoutEffect(() => {
+    if (valid) return;
+    // Revocation is permanent for this attempt, even if the profile returns during rendering.
+    cancel.current?.abort();
+    consent(false);
+    if (retry) {
+      flag(retry.key);
+      pending(undefined);
+    }
+  }, [valid, retry]);
   useEffect(() => {
-    if (!valid) consent(false);
-  }, [valid]);
-  useEffect(() => {
+    if (!current()) return;
     try {
       sessionStorage.setItem(settingsKey, JSON.stringify({ targets, caption, alt, date, later }));
     } catch {
       fail('Keep this tab open. Settings could not be saved in your browser.');
     }
-  }, [settingsKey, targets, caption, alt, date, later]);
+  }, [settingsKey, targets, caption, alt, date, later, current]);
   const enabled = !!approved && valid && destinations.length > 0 && !progress && !unresolved;
   async function reconcile() {
-    if (!unresolved) return;
+    if (!unresolved || !current()) return;
     try {
-      const existing = await studio.receipts(unresolved);
+      const existing = await run((signal) => studio.receipts(unresolved, signal));
       if (existing.length) {
         localStorage.removeItem(confirmationKey);
         sessionStorage.removeItem(settingsKey);
         await queries.invalidateQueries({ queryKey: ['social', scope, 'posts'] });
+        check();
         nav(root + '/calendar?date=' + encodeURIComponent(existing[0].scheduledAt), { replace: true });
       } else {
         // Keep the same key across a reload. If an older request wins the race,
@@ -111,7 +135,7 @@ export function Review({
         fail('No matching receipt yet. Review again to continue using the same approval key.');
       }
     } catch (e) {
-      fail(describeError(e));
+      if (current()) fail(describeError(e));
     }
   }
   function mark(channel: string, value?: Choice) {
@@ -121,14 +145,14 @@ export function Review({
     setTargets(next);
     consent(false);
   }
-  useEffect(() => () => cancel.current?.abort(), []);
   useEffect(() => {
+    if (!current()) return;
     const controller = new AbortController();
     let url: string | undefined;
     see('');
     renderBlob(design, { index: page, type: 'image/jpeg', signal: controller.signal })
       .then((file) => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && current()) {
           url = URL.createObjectURL(file);
           see(url);
         }
@@ -140,14 +164,20 @@ export function Review({
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [design, page]);
+  }, [design, page, current]);
   async function submit() {
-    if (lock.current || (!enabled && !retry)) return;
+    if (lock.current || !current() || !valid || !approved || (!enabled && !retry)) return;
     lock.current = true;
     fail('');
     const controller = new AbortController();
     cancel.current = controller;
+    const signal = AbortSignal.any([check(), controller.signal]);
+    const verify = () => {
+      check();
+      signal.throwIfAborted();
+    };
     let snapshot = retry;
+    let replay = !!retry;
     try {
       if (!snapshot) {
         const at = later ? scheduleDate(date) : null;
@@ -159,21 +189,23 @@ export function Review({
           setProgress('Rendering ' + (i + 1) + ' of ' + count);
           const blob = await renderBlob(design, {
             index: i,
-            signal: controller.signal,
+            signal,
             onProgress: (v) => setProgress('Rendering ' + Math.round(((i + v) / count) * 100) + '%'),
           });
+          verify();
           if (blob.size > (direct.length ? 30000000 : 150 * 1024 * 1024))
             throw Error(
               direct.length
                 ? 'Use a shorter video or a manual reminder for files over 30 MB.'
                 : 'Export is larger than 150 MB. Shorten the video and try again.',
             );
-          controller.signal.throwIfAborted();
           const ext = video ? 'mp4' : 'jpg';
           setProgress('Saving file ' + (i + 1) + ' of ' + count);
           const saved = await studio.upload(
             new File([blob], 'post-' + i + '.' + ext, { type: blob.type }),
+            signal,
           );
+          verify();
           assetIds.push(saved.id);
         }
         const picks: Destination[] = destinations.map((channel) => {
@@ -189,8 +221,10 @@ export function Review({
           };
         });
         if (at) scheduleDate(date);
+        const previousKey = localStorage.getItem(confirmationKey);
+        replay = !!previousKey;
         snapshot = {
-          key: localStorage.getItem(confirmationKey) || crypto.randomUUID(),
+          key: previousKey || crypto.randomUUID(),
           intent: {
             designId: row.id,
             version: row.version,
@@ -202,21 +236,31 @@ export function Review({
           },
         };
       }
-      controller.signal.throwIfAborted();
-      if (!valid) throw Error('The selected account changed. Check the calendar and review again.');
+      verify();
       localStorage.setItem(confirmationKey, snapshot.key);
       setProgress('Confirming…');
-      const created = await studio.schedule(snapshot.intent, snapshot.key);
+      const created = await studio.schedule(snapshot.intent, snapshot.key, signal);
+      verify();
       if (created.length !== snapshot.intent.destinations.length)
         throw Error('Some destinations were not confirmed.');
       localStorage.removeItem(confirmationKey);
       sessionStorage.removeItem(settingsKey);
       await queries.invalidateQueries({ queryKey: ['social', scope, 'posts'] });
+      check();
       nav(root + '/calendar?date=' + encodeURIComponent(snapshot.intent.scheduledAt), { replace: true });
     } catch (e) {
-      const code = (e as { response?: { status: number } }).response?.status;
-      if (snapshot && code === 409) {
+      if (!current()) return;
+      if (controller.signal.aborted) {
+        if (snapshot) flag(snapshot.key);
         pending(undefined);
+        fail('The selected account changed. Review your destinations again.');
+        return;
+      }
+      const code = (e as { response?: { status: number } }).response?.status;
+      // A rejected retry says nothing about whether the original request succeeded.
+      if (snapshot && (code === 409 || (replay && code && code < 500))) {
+        pending(undefined);
+        consent(false);
         flag(snapshot.key);
         fail(describeError(e));
       } else if (snapshot && (!code || code >= 500)) {
@@ -231,10 +275,12 @@ export function Review({
         fail(describeError(e));
       }
     } finally {
+      cancel.current = undefined;
       lock.current = false;
       setProgress('');
     }
   }
+  if (expired) return <p role="alert">{sessionChanged}</p>;
   return (
     <section className="ss-page">
       <div className="ss-lead">
@@ -270,10 +316,15 @@ export function Review({
             <Link to={root + '/accounts'}>Manage accounts</Link>
           </div>
           <p>
-            Each channel starts as a manual reminder. Select a connected profile to send it
-            automatically.
+            Each channel starts as a manual reminder. For automatic delivery, choose one connected
+            profile per channel where available.
           </p>
           {channels.error && <p className="ss-error">Could not load destinations.</p>}
+          {accounts.error && (
+            <p className="ss-note">
+              Could not load connected profiles. Manual reminders are still available.
+            </p>
+          )}
           <div className="ss-choices">
             {channels.data?.map(({ code, name }) => (
               <button
@@ -311,17 +362,13 @@ export function Review({
                 consent(false);
               }}
             />
-            <small>Included in the handoff and sent for single Instagram and LinkedIn images.</small>
+            <small>Saved for manual sharing and sent with supported image posts.</small>
           </label>
           {destinations.map((code) => {
             const value = targets[code],
-              account = accounts.data?.accounts.find(
-                (a) => a.channel === code && a.formats.includes(design.format),
-              );
-            const canSend =
-              !!account &&
-              (!value.connectionId || value.connectionId === account.id) &&
-              channels.data?.find((c) => c.code === code)?.direct;
+              linked = profiles(code),
+              options = linked.filter((a) => a.formats.includes(design.format)),
+              unavailable = value.connectionId && !selectedProfile(code);
             const opt = (key: string, v: string) =>
               mark(code, { ...value, options: { ...value.options, [key]: v } });
             return (
@@ -339,37 +386,40 @@ export function Review({
                   }
                 >
                   <option value="">Manual reminder · finish in app</option>
-                  {canSend && (
-                    <option value={account.id}>
-                      {code === 'tiktok'
-                        ? 'Send draft to TikTok inbox'
-                        : code === 'snapchat' && design.format === 'reel'
-                          ? 'Post to Spotlight'
-                          : 'Publish automatically'}{' '}
-                      · {account.label}
+                  {unavailable && (
+                    <option value={value.connectionId} disabled>
+                      Profile unavailable
                     </option>
                   )}
+                  {options.map((account) => (
+                    <option key={account.id} value={account.id}>
+                      {code === 'tiktok' ? 'Send draft to TikTok inbox' : 'Publish automatically'} ·{' '}
+                      {account.label}
+                    </option>
+                  ))}
                 </select>
-                {value.connectionId && !canSend && (
+                {unavailable && (
                   <p className="ss-error">
-                    Account unavailable. Remove this channel or switch to manual.
+                    Profile unavailable for this design. Choose another delivery option or remove this
+                    channel.
                   </p>
                 )}
-                {value.connectionId && (
+                {!unavailable && linked.length > 0 && options.length === 0 && (
+                  <small>Connected profiles do not support this format. Finish in {names[code]}.</small>
+                )}
+                {value.connectionId && !unavailable && (
                   <>
-                    {['youtube', 'reddit'].includes(code) && (
-                      <label>
-                        Post title
-                        <input
-                          required
-                          value={value.options?.title || ''}
-                          maxLength={100}
-                          onChange={(e) => opt('title', e.target.value)}
-                        />
-                      </label>
-                    )}
                     {code === 'youtube' && (
                       <>
+                        <label>
+                          Post title
+                          <input
+                            required
+                            value={value.options?.title || ''}
+                            maxLength={100}
+                            onChange={(e) => opt('title', e.target.value)}
+                          />
+                        </label>
                         <label>
                           Visibility
                           <select
@@ -397,22 +447,13 @@ export function Review({
                         </label>
                       </>
                     )}
-                    {code === 'reddit' && (
-                      <label>
-                        Subreddit
-                        <input
-                          required
-                          pattern="[A-Za-z0-9_]{2,21}"
-                          onChange={(e) => opt('subreddit', e.target.value)}
-                        />
-                      </label>
-                    )}
                     {code === 'pinterest' && (
                       <label>
                         Board ID
                         <input
                           required
                           pattern="[0-9]{1,40}"
+                          value={value.options?.boardId || ''}
                           onChange={(e) => opt('boardId', e.target.value)}
                         />
                       </label>
@@ -475,6 +516,7 @@ export function Review({
             <input
               type="checkbox"
               required
+              disabled={!valid || !destinations.length}
               checked={approved}
               onChange={(e) => consent(e.target.checked)}
             />
@@ -513,9 +555,9 @@ export function Review({
               <strong>
                 {names[code]} ·{' '}
                 {targets[code].connectionId
-                  ? accounts.data?.accounts.find((a) => a.id === targets[code].connectionId)?.label ||
-                    'Account unavailable'
+                  ? selectedProfile(code)?.label || 'Profile unavailable'
                   : 'Manual reminder'}
+                {code === 'tiktok' && selectedProfile(code) && ' · Inbox draft'}
               </strong>
               <p className="ss-words">{(targets[code].caption ?? caption) || 'No caption'}</p>
             </div>

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react';
 import {
   ArrowLeft,
   Brush,
@@ -68,7 +68,14 @@ function Thumb({ media }: { media?: SocialMedia }) {
   return media.kind === 'image' ? (
     <img draggable={false} src={media.url} alt="" />
   ) : (
-    <video src={media.url} poster={media.poster} muted playsInline preload="metadata" aria-hidden="true" />
+    <video
+      src={media.url}
+      poster={media.poster}
+      muted
+      playsInline
+      preload="metadata"
+      aria-hidden="true"
+    />
   );
 }
 
@@ -121,6 +128,7 @@ export function Editor({
   onChange,
   onBack,
   onUpload,
+  isSessionCurrent = () => true,
   onSave,
   onReview,
   saving,
@@ -153,7 +161,12 @@ export function Editor({
   const [append, setAppend] = useState(false);
   const [library, toggleLibrary] = useState(true);
   const input = useRef<HTMLInputElement>(null);
-  const history = useRef<{ past: SocialDesign[]; future: SocialDesign[]; last?: string; stamp?: number }>({
+  const history = useRef<{
+    past: SocialDesign[];
+    future: SocialDesign[];
+    last?: string;
+    stamp?: number;
+  }>({
     past: [],
     future: [],
   });
@@ -169,7 +182,7 @@ export function Editor({
   ).filter((item) => item.url);
   const disabled = uploading || saving;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
@@ -253,7 +266,8 @@ export function Editor({
     const currentDesign = latest.current;
     const scenes = [...currentDesign.scenes];
     const target = scenes.findIndex((scene) => scene.id === targetId);
-    if (target < 0) return notify('The original page was removed. Choose the uploaded file from Photos.');
+    if (target < 0)
+      return notify('The original page was removed. Choose the uploaded file from Photos.');
     const scene = scenes[target];
     const replace = !insert || !scene.media;
     const at = replace ? target : target + 1;
@@ -289,14 +303,15 @@ export function Editor({
     try {
       for (const file of files) {
         const duration = file.type.startsWith('video/') ? await clipDuration(file) : undefined;
+        if (!mounted.current || !isSessionCurrent()) return;
         const asset = await onUpload(file);
+        if (!mounted.current || !isSessionCurrent()) return;
         list.push(duration ? { ...asset, duration } : asset);
-        if (!mounted.current) return;
       }
     } catch (e) {
       failure = e instanceof Error ? e.message : 'Could not upload this file.';
     } finally {
-      if (mounted.current) {
+      if (mounted.current && isSessionCurrent()) {
         busy(false);
         if (list.length) {
           cache((old) => [...list, ...old]);
@@ -579,7 +594,13 @@ export function Editor({
         aria-label={player.playing ? 'Pause' : 'Play'}
         onClick={player.toggle}
       >
-        {player.loading ? <LoaderCircle className="se-spinner" /> : player.playing ? <Pause /> : <Play />}
+        {player.loading ? (
+          <LoaderCircle className="se-spinner" />
+        ) : player.playing ? (
+          <Pause />
+        ) : (
+          <Play />
+        )}
       </button>
       <button
         disabled={index === d.scenes.length - 1}
@@ -630,7 +651,11 @@ export function Editor({
       <button className="se-track" onClick={() => open('Music')}>
         <Music2 />
         <span>
-          {d.soundtrack === 'pulse' ? 'Evening pulse' : d.soundtrack === 'piano' ? 'Soft piano' : 'Add music'}
+          {d.soundtrack === 'pulse'
+            ? 'Evening pulse'
+            : d.soundtrack === 'piano'
+              ? 'Soft piano'
+              : 'Add music'}
         </span>
       </button>
     </div>
@@ -684,7 +709,11 @@ export function Editor({
               ) : (
                 toolbar
               )}
-              <div className="se-fit" onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(e, index)}>
+              <div
+                className="se-fit"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => drop(e, index)}
+              >
                 {missing && (
                   <div className="se-busy se-missing" role="alert">
                     <ImageOff />

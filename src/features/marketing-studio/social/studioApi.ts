@@ -14,7 +14,13 @@ export type Listing = {
   assets: Asset[];
 };
 export type Channel = { code: string; name: string; manual: boolean; direct: boolean };
-export type Connection = { id: string; channel: string; label: string; formats: SocialFormat[] };
+export type Connection = {
+  id: string;
+  channel: string;
+  label: string;
+  formats: SocialFormat[];
+  disconnectPending?: boolean;
+};
 export type LinkState = { configured: boolean; channels: string[]; accounts: Connection[] };
 export type AutoCopy = SceneCopy & { automated: true };
 export type Changes = {
@@ -67,13 +73,12 @@ export type Intent = {
 export const timezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 const get = async <T>(path: string, signal?: AbortSignal) =>
   (await apiClient.get<{ data: T }>(prefix + path, { signal })).data.data;
-const post = async <T>(path: string, body: unknown = {}, key?: string) =>
+const post = async <T>(path: string, body: unknown = {}, key?: string, signal?: AbortSignal) =>
   (
-    await apiClient.post<{ data: T }>(
-      prefix + path,
-      body,
-      key ? { headers: { 'Idempotency-Key': key } } : undefined,
-    )
+    await apiClient.post<{ data: T }>(prefix + path, body, {
+      signal,
+      headers: key ? { 'Idempotency-Key': key } : undefined,
+    })
   ).data.data;
 const put = async <T>(path: string, body: unknown) =>
   (await apiClient.put<{ data: T }>(prefix + path, body)).data.data;
@@ -90,25 +95,29 @@ export const studio = {
   create: (d: Changes) => post<Saved>('/designs', d),
   save: (id: string, d: Changes, version: number) =>
     put<Saved>('/designs/' + safeId(id), { ...d, version }),
-  channels: () => get<Channel[]>('/channels'),
-  connections: () => get<LinkState>('/accounts'),
-  link: (channel: string) => post<{ url: string }>('/accounts/link', { channel }),
-  refresh: () => post<LinkState>('/accounts/refresh'),
-  disconnect: (id: string) => post<LinkState>('/accounts/' + safeId(id) + '/disconnect'),
+  channels: (signal?: AbortSignal) => get<Channel[]>('/channels', signal),
+  connections: (signal?: AbortSignal) => get<LinkState>('/accounts', signal),
+  link: (channel: string, signal?: AbortSignal) =>
+    post<{ url: string }>('/accounts/link', { channel }, undefined, signal),
+  refresh: (signal?: AbortSignal) => post<LinkState>('/accounts/refresh', {}, undefined, signal),
+  disconnect: (id: string, signal?: AbortSignal) =>
+    post<LinkState>('/accounts/' + safeId(id) + '/disconnect', {}, undefined, signal),
   posts: (page = 1, signal?: AbortSignal) => get<Post[]>('/posts?page=' + page, signal),
-  receipts: (key: string) => get<Post[]>('/approvals/' + safeId(key)),
-  schedule: (intent: Intent, key: string) => post<Post[]>('/posts', intent, key),
+  receipts: (key: string, signal?: AbortSignal) => get<Post[]>('/approvals/' + safeId(key), signal),
+  schedule: (intent: Intent, key: string, signal?: AbortSignal) =>
+    post<Post[]>('/posts', intent, key, signal),
   cancel: (id: string) => post<Post>('/posts/' + safeId(id) + '/cancel'),
   complete: (id: string) => post<Post>('/posts/' + safeId(id) + '/complete', { completed: true }),
   rule: () => get<Rule | null>('/automation'),
   setRule: (r: Rule) => put<Rule>('/automation', r),
   asset: async (id: string, signal?: AbortSignal) =>
     (await apiClient.get<Blob>(prefix + '/assets/' + safeId(id), { responseType: 'blob', signal })).data,
-  upload: async (file: File) => {
+  upload: async (file: File, signal?: AbortSignal) => {
     const data = new FormData();
     data.append('file', file);
     return (
       await apiClient.post<{ data: Asset }>(prefix + '/assets', data, {
+        signal,
         headers: { 'Content-Type': 'multipart/form-data' },
       })
     ).data.data;
@@ -206,7 +215,7 @@ export const names: Record<string, string> = {
   mastodon: 'Mastodon',
   telegram: 'Telegram',
 };
-export const status: Record<string, string> = {
+const status: Record<string, string> = {
   scheduled: 'Scheduled',
   dispatching: 'Sending',
   processing: 'Processing',
@@ -218,6 +227,18 @@ export const status: Record<string, string> = {
   unknown: 'Check before retrying',
   failed: 'Failed',
 };
+export function isTikTokDraft(post: Post) {
+  return (
+    post.channel === 'tiktok' &&
+    post.mode === 'direct' &&
+    post.status === 'manual_ready' &&
+    !!post.receiptId
+  );
+}
+export function postStatus(post: Post) {
+  if (isTikTokDraft(post)) return 'Draft sent to inbox';
+  return status[post.status] || post.status;
+}
 export function saveFile(file: Blob, name: string) {
   const url = URL.createObjectURL(file);
   const a = document.createElement('a');

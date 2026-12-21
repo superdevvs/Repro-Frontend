@@ -56,6 +56,7 @@ export interface EditorProps {
   media?: SocialMedia[];
   onChange: (design: SocialDesign) => void;
   onUpload: (file: File) => Promise<SocialMedia>;
+  isSessionCurrent?: () => boolean;
   onBack: () => void;
   onSave: () => void;
   onReview: () => void;
@@ -82,7 +83,8 @@ export const isVideoDesign = (design: SocialDesign) =>
   design.format === 'reel' ||
   (design.format === 'story' &&
     (design.scenes.length > 1 || design.scenes.some((s) => s.media?.kind === 'video')));
-export const totalDuration = (design: SocialDesign) => design.scenes.reduce((sum, s) => sum + s.duration, 0);
+export const totalDuration = (design: SocialDesign) =>
+  design.scenes.reduce((sum, s) => sum + s.duration, 0);
 
 export function createScene(media?: SocialMedia, text: SceneCopy = {}): SocialScene {
   return {

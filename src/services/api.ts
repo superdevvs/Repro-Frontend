@@ -251,20 +251,29 @@ export const getApiHeaders = (): Record<string, string> => {
   return headers;
 };
 
-// Patch the global fetch to automatically inject the impersonation header into every
-// request targeting our API. This covers the ~36 raw fetch() calls across the codebase
-// that don't use axios or apiClient.
+// Signed media hosts can also use /api/ paths. Resolve against the document as fetch
+// does, but trust only the Dashboard and its configured backend.
+const isDashboardApiUrl = (url: string) => {
+  try {
+    const target = new URL(url, document.baseURI);
+    if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) return false;
+    if (target.origin === window.location.origin && target.pathname.startsWith('/api/')) return true;
+    const api = new URL(buildBaseUrl(), window.location.href);
+    return target.origin === api.origin && target.pathname.startsWith(`${api.pathname}/`);
+  } catch {
+    return false;
+  }
+};
+
 const _originalFetch = window.fetch;
 window.fetch = function patchedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
-  const isApiCall = url.includes('/api/');
-  const method =
-    init?.method ??
-    (typeof input !== 'string' && !(input instanceof URL) ? input.method : undefined) ??
-    'GET';
+  const request = typeof input !== 'string' && !(input instanceof URL) ? input : undefined;
+  const url = request?.url ?? String(input);
+  const isApiCall = (init?.credentials ?? request?.credentials) !== 'omit' && isDashboardApiUrl(url);
+  const method = init?.method ?? request?.method ?? 'GET';
 
   if (isApiCall) {
-    const headers = new Headers(init?.headers);
+    const headers = new Headers(init?.headers ?? request?.headers);
     const telemetryHeaders = createTelemetryHeaders();
     const isTelemetryCall = isTelemetryEndpoint(url);
 

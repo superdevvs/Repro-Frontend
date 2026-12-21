@@ -47,6 +47,36 @@ async function install(page: Page, baseURL: string | undefined, theme: 'dark' | 
   });
 }
 
+test('Social Studio offers Post for Me connection only for enabled channels', async ({ page, baseURL }) => {
+  await install(page, baseURL, 'dark');
+  let enabled = false;
+  const requests: string[] = [];
+  await page.route('**/api/social-studio/accounts**', route => {
+    const request = route.request();
+    requests.push(request.method() + ' ' + new URL(request.url()).pathname);
+    return route.fulfill({ json: { data: {
+      configured: enabled, channels: enabled ? ['instagram'] : [], accounts: [],
+    } } });
+  });
+  await page.goto('/marketing-studio/social/accounts');
+  await expect(page.getByText(/Direct connections are currently off/)).toBeVisible();
+  await expect(page.getByText('Finish in app', { exact: true })).toHaveCount(16);
+  await expect(page.getByRole('button', { name: 'Refresh accounts' })).toBeDisabled();
+
+  enabled = true;
+  await page.reload();
+  const instagram = page.getByRole('button', { name: /^Instagram .*Connect$/ });
+  await expect(instagram).toBeVisible();
+  await expect(page.getByText('Finish in app', { exact: true })).toHaveCount(15);
+  await instagram.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/through Post for Me/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /Connect Instagram/ })).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  expect(requests).toEqual(['GET /api/social-studio/accounts', 'GET /api/social-studio/accounts']);
+});
+
 async function expectDashboardBackground(page: Page) {
   const result = await page.locator('main h1').first().evaluate(heading => {
     const main = heading.closest('main')!;

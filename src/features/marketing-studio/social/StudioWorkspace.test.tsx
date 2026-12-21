@@ -10,19 +10,30 @@ import Workspace from './StudioWorkspace';
 vi.mock('@/services/api', () => ({ apiClient: {} }));
 vi.mock('./StudioReview', () => ({ Review: () => null }));
 vi.mock('./Editor', () => ({
-  Editor: ({ title, onTitleChange, onSave }: EditorProps) => (
+  Editor: ({ title, onTitleChange, onSave, isSessionCurrent, onUpload }: EditorProps) => (
     <>
       <input aria-label="Title" value={title} onChange={(e) => onTitleChange?.(e.target.value)} />
       <button onClick={() => onSave?.()}>Save</button>
+      <button
+        onClick={() => {
+          if (isSessionCurrent?.())
+            void onUpload(new File(['video'], 'clip.mp4', { type: 'video/mp4' }));
+        }}
+      >
+        Upload clip
+      </button>
     </>
   ),
 }));
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   sessionStorage.clear();
   vi.restoreAllMocks();
 });
 function open() {
+  localStorage.setItem('user', JSON.stringify({ id: 'client', role: 'client' }));
+  localStorage.setItem('authToken', 'session-for-test');
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/designs/one']}>
@@ -33,6 +44,22 @@ function open() {
     </QueryClientProvider>,
   );
 }
+
+it('checks the active stored client before uploading selected media', async () => {
+  vi.spyOn(studio, 'load').mockResolvedValue({
+    id: 'one',
+    version: 1,
+    updatedAt: '',
+    ...packDesign('Design', createDesign('custom'), null),
+  });
+  const upload = vi.spyOn(studio, 'upload');
+  open();
+  const button = await screen.findByText('Upload clip');
+  localStorage.setItem('user', JSON.stringify({ id: 'other', role: 'client' }));
+  fireEvent.click(button);
+  expect(screen.getByRole('alert').textContent).toContain('sign-in changed');
+  expect(upload).not.toHaveBeenCalled();
+});
 
 it.each([503, 404, 403])(
   'restores edits across navigation after a %i listing lookup',

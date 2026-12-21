@@ -14,7 +14,7 @@ import {
   type Listing,
   type Saved,
   type Post,
-  status,
+  postStatus,
 } from './studioApi';
 import { Accounts, Calendar, Automations } from './StudioManage';
 import { StudioSwitcher } from '../StudioSwitcher';
@@ -433,9 +433,7 @@ function DesignCard({ draft, post }: { draft: Saved; post?: Post }) {
     <Link className="ss-card ss-draft" to={root + '/designs/' + draft.id}>
       <div className="ss-art">
         <MediaThumb id={scene?.media?.id || draft.assetIds[0]} video={scene?.media?.kind === 'video'} />
-        <b className="ss-tag">
-          {post ? status[post.status] : 'automated' in d ? 'Needs review' : 'Draft'}
-        </b>
+        <b className="ss-tag">{post ? postStatus(post) : 'automated' in d ? 'Needs review' : 'Draft'}</b>
         <span>{scene?.headline || draft.title}</span>
       </div>
       <strong>{draft.title}</strong>

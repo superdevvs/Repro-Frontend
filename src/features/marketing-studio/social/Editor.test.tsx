@@ -9,7 +9,11 @@ vi.mock('./renderScene', () => ({
   },
   drawScene: async () => undefined,
 }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const image = (id: string): SocialMedia => ({ id, name: id, kind: 'image', url: 'blob:' + id });
 function setup(format: 'carousel' | 'reel' = 'carousel') {
@@ -51,6 +55,45 @@ const fileDrop = {
 };
 
 describe('Editor media recovery', () => {
+  it.each(['unmount', 'client switch'])(
+    'discards a selected video if ownership changes while reading metadata (%s)',
+    async (change) => {
+      const { scene, onChange, onUpload, reopen } = setup();
+      let active = true;
+      reopen({ isSessionCurrent: () => active });
+      const source = document.createElement('video');
+      Object.defineProperties(source, { videoWidth: { value: 1080 }, duration: { value: 3 } });
+      const create = document.createElement.bind(document);
+      vi.spyOn(document, 'createElement').mockImplementation((tag) =>
+        tag === 'video' ? source : create(tag),
+      );
+      const revoke = vi.fn();
+      vi.stubGlobal(
+        'URL',
+        class extends URL {
+          static createObjectURL() {
+            return 'blob:selected';
+          }
+          static revokeObjectURL = revoke;
+        },
+      );
+      fireEvent.drop(scene(2), {
+        dataTransfer: {
+          files: [new File(['clip'], 'tour.mp4', { type: 'video/mp4' })],
+          getData: () => '',
+        },
+      });
+      expect(source.src).toBe('blob:selected');
+      if (change === 'unmount') cleanup();
+      else active = false;
+      await act(async () => {
+        source.dispatchEvent(new Event('loadedmetadata'));
+      });
+      expect(revoke).toHaveBeenCalledWith('blob:selected');
+      expect(onUpload).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
   it.each(['carousel', 'reel'] as const)(
     'replaces the drop target in a %s even when another page is selected',
     (format) => {
@@ -110,7 +153,9 @@ describe('Editor media recovery', () => {
     expect(download().disabled).toBe(true);
     expect((screen.getByLabelText('Play') as HTMLButtonElement).disabled).toBe(true);
     expect(
-      screen.getAllByRole('button', { name: 'Review reel' }).every((b) => (b as HTMLButtonElement).disabled),
+      screen
+        .getAllByRole('button', { name: 'Review reel' })
+        .every((b) => (b as HTMLButtonElement).disabled),
     ).toBe(true);
     const incomplete = {
       ...design,
