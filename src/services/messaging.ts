@@ -510,6 +510,7 @@ export type SmsLine = { number: string; label?: string | null };
 
 export const getSmsThreads = async (params?: {
   line?: string;
+  incoming?: 1;
   scope?: 'inbox' | 'system';
   per_page?: number;
   page?: number;
@@ -521,6 +522,12 @@ export const getSmsThreads = async (params?: {
   const rows: SmsThreadSummary[] = response.data.data ?? [];
   if (params?.line && (!Array.isArray(response.data.lines) || rows.some(row => row.businessNumber !== params.line))) {
     throw new Error('The SMS inbox did not confirm the selected phone line.');
+  }
+  if (params?.incoming && (response.data.incoming !== true || rows.some(row => row.lastDirection !== 'INBOUND'))) {
+    throw new Error('The SMS inbox did not confirm the incoming filter.');
+  }
+  if (params?.filter === 'unanswered' && rows.some(row => !row.needsReply)) {
+    throw new Error('The SMS inbox returned a conversation that no longer needs a reply.');
   }
   return {
     lines: response.data.lines ?? [],

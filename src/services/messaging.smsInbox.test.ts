@@ -33,6 +33,25 @@ describe('SMS inbox API compatibility', () => {
     await expect(getSmsThreads({ line })).rejects.toThrow('selected phone line');
   });
 
+  it.each([
+    { data: [{ ...row, lastDirection: 'INBOUND' }] },
+    { data: [{ ...row, lastDirection: 'OUTBOUND' }], incoming: true },
+    { data: [], incoming: false },
+  ])('refuses a stale or mismatched Incoming response', async payload => {
+    get.mockResolvedValue({ data: { ...payload, lines, meta } });
+    await expect(getSmsThreads({ line, incoming: 1 })).rejects.toThrow('incoming filter');
+  });
+
+  it('treats the latest direction and reply status independently', async () => {
+    const received = { ...row, lastDirection: 'INBOUND', needsReply: false };
+    const outstanding = { ...row, lastDirection: 'OUTBOUND', needsReply: true };
+    get.mockResolvedValue({ data: { data: [received], lines, meta, incoming: true } });
+    expect((await getSmsThreads({ line, incoming: 1 })).data).toEqual([received]);
+    await expect(getSmsThreads({ line, incoming: 1, filter: 'unanswered' })).rejects.toThrow('needs a reply');
+    get.mockResolvedValue({ data: { data: [outstanding], lines, meta, incoming: false } });
+    expect((await getSmsThreads({ line, filter: 'unanswered' })).data).toEqual([outstanding]);
+  });
+
   it('accepts an empty result when a line has no visible conversations', async () => {
     get.mockResolvedValue({ data: { data: [], lines: [], meta: {} } });
     expect((await getSmsThreads({ line })).data).toEqual([]);

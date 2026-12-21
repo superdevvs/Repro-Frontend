@@ -77,7 +77,10 @@ export default function SmsCenter() {
   }, []);
   const systemSmsAllowed = canViewSystemSms(role);
   const scope: SmsInboxScope = systemSmsAllowed && searchParams.get('scope') === 'system' ? 'system' : 'inbox';
-  const [filter, setFilter] = useState<SmsThreadFilter>('all');
+  const requestedFilter = searchParams.get('filter');
+  const filter: SmsThreadFilter = scope === 'inbox' && (requestedFilter === 'unanswered' || requestedFilter === 'my_recents')
+    ? requestedFilter : 'all';
+  const incoming = scope === 'inbox' && searchParams.get('incoming') === '1';
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -96,7 +99,6 @@ export default function SmsCenter() {
   const isMobile = useMediaQuery('(max-width: 1024px)');
   const requestedThreadId = searchParams.get('thread');
   const autoSelectThread = useRef(true);
-  const pendingScope = useRef<SmsInboxScope | null>(null);
 
   useEffect(() => {
     const timeout = setTimeout(() => setDebouncedSearch(search.trim()), 250);
@@ -105,13 +107,14 @@ export default function SmsCenter() {
 
   const requestedLine = searchParams.get('line') ?? '';
   const line = /^\+\d{11,15}$/.test(requestedLine) ? requestedLine : '';
-  const threadsKey = ['sms-threads', { userId: user?.id, role, scope, line, filter, search: debouncedSearch, page }];
+  const threadsKey = ['sms-threads', { userId: user?.id, role, scope, line, incoming, filter, search: debouncedSearch, page }];
 
   const threadsQuery = useQuery({
     queryKey: threadsKey,
     queryFn: () =>
       getSmsThreads({
         line: line || undefined,
+        incoming: incoming ? 1 : undefined,
         filter: filter === 'all' ? undefined : filter,
         scope,
         search: debouncedSearch || undefined,
@@ -145,11 +148,6 @@ export default function SmsCenter() {
 
   useEffect(() => {
     if (isMobile || composeOpen) return;
-    if (pendingScope.current) {
-      if (pendingScope.current === scope) pendingScope.current = null;
-      return;
-    }
-
     if (!requestedThreadId && autoSelectThread.current && !desktopThreadId && threads.length > 0) {
       setDesktopThreadId(threads[0].id);
     }
@@ -276,12 +274,13 @@ export default function SmsCenter() {
       if (result.thread?.id && (result.thread.id !== sent.threadId || scope === 'system')) {
         const nextParams = new URLSearchParams(searchParams);
         nextParams.delete('scope');
+        nextParams.delete('filter');
+        nextParams.delete('incoming');
         if (line && result.thread?.businessNumber) nextParams.set('line', result.thread.businessNumber);
         nextParams.set('thread', result.thread.id);
         setSearchParams(nextParams, { replace: true });
         if (!isMobile) setDesktopThreadId(result.thread.id);
         setPage(1);
-        setFilter('all');
         setSearch('');
       }
       toast.success('Message sent');
@@ -337,6 +336,8 @@ export default function SmsCenter() {
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('compose');
       nextParams.delete('scope');
+      nextParams.delete('filter');
+      nextParams.delete('incoming');
       if (line && result.thread?.businessNumber) nextParams.set('line', result.thread.businessNumber);
       nextParams.delete('thread');
       if (result.thread?.id) {
@@ -344,13 +345,11 @@ export default function SmsCenter() {
         queryClient.invalidateQueries({ queryKey: ['sms-thread', result.thread.id] });
       }
       autoSelectThread.current = false;
-      pendingScope.current = null;
       setDesktopThreadId(result.thread?.id ?? null);
       setSearchParams(nextParams, { replace: true });
       setPage(1);
       setSearch('');
       setDebouncedSearch('');
-      setFilter('all');
     },
     onError: (error, sentCompose) => {
       if (mounted.current && currentCompose.current && currentActor.current === sentCompose.actorKey && currentLocation.current === sentCompose.composeKey) toast.error(getComposeErrorMessage(error, 'Unable to send message'));
@@ -484,7 +483,6 @@ export default function SmsCenter() {
 
   const startCompose = () => {
     if (composeSending || composeOpen) return;
-    pendingScope.current = null;
     autoSelectThread.current = false;
     setDesktopThreadId(null);
     setContactPanelOpen(false);
@@ -497,7 +495,6 @@ export default function SmsCenter() {
 
   const closeCompose = () => {
     if (composeSending) return;
-    pendingScope.current = null;
     autoSelectThread.current = false;
     setDesktopThreadId(null);
     const nextParams = new URLSearchParams(searchParams);
@@ -506,37 +503,32 @@ export default function SmsCenter() {
     setSearchParams(nextParams, { replace: true });
   };
 
-  const changeLineView = (number: string) => {
+  const changeInboxView = ({
+    number = line, received = incoming, view = filter, nextScope = scope,
+  }: { number?: string; received?: boolean; view?: SmsThreadFilter; nextScope?: SmsInboxScope }) => {
     if (composeSending || composeOpen || replySending) return;
+    if (nextScope === 'system' && !systemSmsAllowed) return;
     const params = new URLSearchParams(searchParams);
     if (number) params.set('line', number);
     else params.delete('line');
-    setContactPanelOpen(false);
-    setContactDrawerOpen(false);
+    if (nextScope === 'system') params.set('scope', 'system');
+    else params.delete('scope');
+    if (received && nextScope === 'inbox') params.set('incoming', '1');
+    else params.delete('incoming');
+    if (view !== 'all' && nextScope === 'inbox') params.set('filter', view);
+    else params.delete('filter');
+    if (scope !== nextScope) {
+      setSearch('');
+      setDebouncedSearch('');
+    }
     params.delete('thread');
     params.delete('compose');
+    setContactPanelOpen(false);
+    setContactDrawerOpen(false);
     autoSelectThread.current = false;
     setDesktopThreadId(null);
     setPage(1);
     setSearchParams(params, { replace: true });
-  };
-
-  const changeScope = (nextScope: SmsInboxScope, nextFilter: SmsThreadFilter = 'all') => {
-    if (composeSending) return;
-    if (nextScope === 'system' && !systemSmsAllowed) return;
-    autoSelectThread.current = false;
-    pendingScope.current = nextScope;
-    setDesktopThreadId(null);
-    setPage(1);
-    setFilter(nextScope === 'system' ? 'all' : nextFilter);
-    setSearch('');
-    setDebouncedSearch('');
-    const nextParams = new URLSearchParams(searchParams);
-    nextParams.delete('compose');
-    nextParams.delete('thread');
-    if (nextScope === 'system') nextParams.set('scope', 'system');
-    else nextParams.delete('scope');
-    setSearchParams(nextParams, { replace: true });
   };
 
   return (
@@ -555,10 +547,11 @@ export default function SmsCenter() {
               activeThreadId={activeThreadId ?? undefined}
               lines={threadsQuery.data?.lines ?? []}
               line={line}
+              incoming={incoming}
               lineViewDisabled={composeOpen || replySending}
-              onLineViewChange={changeLineView}
+              onLineViewChange={(number, received) => changeInboxView({ number, received })}
               filter={filter}
-              onFilterChange={(value) => { setFilter(value); setPage(1); }}
+              onFilterChange={view => changeInboxView({ view })}
               search={search}
               onSearchChange={(value) => { setSearch(value); setPage(1); if (!value.trim()) setDebouncedSearch(''); }}
               onSelectThread={(id) => { if (!composeSending) openThread(id); }}
@@ -568,7 +561,7 @@ export default function SmsCenter() {
               isRefreshing={threadsQuery.isFetching}
               scope={scope}
               canViewSystem={systemSmsAllowed}
-              onScopeChange={changeScope}
+              onScopeChange={(nextScope, view = 'all') => changeInboxView({ nextScope, view })}
               meta={threadsQuery.data?.meta}
               onPageChange={setPage}
               error={threadsQuery.isError}

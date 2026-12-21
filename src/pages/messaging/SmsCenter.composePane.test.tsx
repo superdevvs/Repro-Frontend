@@ -97,6 +97,8 @@ describe('SMS compose in the conversation pane', () => {
     await waitFor(() => expect(screen.getByLabelText('SMS sender number')).toHaveValue('1'));
     await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Still writing');
     expect(screen.getByLabelText('Business phone line')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Incoming' })).toBeDisabled();
+    expect(screen.getByRole('tab', { name: 'Unanswered' })).toBeDisabled();
     expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Still writing');
     expect(sendSms).not.toHaveBeenCalled();
   });
@@ -164,9 +166,9 @@ describe('SMS compose in the conversation pane', () => {
     expect(sendSms).not.toHaveBeenCalled();
   });
 
-  it('sends a new recipient using the chosen From number and opens the returned canonical Inbox thread', async () => {
+  it.each(['scope=system', 'incoming=1&filter=unanswered'])('opens the returned canonical Inbox thread after composing from %s', async view => {
     state.role = 'superadmin';
-    const user = userEvent.setup(); mount('/messaging/sms?scope=system&compose=new');
+    const user = userEvent.setup(); mount('/messaging/sms?' + view + '&compose=new');
     const pane = await screen.findByRole('region', { name: 'New SMS' });
     expect(within(pane).getByRole('textbox', { name: 'To' })).toHaveValue('');
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'SMS sender number' })).toHaveValue('1'));

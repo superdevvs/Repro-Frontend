@@ -55,6 +55,30 @@ beforeEach(() => {
 afterEach(() => { cleanup(); clients.splice(0).forEach(client => client.clear()); });
 
 describe('SMS inbox scopes and search', () => {
+  it('keeps Incoming, Unanswered and line through search, pagination and live refresh', async () => {
+    const user = userEvent.setup();
+    mount('/messaging/sms?line=%2B12025550101&incoming=1&filter=unanswered');
+    expect(await screen.findByRole('button', { name: 'Incoming' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('tab', { name: 'Unanswered' })).toHaveAttribute('aria-selected', 'true');
+    await user.type(screen.getByRole('textbox', { name: 'Search SMS' }), 'kitchen');
+    const params = { line: '+12025550101', incoming: 1, filter: 'unanswered', search: 'kitchen' };
+    await waitFor(() => expect(getSmsThreads).toHaveBeenLastCalledWith(expect.objectContaining({ ...params, page: 1 })));
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    await screen.findByText('Page 2 of 2');
+    vi.mocked(getSmsThreads).mockClear();
+    act(() => state.onThreadUpdated?.({ ...active, lastDirection: 'OUTBOUND', needsReply: false }));
+    await waitFor(() => expect(getSmsThreads).toHaveBeenLastCalledWith(expect.objectContaining({ ...params, page: 2 })));
+    await user.click(screen.getByRole('button', { name: 'Incoming' }));
+    await waitFor(() => expect(getSmsThreads).toHaveBeenLastCalledWith(expect.objectContaining({ ...params, incoming: undefined, page: 1 })));
+  });
+
+  it('ignores unknown view and direction values', async () => {
+    mount('/messaging/sms?incoming=0&filter=not-a-view');
+    await screen.findByRole('button', { name: /Client conversation/ });
+    expect(getSmsThreads).toHaveBeenLastCalledWith(expect.objectContaining({ incoming: undefined, filter: undefined }));
+    expect(screen.getByRole('tab', { name: 'Inbox' })).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('retains the line through search, pagination and live refresh', async () => {
     const user = userEvent.setup();
     mount('/messaging/sms?line=%2B12025550101');
@@ -84,9 +108,13 @@ describe('SMS inbox scopes and search', () => {
     vi.mocked(getSmsThreads).mockResolvedValue({ data: [active], meta: {}, lines: [{ number, label: 'Main' }] });
     mount();
     await user.selectOptions(await screen.findByLabelText('Business phone line'), await screen.findByText('Main (202) 555-0101'));
-    await waitFor(() => expect(getSmsThreads).toHaveBeenLastCalledWith(expect.objectContaining({ line: number, page: 1 })));
+    await user.click(screen.getByRole('button', { name: 'Incoming' }));
+    await waitFor(() => expect(getSmsThreads).toHaveBeenLastCalledWith(expect.objectContaining({ line: number, incoming: 1, page: 1 })));
     await user.click(screen.getByRole('tab', { name: 'System' }));
-    await waitFor(() => expect(getSmsThreads).toHaveBeenLastCalledWith(expect.objectContaining({ line: number, scope: 'system' })));
+    await waitFor(() => expect(getSmsThreads).toHaveBeenLastCalledWith(expect.objectContaining({ line: number, scope: 'system', incoming: undefined })));
+    expect(screen.queryByRole('button', { name: 'Incoming' })).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Inbox' }));
+    expect(await screen.findByRole('button', { name: 'Incoming' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('clears the old conversation and restores a reply draft only in its own thread', async () => {
