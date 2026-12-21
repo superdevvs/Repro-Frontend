@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
 import { formats, type Artwork, type Brand } from './printModel';
 import { importImage } from './printStore';
@@ -30,7 +30,16 @@ export function TextField({
 function UploadField({ label, scope, save }: { label: string; scope: string; save: (key: string) => void }) {
   const [status, setStatus] = useState('');
   const latest = useRef(save);
-  latest.current = save;
+  const selection = useRef<symbol | null>(null);
+  useLayoutEffect(() => {
+    latest.current = save;
+  }, [save]);
+  // An import may finish after a different project or inspector has replaced this field.
+  useLayoutEffect(() => {
+    return () => {
+      selection.current = null;
+    };
+  }, [scope]);
   return (
     <div>
       <label className="ps-upload">
@@ -44,12 +53,16 @@ function UploadField({ label, scope, save }: { label: string; scope: string; sav
             const file = e.target.files?.[0];
             e.target.value = '';
             if (!file) return;
+            const request = Symbol();
+            selection.current = request;
             setStatus('Saving photo…');
             try {
               const key = await importImage(scope, file);
+              if (request !== selection.current) return;
               latest.current(key);
               setStatus('Photo saved on this device.');
             } catch (error) {
+              if (request !== selection.current) return;
               setStatus(error instanceof Error ? error.message : 'Unable to save photo.');
             }
           }}
