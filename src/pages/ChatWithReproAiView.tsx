@@ -8,6 +8,7 @@ import { Archive, ArrowLeft, BookOpen, Clock, Code, FileIcon, FileText, Link as 
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 import { AiMessageBubble } from '@/components/ai/AiMessageBubble';
 import { useRobbieActionFeedback } from '@/components/ai/useRobbieActionFeedback';
+import './robbieChat.css';
 import { useIsXLarge } from '@/hooks/use-media-query';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
@@ -322,7 +323,7 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
               tabMode === 'history'
                 ? "pb-16 md:pb-0"
                 : isMobile
-                  ? viewMode === 'chat' ? "pb-56" : "pb-[calc(8rem+var(--mobile-bottom-nav-height,0px))]"
+                  ? viewMode === 'chat' ? "pb-56" : "robbie-mobile-home"
                   : ""
             )}
           >
@@ -338,7 +339,7 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -8 }}
                       transition={{ duration: 0.24, ease: 'easeOut' }}
-                      className="flex flex-col items-center justify-center space-y-3 md:space-y-4 px-4 py-6 md:py-10 min-h-[calc(100vh-180px)] md:min-h-[calc(100vh-200px)]"
+                      className="robbie-welcome flex flex-col items-center justify-center space-y-3 md:space-y-4 px-4 py-6 md:py-10"
                     >
                       {/* Welcome Section - Top-aligned */}
                       <motion.div
@@ -495,7 +496,7 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
                                 <button
                                   key={session.id}
                                   onClick={() => handleSessionClick(session)}
-                                  className="group w-full text-left scroll-mb-48"
+                                  className="robbie-recent-chat group w-full text-left"
                                 >
                                   <div className="flex items-center gap-3 rounded-lg border border-transparent p-2.5 md:p-3 transition-colors hover:border-border hover:bg-secondary/50">
                                     <div className="flex h-8 w-8 md:h-9 md:w-9 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10 transition-colors group-hover:bg-primary/20">
@@ -807,7 +808,7 @@ export function ChatWithReproAiView(props: ChatWithReproAiViewProps) {
             <div className={cn(
               "border-t border-border/10 bg-background",
               isMobile
-                ? "fixed inset-x-0 bottom-[var(--mobile-bottom-nav-height,env(safe-area-inset-bottom,0px))]"
+                ? "robbie-mobile-composer fixed inset-x-0"
                 : "sticky bottom-0 pb-2",
               overviewShootId ? "z-[60]" : "z-[80]"
             )}>

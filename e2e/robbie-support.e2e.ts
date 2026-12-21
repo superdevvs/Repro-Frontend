@@ -50,6 +50,7 @@ test('mobile Robbie docks the message field to navigation and places the tabs an
   const nav = page.locator('[data-mobile-bottom-nav]');
   const conversation = page.getByRole('button', { name: /Existing shoot conversation/ });
   await expect(conversation).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('svg[data-robbie][data-state="ready"][data-motion="loop"] linearGradient')).toHaveCount(1);
   await expect(nav.getByRole('link', { name: 'New Shoot' })).toBeVisible();
 
   const expectFieldTouchingNav = async () => {
@@ -120,6 +121,12 @@ for (const scenario of [
     const requests = await fixture(page, baseURL, scenario.role, scenario.theme);
     await page.goto('/chat-with-reproai');
     await expect(page.getByRole('button', { name: /Existing shoot conversation/ })).toBeVisible({ timeout: 60_000 });
+    if (scenario.width >= 1024) {
+      const link = page.locator('a[data-sidebar-active="true"][aria-label="Chat with Robbie"]');
+      await expect(link).toBeVisible();
+      const linkColor = await link.evaluate(element => getComputedStyle(element).color);
+      await expect(link.locator('svg path').first()).toHaveCSS('fill', linkColor);
+    }
     if (scenario.role !== 'admin') await expect(page.getByText('Book a New Shoot', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: /Existing shoot conversation/ }).click();
     await expect(page.getByText(existingMessage.content, { exact: true })).toBeVisible();

@@ -335,10 +335,7 @@ export function SidebarLinks({ isCollapsed, role }: SidebarLinksProps) {
           <ReproAiIcon
             motion="off"
             useSolid={isChatActive}
-            className={cn(
-              'relative z-20 h-5 w-5 flex-shrink-0',
-              isChatActive && 'text-sidebar-primary-foreground'
-            )}
+            className="relative z-20 h-5 w-5 flex-shrink-0"
           />
           {!isCollapsed && (
             <span className="relative z-20 leading-tight">

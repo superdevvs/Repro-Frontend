@@ -1,0 +1,22 @@
+/* Reserve the fixed composer and the measured navigation inset for the final chat row. */
+.robbie-mobile-home {
+  padding-bottom: calc(8rem + var(--mobile-bottom-nav-height, 0px));
+}
+
+.robbie-mobile-composer {
+  bottom: var(--mobile-bottom-nav-height, env(safe-area-inset-bottom, 0px));
+}
+
+.robbie-mobile-home .robbie-recent-chat {
+  scroll-margin-bottom: calc(8rem + var(--mobile-bottom-nav-height, 0px));
+}
+
+.robbie-welcome {
+  min-height: calc(100vh - 180px);
+}
+
+@media (min-width: 768px) {
+  .robbie-welcome {
+    min-height: calc(100vh - 200px);
+  }
+}
