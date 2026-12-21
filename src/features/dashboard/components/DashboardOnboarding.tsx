@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { ReproAiIcon } from "@/components/icons/ReproAiIcon";
+import { robbieDurations } from "@/components/icons/robbieStates";
 import { cn } from "@/lib/utils";
 import { sendAiMessage } from "@/services/aiService";
 
@@ -202,6 +203,7 @@ export const DashboardOnboarding: React.FC<DashboardOnboardingProps> = ({
   const [activeStep, setActiveStep] = useState(() => getSafeStep(lastStep));
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [greeting, setGreeting] = useState<"new" | "happy" | "seen">("new");
   const [helpMessage, setHelpMessage] = useState("");
   const [helpMessages, setHelpMessages] = useState<MiniRobbieMessage[]>([
     {
@@ -335,7 +337,23 @@ export const DashboardOnboarding: React.FC<DashboardOnboardingProps> = ({
     onReplay();
   };
 
+  useEffect(() => {
+    if (greeting !== "happy") return;
+    const finish = () => setGreeting("seen");
+    if (!tourVisible || !helpOpen || helpSending || document.hidden) {
+      finish();
+      return;
+    }
+    const timer = window.setTimeout(finish, robbieDurations.happy);
+    document.addEventListener("visibilitychange", finish);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", finish);
+    };
+  }, [greeting, tourVisible, helpOpen, helpSending]);
+
   const handleToggleHelp = () => {
+    if (!helpOpen && greeting === "new") setGreeting("happy");
     if (!helpOpen) onHelpOpened?.();
     setHelpOpen((open) => !open);
   };
@@ -584,8 +602,8 @@ export const DashboardOnboarding: React.FC<DashboardOnboardingProps> = ({
                 <div className="flex items-center justify-between border-b border-border px-3 py-2">
                   <div className="flex items-center gap-2">
                     <ReproAiIcon
-                      state={helpSending ? "thinking" : helpFailed ? "worried" : "ready"}
-                      motion={helpSending ? "auto" : "off"}
+                      state={helpSending ? "thinking" : helpFailed ? "worried" : greeting === "happy" ? "happy" : "ready"}
+                      motion={helpSending ? "auto" : greeting === "happy" && !helpFailed ? "once" : "off"}
                       className="h-5 w-5"
                     />
                     <div>

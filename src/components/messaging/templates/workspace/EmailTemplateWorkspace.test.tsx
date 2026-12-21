@@ -98,6 +98,18 @@ describe('production email workspace', () => {
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
+  it('shows Curious while the assistant needs details and resets it on discard', async () => {
+    setup();
+    mocks.suggest.mockResolvedValueOnce({ assistant_context: { model: 'fixture', sources: [], needs_input: ['Which date?'] } });
+    fireEvent.change(screen.getByLabelText('Ask Robbie'), { target: { value: 'Add the date' } });
+    fireEvent.click(screen.getByRole('button', { name: /Ask Robbie ↑/ }));
+    expect(await screen.findByText('Which date?')).toBeVisible();
+    expect(document.querySelector('[data-state="curious"]')).toHaveAttribute('data-motion', 'once');
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(document.querySelector('[data-state="curious"]')).toBeNull();
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
   it('compares a Robbie suggestion, discards or applies it explicitly, and supports undo', async () => {
     setup();
     mocks.suggest.mockResolvedValue({ subject: 'A revised subject', editor_document_json: { ...template.editor_document_json } });

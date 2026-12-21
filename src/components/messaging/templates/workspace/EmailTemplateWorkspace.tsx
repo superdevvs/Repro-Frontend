@@ -108,6 +108,7 @@ export function EmailTemplateWorkspace({ template: initialTemplate, open, onClos
   const disabled = Boolean(pending || busy);
   const assistantVisible = open && (isMobile ? mobilePanel === 'robbie' : assistantOpen);
   const animateHeader = assistantVisible && !busy && (chat.length === 0 || suggestedArtwork.running);
+  const askingForDetails = !busy && !suggestedArtwork.running && Boolean(assistantContext?.needs_input?.length);
   const deliveryBlocked = Boolean(mediaTransfers || media.running || suggestedArtwork.running);
   const document = visible.editor_document_json;
   const connected = Boolean(template?.editable_content_blocks?.length);
@@ -323,7 +324,9 @@ export function EmailTemplateWorkspace({ template: initialTemplate, open, onClos
     <main className="ews-workspace" data-mobile-panel={mobilePanel} data-assistant-open={assistantOpen}>
       <aside className="ews-robbie" aria-label="Robbie assistant" hidden={!assistantVisible}>
         <div className="ews-robbie-heading">
-          <span><ReproAiIcon size={24} state={suggestedArtwork.running ? 'working' : 'ready'} motion={animateHeader ? 'loop' : 'off'} /></span>
+          <span><ReproAiIcon size={24}
+            state={suggestedArtwork.running ? 'working' : askingForDetails ? 'curious' : 'ready'}
+            motion={animateHeader ? 'loop' : askingForDetails ? 'once' : 'off'} paused={!assistantVisible} /></span>
           <div><h2>Robbie</h2><p>Draft and refine your email</p></div>
         </div>
         <div className="ews-conversation" aria-live="polite"><div className="ews-welcome"><h3>How can I help?</h3><p>Start fresh, open a template, or select a section. Tell me what you need and we’ll shape it together.</p>{['Write a helpful email with photographer preparation tips', 'Create a client update using the details I provide', 'Make this email shorter and warmer'].map(text => <button key={text} disabled={disabled} onClick={() => { setInstruction(text); promptRef.current?.focus(); }}>{text}<span>↗</span></button>)}</div>
