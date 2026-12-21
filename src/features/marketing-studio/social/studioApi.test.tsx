@@ -221,6 +221,66 @@ it('opens the selected network in an isolated tab, refreshes and disconnects onl
   expect(screen.getByText('Personal')).toBeTruthy();
   expect(connections).toHaveBeenCalledTimes(1);
 });
+it('syncs on returning to the original tab and coalesces mobile resume events', async () => {
+  popup();
+  vi.spyOn(studio, 'connections').mockResolvedValue({ ...linkedin, accounts: [] });
+  vi.spyOn(studio, 'link').mockResolvedValue({ url: 'https://app.postforme.dev/link?state=private' });
+  const refresh = vi.spyOn(studio, 'refresh').mockResolvedValue(linkedin);
+  open(<Accounts scope="7" />);
+  fireEvent.click(await screen.findByRole('button', { name: /LinkedIn .*Connect$/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Connect LinkedIn/ }));
+  await screen.findByText(/Finish linking/);
+  expect(refresh).not.toHaveBeenCalled();
+  expect(localStorage.getItem('social-link:7')).not.toContain('private');
+  fireEvent(window, new Event('focus'));
+  fireEvent(document, new Event('visibilitychange'));
+  fireEvent(window, new Event('pageshow'));
+  await screen.findByText('Connected');
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(localStorage.getItem('social-link:7')).toBeNull();
+  expect(screen.getByText('2 connected profiles')).toBeTruthy();
+});
+
+it('does not accept an account from a redirect or sync a different client’s login', async () => {
+  vi.spyOn(studio, 'connections').mockResolvedValue({ ...linkedin, accounts: [] });
+  const refresh = vi.spyOn(studio, 'refresh');
+  localStorage.setItem('social-link:8', JSON.stringify({ channel: 'linkedin', count: 0, started: Date.now() }));
+  localStorage.setItem('social-link:7', JSON.stringify({ channel: 'linkedin', count: 0, started: Date.now() - 3600000 }));
+  open(<Accounts scope="7" />, root + '/accounts?provider=linkedin&isSuccess=true&accountIds=fake');
+  await screen.findByRole('button', { name: /LinkedIn .*Connect$/ });
+  fireEvent(window, new Event('pageshow'));
+  expect(refresh).not.toHaveBeenCalled();
+  expect(screen.queryByText('Connected')).toBeNull();
+  expect(localStorage.getItem('social-link:8')).not.toBeNull();
+});
+
+it('handles cancelled sign-in without displaying provider errors or claiming a connection', async () => {
+  vi.spyOn(studio, 'connections').mockResolvedValue({ ...linkedin, accounts: [] });
+  const refresh = vi.spyOn(studio, 'refresh');
+  localStorage.setItem('social-link:7', JSON.stringify({ channel: 'linkedin', count: 0, started: Date.now() }));
+  open(<Accounts scope="7" />, root + '/accounts?provider=linkedin&isSuccess=false&error=private');
+  await screen.findByText(/Connection cancelled/);
+  fireEvent(window, new Event('focus'));
+  expect(screen.queryByText(/private/)).toBeNull();
+  expect(refresh).not.toHaveBeenCalled();
+  expect(localStorage.getItem('social-link:7')).toBeNull();
+});
+
+it('aborts a returning profile refresh if the signed-in client changes', async () => {
+  vi.spyOn(studio, 'connections').mockResolvedValue({ ...linkedin, accounts: [] });
+  const pending = deferred<LinkState>();
+  const refresh = vi.spyOn(studio, 'refresh').mockReturnValue(pending.promise);
+  localStorage.setItem('social-link:7', JSON.stringify({ channel: 'linkedin', count: 0, started: Date.now() }));
+  const { client } = open(<Accounts scope="7" />, root + '/accounts?provider=linkedin&isSuccess=true');
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  localStorage.setItem('authToken', 'new-session');
+  fireEvent(window, new Event('storage'));
+  expect(refresh.mock.calls[0][0]?.aborted).toBe(true);
+  await act(async () => pending.resolve(linkedin));
+  await screen.findByText(/sign-in changed/);
+  expect(client.getQueryData<LinkState>(['social', '7', 'links'])?.accounts).not.toEqual(linkedin.accounts);
+});
+
 it('closes the empty tab on a mismatched channel and never sends it to an unverified URL', async () => {
   const tab = popup();
   vi.spyOn(studio, 'connections').mockResolvedValue(linkedin);
@@ -231,6 +291,7 @@ it('closes the empty tab on a mismatched channel and never sends it to an unveri
   await screen.findByText(/Could not open a verified/);
   expect(tab.close).toHaveBeenCalled();
   expect(tab.location.replace).not.toHaveBeenCalled();
+  expect(localStorage.getItem('social-link:7')).toBeNull();
 });
 it('does not create a connection request when pop-ups are blocked', async () => {
   vi.spyOn(window, 'open').mockReturnValue(null);
@@ -239,6 +300,7 @@ it('does not create a connection request when pop-ups are blocked', async () => 
   fireEvent.click(await screen.findByText('2 connected profiles'));
   fireEvent.click(screen.getByRole('button', { name: /Add another profile/ }));
   await screen.findByText(/Allow pop-ups/);
+  expect(localStorage.getItem('social-link:7')).toBeNull();
   expect(apiClient.post).not.toHaveBeenCalled();
 });
 it('keeps all sixteen manual channels available when connections are disabled', async () => {

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { resolve } from 'node:path';
 import { installStudioFixtures } from './helpers/studio-v4-fixtures';
 import fixtures from '../src/components/listing-studio/client/studioFixtures.test-data.json' with { type: 'json' };
@@ -75,6 +75,77 @@ test('Social Studio offers Post for Me connection only for enabled channels', as
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   expect(requests).toEqual(['GET /api/social-studio/accounts', 'GET /api/social-studio/accounts']);
+});
+
+test('Social Studio syncs Instagram after the mobile Post for Me return in both tabs', async ({ page, context, baseURL }) => {
+  const viewport = { width: 390, height: 844 };
+  await page.setViewportSize(viewport);
+  await install(page, baseURL, 'dark');
+  const accounts = '/marketing-studio/social/accounts';
+  const auth = 'https://app.postforme.dev/connect/instagram?state=fixture';
+  const callback = new URL(accounts + '?provider=instagram&isSuccess=true&projectId=dummy&accountIds=fake', baseURL);
+  const profile = { id: 'local-ig-1', channel: 'instagram', label: '@studio_fixture', formats: ['image'] };
+  let authorized = false;
+  let synced = false;
+  const writes: string[] = [];
+  const social = async (route: Route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname.replace('/api/social-studio/', '');
+    const data = (value: unknown) => route.fulfill({ json: { data: value } });
+    if (req.method() === 'OPTIONS') return route.fulfill({ json: {} });
+    if (req.method() !== 'GET') writes.push(req.method() + ' ' + path);
+    if (path === 'accounts/link' && req.method() === 'POST') {
+      expect(req.postDataJSON()).toEqual({ channel: 'instagram' });
+      return data({ url: auth });
+    }
+    if (path === 'accounts/refresh' && req.method() === 'POST') {
+      expect(req.postDataJSON()).toEqual({});
+      synced = authorized;
+    } else if (path !== 'accounts' || req.method() !== 'GET') {
+      return req.method() === 'GET' ? data([]) : route.abort();
+    }
+    return data({ configured: true, channels: ['instagram'], accounts: synced ? [profile] : [] });
+  };
+  await page.route('**/api/social-studio/**', social);
+  await page.goto(accounts);
+  await page.getByRole('button', { name: /^Instagram .*Connect$/ }).click();
+  const user = await page.evaluate(() => JSON.parse(localStorage.getItem('user')!));
+
+  // Intercept the popup's first navigation at context level. Reinstalling the page
+  // fixture there would clear the shared client session and pending login marker.
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.href === auth) return route.fulfill({
+      contentType: 'text/html', body: '<a href="' + callback.href + '">Authorize Instagram</a>',
+    });
+    if (url.href === callback.href) authorized = true;
+    if (url.pathname.startsWith('/api/social-studio/')) return social(route);
+    if (url.pathname.startsWith('/api/')) {
+      if (url.pathname === '/api/user') return route.fulfill({ json: user });
+      if (url.pathname === '/api/listing-studio/client/account') return route.fulfill({ json: { data: fixtures.account } });
+      return route.fulfill({ json: { data: [], notifications: [], unread_count: 0 } });
+    }
+    return url.origin === baseURL && route.request().method() === 'GET' ? route.continue() : route.abort();
+  });
+  const opened = context.waitForEvent('page');
+  await page.getByRole('dialog').getByRole('button', { name: /Connect Instagram/ }).click();
+  const popup = await opened;
+  await popup.setViewportSize(viewport);
+  await popup.waitForURL(auth);
+  expect(await popup.evaluate(() => window.opener === null)).toBe(true);
+  await popup.getByRole('link', { name: 'Authorize Instagram' }).click();
+
+  const expectConnected = async (tab: Page) => {
+    const card = tab.getByRole('button', { name: /^Instagram / });
+    await expect(card.getByText('Connected', { exact: true })).toBeVisible();
+    await expect(card.getByText(profile.label, { exact: true })).toBeVisible();
+  };
+  await expectConnected(popup);
+  await page.bringToFront();
+  await expectConnected(page);
+  await page.reload();
+  await expectConnected(page);
+  expect(writes).toEqual(['POST accounts/link', 'POST accounts/refresh']);
 });
 
 async function expectDashboardBackground(page: Page) {

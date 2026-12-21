@@ -21,6 +21,7 @@ import {
 } from './studioApi';
 import { Badge, Icon, MediaThumb } from './StudioParts';
 import { canConnect, verifiedAccountLink } from './accountLinks';
+import { useLinkReturn } from './useLinkReturn';
 import { sessionChanged, useStudioSession } from './useStudioSession';
 
 export function Accounts({ scope }: { scope: string }) {
@@ -43,10 +44,19 @@ function AccountManager({ scope }: { scope: string }) {
     retry: 1,
   });
   const state = query.error ? undefined : query.data;
+  const linking = useLinkReturn(scope, {
+    refresh: () => perform('refresh', studio.refresh),
+    reload: () => {
+      if (!active()) return;
+      notify('');
+      void query.refetch();
+    },
+    cancelled: () => fail('Connection cancelled or unsuccessful. You can try again.'),
+  });
   async function perform(
     code: 'link' | 'refresh' | 'disconnect',
     execute: (signal: AbortSignal) => Promise<LinkState | { url: string }>,
-  ) {
+  ): Promise<LinkState | undefined> {
     if (action || !active()) return;
     const signal = check();
     busy(code);
@@ -78,16 +88,18 @@ function AccountManager({ scope }: { scope: string }) {
         )
           throw Error('Could not open a verified account link.');
         tab.location.replace(result.url);
-        notify('Finish linking in the new tab, then refresh accounts here.');
+        linking.start(target, current.filter(a => !a.disconnectPending).length);
+        notify('Finish linking in the new tab. Accounts will update automatically.');
       } else {
         await client.cancelQueries({ queryKey, exact: true });
         check();
         client.setQueryData(queryKey, result);
         notify(
           code === 'refresh'
-            ? 'Accounts refreshed.'
+            ? linking.finish(result)
             : 'Account disconnected. Unsent scheduled posts have stopped. Already submitted posts may still publish.',
         );
+        return result;
       }
     } catch (e) {
       closeBlank();
@@ -164,7 +176,7 @@ function AccountManager({ scope }: { scope: string }) {
                 {profiles.some((account) => account.disconnectPending)
                   ? 'Retry disconnect'
                   : profiles.length
-                    ? 'Manage accounts'
+                    ? 'Connected'
                     : canLink
                       ? 'Connect'
                       : 'Finish in app'}
@@ -218,7 +230,7 @@ function AccountManager({ scope }: { scope: string }) {
             <>
               <p>
                 Authorize the {names[target]} profile you want to use through Post for Me. Connecting
-                does not publish anything. Return here and refresh accounts when you finish.
+                does not publish anything. Your accounts will update when you return.
               </p>
               <button
                 className="ss-btn primary"
