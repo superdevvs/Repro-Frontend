@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Navbar } from './Navbar';
 import { PageTransition } from './PageTransition';
@@ -70,7 +70,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, clas
   };
   const [bottomNavHeight, setBottomNavHeight] = React.useState(0);
   const isDashboardRoute = location.pathname === '/dashboard' || location.pathname.startsWith('/dashboard/');
-  const isShootHistoryRoute = location.pathname === '/shoot-history';
+  const isShootHistoryRoute = !!matchPath('/shoot-history', location.pathname);
   const isSupportWorkspace = location.pathname === '/messaging/email/inbox' && isSupportInbox(location.search);
   const isCallsWorkspace = location.pathname === '/calls' || location.pathname.startsWith('/calls/');
   const useCompactShell = isMobile || (isDashboardRoute && isCompactDashboardShell);

@@ -22,13 +22,17 @@ const shoots = Array.from({ length: 12 }, (_, index) => ({
 const viewports = [
   { width: 1440, view: 'list' },
   { width: 1440, view: 'photos' },
+  { width: 1280, view: 'photos', path: '/shoot-history/' },
+  { width: 1279, view: 'photos' },
   { width: 1100, view: 'photos' },
   { width: 844, height: 390, view: 'photos' },
   { width: 720, view: 'photos' },
   { width: 390, view: 'photos' },
+  { width: 375, view: 'photos', path: '/Shoot-History/' },
+  { width: 320, view: 'photos' },
 ];
 
-for (const { width, height = 700, view } of viewports) {
+for (const { width, height = 700, view, path = '/shoot-history' } of viewports) {
   test(`Delivered ${view} tabs stay flush when scrolling up and down at ${width}px`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width, height });
     await installDashboardMobileFixtures(page, baseURL, 'admin', true);
@@ -46,7 +50,7 @@ for (const { width, height = 700, view } of viewports) {
       });
     });
 
-    await page.goto(`/shoot-history?tab=delivered&view=${view}`);
+    await page.goto(`${path}?tab=delivered&view=${view}`);
     const tabs = page.locator('[data-shoot-history-sticky-tabs]');
     await expect(tabs.getByRole('tab', { name: 'Delivery', exact: true })).toHaveAttribute('aria-selected', 'true');
     await expect(tabs.getByRole('button', { name: 'Awaiting Finalize', exact: true })).toBeVisible();
@@ -80,6 +84,9 @@ for (const { width, height = 700, view } of viewports) {
     }
 
     await page.screenshot({ path: test.info().outputPath('after-scroll-up.png') });
+    const bottom = await scroller.evaluate(element => element.scrollHeight - element.clientHeight);
+    expect(bottom).toBeGreaterThan(0);
+    await scrollTo(bottom);
     await scrollTo(0);
     await expect.poll(async () => Math.abs(await gap() - restingGap)).toBeLessThanOrEqual(1);
   });

@@ -161,12 +161,14 @@ describe('dashboard page loading integration', () => {
     expect(container.querySelector('main')).toHaveClass('overflow-hidden');
   });
 
-  it.each(['/availability', '/shoot-history'])('locks %s desktop main scroll, fills the flex chain, and hides footer', (path) => {
+  it.each(['/availability', '/shoot-history', '/shoot-history/', '/Shoot-History'])('locks %s desktop main scroll, fills the flex chain, and hides footer', (path) => {
     viewport.availabilityDesktop = true;
     const { container } = render(<MemoryRouter initialEntries={[path]}><DashboardLayout><button>Page action</button></DashboardLayout></MemoryRouter>);
     const main = container.querySelector('main');
     expect(main).toHaveClass('overflow-hidden');
     expect(main).toHaveClass('flex');
+    if (path === '/availability') expect(main).not.toHaveClass('!pt-0');
+    else expect(main).toHaveClass('!pt-0');
     expect(container.querySelector('footer')).toBeNull();
   });
 

@@ -12,7 +12,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Outlet, matchPath, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./components/auth";
 import { LoginRedirect } from './components/auth/LoginRedirect';
 import { ListingStudioClaimEntry } from './components/listing-studio/ListingStudioClaimEntry';
@@ -168,7 +168,7 @@ const getDashboardLayoutClassName = (
     return '!p-0 !pb-0 !min-h-0';
   }
 
-  if (pathname === '/availability' || pathname === '/shoot-history') {
+  if (pathname === '/availability' || matchPath('/shoot-history', pathname)) {
     // DashboardLayout locks main scroll + hides footer at xl+ for Availability
     // and Shoot History calendar fill. Keep !min-h-0 always; !overflow-hidden is
     // belt-and-suspenders for xl while phones/tablets stay scrollable.
