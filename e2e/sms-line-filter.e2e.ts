@@ -2,14 +2,17 @@ import { expect, test } from '@playwright/test';
 import { installDashboardMobileFixtures } from './helpers/dashboard-mobile-fixtures';
 
 const lines = [
-  { number: '+12025550101', label: 'Main' },
-  { number: '+12025550102', label: 'Editing' },
+  { number: '+12025550101', label: 'Main', unanswered: 0 },
+  { number: '+12025550102', label: 'Editing', unanswered: 2 },
 ];
 
 for (const width of [320, 390, 1440]) {
   test(`SMS line, direction and Unanswered stay scoped at ${width}px`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width, height: 840 });
-    await installDashboardMobileFixtures(page, baseURL, 'admin', true, ['messaging', 'messaging-sms']);
+    await installDashboardMobileFixtures(page, baseURL, 'superadmin', true, ['messaging', 'messaging-sms']);
+    await page.route('**/api/voice/browser/config', route => route.fulfill({ json: {
+      enabled: false, ready: false, blockers: [], capabilities: { human_outbound: false, receive_calls: false },
+    } }));
     await page.route('**/api/messaging/templates**', route => route.fulfill({ json: [] }));
     await page.route('**/api/messaging/sms/groups', route => route.fulfill({ json: [] }));
     const seen: URLSearchParams[] = [];
@@ -70,6 +73,10 @@ for (const width of [320, 390, 1440]) {
     await expect(contact('Morgan Green')).toHaveCount(0);
     await expect(contact('Taylor West')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    const selection = picker.locator('option:checked');
+    await expect(selection).toHaveAttribute('aria-label', 'Editing (202) 555-0102 · 2 unanswered');
+    await expect(selection).toContainText('0102');
+    await expect(selection).toContainText('2 unanswered');
     // Leave room for the distinguishing last four digits, even at phone widths.
     expect(await picker.evaluate(element => {
       const select = element as HTMLSelectElement;
