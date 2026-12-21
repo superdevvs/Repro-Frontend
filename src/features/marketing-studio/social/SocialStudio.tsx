@@ -16,6 +16,7 @@ import {
   status,
 } from './studioApi';
 import { Accounts, Calendar, Automations } from './StudioManage';
+import { StudioSwitcher } from '../StudioSwitcher';
 import './studio.css';
 
 const Workspace = lazy(() => import('./StudioWorkspace'));
@@ -59,12 +60,8 @@ export function StudioShell({ scope }: { scope: string }) {
           element={
             <>
               <header className="ss-top">
-                <div className="ss-flex">
-                  <span>Marketing Studio</span>
-                  <Icon name="ChevronRight" />
-                  <strong>Social Media Studio</strong>
-                </div>
-                <nav aria-label="Social Media Studio">
+                <StudioSwitcher />
+                <nav className="ss-tabs" aria-label="Social Media Studio">
                   {tabs.map(([path, icon, label]) => (
                     <NavLink key={label} end to={root + path}>
                       <Icon name={icon} />

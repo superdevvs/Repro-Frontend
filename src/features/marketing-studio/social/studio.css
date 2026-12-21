@@ -45,8 +45,8 @@
 .ss-flex,
 .ss-tools,
 .ss-arrows,
-.ss-top nav,
-.ss-top nav > a,
+.ss-top .ss-tabs,
+.ss-top .ss-tabs > a,
 .ss-kinds,
 .ss-count,
 .ss-btn,
@@ -71,15 +71,11 @@
   column-gap: 32px;
   flex-wrap: wrap;
 }
-.ss-top strong {
-  font-size: 16px;
-  letter-spacing: -0.35px;
-}
-.ss-top nav {
+.ss-top .ss-tabs {
   align-self: stretch;
   gap: clamp(8px, 2.4vw, 42px);
 }
-.ss-top nav > a {
+.ss-top .ss-tabs > a {
   position: relative;
   min-height: 54px;
   height: 100%;
@@ -89,7 +85,7 @@
   font-weight: 500;
   justify-content: center;
 }
-.ss-top nav > a.active {
+.ss-top .ss-tabs > a.active {
   border-color: #0864db;
   color: var(--ss-blue);
   font-weight: 600;
@@ -132,7 +128,7 @@
 }
 .ss-page p,
 .ss-shell small,
-.ss-top a {
+.ss-top .ss-tabs a {
   color: var(--ss-muted);
 }
 .ss-page p {
@@ -175,7 +171,7 @@
 .ss-hint .ss-icon {
   filter: brightness(0) invert(1);
 }
-.ss-top nav .active .ss-icon,
+.ss-top .ss-tabs .active .ss-icon,
 .ss-between > a .ss-icon {
   filter: brightness(0) saturate(100%) invert(29%) sepia(77%) saturate(3990%) hue-rotate(209deg);
 }
@@ -685,7 +681,7 @@
     padding-top: 12px;
     justify-content: center;
   }
-  .ss-top nav {
+  .ss-top .ss-tabs {
     width: 100%;
     justify-content: space-around;
     gap: 0;
@@ -713,7 +709,7 @@
     gap: 18px;
     padding: 20px 10px 40px;
   }
-  .ss-top nav > a {
+  .ss-top .ss-tabs > a {
     font-size: 12px;
     flex-direction: column;
     gap: 4px;
