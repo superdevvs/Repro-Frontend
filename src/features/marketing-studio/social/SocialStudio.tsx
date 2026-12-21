@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link, NavLink, Navigate, Routes, Route, useNavigate } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { CalendarDays, Link2, SquarePen, Zap } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { createDesign, type SocialFormat } from './editorModel';
@@ -17,14 +18,15 @@ import {
 } from './studioApi';
 import { Accounts, Calendar, Automations } from './StudioManage';
 import { StudioSwitcher } from '../StudioSwitcher';
+import styles from '../StudioSwitcher.module.css';
 import './studio.css';
 
 const Workspace = lazy(() => import('./StudioWorkspace'));
 const tabs = [
-  ['', 'SquarePen', 'Create'],
-  ['/calendar', 'CalendarDays', 'Calendar'],
-  ['/automations', 'Zap', 'Automations'],
-  ['/accounts', 'Link2', 'Accounts'],
+  ['', SquarePen, 'Create'],
+  ['/calendar', CalendarDays, 'Calendar'],
+  ['/automations', Zap, 'Automations'],
+  ['/accounts', Link2, 'Accounts'],
 ] as const;
 export default function SocialStudio() {
   const { user, role, isImpersonating } = useAuth();
@@ -58,19 +60,16 @@ export function StudioShell({ scope }: { scope: string }) {
         <Route
           path="*"
           element={
-            <>
-              <header className="ss-top">
-                <StudioSwitcher />
-                <nav className="ss-tabs" aria-label="Social Media Studio">
-                  {tabs.map(([path, icon, label]) => (
-                    <NavLink key={label} end to={root + path}>
-                      <Icon name={icon} />
-                      {label}
-                      {path === '/calendar' && ready > 0 && <b>{ready}</b>}
-                    </NavLink>
-                  ))}
-                </nav>
-              </header>
+            <div className={styles.page}>
+              <StudioSwitcher label="Social Media Studio">
+                {tabs.map(([path, TabIcon, label]) => (
+                  <NavLink key={label} end to={root + path}>
+                    <TabIcon size={17} aria-hidden="true" />
+                    {label}
+                    {path === '/calendar' && ready > 0 && <b>{ready}</b>}
+                  </NavLink>
+                ))}
+              </StudioSwitcher>
               {error && (
                 <button className="ss-error" onClick={() => refetch()}>
                   Calendar unavailable. Retry
@@ -93,7 +92,7 @@ export function StudioShell({ scope }: { scope: string }) {
                 <Route path="accounts" element={<Accounts scope={scope} />} />
                 <Route path="*" element={<Navigate to={root} replace />} />
               </Routes>
-            </>
+            </div>
           }
         />
       </Routes>

@@ -391,8 +391,9 @@ export function Editor({
   );
   const header = (
     <header className="se-header">
-      <button className="se-outline se-icon" onClick={onBack} aria-label="Back">
+      <button className="se-outline se-back" onClick={onBack} aria-label="Back" title="Back to Social Media Studio">
         <ArrowLeft />
+        <span className="se-desktop">All designs</span>
       </button>
       <div className="se-title">
         {onTitleChange ? (
@@ -511,8 +512,10 @@ export function Editor({
               <Thumb media={scene.media} />
             </span>
             <span>
-              <strong>{scene.headline || scene.media?.name || 'Scene ' + (i + 1)}</strong>
-              <small>{seconds(scene.duration)} sec</small>
+              <strong title={scene.headline || scene.media?.name}>
+                {scene.headline || scene.media?.name || 'Untitled'}
+              </strong>
+              <small>Scene {i + 1} · {seconds(scene.duration)} sec</small>
             </span>
           </button>
           <button

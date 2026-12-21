@@ -7,6 +7,7 @@ import {
   Copy,
   Crop,
   Image as ImageIcon,
+  Layers,
   Music2,
   Palette,
   Plus,
@@ -480,10 +481,10 @@ export function EditorControls(props: Controls) {
     );
   if (vertical)
     return (
-      <div className="se-group">
+      <div className="se-group se-scene-settings">
         <Numeric
           key={s.id}
-          label="Duration (seconds)"
+          label="Duration (s)"
           value={s.duration}
           min={0.1}
           step={0.1}
@@ -492,7 +493,7 @@ export function EditorControls(props: Controls) {
         />
         {s.media?.kind === 'video' && (
           <Numeric
-            label="Clip start (seconds)"
+            label="Clip start (s)"
             value={s.trim ?? 0}
             min={0}
             step={0.1}
@@ -520,12 +521,12 @@ export function EditorControls(props: Controls) {
             value={s.transition ?? 'dissolve'}
             onChange={(e) => edit({ transition: e.target.value as SocialScene['transition'] })}
           >
-            <option value="dissolve">Dissolve · up to 0.4 sec</option>
+            <option value="dissolve">Dissolve · up to 0.4s</option>
             <option value="cut">Cut</option>
           </select>
         </label>
         <hr />
-        <h3>Text and audio</h3>
+        <h3>Text and media</h3>
         <button className="se-outline" onClick={() => open('Text')}>
           <Type />
           Edit title
@@ -538,15 +539,15 @@ export function EditorControls(props: Controls) {
           <Captions />
           Edit captions
         </button>
+        <button className="se-outline" onClick={() => open('Cover')}>
+          <ImageIcon />
+          Choose cover
+        </button>
         <label className="se-between">
           Show safe area
           <input type="checkbox" role="switch" checked={safe} onChange={(e) => setSafe(e.target.checked)} />
         </label>
-        <p>Keep key details clear of channel controls and captions.</p>
-        <button className="se-blue" onClick={() => open('Cover')}>
-          <ImageIcon />
-          Choose cover
-        </button>
+        <p>Keep text clear of controls and captions.</p>
         <hr />
         {layouts}
         <button className="se-outline" onClick={() => open('Crop')}>
@@ -558,9 +559,11 @@ export function EditorControls(props: Controls) {
           Brand
         </button>
         <button className="se-outline" onClick={() => open('Photos')}>
+          <ImageIcon />
           Replace media
         </button>
         <button className="se-outline" onClick={() => open('Pages')}>
+          <Layers />
           Arrange scenes
         </button>
       </div>

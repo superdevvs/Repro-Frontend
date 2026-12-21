@@ -1,7 +1,28 @@
+.page {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 1400px;
+  margin-inline: auto;
+  padding: 0 clamp(0px, 3vw - 20px, 32px) 40px;
+  color: hsl(var(--foreground));
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  min-height: 72px;
+  margin-bottom: 26px;
+  border-bottom: 1px solid hsl(var(--border));
+  font: 500 14px/1.3 Inter, system-ui, sans-serif;
+}
+
 .switcher {
   display: inline-flex;
   align-items: stretch;
   max-width: 100%;
+  margin-block: 8px;
   padding: 3px;
   gap: 3px;
   background: hsl(var(--muted));
@@ -28,22 +49,103 @@
 }
 
 .switcher a[aria-current='page'] {
-  background: hsl(var(--background));
+  background: hsl(var(--card));
   color: hsl(var(--foreground));
   box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
   font-weight: 600;
 }
 
-.switcher a:focus-visible {
+.header :is(a, button):focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 1px;
 }
 
-@media (max-width: 400px) {
+.tabs {
+  display: flex;
+  align-self: stretch;
+  gap: clamp(12px, 2.5cqw, 36px);
+}
+
+.tabs :is(a, button) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 3px;
+  min-height: 48px;
+  /* The Dashboard sizes mobile buttons like inputs. Keep these tabs aligned with links. */
+  font-size: 14px !important;
+  color: hsl(var(--muted-foreground));
+  border-bottom: 2px solid transparent;
+}
+
+.tabs :is(a, button):hover {
+  color: hsl(var(--foreground));
+}
+
+.tabs :is([aria-current='page'], [aria-pressed='true']) {
+  color: hsl(var(--accent-foreground));
+  border-color: hsl(var(--primary));
+  font-weight: 600;
+}
+
+.tabs b {
+  background: #0864db;
+  color: white;
+  border-radius: 40px;
+  font-size: 11px;
+  min-width: 18px;
+  line-height: 18px;
+  text-align: center;
+}
+
+@container (max-width: 840px) {
+  .header {
+    flex-direction: column;
+    gap: 0;
+    min-height: auto;
+    margin-bottom: 20px;
+  }
+  .tabs {
+    justify-content: space-around;
+    gap: 0;
+  }
+}
+
+@container (max-width: 500px) {
+  .switcher {
+    width: 100%;
+  }
+  .switcher a {
+    flex: 1 0 auto;
+  }
+  .tabs :is(a, button) {
+    flex-direction: column;
+    gap: 4px;
+    min-height: 58px;
+    padding: 0;
+    font-size: 12px !important;
+  }
+  .tabs b {
+    position: absolute;
+    top: 0;
+    left: calc(50% + 8px);
+  }
+}
+
+@container (max-width: 345px) {
   .switcher a {
     font-size: 13px;
+    padding-inline: 4px;
   }
   .switcher svg {
     display: none;
   }
+}
+@media (min-width: 1024px) and (max-height: 800px) {
+  .header { min-height: 52px; margin-bottom: 14px; }
+  .switcher { margin-block: 5px; }
+  .switcher a { font-size: 13px; min-height: 32px; }
+  .tabs :is(a, button) { font-size: 13px !important; min-height: 38px; }
 }

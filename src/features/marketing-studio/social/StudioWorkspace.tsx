@@ -200,7 +200,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
     <>
       {error && (
         <p className="ss-error" role="alert">
-          {error}
+          {error} <Link className="underline" to={root}>All designs</Link>
         </p>
       )}
       {review ? (

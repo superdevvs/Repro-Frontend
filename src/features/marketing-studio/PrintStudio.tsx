@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Archive,
   ArchiveRestore,
@@ -24,6 +24,7 @@ import { loadLibrary, saveLibrary } from './printStore';
 import { PrintPreview } from './PrintPreview';
 import { PrintEditor } from './PrintEditor';
 import { BrandFields } from './PrintFields';
+import { StudioSwitcher } from './StudioSwitcher';
 import './print.css';
 
 export function PrintStudio({ scope, agent }: { scope: string; agent: string }) {
@@ -36,6 +37,12 @@ export function PrintStudio({ scope, agent }: { scope: string; agent: string }) 
   const [archived, setArchived] = useState(false);
   const seq = useRef(0);
   const queue = useRef(Promise.resolve());
+  const content = useRef<HTMLElement>(null);
+  // Project changes stay on the same route, so the Dashboard keeps the gallery's scroll position.
+  useLayoutEffect(() => {
+    const main = content.current?.closest('main');
+    if (main) main.scrollTop = 0;
+  }, [id, tab]);
   useEffect(() => {
     let active = true;
     loadLibrary(scope)
@@ -65,7 +72,13 @@ export function PrintStudio({ scope, agent }: { scope: string; agent: string }) 
         if (seq.current === version) setStatus('Not saved. Check available browser storage.');
       });
   };
-  if (!library) return <p role="status">{status}</p>;
+  if (!library)
+    return (
+      <>
+        <StudioSwitcher />
+        <p role="status">{status}</p>
+      </>
+    );
   const { brand, projects } = library;
   const selected = projects.find((p) => p.id === id);
   const navigate = (to: string) => {
@@ -94,17 +107,20 @@ export function PrintStudio({ scope, agent }: { scope: string; agent: string }) 
   };
   if (selected)
     return (
-      <section className="ps-root">
-        <PrintEditor
-          project={selected}
-          key={id}
-          save={save}
-          scope={scope}
-          close={() => navigate('Projects')}
-          copy={(key) => start(key, selected)}
-          saveStatus={status}
-        />
-      </section>
+      <>
+        <StudioSwitcher />
+        <section className="ps-root" ref={content}>
+          <PrintEditor
+            project={selected}
+            key={id}
+            save={save}
+            scope={scope}
+            close={() => navigate('Projects')}
+            copy={(key) => start(key, selected)}
+            saveStatus={status}
+          />
+        </section>
+      </>
     );
   const templates = tab === 'Templates';
   const list = projects.filter(
@@ -118,8 +134,8 @@ export function PrintStudio({ scope, agent }: { scope: string; agent: string }) 
       (formats[k].title + ' ' + formats[k].kind).toLowerCase().includes(search.trim().toLowerCase())
   );
   return (
-    <section className="ps-root">
-      <nav className="ps-tabs" aria-label="Print studio">
+    <>
+      <StudioSwitcher label="Print Studio">
         {(
           [
             ['Projects', FolderOpen],
@@ -132,165 +148,170 @@ export function PrintStudio({ scope, agent }: { scope: string; agent: string }) 
             {name}
           </button>
         ))}
-      </nav>
-      <header className="ps-heading">
-        <div>
-          <h1>
-            {templates ? 'Real estate collection' : tab === 'Brand kit' ? 'Brand kit' : 'Print projects'}
-          </h1>
-          <p>
-            {templates
-              ? 'Choose a template, then replace the sample photos and details.'
-              : tab === 'Brand kit'
-                ? 'New projects start with your contact details and colors.'
-                : 'Pick up where you left off on this device.'}
-          </p>
-        </div>
-        {!templates && (
-          <button className="ps-blue" onClick={() => navigate('Templates')}>
-            <Plus size={18} />
-            New project
-          </button>
-        )}
-      </header>
-      {tab === 'Brand kit' ? (
-        <div className="ps-editor">
-          <div className="ps-stage">
-            <PrintPreview scope={scope} art={createArt('card', brand)} />
+      </StudioSwitcher>
+      <section className="ps-root" ref={content}>
+        <header className="ps-heading">
+          <div>
+            <h1>
+              {templates ? 'Real estate collection' : tab === 'Brand kit' ? 'Brand kit' : 'Print projects'}
+            </h1>
+            <p>
+              {templates
+                ? 'Choose a template, then replace the sample photos and details.'
+                : tab === 'Brand kit'
+                  ? 'New projects start with your contact details and colors.'
+                  : 'Pick up where you left off on this device.'}
+            </p>
           </div>
-          <div className="ps-sheet ps-fields">
-            <h2>Agent profile</h2>
-            <BrandFields
-              brand={brand}
-              scope={scope}
-              save={(patch) => persist({ ...library, brand: { ...brand, ...patch } })}
-            />
-          </div>
-        </div>
-      ) : (
-        <>
-          <div className="ps-heading ps-tools">
-            <label className="ps-search">
-              <Search size={18} />
-              <input
-                type="search"
-                aria-label={'Search ' + tab}
-                value={search}
-                placeholder={'Search ' + tab.toLowerCase()}
-                onChange={(e) => setSearch(e.target.value)}
+          {!templates && (
+            <button className="ps-blue" onClick={() => navigate('Templates')}>
+              <Plus size={18} />
+              New project
+            </button>
+          )}
+        </header>
+        {tab === 'Brand kit' ? (
+          <div className="ps-editor">
+            <div className="ps-stage">
+              <PrintPreview scope={scope} art={createArt('card', brand)} />
+            </div>
+            <div className="ps-sheet ps-fields">
+              <h2>Agent profile</h2>
+              <BrandFields
+                brand={brand}
+                scope={scope}
+                save={(patch) => persist({ ...library, brand: { ...brand, ...patch } })}
               />
-            </label>
-            {templates ? (
-              <select aria-label="Format" value={category} onChange={(e) => setCategory(e.target.value)}>
-                {['All formats', ...new Set(keys.map((k) => formats[k].kind))].map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            ) : (
-              <div className="ps-flex">
-                <button aria-pressed={!archived} onClick={() => setArchived(false)}>
-                  Active ({projects.filter((p) => !p.archived).length})
-                </button>
-                <button aria-pressed={archived} onClick={() => setArchived(true)}>
-                  Archived
-                </button>
-              </div>
-            )}
+            </div>
           </div>
-          <div className="ps-gallery">
-            {templates
-              ? collection.map((k) => (
-                  <button key={k} className="ps-tile" onClick={() => start(k)}>
-                    <div className="ps-sample">
-                      <PrintPreview
-                        scope={scope}
-                        small
-                        art={createArt(k, {
-                          ...brand,
-                          agent: brand.agent || 'Alex Morgan',
-                          firm: brand.firm || 'Westfield Realty',
-                          website: brand.website || 'example.com',
-                          phone: brand.phone || '202 555 0148',
-                        })}
-                      />
-                    </div>
-                    <div className="ps-caption">
-                      <div>
-                        <h2>{formats[k].title}</h2>
-                        <small>
-                          {formats[k].kind} · {dimensions(k)}
-                          {formats[k].sides === 2 ? ' · 2 sides' : ''}
-                        </small>
-                      </div>
-                      <ArrowRight size={18} />
-                    </div>
+        ) : (
+          <>
+            <div className="ps-heading ps-tools">
+              <label className="ps-search">
+                <Search size={18} />
+                <input
+                  type="search"
+                  aria-label={'Search ' + tab}
+                  value={search}
+                  placeholder={'Search ' + tab.toLowerCase()}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </label>
+              {templates ? (
+                <select aria-label="Format" value={category} onChange={(e) => setCategory(e.target.value)}>
+                  {['All formats', ...new Set(keys.map((k) => formats[k].kind))].map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              ) : (
+                <div className="ps-flex">
+                  <button aria-pressed={!archived} onClick={() => setArchived(false)}>
+                    Active ({projects.filter((p) => !p.archived).length})
                   </button>
-                ))
-              : list.map((p) => (
-                  <article className="ps-tile" key={p.id}>
-                    <button onClick={() => setId(p.id)} aria-label={'Open ' + p.name}>
+                  <button aria-pressed={archived} onClick={() => setArchived(true)}>
+                    Archived
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="ps-gallery">
+              {templates
+                ? collection.map((k) => (
+                    <button key={k} className="ps-tile" onClick={() => start(k)}>
                       <div className="ps-sample">
-                        <PrintPreview scope={scope} art={p.art} small />
+                        <PrintPreview
+                          scope={scope}
+                          small
+                          art={createArt(k, {
+                            ...brand,
+                            agent: brand.agent || 'Alex Morgan',
+                            firm: brand.firm || 'Westfield Realty',
+                            website: brand.website || 'example.com',
+                            phone: brand.phone || '202 555 0148',
+                          })}
+                        />
                       </div>
                       <div className="ps-caption">
                         <div>
-                          <h2>{p.name || 'Untitled'}</h2>
+                          <h2>{formats[k].title}</h2>
                           <small>
-                            {formats[p.art.format].kind} · {new Date(p.modified).toLocaleDateString()}
+                            {formats[k].kind} · {dimensions(k)}
+                            {formats[k].sides === 2 ? ' · 2 sides' : ''}
                           </small>
                         </div>
                         <ArrowRight size={18} />
                       </div>
                     </button>
-                    <div className="ps-flex ps-actions">
-                      <button onClick={() => save({ ...p, archived: !p.archived })}>
-                        {archived ? (
-                          <>
-                            <ArchiveRestore size={16} />
-                            Restore
-                          </>
-                        ) : (
-                          <>
-                            <Archive size={16} />
-                            Archive
-                          </>
-                        )}
+                  ))
+                : list.map((p) => (
+                    <article className="ps-tile" key={p.id}>
+                      <button onClick={() => setId(p.id)} aria-label={'Open ' + p.name}>
+                        <div className="ps-sample">
+                          <PrintPreview scope={scope} art={p.art} small />
+                        </div>
+                        <div className="ps-caption">
+                          <div>
+                            <h2>{p.name || 'Untitled'}</h2>
+                            <small>
+                              {formats[p.art.format].kind} · {new Date(p.modified).toLocaleDateString()}
+                            </small>
+                          </div>
+                          <ArrowRight size={18} />
+                        </div>
                       </button>
-                      {archived && (
-                        <button
-                          onClick={() => {
-                            if (window.confirm('Delete this project from this browser?'))
-                              persist({ ...library, projects: projects.filter((item) => p.id !== item.id) });
-                          }}
-                        >
-                          <Trash2 size={16} />
-                          Delete
+                      <div className="ps-flex ps-actions">
+                        <button onClick={() => save({ ...p, archived: !p.archived })}>
+                          {archived ? (
+                            <>
+                              <ArchiveRestore size={16} />
+                              Restore
+                            </>
+                          ) : (
+                            <>
+                              <Archive size={16} />
+                              Archive
+                            </>
+                          )}
                         </button>
-                      )}
-                    </div>
-                  </article>
-                ))}
-          </div>
-          {!(templates ? collection : list).length && (
-            <div className="ps-empty">
-              <h2>
-                {search
-                  ? 'No matching results'
-                  : archived
-                    ? 'No archived projects'
-                    : 'Create your first project'}
-              </h2>
-              <button onClick={() => navigate(search ? tab : 'Templates')}>
-                {search ? 'Clear search' : 'Browse templates'}
-                <ArrowRight size={16} />
-              </button>
+                        {archived && (
+                          <button
+                            onClick={() => {
+                              if (window.confirm('Delete this project from this browser?'))
+                                persist({
+                                  ...library,
+                                  projects: projects.filter((item) => p.id !== item.id),
+                                });
+                            }}
+                          >
+                            <Trash2 size={16} />
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  ))}
             </div>
-          )}
-        </>
-      )}
-      <div className="ps-storage" role="status">
-        {status} · Stored in this browser profile. Clearing site data removes your local work.
-      </div>
-    </section>
+            {!(templates ? collection : list).length && (
+              <div className="ps-empty">
+                <h2>
+                  {search
+                    ? 'No matching results'
+                    : archived
+                      ? 'No archived projects'
+                      : 'Create your first project'}
+                </h2>
+                <button onClick={() => navigate(search ? tab : 'Templates')}>
+                  {search ? 'Clear search' : 'Browse templates'}
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+            )}
+          </>
+        )}
+        <div className="ps-storage" role="status">
+          {status} · Stored in this browser profile. Clearing site data removes your local work.
+        </div>
+      </section>
+    </>
   );
 }

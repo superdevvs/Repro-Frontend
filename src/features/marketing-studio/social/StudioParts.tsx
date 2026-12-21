@@ -1,11 +1,7 @@
 import { useEffect, useState } from 'react';
 import { studio, names } from './studioApi';
 import Plus1 from './icons/Plus1.svg';
-import ChevronRight from './icons/ChevronRight.svg';
-import SquarePen from './icons/SquarePen.svg';
 import CalendarDays from './icons/CalendarDays.svg';
-import Zap from './icons/Zap.svg';
-import Link2 from './icons/Link2.svg';
 import Images from './icons/Images.svg';
 import ChevronLeft from './icons/ChevronLeft.svg';
 import ChevronRight1 from './icons/ChevronRight1.svg';
@@ -25,11 +21,7 @@ import CircleCheck from './icons/CircleCheck.svg';
 import FileText from './icons/FileText.svg';
 const icons = {
   Plus1,
-  ChevronRight,
-  SquarePen,
   CalendarDays,
-  Zap,
-  Link2,
   Images,
   ChevronLeft,
   ChevronRight1,
