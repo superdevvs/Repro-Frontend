@@ -11,6 +11,15 @@ export interface StudioPlan {
   code: 'starter' | 'pro' | 'studio'; name: string; monthlyPriceCents: number;
   monthlyCreditCents: number; revisionDiscountPercent: number;
 }
+
+export interface StudioEarlyOffer {
+  plan: StudioPlan & { code: 'starter'; firstMonthCents: number };
+  services: string[];
+  humanRevisions: boolean;
+  dismissals: number;
+  resume: boolean;
+  expiresAt: string;
+}
 export interface StudioCatalogService {
   id: StudioService; name: string; aiPriceCents: number; aiCreditCents: number;
   revisionBasePriceCents: number; revisionBaseCreditCents: number;

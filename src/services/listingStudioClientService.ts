@@ -1,4 +1,5 @@
 import { apiClient } from './api';
+import type { StudioEarlyOffer } from '@/types/listingStudioClient';
 import type { StudioAccount, StudioCatalog, StudioCheckout, StudioFundingMethod, StudioOrder, StudioOrderCreation, StudioOrdersPage, StudioQuote, StudioQuoteInput, StudioTransactionsPage, StudioUpload } from '@/types/listingStudioClient';
 
 interface Envelope<T> { success: boolean; data: T }
@@ -7,6 +8,17 @@ const orderPath = (id: string) => `${root}/orders/${encodeURIComponent(id)}`;
 const idempotency = (key: string) => ({ headers: { 'Idempotency-Key': key } });
 
 export const listingStudioClient = {
+  async earlyOffer(signal: AbortSignal) {
+    return (await apiClient.get<Envelope<StudioEarlyOffer | null>>(`${root}/early-access`, { signal, timeout: 6000 })).data.data;
+  },
+  async dismissEarlyOffer(dismissals: number) {
+    await apiClient.post(`${root}/early-access/dismiss`, { dismissals });
+  },
+  async earlyCheckout(plan: StudioEarlyOffer['plan'], key: string) {
+    return (await apiClient.post<Envelope<StudioCheckout>>(`${root}/early-access/checkout`, {
+      planCode: plan.code, monthlyPriceCents: plan.monthlyPriceCents, firstMonthCents: plan.firstMonthCents,
+    }, idempotency(key))).data.data;
+  },
   async catalog() { return (await apiClient.get<Envelope<StudioCatalog>>(`${root}/catalog`)).data.data; },
   async account(signal?: AbortSignal) { return (await apiClient.get<Envelope<StudioAccount>>(`${root}/account`, { signal })).data.data; },
   async orders(page = 1) { return (await apiClient.get<Envelope<StudioOrdersPage>>(`${root}/orders`, { params: { page, perPage: 12 } })).data.data; },

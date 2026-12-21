@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ClientCheckin } from "@/features/checkins/Checkin";
+import { listingStudioClient } from "@/services/listingStudioClientService";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RescheduleDialog } from "@/components/dashboard/RescheduleDialog";
 import { StripePaymentDialog } from "@/components/payments/StripePaymentDialog";
@@ -70,6 +71,10 @@ import { useClientDeliveryNotifications } from "../hooks/useClientDeliveryNotifi
 import type { MobileClientDashboardTab } from "../types";
 
 type ToastFn = ReturnType<typeof useToast>["toast"];
+
+async function studioDue(signal: AbortSignal) {
+  return Boolean(await listingStudioClient.earlyOffer(signal));
+}
 
 const LazyInvoiceViewDialog = React.lazy(() =>
   import('@/components/invoices/InvoiceViewDialog').then((module) => ({ default: module.InvoiceViewDialog })),
@@ -483,6 +488,7 @@ export const ClientDashboardView = ({
         ready={shootsReady && !permissionsLoading && promptsAllowed}
         eligible={promptsAllowed && showDelivered && can("book-shoot", "create") &&
           !clientCompletedRecords.some(({ data }) => hasPendingVisit(data))}
+        studioDue={studioDue}
         paused={clientOnboarding.welcomeOpen || clientOnboarding.tourOpen || shootDetailsOpen || rescheduleDialogOpen || paymentModalOpen || stripePaymentOpen || paymentSelectionOpen || multiPaymentOpen || accessInfoOpen || !!selectedClientInvoice}
         onBook={() => navigate("/book-shoot")}
       />

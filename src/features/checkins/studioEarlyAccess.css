@@ -1,0 +1,135 @@
+.sea-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #08183194;
+  backdrop-filter: blur(7px);
+}
+
+.sea-modal {
+  position: fixed;
+  z-index: 101;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(94vw, 550px);
+  max-height: 94dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 24px;
+  color: #102141;
+  background: white;
+  color-scheme: light;
+  box-shadow: 0 24px 80px #07122455;
+  --inset: clamp(20px, 5vw, 32px);
+}
+
+.sea-modal h2 { outline: none; }
+.sea-modal button:focus-visible { outline: 3px solid #3991ff; outline-offset: 3px; }
+.sea-modal button:disabled { opacity: .65; cursor: wait; }
+.sea-modal .sea-close {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: white;
+  background: #081831a8;
+  backdrop-filter: blur(6px);
+}
+.sea-modal .sea-close:hover { background: #081831; }
+.sea-modal header {
+  display: grid;
+  align-content: end;
+  gap: 12px;
+  min-height: clamp(156px, 26dvh, 210px);
+  padding: 48px var(--inset) 24px;
+  background: linear-gradient(75deg, #09183cf2, #0b193c99 53%, #09183c15 95%),
+    url('/studio-assets/listing-studio/twilight.png') center 44% / cover;
+  color: #fff;
+}
+.sea-modal header span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sea-modal header h2 {
+  font-size: clamp(28px, 6.8vw, 40px);
+  font-weight: 700;
+  line-height: 1.03;
+  letter-spacing: -.045em;
+}
+.sea-modal section { padding: 20px var(--inset) 12px; }
+.sea-price { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.sea-price strong { font-size: 36px; font-weight: 700; letter-spacing: -.05em; line-height: 1.1; }
+.sea-price s { color: #677389; font-size: 20px; }
+.sea-price span {
+  margin-left: auto;
+  color: #0859ca;
+  background: #ebf4ff;
+  padding: 5px 11px;
+  font-weight: 600;
+  font-size: 13px;
+  border-radius: 16px;
+}
+.sea-modal p { color: #495a78; font-size: 14px; line-height: 1.5; }
+.sea-modal p[role=alert] { color: #ad2828; margin-bottom: 12px; }
+.sea-modal ul {
+  display: grid;
+  gap: 11px;
+  margin: 18px 0 22px;
+  padding-top: 18px;
+  border-top: 1px solid #e4e9f3;
+}
+.sea-modal li { display: flex; gap: 10px; font-size: 14px; line-height: 1.45; }
+.sea-modal li svg { flex-shrink: 0; margin-top: 2px; color: #095fd4; stroke-width: 2.5; }
+.sea-modal footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sea-modal footer button,
+.sea-modal .sea-cta {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 46px;
+  color: #405478;
+  font-size: 14px;
+  font-weight: 500;
+}
+.sea-modal footer button:hover { color: #095fd4; }
+.sea-modal .sea-cta {
+  background: #075ee4;
+  border-radius: 99px;
+  padding: 14px 24px;
+  font-size: 16px;
+  font-weight: 600;
+  width: 100%;
+  color: white;
+}
+.sea-modal .sea-cta:hover { background: #004abe; color: white; }
+.sea-modal.sea-video { width: min(94vw, 890px); }
+.sea-modal video { width: 100%; aspect-ratio: 16/9; background: #071224; max-height: 66dvh; }
+.sea-video footer { padding: 20px var(--inset); }
+.sea-video footer strong { font-size: 20px; letter-spacing: -.03em; }
+.sea-video .sea-cta { flex-shrink: 0; width: auto; }
+@media (max-width: 650px) {
+  .sea-video footer { align-items: stretch; flex-direction: column; }
+  .sea-modal header span { font-size: 13px; }
+  .sea-modal section { padding-top: 17px; }
+  .sea-modal li, .sea-modal p { font-size: 13px; }
+  .sea-modal ul { margin: 14px 0 18px; padding-top: 14px; gap: 8px; }
+}
+@media (max-height: 620px) and (max-width: 410px) {
+  .sea-modal header { min-height: 118px; padding: 20px 16px 14px; gap: 6px; }
+  .sea-modal header h2 { font-size: 25px; }
+  .sea-modal header span { font-size: 12px; }
+  .sea-modal section { padding: 12px 14px 5px; }
+  .sea-modal ul { margin: 10px 0 12px; padding-top: 10px; }
+  .sea-price strong { font-size: 30px; }
+  .sea-price { margin-bottom: 6px; }
+  .sea-modal .sea-cta { padding: 11px 14px; }
+}

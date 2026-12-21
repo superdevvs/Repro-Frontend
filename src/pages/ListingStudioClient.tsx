@@ -38,6 +38,26 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
   const [recovering, setRecovering] = useState(() => !readOnly && Boolean(readStudioPurchase(accountId)));
   const [checkoutBusy, setCheckoutBusy] = useState(false); const [error, setError] = useState(''); const [paymentNotice, setPaymentNotice] = useState(''); const checkoutLock = useRef(false);
   const account = useStudioAccount();
+  const returnedFromOffer = activeTab === 'new' && params.get('checkout') === 'returned';
+  useEffect(() => {
+    if (!returnedFromOffer) return;
+    if (account.data?.subscription?.status === 'active') {
+      forgetStudioAction(accountId, 'early-access-2026:starter');
+      setParams(current => {
+        const next = new URLSearchParams(current);
+        next.delete('checkout');
+        return next;
+      }, { replace: true });
+      return;
+    }
+    // A redirect isn't proof of payment. Refresh until the webhook updates the account.
+    let remaining = 6;
+    const timer = window.setInterval(() => {
+      void queryClient.invalidateQueries({ queryKey: ['studio-client', accountId, 'account'] });
+      if (--remaining === 0) clearInterval(timer);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [returnedFromOffer, accountId, account.data?.subscription?.status, queryClient, setParams]);
   const catalog = useQuery({ queryKey: ['studio-client', accountId, 'catalog'], queryFn: listingStudioClient.catalog, staleTime: 60000 });
   useEffect(() => {
     if (!readOnly && account.data?.subscription && ['active', 'trialing'].includes(account.data.subscription.status)) {
@@ -89,6 +109,7 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
     {(account.isPending || catalog.isPending) && <p role="status" className="flex items-center gap-2 py-12 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />Loading your studio…</p>}
     {(account.isError || catalog.isError) && <div role="alert" className="space-y-3 rounded-2xl border border-destructive/30 p-5"><p className="text-sm">Your studio could not be loaded. Your photos and credit are saved.</p><Button variant="outline" onClick={refresh}>Try again</Button></div>}
     {account.data && catalog.data && <>
+      {returnedFromOffer && !account.data.subscription && <p role="status" className="rounded-xl bg-muted/50 p-4 text-sm">Checking your subscription. Your editing credit will appear when Stripe confirms payment.</p>}
       {account.data.notice && <p role="status" className="rounded-xl border bg-muted/50 p-4 text-sm leading-6">{account.data.notice}</p>}
       {error && <p role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">{error}</p>}
       {paymentNotice && <p role="status" className="rounded-xl border bg-muted/50 p-4 text-sm">{paymentNotice}</p>}

@@ -38,6 +38,7 @@ import {
 import { getImpersonatedUserId } from "@/services/api";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { checkin, type Offer, type Question } from "./api";
+import { StudioEarlyAccess } from "./StudioEarlyAccess";
 import "./checkin.css";
 
 const icons = {
@@ -285,6 +286,7 @@ export function Prompt({
 export function ClientCheckin() {
   const { user, isImpersonating, role } = useAuth();
   const [offer, setOffer] = useState<Offer | null>(null);
+  const [reviewFinished, setReviewFinished] = useState(false);
   const answered = useRef(false);
   const allowed = role === "client" && !isImpersonating && !!user?.id;
   useEffect(() => {
@@ -293,8 +295,9 @@ export function ClientCheckin() {
       timer: number,
       pending = false,
       finished = false;
+    let failures = 0;
     let last = Date.now(),
-      queued: Offer | null = null;
+      queued: Offer | null | undefined;
     const blocked = () =>
       document.hidden ||
       !document.hasFocus() ||
@@ -312,15 +315,16 @@ export function ClientCheckin() {
     }
     async function run() {
       if (blocked()) return reset();
-      if (queued) {
+      if (queued !== undefined) {
         setOffer(queued);
+        setReviewFinished(!queued);
         finished = true;
         return;
       }
       pending = true;
       try {
         const result = await checkin<{ offer: Offer | null }>("offer", "POST");
-        if (!live || !result.offer) return;
+        if (!live) return;
         queued = result.offer;
         if (blocked() || Date.now() - last < 10000) {
           pending = false;
@@ -328,8 +332,13 @@ export function ClientCheckin() {
           return;
         }
         setOffer(queued);
+        setReviewFinished(!queued);
       } catch {
-        /* Optional feedback must never block dashboard use. */
+        // Unknown review eligibility must not let a promotion jump the queue.
+        if (live && ++failures < 3) {
+          pending = false;
+          reset();
+        }
       } finally {
         if (pending) finished = true;
       }
@@ -347,6 +356,7 @@ export function ClientCheckin() {
       live = false;
       clearTimeout(timer);
       setOffer(null);
+      setReviewFinished(false);
     };
     window.addEventListener("shoot-media-download-started", defer);
     events.forEach((e) => window.addEventListener(e, reset, true));
@@ -358,7 +368,8 @@ export function ClientCheckin() {
       events.forEach((e) => window.removeEventListener(e, reset, true));
     };
   }, [allowed, user?.id]);
-  if (!allowed || !offer) return null;
+  if (!allowed) return null;
+  if (!offer) return reviewFinished ? <StudioEarlyAccess accountId={String(user?.id)} /> : null;
   const respond = (body: unknown) =>
     checkin(offer.id + "/respond", "POST", body);
   return (
@@ -366,6 +377,7 @@ export function ClientCheckin() {
       q={offer.question}
       close={() => {
         setOffer(null);
+        setReviewFinished(true);
         if (!answered.current) void respond({ skip: true }).catch(() => {});
       }}
       submit={async (answer, comment) => {
