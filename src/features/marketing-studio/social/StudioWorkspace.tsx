@@ -1,3 +1,4 @@
+import { useStudioProject } from '../studioProject';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -30,6 +31,14 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
     savingNow = useRef(false);
   const queries = useQueryClient(),
     nav = useNavigate();
+  const socialVersion = useRef(0);
+  const robbie = useStudioProject('social', undefined, {
+    id,
+    editIds: design?.pendingEdits ?? [],
+    onSaved: (r) => {
+      socialVersion.current = r.social_version!;
+    },
+  });
   const attach = (id: string, file: Blob, name: string): SocialMedia => {
     if (!/^(image\/(jpeg|webp|png)|video\/(mp4|webm|quicktime))$/.test(file.type.split(';')[0]))
       throw Error('One of these media files could not be opened.');
@@ -161,10 +170,15 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       fetching(false);
     }
   }
-  async function save(next: 'back' | 'review' | 'stay', updated = design) {
+  async function save(next: 'back' | 'review' | 'stay', mode: 'save' | 'draft' = 'save', updated = design) {
     if (!saved || !updated || savingNow.current || !current()) return;
     if (updated.scenes.some((s) => s.media && !s.media.url)) {
       fail('Replace unavailable media before saving, exporting or scheduling.');
+      return;
+    }
+    if (robbie.pending && next !== 'stay') {
+      if (next === 'back') nav(root);
+      else fail('Choose Save or Save draft to review your new Robbie edits first.');
       return;
     }
     savingNow.current = true;
@@ -173,14 +187,19 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
     notify('');
     try {
       if (dirty.current || updated !== design) {
-        const changes = packDesign(title, updated, saved.listingId);
+        const clean = { ...updated, pendingEdits: undefined };
+        const changes = packDesign(title, clean, saved.listingId);
         // A removed source may be detached only after replacing all listing media.
         if (listingRemoved.current && changes.assetIds.every((key) => /^[a-f\d-]{36}$/i.test(key)))
           changes.listingId = null;
-        const s = await studio.save(saved.id, changes, saved.version);
+        let s: Saved;
+        if (robbie.pending) {
+          if (!(await robbie.save(title, { changes, socialVersion: saved.version }, mode))) return;
+          s = { ...saved, ...changes, version: socialVersion.current };
+        } else s = await studio.save(saved.id, changes, saved.version);
         check();
         setSaved(s);
-        change(updated);
+        change(clean);
         sessionStorage.removeItem(recoveryKey);
         dirty.current = false;
         await queries.invalidateQueries({ queryKey: ['social', scope, 'drafts'] });
@@ -206,9 +225,13 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
     );
   return (
     <>
+      {robbie.dialog}
       {error && (
         <p className="ss-error" role="alert">
-          {error} <Link className="underline" to={root}>All designs</Link>
+          {error}{' '}
+          <Link className="underline" to={root}>
+            All designs
+          </Link>
         </p>
       )}
       {review ? (
@@ -242,7 +265,13 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
                 notify('Unsaved changes');
               }}
               onBack={() => save('back')}
-              onSave={() => save('stay')}
+              onSave={(mode) => save('stay', mode)}
+              generate={async (brief, context) => {
+                check();
+                const result = await robbie.generate(brief, context);
+                check();
+                return result;
+              }}
               onReview={() => save('review')}
               isSessionCurrent={current}
               onUpload={async (file) => {

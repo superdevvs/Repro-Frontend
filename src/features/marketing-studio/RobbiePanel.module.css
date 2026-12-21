@@ -1,0 +1,64 @@
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.panel textarea {
+  display: block;
+  width: 100%;
+  height: auto !important;
+  min-height: 104px !important;
+  font: inherit;
+  padding: 10px;
+  margin-top: 6px;
+  border-radius: 8px;
+}
+.panel .make {
+  background: #6244c6 !important;
+  color: white !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 8px;
+  padding: 10px;
+  border: 0;
+}
+.panel .make:hover {
+  background: #5435ad !important;
+}
+.panel details {
+  padding: 6px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.panel summary {
+  cursor: pointer;
+  line-height: 1.4 !important;
+  font-weight: 600;
+}
+.panel small {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.variants {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.panel .variants button {
+  display: grid !important;
+  padding: 4px;
+  font-size: 11px !important;
+  gap: 3px;
+}
+.variants button[aria-pressed='true'] {
+  outline: 2px solid #2977f5;
+}
+.variants span {
+  padding: 7px 10px;
+  border-radius: 5px;
+  font-size: 20px;
+  color: white;
+}

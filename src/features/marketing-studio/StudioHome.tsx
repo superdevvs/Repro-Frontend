@@ -1,0 +1,336 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  BookOpen,
+  Presentation,
+  Film,
+  LayoutGrid,
+  ArrowUpRight,
+  Sparkles,
+  FileText,
+  Images,
+  Search,
+  GalleryHorizontal,
+  Mail,
+  CalendarDays,
+  Palette,
+  Plus,
+  ArrowRight,
+  RefreshCw,
+} from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { StudioSwitcher } from './StudioSwitcher';
+import { studio, type Listing } from './social/studioApi';
+import { MediaThumb } from './social/StudioParts';
+import { projectApi } from './studioProject';
+import { loadLibrary } from './printStore';
+import css from './StudioHome.module.css';
+
+const root = '/marketing-studio';
+const choices = [
+  ['Flyer', 'print?template=heritage', FileText, 'US Letter', 'workflow-photo-enhancement'],
+  ['Postcard', 'print?template=postcard', Mail, '6 × 4 in', 'hero-after'],
+  ['Carousel', 'social?create=carousel', Images, 'Swipeable post', 'queue-twilight'],
+  ['Reel', 'reel', Film, '12 video templates', 'workflow-reel-generator'],
+  ['Presentation', 'presentation', Presentation, 'Static slides', 'workflow-listing-video'],
+  ['Motion deck', 'presentation?motion=1', GalleryHorizontal, 'Animated slides', 'workflow-twilight'],
+  ['Property book', 'book', BookOpen, 'Print or digital', 'selected-shoot'],
+] as const;
+
+export function StudioHome({ scope }: { scope: string }) {
+  const [params] = useSearchParams();
+  const [selected, select] = useState<Listing>();
+  const [search, query] = useState('');
+  const [page, showPage] = useState(1);
+  const [propertyPage, setPropertyPage] = useState(1);
+  const [q, filter] = useState('');
+  const [dialog, open] = useState<'listing' | 'formats' | 'robbie'>();
+  const listings = useQuery({
+    queryKey: ['marketing', scope, 'listings', q, propertyPage],
+    queryFn: ({ signal }) => studio.listings(q, propertyPage, signal),
+    retry: false,
+    gcTime: 0,
+  });
+  const projects = useQuery({
+    queryKey: ['marketing', scope, 'projects', page],
+    queryFn: ({ signal }) => projectApi.list(page, signal),
+    retry: false,
+    gcTime: 0,
+  });
+  const social = useQuery({
+    queryKey: ['social', scope, 'drafts', page],
+    queryFn: () => studio.designs(page),
+    retry: false,
+    gcTime: 0,
+  });
+  const prints = useQuery({
+    queryKey: ['marketing', scope, 'prints'],
+    queryFn: () => loadLibrary(scope),
+    retry: false,
+    gcTime: 0,
+  });
+  const listing = selected ?? listings.data?.listings[0];
+  const rows = [
+    ...(projects.data ?? [])
+      .filter((p) => p.format !== 'social')
+      .map((p) => ({
+        title: p.title,
+        kind: p.format,
+        link: p.format + '/' + p.project_id,
+        modified: Date.parse(p.updated_at),
+        id: p.project_id,
+        subtitle: p.mode === 'draft' ? 'Draft' : 'Saved',
+      })),
+    ...(social.data ?? []).map((d) => ({
+      title: d.title,
+      kind: 'social',
+      link: 'social/designs/' + d.id,
+      modified: Date.parse(d.updatedAt),
+      id: d.id,
+      subtitle: d.format,
+    })),
+    ...(page === 1 ? (prints.data?.projects ?? []) : [])
+      .filter((p) => !p.archived)
+      .map((p) => ({
+        title: p.name,
+        kind: 'print',
+        link: 'print?edit=' + p.id,
+        modified: p.modified,
+        id: p.id,
+        subtitle: 'On this device',
+      })),
+  ].sort((a, b) => b.modified - a.modified);
+  const visible = rows.filter(
+    (p, i) =>
+      rows.findIndex((r) => r.kind === p.kind && p.id === r.id) === i &&
+      [p.title, p.kind, p.subtitle].join(' ').toLowerCase().includes(search.toLowerCase()),
+  );
+  const href = (route: string) => {
+    const [path, options] = route.split('?');
+    const values = new URLSearchParams(options);
+    if (listing) values.set('listing', listing.id);
+    if (dialog === 'robbie') values.set('robbie', '1');
+    return root + '/' + path + (values.size ? '?' + values : '');
+  };
+  const cards = choices.slice(params.has('publications') ? 4 : 0);
+  const failed = [projects, social, prints].filter((q) => q.isError);
+  return (
+    <>
+      <StudioSwitcher />
+      <section className={css.home}>
+        <div className={css.row}>
+          <h1>{params.has('publications') ? 'Slides & books' : 'Create for your listing'}</h1>
+          <label className={css.search}>
+            <Search size={15} />
+            <input
+              type="search"
+              aria-label="Search designs"
+              value={search}
+              onChange={(e) => query(e.target.value)}
+              placeholder="Search your designs"
+            />
+          </label>
+        </div>
+        <div className={css.hero}>
+          <div className={css.photo}>
+            {listing?.coverId ? (
+              <MediaThumb id={listing.coverId} />
+            ) : (
+              <img alt="" src="/studio-assets/workflow-twilight.webp" />
+            )}
+          </div>
+          <div className={css.copy}>
+            <span>{listing ? 'Selected listing' : 'Marketing Studio'}</span>
+            <h2>{listing?.address || 'Start a new design'}</h2>
+            <p>
+              {listing
+                ? [listing.city, listing.state, listing.assetCount + ' files'].filter(Boolean).join('  ·  ')
+                : listings.isLoading
+                  ? 'Loading your listings…'
+                  : 'Start with a template or add your own media.'}
+            </p>
+            <div className={css.buttons}>
+              <button onClick={() => open('formats')}>
+                <Plus size={15} /> Create a design
+              </button>
+              <button
+                onClick={() => {
+                  if (listing) select(listing);
+                  open('listing');
+                }}
+              >
+                <RefreshCw size={14} />
+                {listing ? 'Change property' : 'Choose listing'}
+              </button>
+              <button onClick={() => open('robbie')}>
+                <Sparkles size={15} /> Ask Robbie
+              </button>
+            </div>
+          </div>
+        </div>
+        <div className={css.tiles}>
+          {cards.map(([title, route, Icon, detail]) => (
+            <Link key={route} to={href(route)}>
+              <Icon size={18} />
+              <div>
+                {title}
+                <small>{detail}</small>
+              </div>
+            </Link>
+          ))}
+        </div>
+        <div className={css.row}>
+          <h2>Continue designing</h2>
+          <div className={css.links}>
+            <Link to={root + '/print?tab=Templates'}>
+              <LayoutGrid />
+              Templates
+            </Link>
+            <Link to={root + '/print?tab=Brand+kit'}>
+              <Palette />
+              Brand kit
+            </Link>
+            <Link to={root + '/social/calendar'}>
+              <CalendarDays />
+              Calendar
+            </Link>
+          </div>
+        </div>
+        {!!failed.length && (
+          <button
+            className="text-sm underline text-left"
+            onClick={() => failed.forEach((q) => void q.refetch())}
+          >
+            Some projects could not load. Retry
+          </button>
+        )}
+        {!!visible.length && (
+          <div className={css.grid}>
+            {visible.map((p) => {
+              const [, , Icon, , photo] =
+                choices[{ print: 0, reel: 3, book: 6, presentation: 4, social: 2 }[p.kind] ?? 0];
+              return (
+                <Link key={p.link} to={root + '/' + p.link}>
+                  <div
+                    style={{
+                      backgroundImage:
+                        'linear-gradient(90deg,#08192fb3,transparent),url(/studio-assets/' + photo + '.webp)',
+                    }}
+                  >
+                    <Icon size={21} />
+                    {p.kind}
+                  </div>
+                  <b>{p.title || 'Untitled'}</b>
+                  <small>
+                    {p.subtitle} · {new Date(p.modified).toLocaleDateString()} <ArrowUpRight size={15} />
+                  </small>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+        {!visible.length && (
+          <p className="text-sm text-muted-foreground">
+            {projects.isLoading || social.isLoading
+              ? 'Loading your designs…'
+              : search
+                ? 'No matches on this page.'
+                : 'Your saved designs and drafts will appear here.'}
+          </p>
+        )}
+        {(page > 1 || (projects.data?.length ?? 0) >= 30 || social.data?.length === 30) && (
+          <div className={css.buttons}>
+            <button disabled={page === 1} onClick={() => showPage(page - 1)}>
+              Newer
+            </button>
+            <button disabled={!rows.length} onClick={() => showPage(page + 1)}>
+              Older
+            </button>
+          </div>
+        )}
+        <Dialog
+          open={!!dialog}
+          onOpenChange={(v) => {
+            if (!v) open(undefined);
+          }}
+        >
+          <DialogContent className="max-h-[90dvh] overflow-auto rounded-xl">
+            <DialogTitle>
+              {dialog === 'listing'
+                ? 'Choose a listing'
+                : dialog === 'robbie'
+                  ? 'Create with Robbie'
+                  : 'Choose a format'}
+            </DialogTitle>
+            <DialogDescription>
+              {dialog === 'listing'
+                ? 'Search your delivered properties.'
+                : dialog === 'robbie'
+                  ? 'Choose a format, then describe the design in the editor. Review any charges before saving.'
+                  : listing?.address || 'You can add media in the editor.'}
+            </DialogDescription>
+            {dialog === 'listing' ? (
+              <>
+                <label className={css.search}>
+                  <Search size={16} />
+                  <input
+                    type="search"
+                    value={q}
+                    aria-label="Find a property"
+                    placeholder="Street or city"
+                    onChange={(e) => {
+                      filter(e.target.value);
+                      setPropertyPage(1);
+                    }}
+                  />
+                </label>
+                {listings.data?.listings.map((l) => (
+                  <button
+                    className={css.choice}
+                    key={l.id}
+                    onClick={() => {
+                      select(l);
+                      open(undefined);
+                    }}
+                  >
+                    {l.address} · {l.city}
+                    <ArrowRight size={15} />
+                  </button>
+                ))}
+                {!listings.data?.listings.length && (
+                  <p>
+                    {listings.isFetching
+                      ? 'Loading…'
+                      : listings.error
+                        ? 'Listings unavailable. Try again later.'
+                        : 'No listings found.'}
+                  </p>
+                )}
+                <div className={css.buttons}>
+                  <button disabled={propertyPage === 1} onClick={() => setPropertyPage(propertyPage - 1)}>
+                    Previous
+                  </button>
+                  <button
+                    disabled={!listings.data?.hasMore}
+                    onClick={() => setPropertyPage(propertyPage + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              </>
+            ) : (
+              choices.map(([label, route, Icon, detail]) => (
+                <Link className={css.choice} key={route} to={href(route)}>
+                  <Icon size={18} />
+                  {label}
+                  <small>{detail}</small>
+                </Link>
+              ))
+            )}
+          </DialogContent>
+        </Dialog>
+      </section>
+    </>
+  );
+}

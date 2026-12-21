@@ -1,3 +1,5 @@
+import type { Layer } from '../layers';
+import type { Proposal } from '../studioProject';
 export interface SocialMedia {
   id: string;
   url: string;
@@ -16,6 +18,7 @@ export interface SceneCopy {
   caption?: string;
 }
 export interface SocialScene extends Required<SceneCopy> {
+  layers?: Layer[];
   id: string;
   media?: SocialMedia;
   /** Seconds */
@@ -37,6 +40,7 @@ export interface SocialScene extends Required<SceneCopy> {
   alt?: string;
 }
 export interface SocialDesign {
+  pendingEdits?: string[];
   format: SocialFormat;
   width: number;
   height: number;
@@ -58,7 +62,8 @@ export interface EditorProps {
   onUpload: (file: File) => Promise<SocialMedia>;
   isSessionCurrent?: () => boolean;
   onBack: () => void;
-  onSave: () => void;
+  onSave: (mode?: 'save' | 'draft') => void;
+  generate?: (brief: string, context: Record<string, unknown>) => Promise<Proposal>;
   onReview: () => void;
   onTitleChange?: (title: string) => void;
   saving?: boolean;
@@ -83,8 +88,7 @@ export const isVideoDesign = (design: SocialDesign) =>
   design.format === 'reel' ||
   (design.format === 'story' &&
     (design.scenes.length > 1 || design.scenes.some((s) => s.media?.kind === 'video')));
-export const totalDuration = (design: SocialDesign) =>
-  design.scenes.reduce((sum, s) => sum + s.duration, 0);
+export const totalDuration = (design: SocialDesign) => design.scenes.reduce((sum, s) => sum + s.duration, 0);
 
 export function createScene(media?: SocialMedia, text: SceneCopy = {}): SocialScene {
   return {

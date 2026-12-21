@@ -254,3 +254,14 @@
     .se-editor .se-scene-settings {row-gap:7px}
   }
 }
+
+.se-editor .se-art svg {width:100%;height:100%}
+@media(min-width:900px) {
+  .se-editor .se-rail {width:70px;gap:4px;padding:6px}
+  .se-editor .se-rail button{font-size:11px;min-height:54px;gap:4px;padding:5px 0}
+  .se-editor .se-rail button svg{width:17px;height:17px}
+  .se-editor :is(.se-inspector,.se-library){width:clamp(210px,21vw,294px);padding:15px;gap:14px}
+  .se-editor .se-header{height:52px;padding:6px 14px;gap:8px}
+  .se-editor .se-header button{font-size:13px;min-height:32px;height:32px;padding:6px 10px}
+}
+@media(max-height:600px) and (min-width:900px){.se-editor .se-rail button{min-height:46px;gap:3px}}

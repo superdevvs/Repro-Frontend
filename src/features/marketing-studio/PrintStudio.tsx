@@ -1,3 +1,7 @@
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { BookOpen, Presentation } from 'lucide-react';
+import type { StudioProject } from './studioProject';
+import { studio } from './social/studioApi';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Archive,
@@ -27,11 +31,27 @@ import { BrandFields } from './PrintFields';
 import { StudioSwitcher } from './StudioSwitcher';
 import './print.css';
 
-export function PrintStudio({ scope, agent }: { scope: string; agent: string }) {
+export function PrintStudio({
+  scope,
+  agent,
+  project,
+}: {
+  scope: string;
+  agent: string;
+  project?: StudioProject;
+}) {
+  const [params, setParams] = useSearchParams();
+  const go = useNavigate();
+  const navigateRef = useRef(setParams);
+  navigateRef.current = setParams;
+  const [entry] = useState(() => new URLSearchParams(params));
   const [library, setLibrary] = useState<Library>();
   const [status, setStatus] = useState('Loading projects…');
-  const [tab, setTab] = useState('Projects');
-  const [id, setId] = useState('');
+  const [tab, setTab] = useState(
+    ['Brand kit', 'Templates'].includes(entry.get('tab')!) ? entry.get('tab')! : 'Projects',
+  );
+  const id = params.get('edit') || project?.project_id || '';
+  const setId = (edit: string) => setParams(edit ? { edit } : {});
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All formats');
   const [archived, setArchived] = useState(false);
@@ -46,11 +66,66 @@ export function PrintStudio({ scope, agent }: { scope: string; agent: string }) 
   useEffect(() => {
     let active = true;
     loadLibrary(scope)
-      .then((data) => {
+      .then(async (data) => {
         if (!active) return;
+        if (project) {
+          const local = data.projects.find((p) => p.id === project.project_id);
+          const art = project.document.art as Project['art'];
+          if (!art || !keys.includes(art.format)) {
+            setStatus('This design cannot be opened in Print Studio.');
+            return;
+          }
+          if (!local || (local.version ?? 0) < project.version) {
+            const cloud: Project = {
+              id: project.project_id,
+              name: project.title,
+              modified: Date.parse(project.updated_at),
+              archived: false,
+              art,
+              version: project.version,
+              history: [],
+            };
+            data.projects = [cloud, ...data.projects.filter((p) => p.id !== cloud.id)];
+          }
+        }
+        const key = entry.get('template') as Format;
+        if (keys.includes(key)) {
+          const art = createArt(key, { ...data.brand, agent: data.brand.agent || agent });
+          const listingId = entry.get('listing');
+          const listing = listingId ? await studio.listing(listingId).catch(() => null) : null;
+          if (!active) return;
+          if (listingId && !listing) {
+            setStatus('This listing is unavailable. Choose another property from Marketing Studio.');
+            return;
+          }
+          if (listing) {
+            const images = listing.assets.filter((a) => a.mime.startsWith('image/'));
+            art.address = [listing.address, listing.city].filter(Boolean).join(', ');
+            art.price = '';
+            art.details = '';
+            art.description = '';
+            art.hero = images[0] ? 'asset:' + images[0].id : '';
+            art.second = images[1] ? 'asset:' + images[1].id : art.hero;
+          }
+          const next = {
+            id: crypto.randomUUID(),
+            name: listing?.address || formats[key].title,
+            modified: Date.now(),
+            archived: false,
+            art,
+            history: [],
+          };
+          data.projects = [next, ...data.projects];
+          await saveLibrary(scope, data);
+          if (!active) return;
+          const route = new URLSearchParams(entry);
+          route.delete('template');
+          route.set('edit', next.id);
+          navigateRef.current(route, { replace: true });
+        }
         setLibrary(data);
         setStatus('Saved on this device');
-        if (!data.projects.length) setTab('Templates');
+        if (!data.projects.length && !entry.has('tab')) setTab('Templates');
       })
       .catch(() => {
         if (active) setStatus('Enable site storage and reload to use Print Studio.');
@@ -58,7 +133,7 @@ export function PrintStudio({ scope, agent }: { scope: string; agent: string }) 
     return () => {
       active = false;
     };
-  }, [scope]);
+  }, [scope, entry, project, agent]);
   const persist = (updated: Library) => {
     setLibrary(updated);
     setStatus('Saving…');
@@ -85,7 +160,8 @@ export function PrintStudio({ scope, agent }: { scope: string; agent: string }) 
     setTab(to);
     setSearch('');
     setCategory('All formats');
-    setId('');
+    if (project) go('/marketing-studio/print');
+    else if (id) setId('');
     setArchived(false);
   };
   const save = (p: Project) =>
@@ -103,12 +179,12 @@ export function PrintStudio({ scope, agent }: { scope: string; agent: string }) 
       history: [],
     };
     save(next);
-    setId(next.id);
+    if (project) void queue.current.then(() => go('/marketing-studio/print?edit=' + next.id));
+    else setId(next.id);
   };
   if (selected)
     return (
       <>
-        <StudioSwitcher />
         <section className="ps-root" ref={content}>
           <PrintEditor
             project={selected}
@@ -126,12 +202,12 @@ export function PrintStudio({ scope, agent }: { scope: string; agent: string }) 
   const list = projects.filter(
     (p) =>
       p.archived === archived &&
-      (p.name + ' ' + p.art.address).toLowerCase().includes(search.trim().toLowerCase())
+      (p.name + ' ' + p.art.address).toLowerCase().includes(search.trim().toLowerCase()),
   );
   const collection = keys.filter(
     (k) =>
       (category === 'All formats' || formats[k].kind === category) &&
-      (formats[k].title + ' ' + formats[k].kind).toLowerCase().includes(search.trim().toLowerCase())
+      (formats[k].title + ' ' + formats[k].kind).toLowerCase().includes(search.trim().toLowerCase()),
   );
   return (
     <>
@@ -149,6 +225,17 @@ export function PrintStudio({ scope, agent }: { scope: string; agent: string }) 
           </button>
         ))}
       </StudioSwitcher>
+      <div className="ps-editions">
+        <Link to="/marketing-studio/presentation">
+          <Presentation size={16} /> Presentation
+        </Link>
+        <Link to="/marketing-studio/presentation?motion=1">
+          <Presentation size={16} /> Animated slides
+        </Link>
+        <Link to="/marketing-studio/book">
+          <BookOpen size={16} /> Property book
+        </Link>
+      </div>
       <section className="ps-root" ref={content}>
         <header className="ps-heading">
           <div>

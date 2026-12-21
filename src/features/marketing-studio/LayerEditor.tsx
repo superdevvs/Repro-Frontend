@@ -1,0 +1,323 @@
+import { useRef, useState, type PointerEvent } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  Eye,
+  EyeOff,
+  Lock,
+  Unlock,
+  Trash2,
+  Type,
+  RectangleHorizontal,
+  Circle,
+  Minus,
+  PenTool,
+  Tag,
+  Bold,
+  Italic,
+  Underline,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+} from 'lucide-react';
+import type { useLayers } from './useLayers';
+import { bound, fonts, makeLayer, stroke, type Layer } from './layers';
+import css from './Layers.module.css';
+
+type Controls = ReturnType<typeof useLayers>;
+export function LayerHandles({
+  tools,
+  activate,
+  inset,
+}: {
+  tools: Controls;
+  activate: () => void;
+  inset?: string;
+}) {
+  const { layers, select, selected, drawing, draw, add, edit, remove } = tools;
+  const drag = useRef<{ x: number; y: number; original: Layer; resize: boolean }>();
+  const [points, trace] = useState<number[][]>([]);
+  const root = useRef<HTMLDivElement>(null);
+  function point(e: PointerEvent) {
+    const r = root.current!.getBoundingClientRect();
+    return [bound((e.clientX - r.left) / r.width, 0, 1), bound((e.clientY - r.top) / r.height, 0, 1)];
+  }
+  return (
+    <div className={css.handles} ref={root} style={{ inset }}>
+      {layers.map((l) =>
+        l.hidden || l.locked ? null : (
+          <div
+            role="button"
+            aria-label={'Move ' + (l.text || l.kind)}
+            tabIndex={0}
+            key={l.id}
+            className={css.box}
+            data-active={selected === l.id}
+            style={{
+              left: l.x * 100 + '%',
+              top: l.y * 100 + '%',
+              width: l.w * 100 + '%',
+              height: l.h * 100 + '%',
+              transform: 'rotate(' + l.angle + 'deg)',
+            }}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              select(l.id);
+              activate();
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const [x, y] = point(e);
+              drag.current = { x, y, original: l, resize: e.target !== e.currentTarget };
+            }}
+            onPointerMove={(e) => {
+              if (!drag.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              const { original: o, x, y, resize } = drag.current;
+              const [a, b] = point(e);
+              const dx = a - x,
+                dy = b - y;
+              const snap = (v: number, n: number) =>
+                Math.abs(v + n / 2 - 0.5) < 0.008 ? 0.5 - n / 2 : bound(v, 0, 1 - n);
+              if (resize)
+                edit(l.id, { w: bound(o.w + dx, 0.025, 1 - o.x), h: bound(o.h + dy, 0.008, 1 - o.y) });
+              else edit(l.id, { x: snap(o.x + dx, o.w), y: snap(o.y + dy, o.h) });
+            }}
+            onLostPointerCapture={() => (drag.current = undefined)}
+            onFocus={() => select(l.id)}
+            onKeyDown={(e) => {
+              if (e.key === 'Delete' || e.key === 'Backspace') {
+                e.preventDefault();
+                remove();
+              }
+              if (!e.key.startsWith('Arrow')) return;
+              e.preventDefault();
+              const step = e.shiftKey ? 0.03 : 0.005;
+              edit(l.id, {
+                x: bound(
+                  l.x + (e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0),
+                  0,
+                  1 - l.w,
+                ),
+                y: bound(l.y + (e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0), 0, 1 - l.h),
+              });
+            }}
+          >
+            {selected === l.id && <i title="Resize" />}
+          </div>
+        ),
+      )}
+      {drawing && (
+        <svg
+          className={css.pen}
+          viewBox="0 0 1000 1000"
+          preserveAspectRatio="none"
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            trace([point(e)]);
+          }}
+          onPointerMove={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId) && points.length < 500)
+              trace([...points, point(e)]);
+          }}
+          onPointerUp={() => {
+            if (points.length > 1) add(stroke(points));
+            trace([]);
+            draw(false);
+          }}
+          onPointerCancel={() => {
+            trace([]);
+            draw(false);
+          }}
+        >
+          <polyline
+            points={points.map(([x, y]) => x * 1000 + ',' + y * 1000).join(' ')}
+            stroke="#103d34"
+            strokeWidth="6"
+            fill="none"
+          />
+        </svg>
+      )}
+    </div>
+  );
+}
+export function LayerPanel({ tools }: { tools: Controls }) {
+  const { layers, item: l, select, edit, add, move, remove, index, drawing, draw } = tools;
+  const patch = (p: Partial<Layer>) => edit(l.id, p);
+  return (
+    <div className={css.panel}>
+      <div className={css.tools}>
+        {(
+          [
+            ['text', 'Text', Type],
+            ['badge', 'Badge', Tag],
+            ['rectangle', 'Block', RectangleHorizontal],
+            ['ellipse', 'Oval', Circle],
+            ['line', 'Line', Minus],
+            ['path', 'Draw', PenTool],
+          ] as const
+        ).map(([kind, name, Icon]) => (
+          <button
+            key={kind}
+            disabled={layers.length >= 60}
+            onClick={() => {
+              draw(kind === 'path' && !drawing);
+              if (kind !== 'path') add(makeLayer(kind));
+            }}
+            aria-pressed={kind === 'path' && drawing}
+          >
+            <Icon size={16} />
+            {name}
+          </button>
+        ))}
+      </div>
+      <small>
+        {drawing
+          ? 'Draw a stroke on the design.'
+          : 'Drag a layer or use the arrow keys. Drag the corner to resize.'}
+      </small>
+      {l && (
+        <fieldset disabled={l.locked} className={css.fields}>
+          {l.text !== undefined && (
+            <>
+              <textarea
+                aria-label="Layer text"
+                maxLength={450}
+                rows={2}
+                value={l.text}
+                onChange={(e) => patch({ text: e.target.value })}
+              />
+              <select
+                aria-label="Font family"
+                value={l.font}
+                onChange={(e) => patch({ font: e.target.value })}
+              >
+                {fonts.map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </select>
+              <div className={css.bar}>
+                {(
+                  [
+                    ['bold', Bold],
+                    ['italic', Italic],
+                    ['underline', Underline],
+                  ] as const
+                ).map(([key, Icon]) => (
+                  <button
+                    key={key}
+                    aria-label={key}
+                    aria-pressed={!!l[key]}
+                    onClick={() => patch({ [key]: !l[key] })}
+                  >
+                    <Icon size={15} />
+                  </button>
+                ))}
+                {(
+                  [
+                    ['left', AlignLeft],
+                    ['center', AlignCenter],
+                    ['right', AlignRight],
+                  ] as const
+                ).map(([key, Icon]) => (
+                  <button
+                    key={key}
+                    aria-label={'Align ' + key}
+                    aria-pressed={(l.align || 'center') === key}
+                    onClick={() => patch({ align: key })}
+                  >
+                    <Icon size={15} />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <div className={css.bar}>
+            <label>
+              Color
+              <input type="color" value={l.color} onChange={(e) => patch({ color: e.target.value })} />
+            </label>
+            {l.kind === 'badge' && (
+              <label>
+                Fill
+                <input type="color" value={l.fill} onChange={(e) => patch({ fill: e.target.value })} />
+              </label>
+            )}
+            <button aria-pressed={!!l.shadow} onClick={() => patch({ shadow: !l.shadow })}>
+              Shadow
+            </button>
+          </div>
+          {(
+            [
+              ['size', l.kind === 'path' ? 'Stroke' : 'Type size', 0.002, 0.2, 0.002],
+              ['angle', 'Rotate', -180, 180, 1],
+              ['opacity', 'Opacity', 0, 1, 0.01],
+              ['w', 'Width', 0.02, 1 - l.x, 0.005],
+              ['h', 'Height', 0.005, 1 - l.y, 0.005],
+            ] as const
+          ).map(([key, label, min, max, step]) =>
+            l[key] === undefined ? null : (
+              <label key={key}>
+                {label}
+                <input
+                  type="range"
+                  min={min}
+                  max={max}
+                  step={step}
+                  value={l[key]}
+                  onChange={(e) => patch({ [key]: Number(e.target.value) })}
+                />
+              </label>
+            ),
+          )}
+          <div className={css.bar}>
+            <button onClick={() => patch({ x: (1 - l.w) / 2, y: (1 - l.h) / 2 })}>Center</button>
+            <button aria-label="Bring forward" disabled={index === layers.length - 1} onClick={() => move(1)}>
+              <ArrowUp size={15} />
+            </button>
+            <button aria-label="Send backward" disabled={!index} onClick={() => move(-1)}>
+              <ArrowDown size={15} />
+            </button>
+            <button
+              aria-label="Duplicate layer"
+              onClick={() =>
+                add({
+                  ...l,
+                  id: crypto.randomUUID(),
+                  x: Math.min(1 - l.w, l.x + 0.03),
+                  y: Math.min(1 - l.h, l.y + 0.03),
+                })
+              }
+            >
+              <Copy size={15} />
+            </button>
+            <button aria-label="Delete layer" onClick={remove}>
+              <Trash2 size={15} />
+            </button>
+          </div>
+        </fieldset>
+      )}
+      {!!layers.length && <strong>Layers · {layers.length}</strong>}
+      {layers
+        .slice()
+        .reverse()
+        .map((a) => (
+          <div className={css.bar} key={a.id}>
+            <button className={css.name} aria-pressed={l === a} onClick={() => select(a.id)}>
+              {a.text || a.kind}
+            </button>
+            <button
+              aria-label={a.hidden ? 'Show layer' : 'Hide layer'}
+              onClick={() => edit(a.id, { hidden: !a.hidden })}
+            >
+              {a.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
+            </button>
+            <button
+              aria-label={a.locked ? 'Unlock layer' : 'Lock layer'}
+              onClick={() => edit(a.id, { locked: !a.locked })}
+            >
+              {a.locked ? <Lock size={14} /> : <Unlock size={14} />}
+            </button>
+          </div>
+        ))}
+    </div>
+  );
+}

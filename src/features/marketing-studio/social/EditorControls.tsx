@@ -18,6 +18,8 @@ import {
 import { clamp, isVertical, type SocialDesign, type SocialScene, type SocialTemplate } from './editorModel';
 
 export type Panel =
+  | 'Elements'
+  | 'Robbie'
   | 'Design'
   | 'Text'
   | 'Music'

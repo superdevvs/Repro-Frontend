@@ -1,0 +1,125 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createMotion } from './motion';
+import { createScore } from './sound';
+import { clamp, duration, indexAt, startAt, type Recipe } from './reelModel';
+
+export function usePlayer(r: Recipe, urls: Record<string, string>, enabled: boolean) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const motion = useRef<ReturnType<typeof createMotion>>();
+  const score = useRef<ReturnType<typeof createScore>>();
+  const clock = useRef(0),
+    tick = useRef(0),
+    turn = useRef(0);
+  const [time, setTime] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [error, fail] = useState('');
+  const pause = useCallback(() => {
+    turn.current++;
+    cancelAnimationFrame(tick.current);
+    score.current?.stop();
+    motion.current?.stop();
+    setPlaying(false);
+  }, []);
+  useEffect(() => {
+    if (!canvas.current) {
+      clock.current = 0;
+      setTime(0);
+      return;
+    }
+    const engine = (motion.current = createMotion(canvas.current, urls));
+    const music = (score.current = createScore());
+    return () => {
+      pause();
+      engine.dispose();
+      music.dispose();
+    };
+  }, [pause, urls, enabled]);
+  const seek = useCallback(
+    async (t: number) => {
+      pause();
+      const seq = turn.current;
+      const m = motion.current;
+      if (!m || !r) return;
+      const target = clamp(t, 0, duration(r));
+      setTime(target);
+      clock.current = target;
+      fail('');
+      const ready = await m.ready(r, target);
+      if (turn.current !== seq) return;
+      m.draw(r, target, false, true);
+      if (!ready) fail('Video unavailable. Check the source or replace this shot.');
+    },
+    [pause, r],
+  );
+  useEffect(() => {
+    if (enabled) void seek(clock.current);
+    return pause;
+  }, [seek, pause, enabled, urls]);
+  useEffect(() => {
+    const hide = () => {
+      if (document.hidden) pause();
+    };
+    document.addEventListener('visibilitychange', hide);
+    return () => document.removeEventListener('visibilitychange', hide);
+  }, [pause]);
+  async function play() {
+    if (playing) {
+      pause();
+      return;
+    }
+    pause();
+    fail('');
+    const seq = turn.current;
+    const total = duration(r);
+    const offset = clock.current >= total - 0.04 ? 0 : clock.current;
+    const motionLayer = motion.current,
+      music = score.current;
+    setPlaying(true);
+    try {
+      const [ready, tracks] = await Promise.all([motionLayer.ready(r, offset), music.prepare(r, urls)]);
+      if (turn.current !== seq) return;
+      if (!ready) throw Error();
+      music.play(r, offset, muted, tracks);
+      const start = performance.now();
+      const frame = () => {
+        if (turn.current !== seq) return;
+        const t = Math.min(total, offset + (performance.now() - start) / 1000);
+        motionLayer.draw(r, t, true);
+        if (t - clock.current > 0.03 || t >= total || t < clock.current) {
+          setTime(t);
+          clock.current = t;
+        }
+        if (t >= total) pause();
+        else tick.current = requestAnimationFrame(frame);
+      };
+      frame();
+    } catch (e) {
+      if (turn.current === seq) {
+        pause();
+        fail(
+          e instanceof Error && e.message.startsWith('Shot ')
+            ? e.message
+            : 'This video cannot play. Check its format or try another browser.',
+        );
+      }
+    }
+  }
+  const index = r ? indexAt(r, time) : 0;
+  return {
+    canvas,
+    playing,
+    play,
+    time,
+    index,
+    muted,
+    pause,
+    seek,
+    error,
+    mute: () => {
+      setMuted(!muted);
+      score.current.volume(muted ? 1 : 0);
+    },
+    select: (i: number) => seek(startAt(r, clamp(i, 0, r.shots.length - 1)) + 0.02),
+  };
+}

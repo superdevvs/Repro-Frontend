@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { Link, NavLink, Navigate, Routes, Route, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Navigate, Routes, Route, useNavigate, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { CalendarDays, Link2, SquarePen, Zap } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -102,6 +102,15 @@ export function StudioShell({ scope }: { scope: string }) {
 
 function Home({ scope, posts }: { scope: string; posts: Post[] }) {
   const nav = useNavigate();
+  const [params] = useSearchParams();
+  const requested = params.get('listing');
+  const target = useQuery({
+    queryKey: ['social', scope, 'selected', requested],
+    queryFn: () => studio.listing(requested!),
+    enabled: !!requested,
+    gcTime: 0,
+    retry: false,
+  });
   const [q, search] = useState(''),
     [page, setPage] = useState(1);
   const [picker, openPicker] = useState(false),
@@ -126,7 +135,7 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
     gcTime: 0,
   });
   const list = results.data?.listings ?? [],
-    listing = selected ?? list[0];
+    listing = selected ?? (requested ? target.data : list[0]);
   const sources = listing?.assets.filter((a) => a.mime.startsWith('image/')) ?? [];
   const index = photo % sources.length || 0;
   const address = listing ? [listing.address, listing.city].filter(Boolean).join(', ') : '';
@@ -164,7 +173,7 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
       const draft = await studio.create(
         packDesign(title.slice(0, 160), design, fromListing ? listing.id : null),
       );
-      nav(root + '/designs/' + draft.id);
+      nav(root + '/designs/' + draft.id + (params.has('robbie') ? '?robbie=1' : ''));
     } catch (e) {
       setError(describeError(e));
     } finally {
@@ -176,13 +185,24 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
       <div className="ss-lead">
         <div>
           <h1>Create a post</h1>
+          {params.get('create') === 'carousel' && (
+            <button
+              className="ss-btn primary"
+              disabled={saving || target.isFetching}
+              onClick={() => start('carousel', !!sources.length)}
+            >
+              {params.has('robbie') ? 'Create carousel with Robbie' : 'Start carousel'}
+            </button>
+          )}
           <p>Turn a listing into a social post, or make something of your own.</p>
         </div>
         <div className="ss-flex ss-actions">
           <button
             className="ss-btn ink"
             disabled={saving}
-            onClick={() => start('reel', !!sources.length)}
+            onClick={() =>
+              nav('/marketing-studio/reel' + (listing ? '?listing=' + encodeURIComponent(listing.id) : ''))
+            }
           >
             <Icon name="Clapperboard" />
             Create reel
@@ -293,11 +313,7 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
               onClick={() => start(sources.length > 1 ? 'carousel' : 'image', !!sources.length)}
             >
               <Icon name="Sparkles" />
-              {saving
-                ? 'Preparing design…'
-                : sources.length
-                  ? 'Create from listing'
-                  : 'Create blank post'}
+              {saving ? 'Preparing design…' : sources.length ? 'Create from listing' : 'Create blank post'}
             </button>
             <small className="ss-center">Review the design and caption before anything goes live.</small>
           </div>
@@ -331,11 +347,7 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
       )}
       {(draftPage > 1 || drafts.data?.length === 30) && (
         <div className="ss-flex">
-          <button
-            className="ss-btn"
-            disabled={draftPage === 1}
-            onClick={() => setDraftPage(draftPage - 1)}
-          >
+          <button className="ss-btn" disabled={draftPage === 1} onClick={() => setDraftPage(draftPage - 1)}>
             Newer designs
           </button>
           <button
@@ -350,9 +362,7 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
       <Dialog open={blank} onOpenChange={openBlank}>
         <DialogContent className="ss-shell">
           <DialogTitle>Start from scratch</DialogTitle>
-          <DialogDescription>
-            Choose a format. Add your own text and media in the editor.
-          </DialogDescription>
+          <DialogDescription>Choose a format. Add your own text and media in the editor.</DialogDescription>
           <div className="ss-stack">
             {Object.entries({
               image: 'Square post · 1080 × 1080',

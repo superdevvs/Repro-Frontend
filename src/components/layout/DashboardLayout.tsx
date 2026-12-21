@@ -73,7 +73,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, clas
   const isShootHistoryRoute = !!matchPath('/shoot-history', location.pathname);
   // The design editor owns its toolbar and Back action. Keep the Dashboard
   // wrappers (including verification and recovery) around the full-size canvas.
-  const isMarketingDesign = !!matchPath('/marketing-studio/social/designs/:id/*', location.pathname);
+  const isMarketingDesign = !!matchPath('/marketing-studio/social/designs/:id/*', location.pathname)
+    || /^\/marketing-studio\/(reel|presentation|book|print\/[^/]+)(\/|$)/.test(location.pathname)
+    || (location.pathname === '/marketing-studio/print' && new URLSearchParams(location.search).has('edit'));
   const isSupportWorkspace = location.pathname === '/messaging/email/inbox' && isSupportInbox(location.search);
   const isCallsWorkspace = location.pathname === '/calls' || location.pathname.startsWith('/calls/');
   const useCompactShell = isMobile || (isDashboardRoute && isCompactDashboardShell);

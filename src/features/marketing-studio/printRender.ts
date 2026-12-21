@@ -1,15 +1,19 @@
+import { drawLayers } from './layers';
 import { formats, inkText, paper, type Artwork } from './printModel';
 import { readImage } from './printStore';
 
 export type Proof = { dpi: number; warnings: string[] };
 export type Photos = { hero?: HTMLImageElement; second?: HTMLImageElement; logo?: HTMLImageElement };
-export async function getPhotos(scope: string, art: Artwork, side: 'front' | 'back' | 'both' = 'both'): Promise<Photos> {
+export async function getPhotos(
+  scope: string,
+  art: Artwork,
+  side: 'front' | 'back' | 'both' = 'both',
+): Promise<Photos> {
   const front = side !== 'back';
   const back = side !== 'front' && formats[art.format].sides === 2;
   const textOnly = art.format === 'sign' || art.format === 'sale';
-  const usesLogo = art.format === 'card'
-    ? back
-    : !textOnly && art.format !== 'postcard' && art.format !== 'signature';
+  const usesLogo =
+    art.format === 'card' ? back : !textOnly && art.format !== 'postcard' && art.format !== 'signature';
   const [hero, second, logo] = await Promise.all([
     front && !textOnly ? readImage(scope, art.hero) : undefined,
     back && art.format !== 'card' ? readImage(scope, art.second) : undefined,
@@ -25,7 +29,7 @@ export function drawPage(
   images: Photos,
   back = false,
   dpi = 90,
-  guides = false
+  guides = false,
 ): Proof {
   const sheet = paper(art),
     format = formats[art.format],
@@ -65,7 +69,7 @@ export function drawPage(
       x - ((scale * img.width - width) * (primary ? art.x : 50)) / 100,
       y - ((scale * img.height - height) * (primary ? art.y : 50)) / 100,
       img.width * scale,
-      img.height * scale
+      img.height * scale,
     );
     c.restore();
   }
@@ -77,7 +81,7 @@ export function drawPage(
     max: number,
     color = black,
     style = '600 Arial',
-    center = false
+    center = false,
   ) {
     if (!value.trim()) return;
     const [weight, ...name] = style.split(' ');
@@ -99,7 +103,7 @@ export function drawPage(
       x + (width - img.width * s) / 2,
       y + (height - img.height * s) / 2,
       img.width * s,
-      img.height * s
+      img.height * s,
     );
     resolution = Math.min(resolution, Math.floor(1000 / inchW / s));
   }
@@ -179,6 +183,23 @@ export function drawPage(
     line(art.address, 54, 344, 34, 296, contrast);
     line(art.price, 54, 430, 44, 296, contrast, headline);
     line(art.agent, 54, 558, 27, 296, contrast);
+  } else if (art.format === 'heritage') {
+    const cream = '#faf6eb';
+    rect(-edge, -edge, w + edge * 2, h + edge * 2, cream);
+    rect(-edge, -edge, w + 2 * edge, 82 + edge, ink);
+    line((art.firm || art.agent).toUpperCase(), 50, 41, 25, 550, contrast);
+    line(art.phone, 816, 41, 26, 298, contrast, '400 Arial', true);
+    photo(-edge, 82, w + 2 * edge, 548);
+    rect(51, 134, 302, 68, '#f6e6b5');
+    line(art.title.toUpperCase(), 202, 169, 26, 259, '#103d34', '700 Arial', true);
+    line(art.address, 500, 730, 87 * large, 895, ink, headline, true);
+    rect(58, 803, 884, 2, '#d5d0c4');
+    if (art.details || art.price) {
+      line(art.details, art.price ? 337 : 500, 862, 32, art.price ? 538 : 875, black, '400 Arial', true);
+      line(art.price, 792, 862, 42, 289, ink, headline, true);
+    }
+    paragraph(65, art.details || art.price ? 942 : 874, 870, art.details || art.price ? 5 : 6, 28);
+    footer();
   } else if (art.format === 'modern' || art.format === 'poster') {
     photo(-edge, -edge, w + edge * 2, h * 0.57 + edge);
     rect(56, h * 0.47, 605, 168, ink);
@@ -197,6 +218,7 @@ export function drawPage(
     if (editorial) paragraph(66, h * 0.53 + 405, 860, 2, 27);
     footer();
   }
+  drawLayers(c, back ? art.reverseLayers : art.layers, w, h);
   if (guides) {
     c.save();
     c.lineWidth = 3;

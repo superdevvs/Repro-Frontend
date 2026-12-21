@@ -570,7 +570,7 @@ const AppRoutes = () => {
       }>
       <Route path="/search" element={<ProtectedRoute loadingFallback={<DashboardRouteFallback />}><SearchPage /></ProtectedRoute>} />
       <Route path="/listing-studio/free-edits" element={<PermissionRoute resource="support"><ListingStudioFreeEdits /></PermissionRoute>} />
-      <Route path="/marketing-studio/print" element={<MarketingStudio />} />
+      <Route path="/marketing-studio/:format?/:projectId?" element={<MarketingStudio />} />
       <Route path="/listing-studio" element={<ListingStudioClient />} />
       <Route path="/marketing-studio/social/*" element={<SocialStudio />} />
       <Route path="/listing-studio/manage" element={<ListingStudioManage />} />

@@ -1,3 +1,8 @@
+import { styleAccent } from '../studioProject';
+import { useLayers } from '../useLayers';
+import { LayerHandles, LayerPanel } from '../LayerEditor';
+import { RobbiePanel } from '../RobbiePanel';
+import { Sparkles, Shapes } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react';
 import {
   ArrowLeft,
@@ -52,6 +57,8 @@ const tools = [
   ['Templates', LayoutTemplate],
   ['Photos', Images],
   ['Text', Type],
+  ['Elements', Shapes],
+  ['Robbie', Sparkles],
   ['Crop', Crop],
   ['Brand', Brush],
   ['Design', SlidersHorizontal],
@@ -68,14 +75,7 @@ function Thumb({ media }: { media?: SocialMedia }) {
   return media.kind === 'image' ? (
     <img draggable={false} src={media.url} alt="" />
   ) : (
-    <video
-      src={media.url}
-      poster={media.poster}
-      muted
-      playsInline
-      preload="metadata"
-      aria-hidden="true"
-    />
+    <video src={media.url} poster={media.poster} muted playsInline preload="metadata" aria-hidden="true" />
   );
 }
 
@@ -130,6 +130,7 @@ export function Editor({
   onUpload,
   isSessionCurrent = () => true,
   onSave,
+  generate,
   onReview,
   saving,
   unavailable,
@@ -150,8 +151,17 @@ export function Editor({
   }, [d, blocked]);
   const vertical = isVertical(d.format);
   const noun = vertical ? 'scene' : 'page';
-  const [panel, setPanel] = useState<Panel>('Design');
-  const [sheet, show] = useState(false);
+  const startRobbie = !!generate && new URLSearchParams(location.search).has('robbie');
+  const [panel, setPanel] = useState<Panel>(startRobbie ? 'Robbie' : 'Design');
+  const [sheet, show] = useState(startRobbie);
+  const toolsForScene = useLayers(s.layers, (layers) => edit({ layers }));
+  const pending = !!d.pendingEdits?.length;
+  const paid = useRef(new Set<string>());
+  const previous = useRef(d);
+  useLayoutEffect(() => {
+    if (saving && !pending) previous.current.pendingEdits?.forEach((id) => paid.current.add(id));
+    previous.current = d;
+  }, [d, saving, pending]);
   const [safe, setSafe] = useState(true);
   const [zoom, scale] = useState(1);
   const [exporting, download] = useState(false);
@@ -191,6 +201,7 @@ export function Editor({
 
   function open(p: Panel, insert = false) {
     player.pause();
+    if (p !== 'Elements') toolsForScene.draw(false);
     if (p === 'Photos') {
       setAppend(insert);
       toggleLibrary(true);
@@ -224,7 +235,11 @@ export function Editor({
     (redo ? h.past : h.future).push(d);
     h.last = undefined;
     player.go(Math.min(index, next.scenes.length - 1));
-    onChange(next);
+    onChange(
+      next.pendingEdits
+        ? { ...next, pendingEdits: next.pendingEdits.filter((id) => !paid.current.has(id)) }
+        : next,
+    );
   }
   function change(patch: Partial<SocialDesign>) {
     commit({ ...d, ...patch }, index, Object.keys(patch).join(','));
@@ -266,8 +281,7 @@ export function Editor({
     const currentDesign = latest.current;
     const scenes = [...currentDesign.scenes];
     const target = scenes.findIndex((scene) => scene.id === targetId);
-    if (target < 0)
-      return notify('The original page was removed. Choose the uploaded file from Photos.');
+    if (target < 0) return notify('The original page was removed. Choose the uploaded file from Photos.');
     const scene = scenes[target];
     const replace = !insert || !scene.media;
     const at = replace ? target : target + 1;
@@ -406,7 +420,12 @@ export function Editor({
   );
   const header = (
     <header className="se-header">
-      <button className="se-outline se-back" onClick={onBack} aria-label="Back" title="Back to Social Media Studio">
+      <button
+        className="se-outline se-back"
+        onClick={onBack}
+        aria-label="Back"
+        title="Back to Social Media Studio"
+      >
         <ArrowLeft />
         <span className="se-desktop">All designs</span>
       </button>
@@ -446,6 +465,10 @@ export function Editor({
         disabled={blocked}
         onClick={() => {
           player.pause();
+          if (pending) {
+            notify('Save your Robbie edits before downloading.');
+            return;
+          }
           download(true);
         }}
       >
@@ -460,6 +483,11 @@ export function Editor({
       >
         {saving ? 'Saving…' : 'Save'}
       </button>
+      {pending && (
+        <button className="se-outline" onClick={() => onSave('draft')}>
+          Save draft
+        </button>
+      )}
       <button
         className="se-primary se-desktop"
         disabled={blocked}
@@ -474,16 +502,18 @@ export function Editor({
   );
   const rail = (
     <nav className="se-rail" aria-label="Editor tools">
-      {tools.map(([name, Icon]) => (
-        <button
-          key={name}
-          aria-pressed={name === (panel === 'Design' && library ? 'Photos' : panel)}
-          onClick={() => open(name)}
-        >
-          <Icon />
-          {name}
-        </button>
-      ))}
+      {tools
+        .filter(([name]) => name !== 'Robbie' || !!generate)
+        .map(([name, Icon]) => (
+          <button
+            key={name}
+            aria-pressed={name === (panel === 'Design' && library ? 'Photos' : panel)}
+            onClick={() => open(name)}
+          >
+            <Icon />
+            {name}
+          </button>
+        ))}
     </nav>
   );
   const sceneList = (
@@ -530,7 +560,9 @@ export function Editor({
               <strong title={scene.headline || scene.media?.name}>
                 {scene.headline || scene.media?.name || 'Untitled'}
               </strong>
-              <small>Scene {i + 1} · {seconds(scene.duration)} sec</small>
+              <small>
+                Scene {i + 1} · {seconds(scene.duration)} sec
+              </small>
             </span>
           </button>
           <button
@@ -594,13 +626,7 @@ export function Editor({
         aria-label={player.playing ? 'Pause' : 'Play'}
         onClick={player.toggle}
       >
-        {player.loading ? (
-          <LoaderCircle className="se-spinner" />
-        ) : player.playing ? (
-          <Pause />
-        ) : (
-          <Play />
-        )}
+        {player.loading ? <LoaderCircle className="se-spinner" /> : player.playing ? <Pause /> : <Play />}
       </button>
       <button
         disabled={index === d.scenes.length - 1}
@@ -651,11 +677,7 @@ export function Editor({
       <button className="se-track" onClick={() => open('Music')}>
         <Music2 />
         <span>
-          {d.soundtrack === 'pulse'
-            ? 'Evening pulse'
-            : d.soundtrack === 'piano'
-              ? 'Soft piano'
-              : 'Add music'}
+          {d.soundtrack === 'pulse' ? 'Evening pulse' : d.soundtrack === 'piano' ? 'Soft piano' : 'Add music'}
         </span>
       </button>
     </div>
@@ -709,11 +731,7 @@ export function Editor({
               ) : (
                 toolbar
               )}
-              <div
-                className="se-fit"
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => drop(e, index)}
-              >
+              <div className="se-fit" onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(e, index)}>
                 {missing && (
                   <div className="se-busy se-missing" role="alert">
                     <ImageOff />
@@ -753,6 +771,7 @@ export function Editor({
                     }}
                     onDoubleClick={() => open('Text')}
                   />
+                  {!missing && <LayerHandles tools={toolsForScene} activate={() => open('Elements')} />}
                   {vertical && safe && !missing && (
                     <div className="se-guides">
                       <span>Safe area</span>
@@ -800,7 +819,74 @@ export function Editor({
                 </button>
               )}
             </div>
-            {panel === 'Photos' && vertical ? (
+            {vertical && panel === 'Design' && (
+              <div className="se-between">
+                <button className="se-outline" onClick={() => open('Elements')}>
+                  <Shapes /> Elements
+                </button>
+                {generate && (
+                  <button className="se-blue" onClick={() => open('Robbie')}>
+                    <Sparkles /> Robbie
+                  </button>
+                )}
+              </div>
+            )}
+            {panel === 'Elements' ? (
+              <LayerPanel tools={toolsForScene} />
+            ) : panel === 'Robbie' && generate ? (
+              <RobbiePanel
+                pending={pending}
+                generate={generate}
+                initial={
+                  vertical
+                    ? 'Write a short hook and captions for these clips. Keep their order and use only supplied facts.'
+                    : 'Create an editorial property post with a clear opening and one invitation to tour.'
+                }
+                context={{
+                  format: d.format,
+                  title,
+                  copy: d.scenes.map((a) => [a.headline, a.subtitle].join(' ').slice(0, 160)),
+                  assets: allMedia.slice(0, 60).map((m) => m.name.slice(0, 80)),
+                }}
+                apply={(result, style) => {
+                  const { plan, edit_id } = result;
+                  const pages = vertical
+                    ? d.scenes.map((_, i) => plan.pages[i])
+                    : d.format === 'image'
+                      ? plan.pages.slice(0, 1)
+                      : plan.pages;
+                  const scenes = pages.map((p, i) => {
+                    const source = d.scenes[i] || createScene();
+                    if (!p) return source;
+                    const choice = allMedia[p.assetIndex];
+                    return {
+                      ...source,
+                      media: vertical ? source.media : choice?.kind === 'image' ? choice : source.media,
+                      headline: p.title.slice(0, 100),
+                      subtitle: p.caption.slice(0, 120),
+                      caption: vertical ? p.body.slice(0, 90) : '',
+                      background: styleAccent(result, style),
+                      font: (['serif', 'sans', 'italic'] as const)[style],
+                      template: (['editorial', 'classic', 'minimal'] as const)[style],
+                      color: '#ffffff',
+                      shade: 0.45,
+                    };
+                  });
+                  commit(
+                    {
+                      ...withPages(d, scenes),
+                      postCaption: plan.pages
+                        .map((p) => p.body)
+                        .join('\n\n')
+                        .slice(0, 2200),
+                      pendingEdits: [...(d.pendingEdits || []), edit_id],
+                    },
+                    0,
+                  );
+                  close();
+                }}
+              />
+            ) : panel === 'Photos' && vertical ? (
               assets
             ) : (
               <div className={panel === 'Photos' ? 'se-photo-design' : undefined}>

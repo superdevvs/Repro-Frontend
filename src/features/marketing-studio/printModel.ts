@@ -1,4 +1,13 @@
+import type { Layer } from './layers';
 export const formats = {
+  heritage: {
+    title: 'Hawthorne open house',
+    kind: 'Flyer',
+    size: [8.5, 11],
+    sides: 1,
+    photo: 'workflow-twilight',
+    ink: '#103d34',
+  },
   brochure: {
     title: 'Editorial brochure',
     kind: 'Brochure',
@@ -111,6 +120,9 @@ export type Artwork = Brand & {
   serif: boolean;
   fontScale: number;
   bleed: boolean;
+  layers?: Layer[];
+  reverseLayers?: Layer[];
+  pendingEdits?: string[];
 };
 export type Project = {
   id: string;
@@ -119,6 +131,7 @@ export type Project = {
   archived: boolean;
   art: Artwork;
   history: Artwork[];
+  version?: number;
 };
 export type Library = { brand: Brand; projects: Project[] };
 export function createArt(format: Format, brand: Brand): Artwork {
@@ -126,7 +139,12 @@ export function createArt(format: Format, brand: Brand): Artwork {
     ...brand,
     format,
     ink: brand.ink || formats[format].ink,
-    title: format === 'sign' ? 'Open house' : format === 'sale' ? 'For sale' : 'Just listed',
+    title:
+      format === 'sign' || format === 'heritage'
+        ? 'Open house'
+        : format === 'sale'
+          ? 'For sale'
+          : 'Just listed',
     address: '11700 Old Georgetown Rd',
     details: '4 beds   /   3 baths   /   2,860 sq ft',
     price: '$895,000',

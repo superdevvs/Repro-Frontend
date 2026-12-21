@@ -131,10 +131,10 @@ export const useMobileMenu = () => {
       visible: showStandaloneListingStudio,
     },
     {
-      to: "/marketing-studio/social",
+      to: "/marketing-studio",
       icon: "Megaphone",
       label: "Marketing Studio",
-      isActive: pathname.startsWith('/marketing-studio/'),
+      isActive: pathname === '/marketing-studio' || pathname.startsWith('/marketing-studio/'),
       visible: role === 'client' && !isImpersonating && user?.isActive !== false,
     },
     {

@@ -374,11 +374,11 @@ export function SidebarLinks({ isCollapsed, role }: SidebarLinksProps) {
 
       {role === 'client' && !isImpersonating && user?.isActive !== false && (
         <NavLink
-          to="/marketing-studio/social"
+          to="/marketing-studio"
           icon={<Megaphone className="h-5 w-5" />}
           label="Marketing Studio"
           isCollapsed={isCollapsed}
-          isActive={pathname.startsWith('/marketing-studio/')}
+          isActive={pathname === '/marketing-studio' || pathname.startsWith('/marketing-studio/')}
           onActivePreview={previewActiveIndicator}
         />
       )}

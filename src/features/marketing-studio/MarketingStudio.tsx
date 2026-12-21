@@ -1,16 +1,69 @@
-import { Navigate } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { canOpenMarketing } from './printModel';
 import { PrintStudio } from './PrintStudio';
+import { projectApi } from './studioProject';
+import { StudioHome } from './StudioHome';
 import styles from './StudioSwitcher.module.css';
 
+const Reel = lazy(() => import('./reels/ReelEditor'));
+const Publication = lazy(() => import('./publications/PublicationEditor'));
 export default function MarketingStudio() {
   const { user, isImpersonating, role } = useAuth();
+  const { pathname } = useLocation();
   if (!user?.id || !canOpenMarketing(role, isImpersonating, user.isActive))
     return <Navigate to="/dashboard" replace />;
+  return <StudioRoute scope={String(user.id)} agent={user.name || ''} key={user.id + pathname} />;
+}
+function StudioRoute({ scope, agent }: { scope: string; agent: string }) {
+  const nav = useNavigate();
+  const [params] = useSearchParams();
+  const { pathname } = useLocation();
+  const { projectId } = useParams();
+  const format = pathname.split('/')[2];
+  const {
+    data: project,
+    isLoading,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ['marketing', scope, 'project', projectId],
+    queryFn: ({ signal }) => projectApi.open(projectId!, signal),
+    enabled: !!projectId,
+    retry: false,
+    gcTime: 0,
+  });
+  const onExit = () => nav('/marketing-studio');
+  if (projectId && (error || (project && project.format !== format)))
+    return (
+      <div className="p-6 space-y-4">
+        <p role="alert">This project could not be opened.</p>
+        <button onClick={() => refetch()}>Retry</button> ·{' '}
+        <Link to="/marketing-studio">Marketing Studio</Link>
+      </div>
+    );
+  const loading = (
+    <p role="status" className="p-6">
+      Opening editor…
+    </p>
+  );
+  if (projectId && (isLoading || !project)) return loading;
+  if (format === 'reel' || format === 'book' || format === 'presentation')
+    return (
+      <Suspense fallback={loading}>
+        {format === 'reel' ? (
+          <Reel {...{ project, onExit }} />
+        ) : (
+          <Publication {...{ format, project, onExit }} animated={params.get('motion') === '1'} />
+        )}
+      </Suspense>
+    );
+  if (format && format !== 'print') return <Navigate to="/marketing-studio" replace />;
   return (
-    <div className={styles.page}>
-      <PrintStudio key={user.id} scope={String(user.id)} agent={user.name || ''} />
+    <div className={params.has('edit') || project ? '' : styles.page}>
+      {format === 'print' ? <PrintStudio {...{ scope, agent, project }} /> : <StudioHome scope={scope} />}
     </div>
   );
 }

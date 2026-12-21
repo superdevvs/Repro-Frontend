@@ -1,3 +1,4 @@
+import { drawLayers } from '../layers';
 import { clamp, isVertical, type SocialDesign, type SocialMedia, type SocialScene } from './editorModel';
 
 type Source = HTMLImageElement | HTMLVideoElement;
@@ -268,6 +269,7 @@ function paint(ctx: Context, d: SocialDesign, index: number, source: Source | un
     ctx.font = '400 ' + unit * 0.035 + 'px Inter, sans-serif';
     ctx.fillText(s.caption, x, sub + h * 0.046, width);
   }
+  drawLayers(ctx, s.layers, w, h);
   ctx.restore();
 }
 

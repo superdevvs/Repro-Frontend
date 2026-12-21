@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { formats, paper, type Artwork } from './printModel';
 import { drawPage, getPhotos, type Proof } from './printRender';
@@ -9,6 +10,7 @@ export function PrintPreview({
   guides = false,
   small = false,
   inspect = false,
+  children,
 }: {
   art: Artwork;
   scope: string;
@@ -16,22 +18,33 @@ export function PrintPreview({
   guides?: boolean;
   small?: boolean;
   inspect?: boolean;
+  children?: ReactNode;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const photos = useRef<ReturnType<typeof getPhotos>>();
+  const photoKey = useRef<string>();
   const [proof, setProof] = useState<Proof>();
   const [failed, setFailed] = useState(false);
   const sheet = paper(art);
   useEffect(() => {
     let active = true;
     setFailed(false);
-    getPhotos(scope, art, back ? 'back' : 'front')
+    const key = JSON.stringify([scope, art.format, art.hero, art.second, art.logo, back]);
+    if (key !== photoKey.current || !photos.current) {
+      photoKey.current = key;
+      photos.current = getPhotos(scope, art, back ? 'back' : 'front');
+    }
+    photos.current
       .then((photos) => {
         if (!active || !ref.current) return;
         const dpi = (small ? 610 : 1500) / Math.max(sheet.w, sheet.h);
         setProof(drawPage(ref.current, art, photos, back, dpi, guides));
       })
       .catch(() => {
-        if (active) setFailed(true);
+        if (active) {
+          photos.current = undefined;
+          setFailed(true);
+        }
       });
     return () => {
       active = false;
@@ -40,11 +53,14 @@ export function PrintPreview({
   return (
     <div className="ps-proof">
       {failed && <p role="alert">A local photo could not load. Replace it under Photos.</p>}
-      <canvas
-        ref={ref}
-        style={{ aspectRatio: sheet.w + '/' + sheet.h, visibility: failed ? 'hidden' : 'visible' }}
-        aria-label={formats[art.format].kind + (back ? ' back' : ' front')}
-      />
+      <div className="ps-paper" style={{ position: 'relative', maxWidth: '100%' }}>
+        <canvas
+          ref={ref}
+          style={{ aspectRatio: sheet.w + '/' + sheet.h, visibility: failed ? 'hidden' : 'visible' }}
+          aria-label={formats[art.format].kind + (back ? ' back' : ' front')}
+        />
+        {!failed && children}
+      </div>
       {inspect && proof && !failed && (
         <div className="ps-resolution" role="status">
           {Number.isFinite(proof.dpi) && (

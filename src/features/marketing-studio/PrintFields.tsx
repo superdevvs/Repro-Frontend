@@ -182,7 +182,7 @@ export function EditFields({
             />
           )}
           <TextField label="Listing details" value={art.details} update={(details) => save({ details })} />
-          {(secondary || art.format === 'editorial') && (
+          {(secondary || art.format === 'editorial' || art.format === 'heritage') && (
             <TextField
               label="Description"
               length={230}

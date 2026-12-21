@@ -2,7 +2,7 @@ import type { Library } from './printModel';
 import { blankBrand } from './printModel';
 
 // Assets stay in IndexedDB as Blobs. Version snapshots contain scoped references only.
-type Entry = Blob | Library;
+type Entry = Blob | Library | string;
 function access(scope: string, key: string, value?: Entry): Promise<Entry | undefined> {
   return new Promise((resolve, reject) => {
     const connection = indexedDB.open('repro-print', 1);
@@ -34,7 +34,9 @@ export async function readImage(scope: string, id: string): Promise<HTMLImageEle
   const image = new Image();
   if (id.startsWith('/studio-assets/') && !id.includes('..')) image.src = id;
   else {
-    const data = await access(scope, id);
+    const data = id.startsWith('asset:')
+      ? await (await import('./social/studioApi')).studio.asset(id.slice(6))
+      : await access(scope, id);
     if (!(data instanceof Blob)) throw new Error('Missing local photo. Choose a replacement to continue.');
     image.src = URL.createObjectURL(data);
   }
@@ -57,4 +59,32 @@ export async function importImage(scope: string, file: File) {
   const id = crypto.randomUUID();
   await access(scope, id, file);
   return id;
+}
+
+export async function sharePrintAssets(
+  scope: string,
+  art: Library['projects'][number]['art'],
+  check: () => AbortSignal,
+) {
+  const { studio } = await import('./social/studioApi');
+  const result = { ...art };
+  for (const key of ['hero', 'second', 'logo'] as const) {
+    const id = art[key];
+    if (!id || id.startsWith('asset:') || id.startsWith('/studio-assets/')) continue;
+    // Reuse immutable media when a confirmation is canceled or a save response is lost.
+    const stored = await access(scope, 'uploaded:' + id);
+    if (typeof stored === 'string') {
+      result[key] = stored;
+      continue;
+    }
+    const file = await access(scope, id);
+    if (!(file instanceof Blob)) throw Error('Replace the missing photo before saving.');
+    const asset = await studio.upload(
+      file instanceof File ? file : new File([file], key, { type: file.type }),
+      check(),
+    );
+    result[key] = 'asset:' + asset.id;
+    await access(scope, 'uploaded:' + id, result[key]);
+  }
+  return result;
 }

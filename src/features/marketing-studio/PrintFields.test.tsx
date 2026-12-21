@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -21,16 +22,21 @@ beforeEach(async () => {
       history: [],
     })),
   });
+  localStorage.setItem('authToken', 'test-session');
+  localStorage.setItem('user', JSON.stringify({ id: 7, role: 'client' }));
   render(
-    <MemoryRouter initialEntries={['/marketing-studio/print']}>
-      <PrintStudio scope="7" agent="Alex" />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/marketing-studio/print']}>
+        <PrintStudio scope="7" agent="Alex" />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Open First' }));
   fireEvent.click(screen.getByRole('button', { name: 'Photos' }));
 });
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.resetAllMocks();
 });
 
