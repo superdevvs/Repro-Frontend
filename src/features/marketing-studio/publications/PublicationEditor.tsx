@@ -45,7 +45,6 @@ import {
   moveSection,
   section,
   isPublication,
-  trims,
   carousel,
 } from './publication';
 import { pagesFor, inspectPages } from './layout';
@@ -57,6 +56,8 @@ import { ListingPicker, Photos, Robbie } from './Inspector';
 import Presenter from './Presenter';
 import MotionTrack from './MotionTrack';
 import RecoveryComparison from './RecoveryComparison';
+import { BindingSettings } from './BindingSettings';
+import { usePublicationShortcuts } from './usePublicationShortcuts';
 import './publication.css';
 
 const panels = {
@@ -94,13 +95,9 @@ export default function PublicationEditor(props: Props) {
   }
   return (
     <Workspace
-      key={[
-        user.id,
-        props.format,
-        props.project?.project_id,
-        params.get('listing'),
-        props.animated,
-      ].join(':')}
+      key={[user.id, props.format, props.project?.project_id, params.get('listing'), props.animated].join(
+        ':',
+      )}
       {...props}
       scope={String(user.id)}
       name={user.name || ''}
@@ -119,14 +116,7 @@ function Workspace({
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { expired, check } = useStudioSession(scope);
-  const controller = usePublication(
-    scope,
-    project,
-    format,
-    !!animated,
-    name,
-    params.get('listing') || '',
-  );
+  const controller = usePublication(scope, project, format, !!animated, name, params.get('listing') || '');
   const {
     doc: d,
     studio,
@@ -166,8 +156,7 @@ function Workspace({
   const s = d.sections[current];
   const viewed = preview?.doc || d;
   const active = Math.min(preview?.index ?? current, viewed.sections.length - 1);
-  const spreads =
-    useMemo(() => (loaded ? pagesFor(viewed) : null), [viewed, loaded]) ?? pagesFor(viewed);
+  const spreads = useMemo(() => (loaded ? pagesFor(viewed) : null), [viewed, loaded]) ?? pagesFor(viewed);
   const book = d.edition === 'book';
   const proof = panel === 'proof';
   const busy = working || studio.busy || progress !== undefined;
@@ -237,38 +226,14 @@ function Workspace({
       ?.querySelector('[aria-pressed=true]')
       ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
   }, [active]);
-  useEffect(() => {
-    if (expired || playing || controller.conflict) return;
-    const shortcuts = (event: KeyboardEvent) => {
-      if (
-        !(event.ctrlKey || event.metaKey) ||
-        event.altKey ||
-        event.isComposing ||
-        event.defaultPrevented
-      )
-        return;
-      const key = event.key.toLowerCase();
-      if (key === 's' && !event.shiftKey) {
-        event.preventDefault();
-        if (!busy && !reviewing && !event.repeat && !document.querySelector('[role="dialog"]'))
-          void save('save');
-        return;
-      }
-      if (busy || reviewing || document.querySelector('[role="dialog"]')) return;
-      if (
-        event.target instanceof HTMLElement &&
-        event.target.closest('input,textarea,select,[contenteditable=true]')
-      )
-        return;
-      if (key === 'z' || key === 'y') {
-        event.preventDefault();
-        if (key === 'y' || event.shiftKey) redo();
-        else undo();
-      }
-    };
-    window.addEventListener('keydown', shortcuts);
-    return () => window.removeEventListener('keydown', shortcuts);
-  }, [busy, controller.conflict, expired, playing, redo, reviewing, save, undo]);
+  usePublicationShortcuts({
+    suspended: expired || playing || !!controller.conflict,
+    busy,
+    reviewing,
+    save,
+    undo,
+    redo,
+  });
   function open(p: Panel) {
     if (panel === 'robbie' && p === panel) {
       show(true);
@@ -298,9 +263,7 @@ function Workspace({
     if (
       busy ||
       (dirty &&
-        !window.confirm(
-          'Leave with unsaved changes? Save a draft first to keep them with your projects.',
-        ))
+        !window.confirm('Leave with unsaved changes? Save a draft first to keep them with your projects.'))
     )
       return;
     if (path) navigate(path);
@@ -323,11 +286,7 @@ function Workspace({
   }
   function insert(duplicate = false) {
     const list = d.sections.slice();
-    list.splice(
-      current + 1,
-      0,
-      duplicate ? { ...s, id: newId(), locked: false } : section('New section'),
-    );
+    list.splice(current + 1, 0, duplicate ? { ...s, id: newId(), locked: false } : section('New section'));
     patch({ sections: list });
     go(current + 1);
     open('text');
@@ -357,11 +316,7 @@ function Workspace({
       check();
       saveFile(
         blob,
-        (d.title.trim() || 'Publication').replace(/[<>:"/\\|?*]/g, '-') +
-          '-' +
-          kind +
-          '.' +
-          extension(kind),
+        (d.title.trim() || 'Publication').replace(/[<>:"/\\|?*]/g, '-') + '-' + kind + '.' + extension(kind),
       );
     } catch (e) {
       if (!task.signal.aborted) fail(describeError(e));
@@ -530,17 +485,12 @@ function Workspace({
             () => open('outline'),
           )
         : d.motion
-          ? item(
-              Play,
-              'Slide timing',
-              s.seconds + ' seconds · ' + (s.push ? 'Subtle push' : 'Still'),
-              () => open('motion'),
+          ? item(Play, 'Slide timing', s.seconds + ' seconds · ' + (s.push ? 'Subtle push' : 'Still'), () =>
+              open('motion'),
             )
           : item(FileText, 'Presenter notes', s.notes || 'Only visible to you', () => open('notes'))}
       {item(Palette, 'Colors and type', d.brand || 'Master style', () => open('brand'))}
-      {item(Lock, 'Linked facts', d.listing?.address || 'Select a released listing', () =>
-        open('listing'),
-      )}
+      {item(Lock, 'Linked facts', d.listing?.address || 'Select a released listing', () => open('listing'))}
       {item(Sparkles, 'Refine with Robbie', 'Keep approved sections locked', () => open('robbie'))}
       {locks}
     </>
@@ -638,12 +588,7 @@ function Workspace({
       </label>
       <label>
         Body
-        <textarea
-          value={s.body}
-          rows={4}
-          maxLength={500}
-          onChange={(e) => edit({ body: e.target.value })}
-        />
+        <textarea value={s.body} rows={4} maxLength={500} onChange={(e) => edit({ body: e.target.value })} />
       </label>
       <label>
         Caption
@@ -707,11 +652,7 @@ function Workspace({
         ))}
       </div>
       <label className="pub-check">
-        <input
-          type="checkbox"
-          checked={d.folios}
-          onChange={(e) => patch({ folios: e.target.checked })}
-        />
+        <input type="checkbox" checked={d.folios} onChange={(e) => patch({ folios: e.target.checked })} />
         Book page numbers
       </label>
     </>
@@ -756,55 +697,12 @@ function Workspace({
       }}
     />
   ) : panel === 'binding' ? (
-    <>
-      <label>
-        Binding
-        <select
-          value={d.binding}
-          onChange={(e) => patch({ binding: e.target.value as Publication['binding'] })}
-        >
-          {['Saddle stitch', 'Perfect bound', 'Half fold'].map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Finished page
-        <select value={d.trim} onChange={(e) => patch({ trim: e.target.value as Publication['trim'] })}>
-          {Object.keys(trims).map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
-      </label>
-      {d.binding === 'Perfect bound' && (
-        <label>
-          Printer’s spine width in inches
-          <input
-            type="number"
-            min={0}
-            step={0.001}
-            max={3}
-            value={d.spine || ''}
-            onChange={(e) => patch({ spine: +e.target.value })}
-          />
-        </label>
-      )}
-      <p>
-        {countLeaves(d)} pages including covers. A new trim, binding or page count resets the spine
-        width.
-      </p>
-      {bookWarnings.map((v) => (
-        <p className="pub-note" key={v}>
-          {v}
-        </p>
-      ))}
-      <button onClick={() => open('outline')}>Check page order</button>
-    </>
+    <BindingSettings d={d} patch={patch} bookWarnings={bookWarnings} onOutline={() => open('outline')} />
   ) : panel === 'proof' ? (
     <>
       <div className="pub-tip">
-        Review copies only. Dashed lines show a 20 pt inset. Confirm bleed, stock, binding clearance and
-        color requirements with your printer.
+        Review copies only. Dashed lines show a 20 pt inset. Confirm bleed, stock, binding clearance and color
+        requirements with your printer.
       </div>
       {item(Printer, 'Printer specifications', d.binding + ' · ' + d.trim, () => open('binding'))}
       {warn}
@@ -820,8 +718,7 @@ function Workspace({
   ) : panel === 'social' ? (
     <>
       <p>
-        Select 2–10 sections with photos. Your carousel opens as a private draft for crop and caption
-        review.
+        Select 2–10 sections with photos. Your carousel opens as a private draft for crop and caption review.
       </p>
       {d.sections.map((item, n) => (
         <label key={item.id} className="pub-check">
@@ -866,8 +763,8 @@ function Workspace({
           {output('mp4', 'Timed video · MP4')}
           {d.sections.some((v) => v.caption.trim()) && output('srt', 'Slide captions · SRT')}
           <p>
-            PDF and PowerPoint use static layouts. Video uses slide timing and captions. Speaker notes
-            stay private.
+            PDF and PowerPoint use static layouts. Video uses slide timing and captions. Speaker notes stay
+            private.
           </p>
         </>
       )}
