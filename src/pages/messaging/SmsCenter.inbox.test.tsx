@@ -55,6 +55,17 @@ beforeEach(() => {
 afterEach(() => { cleanup(); clients.splice(0).forEach(client => client.clear()); });
 
 describe('SMS inbox scopes and search', () => {
+  it('requests and displays superadmin unanswered counts for each phone line', async () => {
+    state.role = 'superadmin';
+    vi.mocked(getSmsThreads).mockResolvedValue({ data: [active], lines: [
+      { number: '+12025550101', unanswered: 1 }, { number: '+12025550102', unanswered: 0 },
+    ], meta: { current_page: 1, last_page: 1, per_page: 50, total: 1 } });
+    mount();
+    expect(await screen.findByText('(202) 555-0101 · 1 unanswered')).toBeInTheDocument();
+    expect(screen.getByText('(202) 555-0102 · 0 unanswered')).toBeInTheDocument();
+    expect(getSmsThreads).toHaveBeenCalledWith(expect.objectContaining({ include_line_counts: 1 }));
+  });
+
   it('keeps Incoming, Unanswered and line through search, pagination and live refresh', async () => {
     const user = userEvent.setup();
     mount('/messaging/sms?line=%2B12025550101&incoming=1&filter=unanswered');

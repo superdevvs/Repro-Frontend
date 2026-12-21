@@ -38,6 +38,7 @@ export function EditReview({ session, job, original, filename, close, configure,
   const showingBefore = compare && originalAvailable;
   const comparing = showingBefore && sourcePhoto && preview.image;
   const issue = error || session.error || preview.error || (showingBefore && before.error);
+  const ordered = catalog.destination === 'review';
   const isGallery = catalog.destination === 'gallery';
   const sourceSize = source.width && source.height ? source.width + ' × ' + source.height : '';
   const size = job.width && job.height ? job.width + ' × ' + job.height : '';
@@ -53,7 +54,7 @@ export function EditReview({ session, job, original, filename, close, configure,
   const offer = tool?.quota_exhausted && session.offer;
   const hasMore = !expired && (canGenerate || offer);
   const compareLabel = showingBefore ? 'View edited' : 'Compare original';
-  const status = job.undone_at ? 'Gallery restored' : saved ? (isGallery ? 'Published to gallery' : 'Saved in Versions') : date ? 'Draft until ' + date : 'Private draft';
+  const status = job.undone_at ? 'Gallery restored' : saved ? (ordered ? 'Ready for staff review' : isGallery ? 'Published to gallery' : 'Saved in Versions') : date ? 'Draft until ' + date : 'Private draft';
   const closeButton = <button type="button" className="ai-close-review" onClick={close} aria-label="Close edit review"><X aria-hidden /></button>;
   const changed = async (action: 'publish' | 'undo') => {
     if (await session.update(job, action, confirmed)) { setConfirmed(false); onUpdated(); }
@@ -94,7 +95,7 @@ export function EditReview({ session, job, original, filename, close, configure,
         <ArrowLeftRight aria-hidden />{compact && !showingBefore ? 'Compare' : compareLabel}</button>}
         {job.has_download && <button type="button" className="ai-review-download" disabled={downloading} onClick={() => void download()} aria-label="Download edited photo"><Download aria-hidden /></button>}
         {job.status === 'ready' && <button type="button" className="ai-primary" disabled={!decoded || Boolean(preview.error) || session.busy || (requiresConsent && !confirmed)}
-          onClick={() => void changed('publish')}>{isGallery ? 'Publish to gallery' : 'Save to Versions'}</button>}
+          onClick={() => void changed('publish')}>{ordered ? 'Save for review' : isGallery ? 'Publish to gallery' : 'Save to Versions'}</button>}
         {job.can_undo && !job.undone_at && <button type="button" disabled={session.busy} onClick={() => void changed('undo')}>Undo publish</button>}
       </div>
       {hasMore && <div id={moreId} hidden={compact && !moreOpen} className="ai-review-secondary">

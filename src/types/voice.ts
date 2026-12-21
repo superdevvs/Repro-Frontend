@@ -463,6 +463,7 @@ export interface VoiceHealth {
 
 export interface VoiceCallListResponse {
   data: VoiceCall[];
+  lines?: import('@/services/messaging').SmsLine[];
   current_page?: number;
   last_page?: number;
   total?: number;

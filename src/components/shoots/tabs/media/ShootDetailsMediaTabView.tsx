@@ -13,6 +13,7 @@ import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 import type { MediaSubTab, ShootDetailsMediaTabViewProps } from './shootDetailsMediaTabViewTypes';
 import { ShootMediaHeader, type ShootMediaHeaderProps } from './ShootMediaHeader';
 import { MediaSelectionActions } from './MediaSelectionActions';
+import { MediaReleaseDialog } from './MediaReleaseDialog';
 import { hasMediaPresentationSelectionActions } from './mediaPresentationSelectionState';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { MediaPresentationSelectionActions } from './MediaPresentationSelectionActions';
@@ -193,6 +194,12 @@ export function ShootDetailsMediaTabView(props: ShootDetailsMediaTabViewProps) {
           })}
         </TabsList>
       </div>
+      {!isClient && displayTab === 'edited' && ['admin', 'superadmin', 'super_admin', 'editing_manager', 'editor'].includes(String(role)) &&
+        <MediaReleaseDialog key={JSON.stringify([shoot.id, role, props.activeUnitId])} shootId={shoot.id} unitId={props.activeUnitId}
+          files={editedFiles} selected={selectedFiles} onChanged={() => {
+            setSelectedFiles(new Set());
+            onShootUpdate();
+          }} />}
       {inlineDesktopActions && <div className="shoot-media-category-actions ml-auto shrink-0"><MediaSelectionActions {...headerProps} desktop /></div>}
     </div>
   );

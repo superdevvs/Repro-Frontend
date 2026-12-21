@@ -18,6 +18,8 @@ export function useCrmQueryKey(key: QueryKey): QueryKey {
   return [...key, `${user?.id ?? ''}:${role}:${isImpersonating}:${originalUser?.id ?? ''}`];
 }
 
+export const useContactLists = (enabled = true) => useCrmQuery<{ data: { id: number; name: string; count: number }[] }>(['crm', 'lists'], '/lists', undefined, enabled);
+
 export function useCrmMeta() {
   return useQuery({ queryKey: useCrmQueryKey(crmKeys.meta), queryFn: () => crmApi.get<CrmMeta>('/meta'), staleTime: 60_000 });
 }

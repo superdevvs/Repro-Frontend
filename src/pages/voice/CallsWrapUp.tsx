@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, CheckCircle2, Download, FileText, Pause, Play, ShieldCheck, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -36,11 +36,16 @@ const outcomes = ['Follow-up required', 'Resolved', 'Voicemail', 'Callback sched
 
 export default function CallsWrapUp() {
   const { id } = useParams();
+  const [params] = useSearchParams();
+  const inboxQuery = params.size ? '?' + params : '';
+  const transcriptParams = new URLSearchParams(params);
+  transcriptParams.set('tab', 'transcript');
   const callId = Number(id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const viewer = [user?.id, role];
   const { can, isLoading: permissionsLoading } = usePermissions();
   const canOperate = can('voice-calls', 'operate');
   const hasSmsAccess = can('messaging-sms', 'view');
@@ -65,12 +70,12 @@ export default function CallsWrapUp() {
   const [sendUncertain, setSendUncertain] = useState(false);
 
   const call = useQuery({
-    queryKey: ['voice-call', callId],
+    queryKey: ['voice-call', callId, viewer],
     queryFn: () => getVoiceCall(callId),
     enabled: Number.isFinite(callId),
   });
   const recording = useQuery({
-    queryKey: ['voice-call-recording', callId],
+    queryKey: ['voice-call-recording', callId, viewer],
     queryFn: () => getVoiceCallRecordingUrl(callId),
     enabled: Number.isFinite(callId) && Boolean(call.data?.recording_consent_given && (call.data?.recording_url || call.data?.metadata?.recording_id)),
     staleTime: 240_000,
@@ -123,7 +128,7 @@ export default function CallsWrapUp() {
       return wrapUpVoiceCall(callId, { ...payload, idempotency_key: submission.current.key });
     },
     onSuccess: (updated, sendSms) => {
-      queryClient.setQueryData(['voice-call', updated.id], updated);
+      queryClient.setQueryData(['voice-call', updated.id, viewer], updated);
       queryClient.invalidateQueries({ queryKey: ['voice-calls'] });
       const saved = wrapUpOf(updated);
       const result = updated.wrap_up_result;
@@ -143,7 +148,7 @@ export default function CallsWrapUp() {
         title: sendSms ? 'Follow-up sent' : 'Wrap-up saved',
         description: sendSms ? 'The message was sent and your changes were saved.' : 'Your changes were saved. No message was sent.',
       });
-      navigate(`/calls/inbox/${updated.id}`);
+      navigate(`/calls/inbox/${updated.id}${inboxQuery}`);
     },
     onError: () =>
       toast({
@@ -204,7 +209,7 @@ export default function CallsWrapUp() {
         <div className="flex flex-wrap gap-2">
           <span className="calls-chip calls-chip-warning">{wrapUpOf(data)?.saved_at ? 'Previously saved' : 'Needs your review'}</span>
           <Button asChild variant="outline" className="calls-secondary h-11 rounded-lg">
-            <Link to={data ? `/calls/inbox/${data.id}` : '/calls/inbox'}>Back to inbox</Link>
+            <Link to={(data ? `/calls/inbox/${data.id}` : '/calls/inbox') + inboxQuery}>Back to inbox</Link>
           </Button>
         </div>
       </div>
@@ -332,7 +337,7 @@ export default function CallsWrapUp() {
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex gap-2">
                 <Button asChild variant="outline" className="calls-secondary h-11 rounded-lg">
-                  <Link to={data ? `/calls/inbox/${data.id}?tab=transcript` : '/calls/inbox'}>
+                  <Link to={data ? `/calls/inbox/${data.id}?${transcriptParams}` : '/calls/inbox' + inboxQuery}>
                     <FileText className="h-4 w-4" />
                     Open transcript
                   </Link>

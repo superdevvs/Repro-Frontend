@@ -12,13 +12,13 @@ import { Card, Chip, CrmPage, ErrorNote, Loading, Note } from '../../ui/primitiv
 import { EmailFrame, RichText } from '../../components/RichText';
 import { CAMPAIGN_STATUS } from './campaignStatus';
 
-interface Audience { segment?: string | null; client_type?: string | null; stage?: string | null; market_state?: string | null; rep_id?: number | null }
+interface Audience { list_id?: number; list_name?: string; list_group?: string | null; segment?: string | null; client_type?: string | null; stage?: string | null; market_state?: string | null; rep_id?: number | null }
 interface Campaign {
   id: number; name: string; status: string; owner: Person | null; subject: string; audience: Audience; submitted_at: string | null; scheduled_at: string | null;
   delivery_summary?: { sent: number; skipped: number; unconfirmed: number };
   sent_at: string | null; recipient_count: number | null; reviewed_by: Person | null; review_comment: string | null; content_check: ContentCheck | null; updated_at: string | null;
   template: { id: number; name: string }; body_html: string; image_url: string | null; from: { name: string; email: string } | null;
-  audience_summary: { total: number; reachable: number; opted_out: number; bounced: number }; rendered: { subject: string; html: string };
+  audience_summary: { total: number; reachable: number; opted_out: number; bounced: number; no_consent?: number }; rendered: { subject: string; html: string };
 }
 
 /**
@@ -57,6 +57,14 @@ export default function CampaignPage() {
     success: (r: unknown) => { const s = (r as { campaign?: { status: string } })?.campaign?.status ?? ''; return CAMPAIGN_STATUS[s]?.[0] ?? 'Done'; },
   });
 
+  const testKey = React.useRef<string | null>(null);
+  const testCopy = useCrmMutation(async () => {
+    testKey.current ??= crypto.randomUUID();
+    const result = await crmApi.post<{ status: string }>(`/campaigns/${id}/test-copy`, { key: testKey.current });
+    testKey.current = null;
+    return result;
+  }, { invalidate: [] });
+
   if (q.isLoading) return <CrmPage title="Campaign"><Loading /></CrmPage>;
   if (q.error || !c) return <CrmPage title="Campaign" crumbs={[{ label: 'Email', to: '/crm/email' }]}><ErrorNote error={q.error} /></CrmPage>;
 
@@ -72,10 +80,14 @@ export default function CampaignPage() {
       title={<span className="flex flex-wrap items-center gap-2 whitespace-normal"><span className="break-words">{c.name}</span><Chip tone={CAMPAIGN_STATUS[c.status]?.[1] ?? 'neutral'}>{CAMPAIGN_STATUS[c.status]?.[0] ?? c.status}</Chip></span>}
       description={`By ${c.owner?.name ?? '—'} · from ${c.template.name}${c.from ? ` · sends as ${c.from.name} <${c.from.email}>` : ''}`}
       actions={<>
+        {isOwner && ['draft', 'sent_back', 'approved'].includes(c.status) && <Button variant="outline" size="sm" className="h-8"
+          title={dirty ? 'Save changes before sending a test' : 'Send a test to your own email address'} disabled={dirty || save.isPending || testCopy.isPending}
+          onClick={() => testCopy.mutate(undefined)}>Send test to me</Button>}
         {editable && <Button variant="outline" size="sm" className="h-8" disabled={!dirty || save.isPending} onClick={() => save.mutate(undefined)}>Save</Button>}
         {isOwner && ['draft', 'sent_back'].includes(c.status) && <Button size="sm" className="h-8" disabled={save.isPending || action.isPending} onClick={() => (dirty ? save.mutate(undefined, { onSuccess: () => action.mutate({ name: 'submit' }) }) : action.mutate({ name: 'submit' }))}><Send className="mr-1.5 h-3.5 w-3.5" />Submit for review</Button>}
       </>}
     >
+      {testCopy.data && !dirty && <Note tone={testCopy.data.status === 'sent' ? 'ok' : 'warn'}>{testCopy.data.status === 'sent' ? 'The provider accepted a test to your account email.' : 'Test delivery was not confirmed. Check delivery status before retrying.'}</Note>}
       {c.status === 'sent_back' && c.review_comment && <Note tone="bad">{c.reviewed_by?.name} sent this back: {c.review_comment}</Note>}
       {c.status === 'approved' && <Note tone="ok">Approved by {c.reviewed_by?.name}. Any edit now sends it back for review.</Note>}
       {c.status === 'sent' && <Note tone="ok">Accepted by the email provider {when(c.sent_at)} for {c.recipient_count} recipient{c.recipient_count === 1 ? '' : 's'}.</Note>}
@@ -116,6 +128,7 @@ export default function CampaignPage() {
       <div className="grid min-w-0 gap-5 xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3">
           <Card title={<h2 className="flex items-center gap-2 text-[13px] font-semibold"><Users className="h-4 w-4 text-muted-foreground" />Audience</h2>}>
+            {audience.list_id && <p className="mb-3 text-sm"><strong>{audience.list_name}</strong> · {audience.list_group || 'All active contacts'}<br />New list members are excluded from this draft. Removed members are skipped.</p>}
             <div className="grid grid-cols-2 gap-3">
               <Field label="Segment">{(fid) => <Select id={fid} disabled={!editable} value={audience.segment ?? ''} onChange={setAud('segment')} placeholder="All" options={(meta?.segments ?? []).map((s) => ({ value: s.key, label: s.label }))} />}</Field>
               <Field label="Client type">{(fid) => <Select id={fid} disabled={!editable} value={audience.client_type ?? ''} onChange={setAud('client_type')} placeholder="All" options={(meta?.client_types ?? []).map((s) => ({ value: s.key, label: s.label }))} />}</Field>
@@ -123,7 +136,7 @@ export default function CampaignPage() {
               <Field label="Market">{(fid) => <Select id={fid} disabled={!editable} value={audience.market_state ?? ''} onChange={setAud('market_state')} placeholder="All" options={(meta?.markets ?? []).map((m) => ({ value: m, label: m }))} />}</Field>
               {meta?.can.view_all && <Field label="Rep" className="col-span-2">{(fid) => <Select id={fid} disabled={!editable} value={audience.rep_id ? String(audience.rep_id) : ''} onChange={(e) => { setAudience({ ...audience, rep_id: e.target.value ? Number(e.target.value) : null }); setDirty(true); }} placeholder="Owner’s contacts" options={meta.reps.map((r) => ({ value: String(r.id), label: r.name }))} />}</Field>}
             </div>
-            <p className="mt-3 text-[13px]"><b className="tabular-nums">{c.audience_summary.reachable}</b> will receive it{c.audience_summary.opted_out + c.audience_summary.bounced > 0 && <span className="text-muted-foreground"> · {c.audience_summary.opted_out} unsubscribed and {c.audience_summary.bounced} bounced are left out</span>}.{dirty && <span className="text-muted-foreground"> Save to update the count.</span>}</p>
+            <p className="mt-3 text-[13px]"><b className="tabular-nums">{c.audience_summary.reachable}</b> eligible{Boolean(c.audience_summary.no_consent) && <span className="text-muted-foreground"> · {c.audience_summary.no_consent} without marketing consent</span>}{c.audience_summary.opted_out + c.audience_summary.bounced > 0 && <span className="text-muted-foreground"> · {c.audience_summary.opted_out} unsubscribed and {c.audience_summary.bounced} bounced are left out</span>}.{dirty && <span className="text-muted-foreground"> Save to update the count.</span>}</p>
           </Card>
           <Field label="Subject">{(fid) => <TextInput id={fid} disabled={!editable} value={subject} onChange={(e) => { setSubject(e.target.value); setDirty(true); }} />}</Field>
           <div className="flex flex-col gap-1.5">

@@ -73,6 +73,43 @@ describe('CRM sidebar', () => {
   });
 });
 
+describe('Contact lists', () => {
+  it('keeps the list filter while switching from prospects to clients', async () => {
+    get.mockImplementation(async (url: string) => {
+      if (url === '/meta') return meta({ import: true });
+      if (url === '/lists') return { data: [{ id: 11, name: 'Open house', count: 2 }] };
+      if (url === '/contacts/stats') return { stats: [] };
+      return { data: [], meta: { total: 0, page: 1, last_page: 1 } };
+    });
+    const { default: ContactsPage } = await import('./pages/ContactsPage');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/crm/contacts?list_id=11&group=prospects']}><ContactsPage /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByRole('tab', { name: 'Prospects' })).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/contacts', expect.objectContaining({ list_id: '11', group: 'prospects' })));
+    fireEvent.click(screen.getByRole('tab', { name: 'Clients' }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/contacts', expect.objectContaining({ list_id: '11', group: 'clients' })));
+    fireEvent.click(await screen.findByRole('button', { name: 'Email list' }));
+    expect(await screen.findByText(/Open house · clients/)).toBeVisible();
+  });
+
+  it('previews the uploaded bytes and sends the named list only on commit', async () => {
+    get.mockImplementation(async (path: string) => path === '/meta' ? meta({ import: true }) : { data: [] });
+    const csv = 'Name,Email,Segment\\nPat,pat@example.test,residential';
+    post.mockResolvedValueOnce({ headers: ['Name'], fields: ['name'], mapping: { name: 0 }, rows: [], assign_locked: true,
+      counts: { total: 1, ready: 1, duplicate: 0, name_match: 0, invalid: 0 } }).mockResolvedValueOnce({ created: 1, added: 1, skipped: 0, list_id: 12 });
+    const { ImportDialog } = await import('./components/ImportDialog');
+    wrap(<ImportDialog open onOpenChange={vi.fn()} />);
+    const input = await screen.findByLabelText(/Choose a CSV file/);
+    fireEvent.change(input, { target: { files: [{ name: 'open.csv', text: async () => csv }] } });
+    fireEvent.change(await screen.findByLabelText('Destination list'), { target: { value: 'new' } });
+    fireEvent.change(screen.getByLabelText(/List name/), { target: { value: 'Open house' } });
+    expect(post).toHaveBeenCalledWith('/imports/preview', expect.objectContaining({ csv }));
+    fireEvent.click(screen.getByRole('button', { name: /Import 1 contacts/ }));
+    expect(await screen.findByText('Open list')).toBeVisible();
+    expect(post).toHaveBeenCalledWith('/imports/commit', expect.objectContaining({ csv, list_name: 'Open house', include_matches: false }));
+  });
+});
+
 describe('Add contact', () => {
   it('tells a rep about a duplicate without revealing whose it is, and blocks saving', async () => {
     get.mockResolvedValue(meta());

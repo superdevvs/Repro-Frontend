@@ -24,7 +24,7 @@ export type EditScene = {
 };
 export type EditStyle = { value: string; label: string; description?: string };
 export type ToolAllowance = {
-  id: EditTool; label: string; recipe_version?: string; styles?: EditStyle[]; enabled: boolean;
+  id: EditTool; label: string; order_label?: string; recipe_version?: string; styles?: EditStyle[]; enabled: boolean;
   remaining: number; limit: number; unlimited?: boolean; shared_remaining?: number | null; batch_limit?: number;
   resets_at: string | null; quota_exhausted?: boolean; reason?: string | null;
 };
@@ -49,8 +49,8 @@ export type EditJob = {
 export type EditCatalog = {
   billing?: { plan: 'free' } | null;
   scene: EditScene; tools: ToolAllowance[]; jobs: EditJob[];
-  source: { kind: 'raw' | 'delivered'; version: number; signature?: string; width?: number; height?: number };
-  destination: 'gallery' | 'versions';
+  source: { kind: 'raw' | 'delivered' | 'ordered'; version: number; signature?: string; width?: number; height?: number };
+  destination: 'gallery' | 'versions' | 'review';
 };
 type StartEdit = { tool: EditTool; settings: EditSettings; parent_id?: number; source_version: number; source_signature?: string; idempotency_key: string; variation: boolean };
 type Envelope<T> = { data: T };

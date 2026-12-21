@@ -103,7 +103,15 @@ export const isVoicemail = (call?: VoiceCall | null) => {
   return call?.disposition === 'voicemail' || call?.intent === 'voicemail' || metadata.voicemail === true;
 };
 
-export type InboxFilter = 'needs_attention' | 'all' | 'voicemail';
+export const callBusinessLine = (call: VoiceCall) => {
+  const direction = call.direction?.toUpperCase();
+  const number = direction === 'INBOUND' ? call.to_phone : direction === 'OUTBOUND' ? call.from_phone : undefined;
+  const digits = number?.replace(/\D/g, '') || '';
+  if (!/^\d{10,15}$/.test(digits)) return '';
+  return '+' + (digits.length === 10 ? '1' : '') + digits;
+};
+
+export type InboxFilter = 'needs_attention' | 'all' | 'voicemail' | 'unanswered';
 
 export const inboxFilterFor = (filter: InboxFilter) => (filter === 'all' ? undefined : filter);
 

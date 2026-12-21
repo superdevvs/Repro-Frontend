@@ -13,6 +13,7 @@ import { SmsThreadListItem } from './SmsThreadListItem';
 import type { PaginatedResponseMeta, SmsInboxScope, SmsThreadFilter, SmsThreadSummary } from '@/types/messaging';
 import { SmsThreadFilterTabs } from './SmsThreadListTabs';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { BusinessLineSelect } from '../BusinessLineSelect';
 
 interface SmsThreadListProps {
   threads: SmsThreadSummary[];
@@ -130,22 +131,9 @@ export const SmsThreadList = ({
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Business phone line"
-            className="h-10 min-w-0 grow truncate rounded-md border border-input bg-background px-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring"
-            style={{ flexBasis: '13.5rem' }}
-            value={line}
+          <BusinessLineSelect line={line} lines={lines}
             disabled={navigationDisabled || lineViewDisabled}
-            onChange={event => onLineViewChange(event.target.value, incoming)}
-          >
-            <option value="">All phone lines</option>
-            {line && !lines.some(item => item.number === line) && <option value={line}>Selected line unavailable</option>}
-            {lines.map(item => (
-              <option key={item.number} value={item.number}>
-                {item.label ? item.label + ' ' : ''}{item.number.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3')}
-              </option>
-            ))}
-          </select>
+            onChange={number => onLineViewChange(number, incoming)} />
           {scope !== 'system' && (
             <Button type="button" variant={incoming ? 'default' : 'outline'} aria-pressed={incoming}
               disabled={navigationDisabled || lineViewDisabled} className="h-10 grow shrink-0 px-3 text-xs"

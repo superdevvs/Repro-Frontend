@@ -8,6 +8,7 @@ import { AlertTriangle, Clock3, DollarSign, Download, FileText, MessageSquareMor
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 
 import { PayoutReportPanel } from '@/components/accounting/PayoutReportPanel';
+import { PhotographerPaymentBatch } from './PhotographerPaymentBatch';
 import type { AccountingDateRange } from './accountingDateRange';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -79,10 +80,14 @@ export function PhotographerInvoiceReviewWorkspace({
   shortLabel,
   pluralLabel,
   reportingRange,
-}: InvoiceReviewWorkspaceProps & { reportingRange?: AccountingDateRange }) {
+  canRecordPayouts = false,
+}: InvoiceReviewWorkspaceProps & { reportingRange?: AccountingDateRange; canRecordPayouts?: boolean }) {
   const { toast } = useToast();
   const [workspaceTab, setWorkspaceTab] = useState<ReviewWorkspaceTab>('review-queue');
   const [statusFilter, setStatusFilter] = useState<ReviewStatusFilter>('pending_approval');
+  const paymentsAllowed = canRecordPayouts && role === 'photographer';
+  const paymentMode = paymentsAllowed && statusFilter === 'approved_unpaid';
+  const [payments, setPayments] = useState<WeeklyInvoice[]>([]);
   const [search, setSearch] = useState('');
   const [localDateFilter, setDateFilter] = useState<InvoiceDateFilter>(DEFAULT_INVOICE_DATE_FILTER);
   const reportingStart = reportingRange?.startDate;
@@ -133,7 +138,7 @@ export function PhotographerInvoiceReviewWorkspace({
   };
 
   const selectedStatusLabel = useMemo(
-    () => STATUS_OPTIONS.find((option) => option.value === statusFilter)?.label || 'Review',
+    () => statusFilter === 'approved_unpaid' ? 'Approved and unpaid' : STATUS_OPTIONS.find((option) => option.value === statusFilter)?.label || 'Review',
     [statusFilter],
   );
 
@@ -181,6 +186,7 @@ export function PhotographerInvoiceReviewWorkspace({
       if (requestId !== queueRequestId.current) return null;
 
       setQueueResponse(response);
+      if (page > response.last_page && response.last_page > 0) setPage(response.last_page);
       setSelectedInvoiceId((current) => {
         if (!response.data.length) {
           return null;
@@ -260,7 +266,8 @@ export function PhotographerInvoiceReviewWorkspace({
 
   useEffect(() => {
     setSelectedDownloadInvoices(new Map());
-  }, [deferredSearch, endDate, role, startDate, statusFilter]);
+    setPayments([]);
+  }, [deferredSearch, endDate, role, startDate, statusFilter, paymentsAllowed]);
 
   const handleSelectInvoice = (invoiceId: number) => {
     setSelectedInvoiceId(invoiceId);
@@ -493,6 +500,10 @@ export function PhotographerInvoiceReviewWorkspace({
 
         {workspaceTab === 'review-queue' ? (
           <div className="flex flex-wrap items-center gap-2 xl:justify-end">
+            {paymentsAllowed && <Button variant={paymentMode ? 'secondary' : 'outline'} size="sm"
+              aria-pressed={paymentMode} onClick={() => setStatusFilter(paymentMode ? 'pending_approval' : 'approved_unpaid')}>
+              {paymentMode ? 'Back to review' : 'Record photographer payments'}
+            </Button>}
             <Button variant="outline" size="sm" onClick={handleRefresh} disabled={queueLoading}>
               {queueLoading ? <Loader2 aria-hidden="true" className="mr-2 h-4 w-4" /> : <RefreshCw className="mr-2 h-4 w-4" />}
               Refresh Queue
@@ -512,6 +523,12 @@ export function PhotographerInvoiceReviewWorkspace({
             onClearSelection={() => setSelectedDownloadInvoices(new Map())} onExport={handleExport}
             onBulkPdf={handleBulkInvoiceDownload} exporting={exporting} exportDisabled={queueLoading} resultNoun="invoice" />
         </div>
+        {paymentMode && <PhotographerPaymentBatch invoices={payments} disabled={queueLoading || !queueResponse}
+          onClear={() => setPayments([])} onComplete={() => {
+            setPayments([]);
+            void handleRefresh();
+            triggerInvoicesRefresh();
+          }} />}
         <div className="ar-review-grid">
           <section className="ar-queue" aria-label={resolvedTitle}>
             <div className="ar-queue-controls">
@@ -523,17 +540,23 @@ export function PhotographerInvoiceReviewWorkspace({
               </div>
               <select aria-label="Review status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as ReviewStatusFilter)} className="ar-select">
                 {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                {paymentsAllowed && <option value="approved_unpaid">Approved and unpaid</option>}
               </select>
             </div>
             <div ref={paginationListRef} data-pagination-list className="ar-queue-list" aria-busy={queueLoading}>
               {queueLoading ? <div className="flex min-h-48 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4" /> Loading invoices…</div> : queue.length === 0 ? <EmptyQueueState statusLabel={selectedStatusLabel} payeePlural={resolvedPluralLabel.toLowerCase()} /> : queue.map((invoice) => {
                 const payee = (role === 'salesRep' ? invoice.salesRep : invoice.photographer) ?? invoice.payee;
                 return <div key={invoice.id} className={cn('ar-queue-row', invoice.id === selectedInvoiceId && 'ar-selected')}>
-                  <Checkbox checked={selectedDownloadInvoices.has(invoice.id)} onCheckedChange={(checked) => toggleDownloadSelection(invoice, checked === true)} aria-label={`Select invoice W-${invoice.id} for export`} className="mt-1" />
+                  {paymentMode ? <Checkbox checked={payments.some(row => row.id === invoice.id)}
+                    disabled={!invoice.bulk_payable || !payee?.id || !invoice.payout_review || (payments.length >= 50 && !payments.some(row => row.id === invoice.id))}
+                    onCheckedChange={checked => setPayments(previous => checked === true
+                      ? [...previous.filter(row => row.id !== invoice.id), invoice] : previous.filter(row => row.id !== invoice.id))}
+                    aria-label={`Select invoice W-${invoice.id} for payment`} className="mt-1" />
+                    : <Checkbox checked={selectedDownloadInvoices.has(invoice.id)} onCheckedChange={(checked) => toggleDownloadSelection(invoice, checked === true)} aria-label={`Select invoice W-${invoice.id} for export`} className="mt-1" />}
                   <button type="button" className="min-w-0 flex-1 text-left" aria-pressed={invoice.id === selectedInvoiceId} onClick={() => handleSelectInvoice(invoice.id)}>
                     <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1"><span className="truncate text-sm font-semibold">{payee?.name || resolvedShortLabel}</span><span className="text-sm font-semibold tabular-nums">{formatCurrency(invoice.total_amount)}</span></div>
                     <p className="mt-1 text-xs text-muted-foreground">{formatBillingPeriod(invoice.billing_period_start, invoice.billing_period_end)}{invoice.approved_at && ['approved', 'accounts_approved'].includes(invoice.approval_status) ? ` · Approved ${formatApprovedDate(invoice.approved_at)}` : ''}</p>
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-muted-foreground">W-{invoice.id} · {invoice.shoot_count || 0} shoots · {invoice.expense_count || 0} expenses</span><Badge variant="outline" className={cn('text-[10px]', getStatusBadgeClassName(invoice.approval_status))}>{invoice.payout_review?.label || getStatusLabel(invoice.approval_status)}</Badge></div>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-muted-foreground">W-{invoice.id} · {invoice.shoot_count || 0} shoots · {invoice.expense_count || 0} expenses</span><Badge variant="outline" className={cn('text-[10px]', getStatusBadgeClassName(invoice.approval_status))}>{invoice.is_paid || invoice.paid_at || invoice.status === 'paid' ? 'Paid' : (paymentMode && !invoice.bulk_payable ? 'Review individually' : invoice.payout_review?.label || getStatusLabel(invoice.approval_status))}</Badge></div>
                   </button>
                   <ReviewInvoiceDownloadMenu invoice={invoice} onDownload={handleInvoiceDownload} />
                 </div>;

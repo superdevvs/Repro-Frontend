@@ -11,6 +11,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { usePageLoading } from '@/hooks/use-page-loading';
 import { useToast } from '@/hooks/use-toast';
 import { usePermissions } from '@/context/PermissionsContext';
+import { useAuth } from '@/components/auth/AuthProvider';
+import { BusinessLineSelect } from '@/components/messaging/BusinessLineSelect';
 import { sendSms } from '@/services/messaging';
 import { addVoiceCallNote, getVoiceCall, getVoiceCalls } from '@/services/voice';
 import type { VoiceCall } from '@/types/voice';
@@ -23,6 +25,7 @@ import ScheduleVoiceCallDialog from './ScheduleVoiceCallDialog';
 import { CallsAvatar, EmptyCalls } from './workspace/bits';
 import {
   briefingText,
+  callBusinessLine,
   callerInitials,
   callerName,
   callDirectionLabel,
@@ -44,6 +47,7 @@ import {
 
 const filters: Array<{ id: InboxFilter; label: string }> = [
   { id: 'all', label: 'All' },
+  { id: 'unanswered', label: 'Unanswered' },
   { id: 'needs_attention', label: 'Needs attention' },
   { id: 'voicemail', label: 'Voicemail' },
 ];
@@ -55,12 +59,24 @@ export default function CallsInbox() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { can, isLoading: permissionsLoading } = usePermissions();
+  const { user, role } = useAuth();
+  const viewer = [user?.id, role];
   const canOperate = can('voice-calls', 'operate');
   const canSendSms = canOperate && can('messaging-sms', 'view');
   const selectedId = id ? Number(id) : null;
   const filter = (filters.some((item) => item.id === searchParams.get('filter')) ? searchParams.get('filter') : 'all') as InboxFilter;
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
   const search = searchParams.get('q') || '';
+  const requestedLine = searchParams.get('line') ?? '';
+  const line = /^\+\d{11,15}$/.test(requestedLine) ? requestedLine : '';
+  const changeLine = (number: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (number) next.set('line', number);
+    else next.delete('line');
+    next.delete('tab');
+    next.set('page', '1');
+    navigate(`/calls/inbox?${next}`, { replace: true });
+  };
   const setSearch = (value: string) => setSearchParams((params) => { params.set('q', value); params.set('page', '1'); return params; }, { replace: true });
   const debounced = useCallSearch(search.trim());
   const setPage = (value: number) => setSearchParams((params) => { params.set('page', String(value)); return params; }, { replace: true });
@@ -71,20 +87,20 @@ export default function CallsInbox() {
   const initializedComposer = useRef('');
 
   const list = useQuery({
-    queryKey: ['voice-calls', 'inbox', filter, debounced, page],
-    queryFn: () => getVoiceCalls({ per_page: 20, page, filter: inboxFilterFor(filter), search: debounced || undefined }),
+    queryKey: ['voice-calls', 'inbox', viewer, line, filter, debounced, page],
+    queryFn: () => getVoiceCalls({ per_page: 20, page, filter: inboxFilterFor(filter), search: debounced || undefined, line: line || undefined, include_lines: 1 }),
   });
   const attention = useQuery({
-    queryKey: ['voice-calls', 'inbox-count', 'needs_attention'],
-    queryFn: () => getVoiceCalls({ per_page: 1, filter: 'needs_attention' }),
+    queryKey: ['voice-calls', 'inbox-count', 'needs_attention', viewer, line],
+    queryFn: () => getVoiceCalls({ per_page: 1, filter: 'needs_attention', line: line || undefined }),
   });
   const live = useQuery({
-    queryKey: ['voice-calls', 'live-count'],
-    queryFn: () => getVoiceCalls({ per_page: 10, filter: 'live' }),
+    queryKey: ['voice-calls', 'live-count', viewer, line],
+    queryFn: () => getVoiceCalls({ per_page: 10, filter: 'live', line: line || undefined }),
     refetchInterval: 15000,
   });
   const selected = useQuery({
-    queryKey: ['voice-call', selectedId],
+    queryKey: ['voice-call', selectedId, viewer],
     queryFn: () => getVoiceCall(selectedId as number),
     enabled: Number.isFinite(selectedId),
   });
@@ -92,12 +108,19 @@ export default function CallsInbox() {
   usePageLoading(list.isLoading || selected.isLoading);
 
   const rows = list.data?.data ?? [];
+  const lines = list.data?.lines ?? [];
+  const lineLabel = (item: VoiceCall) => {
+    const number = callBusinessLine(item);
+    return [lines.find(candidate => candidate.number === number)?.label, number].filter(Boolean).join(' ');
+  };
+  const filtering = !!debounced || !!line || filter !== 'all';
   const liveRows = live.data?.data ?? [];
   const attentionCount = attention.data?.total ?? 0;
   const attentionLabel = `${attentionCount} ${attentionCount === 1 ? 'conversation needs' : 'conversations need'} attention`;
   const liveCount = live.data?.total ?? liveRows.length;
   const liveLabel = live.data ? `Team queue: ${liveCount} live ${liveCount === 1 ? 'call' : 'calls'}` : 'Team queue';
-  const call = selected.data ?? rows.find((item) => item.id === selectedId) ?? null;
+  const detail = selected.data ?? rows.find((item) => item.id === selectedId);
+  const call = detail && (!line || callBusinessLine(detail) === line) ? detail : null;
 
   useEffect(() => {
     if (!call) return;
@@ -115,7 +138,7 @@ export default function CallsInbox() {
   const sendNote = useMutation({
     mutationFn: (body: string) => addVoiceCallNote(call!.id, body),
     onSuccess: (updated, sentBody) => {
-      queryClient.setQueryData(['voice-call', updated.id], updated);
+      queryClient.setQueryData(['voice-call', updated.id, viewer], updated);
       queryClient.invalidateQueries({ queryKey: ['voice-calls'] });
       setDraft((current) => current.trim() === sentBody ? '' : current);
       toast({ title: 'Note saved' });
@@ -168,9 +191,12 @@ export default function CallsInbox() {
               </div>
               <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full" aria-label="Refresh conversations" disabled={list.isFetching} onClick={() => void list.refetch()}><RefreshCw className={`h-4 w-4 ${list.isFetching ? 'animate-spin' : ''}`} /></Button>
             </div>
-          <div data-page-search-container className="relative mt-3">
+          <div className="mt-3 flex">
+            <BusinessLineSelect line={line} lines={lines} onChange={changeLine} disabled={sendReply.isPending || sendNote.isPending} />
+          </div>
+          <div data-page-search-container className="relative mt-2">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--calls-muted)]" />
-            <PageSearch scope="calls" scopeLabel="Calls inbox" searchId="calls" priority={20} filters={{ filter }} searchLoading={list.isFetching} searchError={list.isError} searchResults={pageSearchResults(rows, 'calls', '/calls/inbox/{id}')}
+            <PageSearch scope="calls" scopeLabel="Calls inbox" searchId="calls" priority={20} filters={{ filter, line }} searchLoading={list.isFetching} searchError={list.isError} searchResults={pageSearchResults(rows, 'calls', `/calls/inbox/{id}?${searchParams}`)}
               value={search}
               aria-label="Search conversations"
               onChange={(event) => setSearch(event.target.value)}
@@ -186,7 +212,7 @@ export default function CallsInbox() {
             ))}
           </div>
           </div>
-          <div key={`${filter}-${debounced}-${page}`} className="calls-scroll calls-conversation-results" aria-label="Conversation results" tabIndex={0}>
+          <div key={`${line}-${filter}-${debounced}-${page}`} className="calls-scroll calls-conversation-results" aria-label="Conversation results" tabIndex={0}>
             {list.isLoading && <p role="status" className="p-4 text-sm text-[var(--calls-muted)]">Loading conversations…</p>}
             {rows.map((item) => (
               <button
@@ -199,7 +225,9 @@ export default function CallsInbox() {
               >
                 <div className="flex items-center gap-3">
                   <CallsAvatar initials={callerInitials(item)} size={40} />
-                  <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold tracking-tight">{callerName(item)}</span><span className="mt-0.5 block truncate text-sm text-[var(--calls-muted)]">{inboxDetail(item)} · {inboxStatusLine(item)}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold tracking-tight">{callerName(item)}</span><span className="mt-0.5 block truncate text-sm text-[var(--calls-muted)]">{inboxDetail(item)} · {inboxStatusLine(item)}</span>
+                    {callBusinessLine(item) && <span className="block truncate text-xs text-[var(--calls-muted)]">Line {lineLabel(item)}</span>}
+                  </span>
                   <span className="shrink-0 text-xs tabular-nums text-[var(--calls-muted)]">{formatRelative(item.ended_at || item.started_at || item.created_at)}</span>
                 </div>
                 {item.voicemail && <p className="text-xs text-[var(--calls-muted)]">{item.voicemail.phone_number} · {item.voicemail.read_at ? 'Read' : 'Unread'} · {item.voicemail.duration_seconds ?? 0}s · {item.voicemail.state}{item.voicemail.resolved_at ? ' · Resolved' : ''}</p>}
@@ -214,7 +242,7 @@ export default function CallsInbox() {
               </div>
             )}
             {!list.isLoading && !list.isError && rows.length === 0 && (
-              <EmptyCalls fill icon={debounced || filter !== 'all' ? 'search' : 'calls'} title={debounced || filter !== 'all' ? 'No conversations match' : 'No calls yet'} description={debounced || filter !== 'all' ? 'Try another search or filter.' : 'Your incoming and outgoing conversations will appear here.'} />
+              <EmptyCalls fill icon={filtering ? 'search' : 'calls'} title={filtering ? 'No conversations match' : 'No calls yet'} description={filtering ? 'Try another search or filter.' : 'Your incoming and outgoing conversations will appear here.'} />
             )}
           </div>
           <CallsPagination label="Conversations" page={page} pages={list.data?.last_page} total={list.data?.total} count={rows.length} pending={list.isFetching} error={list.isError} onChange={setPage} />
@@ -260,6 +288,7 @@ export default function CallsInbox() {
                       </p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         <span className="calls-chip calls-chip-neutral">{callDirectionLabel(call)}</span>
+                        {callBusinessLine(call) && <span className="calls-chip calls-chip-neutral">Line {lineLabel(call)}</span>}
                         <span className="calls-chip calls-chip-neutral">Owner · {callOwnerLabel(call)}</span>
                         {call.recording_consent_given && <span className="calls-chip calls-chip-success">Recording consent received</span>}
                       </div>
@@ -383,7 +412,7 @@ export default function CallsInbox() {
 
                 {(needsReview(call) || !isLiveCall(call)) && (
                   <Button asChild className="calls-primary h-11 w-full rounded-lg">
-                    <Link to={`/calls/inbox/${call.id}/wrap-up`}>
+                    <Link to={`/calls/inbox/${call.id}/wrap-up${searchParams.size ? '?' + searchParams : ''}`}>
                       {canOperate && needsReview(call) ? 'Wrap up this conversation' : 'Review wrap-up'}
                       <ChevronRight className="h-4 w-4" />
                     </Link>

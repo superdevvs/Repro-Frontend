@@ -4,7 +4,7 @@ import type { WeeklyInvoice } from '@/services/invoiceService';
 import { parseInvoiceCalendarDate } from '@/utils/invoiceCalendarDate';
 
 export type ReviewWorkspaceTab = 'review-queue' | 'payout-report';
-export type ReviewStatusFilter = 'all' | 'pending' | 'pending_approval' | 'approved' | 'accounts_approved' | 'rejected';
+export type ReviewStatusFilter = 'all' | 'pending' | 'pending_approval' | 'approved' | 'accounts_approved' | 'approved_unpaid' | 'rejected';
 export type ReviewWorkspaceRole = 'photographer' | 'salesRep';
 
 export interface InvoiceReviewWorkspaceProps {

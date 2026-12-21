@@ -113,6 +113,7 @@ export default function SmsCenter() {
     queryKey: threadsKey,
     queryFn: () =>
       getSmsThreads({
+        include_line_counts: role === 'superadmin' && scope === 'inbox' ? 1 : undefined,
         line: line || undefined,
         incoming: incoming ? 1 : undefined,
         filter: filter === 'all' ? undefined : filter,

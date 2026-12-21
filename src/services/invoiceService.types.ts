@@ -62,6 +62,7 @@ export type InvoiceApiRecord = {
 
 export interface WeeklyInvoice {
   id: number;
+  bulk_payable?: boolean;
   role?: 'photographer' | 'salesRep';
   photographer_id?: number;
   sales_rep_id?: number;

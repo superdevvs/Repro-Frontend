@@ -7,9 +7,9 @@ import { formatViewerDateTime, getRequestStatusClassName } from './mediaViewerTy
 import type { MediaViewerModel } from './MediaViewerActions';
 import { useEditActivity } from './aiEdits/useEditActivity';
 
-export function MediaViewerInspector({ model, mobileOpen, setMobileOpen, aiPanel, aiActive = false, setAiActive, stageOwnsFocus, mobileAiButton }: {
+export function MediaViewerInspector({ ordered, model, mobileOpen, setMobileOpen, aiPanel, aiActive = false, setAiActive, stageOwnsFocus, mobileAiButton }: {
   model: MediaViewerModel; mobileOpen: boolean; setMobileOpen: (open: boolean) => void;
-  aiPanel?: ReactNode; aiActive?: boolean; setAiActive?: (value: boolean) => void;
+  ordered?: boolean; aiPanel?: ReactNode; aiActive?: boolean; setAiActive?: (value: boolean) => void;
   stageOwnsFocus: boolean; mobileAiButton: RefObject<HTMLButtonElement>;
 }) {
   const { currentFile, fileComments, showFileDetails, setShowFileDetails, detailRows, relatedRequests, requestsLoading,
@@ -35,8 +35,8 @@ export function MediaViewerInspector({ model, mobileOpen, setMobileOpen, aiPanel
   const editIcon = running ? <Loader2 aria-hidden className="media-viewer-tab-spinner" /> : <Sparkles aria-hidden />;
   return <div className="media-viewer-information">
     <div className="media-viewer-mobile-information">
-      {aiPanel && <button ref={mobileAiButton} type="button" className="media-viewer-ai-trigger" aria-label="Open AI edits" aria-expanded={mobileOpen && aiActive} aria-controls={`${id}-information`} aria-busy={running} aria-description={running && 'AI work in progress'}
-        onClick={event => { opener.current = event.currentTarget; select('ai'); setMobileOpen(true); }}>{editIcon}AI edits</button>}
+      {aiPanel && <button ref={mobileAiButton} type="button" className="media-viewer-ai-trigger" aria-label={ordered ? 'Prepare in Listing Studio' : 'Open AI edits'} aria-expanded={mobileOpen && aiActive} aria-controls={`${id}-information`} aria-busy={running} aria-description={running && 'AI work in progress'}
+        onClick={event => { opener.current = event.currentTarget; select('ai'); setMobileOpen(true); }}>{editIcon}{ordered ? 'Listing Studio' : 'AI edits'}</button>}
       <button type="button" aria-label="Open image comments" aria-expanded={mobileOpen && tab === 'comments'} aria-controls={`${id}-information`} onClick={event => { opener.current = event.currentTarget; select('comments'); setMobileOpen(true); }}><MessageCircle aria-hidden />Comments <span>{Number(currentFile.comment_count ?? fileComments.length)}</span></button>
       <button type="button" aria-label="Open image info" aria-expanded={mobileOpen && tab === 'details'} aria-controls={`${id}-information`} onClick={event => { opener.current = event.currentTarget; select('details'); setMobileOpen(true); }}><Info aria-hidden />Info <ChevronUp aria-hidden /></button>
     </div>
@@ -52,7 +52,7 @@ export function MediaViewerInspector({ model, mobileOpen, setMobileOpen, aiPanel
           select(next); document.getElementById(`${id}-${next}`)?.focus();
         }}>
         {value === 'comments' ? <>Comments <span>{Number(currentFile.comment_count ?? fileComments.length)}</span></> :
-          value === 'details' ? 'Info' : <>{editIcon}AI edits</>}
+          value === 'details' ? 'Info' : <>{editIcon}{ordered ? 'Listing Studio' : 'AI edits'}</>}
       </button>)}
       <button type="button" className="media-viewer-mobile-info-close" aria-label="Close image information" onClick={() => setMobileOpen(false)}><ChevronDown aria-hidden /></button>
     </div>

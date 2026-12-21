@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/context/PermissionsContext', () => ({ usePermissions: () => ({ can: mocks.can, isLoading: false }) }));
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 42 }, role: 'superadmin' }) }));
 
 vi.mock('@/services/voice', () => ({
   getVoiceCalls: mocks.getVoiceCalls,
@@ -169,5 +170,24 @@ describe('CallsInbox', () => {
     renderInbox('/calls/inbox');
     await user.click(await screen.findByRole('button', { name: 'Next conversations' }));
     await waitFor(() => expect(mocks.getVoiceCalls).toHaveBeenCalledWith(expect.objectContaining({ page: 2 })));
+  });
+
+  it('preserves the selected business line through filtering, paging, opening a call and returning', async () => {
+    const user = userEvent.setup();
+    const call = { ...sample, to_phone: '(202) 555-0101', ended_at: '2026-12-10T14:00:00Z' };
+    mocks.getVoiceCall.mockResolvedValue(call);
+    mocks.getVoiceCalls.mockResolvedValue({ data: [call], lines: [{ number: '+12025550101', label: 'Main', unanswered: 3 }], total: 21, last_page: 2 });
+    renderInbox('/calls/inbox?page=2');
+    await user.selectOptions(screen.getByLabelText('Business phone line'), await screen.findByText('Main (202) 555-0101 · 3 unanswered'));
+    await user.click(screen.getByRole('button', { name: 'Unanswered' }));
+    const params = { line: '+12025550101', include_lines: 1, filter: 'unanswered' };
+    await waitFor(() => expect(mocks.getVoiceCalls).toHaveBeenCalledWith(expect.objectContaining({ ...params, page: 1 })));
+    await user.click(await screen.findByRole('button', { name: 'Next conversations' }));
+    await waitFor(() => expect(mocks.getVoiceCalls).toHaveBeenCalledWith(expect.objectContaining({ ...params, page: 2 })));
+    await user.click(await screen.findByText('Line Main +12025550101'));
+    expect(await screen.findByRole('link', { name: /Wrap up this conversation/i })).toHaveAttribute('href', '/calls/inbox/12/wrap-up?page=2&line=%2B12025550101&filter=unanswered');
+    await user.click(screen.getByText('Back to inbox'));
+    expect(screen.getByLabelText('Business phone line')).toHaveValue('+12025550101');
+    expect(screen.getByRole('button', { name: 'Unanswered' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

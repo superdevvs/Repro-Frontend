@@ -4,9 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PhotographerInvoiceReviewWorkspace } from './PhotographerInvoiceReviewWorkspace';
 import type { WeeklyInvoice, WeeklyInvoiceReviewQueueResponse } from '@/services/invoiceService';
 import { fetchAdminInvoiceReviewQueue, fetchAdminInvoiceReviewDetail, approveWeeklyInvoice } from '@/services/invoiceService';
+import { recordPhotographerPayments } from '@/services/photographerAccountingService';
 
 const mocks = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mocks.toast }) }));
+vi.mock('@/services/photographerAccountingService', () => ({ recordPhotographerPayments: vi.fn() }));
 vi.mock('@/services/invoiceService', () => ({
   fetchAdminInvoiceReviewQueue: vi.fn(), fetchAdminInvoiceReviewDetail: vi.fn(), approveWeeklyInvoice: vi.fn(),
   adminRejectWeeklyInvoice: vi.fn(), downloadInvoiceCsv: vi.fn(),
@@ -34,6 +36,43 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('Accounts review queue', () => {
+  it('keeps payment controls out of export-only and sales-rep workspaces', async () => {
+    const { rerender } = render(<PhotographerInvoiceReviewWorkspace />);
+    await screen.findByText('Selected detail 1');
+    expect(screen.queryByText('Record photographer payments')).not.toBeInTheDocument();
+    rerender(<PhotographerInvoiceReviewWorkspace role="salesRep" canRecordPayouts />);
+    expect(screen.queryByText('Record photographer payments')).not.toBeInTheDocument();
+  });
+
+  it('records only selected approved payouts after confirmation and reports skipped invoices', async () => {
+    const approved = invoices.map(invoice => ({ ...invoice, bulk_payable: true,
+      approval_status: 'accounts_approved', payout_review: { revision: 4, label: 'Accounts approved', has_changes: false } }));
+    vi.mocked(fetchAdminInvoiceReviewQueue).mockResolvedValue({ ...response,
+      data: [...approved, { ...approved[0], id: 3, bulk_payable: false }] });
+    vi.mocked(recordPhotographerPayments).mockResolvedValue([{ id: 1, status: 'paid', amount: 100 }, { id: 2, status: 'skipped', reason: 'Already paid.' }]);
+    render(<PhotographerInvoiceReviewWorkspace canRecordPayouts />);
+    await screen.findByText('Selected detail 1');
+    fireEvent.click(screen.getByLabelText('Select invoice W-1 for export'));
+    fireEvent.click(screen.getByText('Record photographer payments'));
+    await waitFor(() => expect(fetchAdminInvoiceReviewQueue).toHaveBeenCalledWith(expect.objectContaining({ approval_status: 'approved_unpaid' })));
+    const first = await screen.findByLabelText('Select invoice W-1 for payment');
+    expect(first).not.toBeChecked();
+    expect(screen.getByLabelText('Select invoice W-3 for payment')).toBeDisabled();
+    fireEvent.click(first);
+    fireEvent.click(screen.getByLabelText('Select invoice W-2 for payment'));
+    fireEvent.click(screen.getByText('Mark selected as paid'));
+    expect(await screen.findByText('2 selected · $300.00')).toBeInTheDocument();
+    expect(screen.getByText('Confirm paid')).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Payment date'), { target: { value: '2026-10-07' } });
+    fireEvent.change(screen.getByLabelText('Payment method'), { target: { value: 'check' } });
+    expect(screen.getByText('Confirm paid')).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Check number'), { target: { value: '1234' } });
+    fireEvent.click(screen.getByText('Confirm paid'));
+    expect(await screen.findByText('W-2 · Already paid.')).toBeInTheDocument();
+    expect(recordPhotographerPayments).toHaveBeenCalledExactlyOnceWith(approved, { paid_at: '2026-10-07', payment_method: 'check', reference: '1234' });
+    expect(screen.getByText('Mark selected as paid')).toBeDisabled();
+  });
+
   it('uses the Home reporting period and preserves the review status when dates change', async () => {
     const { rerender } = render(<PhotographerInvoiceReviewWorkspace reportingRange={{ startDate: '2026-09-10', endDate: '2026-10-09' }} />);
     await waitFor(() => expect(fetchAdminInvoiceReviewQueue).toHaveBeenLastCalledWith(expect.objectContaining({ start: '2026-09-10', end: '2026-10-09', approval_status: 'pending_approval' })));

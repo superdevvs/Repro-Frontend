@@ -148,7 +148,7 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
         active: false, selected: new Set(), eligible: file => Boolean(aiEditPath(model, authenticated, canEditRaw, file)), toggle: () => {},
         changeMode: () => onStartSelecting({ fileId: model.currentFile.id, catalog, tool: session.selection, settings: session.settings }),
       } : undefined)} />
-    <MediaViewerInspector model={model} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} stageOwnsFocus={isDrawing || Boolean(review)} mobileAiButton={mobileAiButton} aiActive={Boolean(tabAvailable || batch) && aiTab} setAiActive={value => { setAiTab(value); setMarkingKey(undefined); }}
+    <MediaViewerInspector ordered={catalog?.destination === 'review'} model={model} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} stageOwnsFocus={isDrawing || Boolean(review)} mobileAiButton={mobileAiButton} aiActive={Boolean(tabAvailable || batch) && aiTab} setAiActive={value => { setAiTab(value); setMarkingKey(undefined); }}
       aiPanel={tabAvailable && (!batch || catalog) ? <EditSidebar session={batchSession ?? session} onReview={showReview} marking={isDrawing}
         canMark={batch?.canMark} batchFooter={batch?.footer}
         onMark={batch?.mark ?? ((detectItems = false) => { setDetectItemsOnOpen(detectItems); setMarkingKey(selectionKey); setMobileOpen(false); })}

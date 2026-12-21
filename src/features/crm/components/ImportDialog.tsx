@@ -4,8 +4,9 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { crmApi } from '../api';
-import { useCrmMeta, useCrmMutation } from '../hooks';
-import { Field, Select } from '../ui/fields';
+import { useContactLists, useCrmMeta, useCrmMutation } from '../hooks';
+
+import { Field, Select, TextInput } from '../ui/fields';
 import { Chip, Note } from '../ui/primitives';
 
 interface PreviewRow { row: number; data: Record<string, string | null>; status: 'ready' | 'duplicate' | 'name_match' | 'invalid'; reason: string | null; match: { type: string; contact?: { name: string; stage_label: string; assigned_rep: { name: string } | null } | null } | null }
@@ -15,8 +16,12 @@ const FIELD_LABELS: Record<string, string> = { name: 'Name', company: 'Company',
 const STATUS: Record<PreviewRow['status'], [string, 'green' | 'red' | 'amber' | 'line']> = { ready: ['Ready', 'green'], duplicate: ['Duplicate', 'red'], name_match: ['Same name', 'amber'], invalid: ['Fix needed', 'line'] };
 
 /** CSV import (frame 17): upload, match columns, review duplicates, import. Duplicates are never imported. */
-export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function ImportDialog({ open, onOpenChange, initialList = '', onImported }: { initialList?: string; onImported?: (id: number) => void; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { data: meta } = useCrmMeta();
+  const lists = useContactLists(open);
+  const [destination, setDestination] = useState(initialList);
+  const [listName, setListName] = useState('');
+  const [matches, setMatches] = useState(false);
   const [csv, setCsv] = useState('');
   const [fileName, setFileName] = useState('');
   const [mapping, setMapping] = useState<Record<string, number | null> | null>(null);
@@ -25,29 +30,32 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
   const [assignTo, setAssignTo] = useState('');
   const [allowName, setAllowName] = useState<number[]>([]);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [result, setResult] = useState<{ created: number; skipped: number } | null>(null);
+  const [result, setResult] = useState<{ created: number; skipped: number; added?: number; list_id?: number } | null>(null);
 
   useEffect(() => {
-    if (open) { setCsv(''); setFileName(''); setMapping(null); setPreview(null); setResult(null); setAllowName([]); setSegment(''); setSource(''); setAssignTo(''); }
-  }, [open]);
+    if (open) { setDestination(initialList); setListName(''); setMatches(false); setCsv(''); setFileName(''); setMapping(null); setPreview(null); setResult(null); setAllowName([]); setSegment(''); setSource(''); setAssignTo(''); }
+  }, [open, initialList]);
 
   const body = (m = mapping) => ({ csv, mapping: m ?? undefined, default_segment: segment || undefined, lead_source: source || undefined, allow_name_rows: allowName, assign_to: assignTo ? Number(assignTo) : undefined });
-  const runPreview = useCrmMutation((m: Record<string, number | null> | null) => crmApi.post<Preview>('/imports/preview', body(m)), { invalidate: [] });
-  const commit = useCrmMutation(() => crmApi.post<{ created: number; skipped: number }>('/imports/commit', body()), { success: (r) => `${r.created} contacts imported` });
+  const runPreview = useCrmMutation((input: ReturnType<typeof body>) => crmApi.post<Preview>('/imports/preview', input), { invalidate: [] });
+  const commit = useCrmMutation(() => crmApi.post<{ created: number; skipped: number; added?: number; list_id?: number }>('/imports/commit', {
+    ...body(), list_name: destination === 'new' ? listName.trim() : undefined,
+    list_id: destination && destination !== 'new' ? Number(destination) : undefined, include_matches: Boolean(destination && matches),
+  }), { success: (r) => `${r.created} contacts imported` });
 
   const load = async (file: File) => {
     const text = await file.text();
     setCsv(text);
     setFileName(file.name);
     setMapping(null);
-    runPreview.mutate(null, { onSuccess: (p) => { setPreview(p); setMapping(p.mapping); } });
+    runPreview.mutate({ ...body(null), csv: text }, { onSuccess: (p) => { setPreview(p); setMapping(p.mapping); } });
   };
   const remap = (field: string, value: string) => {
     const next = { ...(mapping ?? {}), [field]: value === '' ? null : Number(value) };
     setMapping(next);
-    runPreview.mutate(next, { onSuccess: setPreview });
+    runPreview.mutate(body(next), { onSuccess: setPreview });
   };
-  const refresh = () => runPreview.mutate(mapping, { onSuccess: setPreview });
+  const refresh = () => runPreview.mutate(body(mapping), { onSuccess: setPreview });
 
   const step = result ? 3 : preview ? 2 : 1;
 
@@ -72,6 +80,14 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
 
         {step === 2 && preview && (
           <div className="flex flex-col gap-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Destination list">{id => <Select id={id} value={destination} onChange={e => { setDestination(e.target.value); setMatches(false); }}
+                placeholder="Contacts only" options={[{ value: 'new', label: 'Create a new list' }, ...(lists.data?.data ?? []).map(l => ({ value: String(l.id), label: l.name }))]} />}</Field>
+              {destination === 'new' && <Field label="List name" hint="An existing name adds to that list.">{id => <TextInput id={id} value={listName} maxLength={100} onChange={e => setListName(e.target.value)} />}</Field>}
+              {destination && preview.counts.duplicate > 0 && <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                <input type="checkbox" checked={matches} onChange={e => setMatches(e.target.checked)} />Include exact email or phone matches I can access. Keep existing contact details.
+              </label>}
+            </div>
             <p className="text-xs text-muted-foreground">{fileName} · {preview.counts.total} rows</p>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {preview.fields.map((f) => (
@@ -91,7 +107,7 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <Chip tone="green">{preview.counts.ready} ready</Chip>
-              {preview.counts.duplicate > 0 && <Chip tone="red">{preview.counts.duplicate} duplicates (skipped)</Chip>}
+              {preview.counts.duplicate > 0 && <Chip tone="red">{preview.counts.duplicate} duplicate rows</Chip>}
               {preview.counts.name_match > 0 && <Chip tone="amber">{preview.counts.name_match} same name</Chip>}
               {preview.counts.invalid > 0 && <Chip tone="line">{preview.counts.invalid} need fixing</Chip>}
               <Button variant="ghost" size="sm" className="ml-auto h-7 text-xs" onClick={refresh} disabled={runPreview.isPending}>Recheck</Button>
@@ -128,6 +144,7 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         {step === 3 && result && (
           <Note tone="ok" icon={<CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}>
             <p className="font-medium">{result.created} contacts imported.</p>
+            {result.list_id && <p>{result.added} contacts added to the list. <button type="button" className="underline" onClick={() => { onOpenChange(false); onImported?.(result.list_id!); }}>Open list</button></p>}
             {result.skipped > 0 && <p>{result.skipped} rows were skipped (duplicates or rows that need fixing).</p>}
           </Note>
         )}
@@ -135,8 +152,8 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)}>{step === 3 ? 'Close' : 'Cancel'}</Button>
           {step === 2 && preview && (
-            <Button disabled={commit.isPending || preview.counts.ready === 0} onClick={() => commit.mutate(undefined, { onSuccess: setResult })}>
-              {commit.isPending ? 'Importing…' : `Import ${preview.counts.ready} contacts`}
+            <Button disabled={commit.isPending || runPreview.isPending || runPreview.isError || (destination === 'new' && !listName.trim()) || (preview.counts.ready === 0 && !(matches && destination && preview.counts.duplicate))} onClick={() => commit.mutate(undefined, { onSuccess: setResult })}>
+              {commit.isPending ? 'Importing…' : destination && matches ? 'Import and link matches' : `Import ${preview.counts.ready} contacts`}
             </Button>
           )}
         </DialogFooter>

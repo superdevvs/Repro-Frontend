@@ -40,6 +40,19 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('Lightbox AI edits', () => {
+  it('keeps ordered results private and offers staff review instead of a gallery update', async () => {
+    catalog.source.kind = 'ordered';
+    catalog.destination = 'review';
+    catalog.jobs = [ready];
+    catalog.tools = catalog.tools.filter(t => t.id === ready.tool).map(t => ({ ...t, order_label: 'Unit 2 · Digital dusk' }));
+    show();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Listing Studio' }));
+    expect(await screen.findByText(/Unit 2 · Digital dusk/)).toBeInTheDocument();
+    const review = await openReview();
+    expect(within(review).getByRole('button', { name: 'Save for review' })).toBeInTheDocument();
+    expect(screen.queryByText('Publish to gallery')).not.toBeInTheDocument();
+  });
+
   it('refreshes one shared balance on every preset badge and keeps unlimited previews available at zero', async () => {
     const setBalance = (value: number | null) => {
       catalog = { ...catalog, tools: catalog.tools.map(tool => ({ ...tool, unlimited: true, shared_remaining: value, remaining: value ?? 0 })) };

@@ -13,6 +13,8 @@ import type { Contact, Paged, Stat } from '../types';
 import { Field, FilterSelect, Select } from '../ui/fields';
 import { Avatar, Chip, CrmPage, Empty, ErrorNote, Loading, StageChip, StatStrip } from '../ui/primitives';
 import { ContactFormDialog } from '../components/ContactFormDialog';
+import { ContactLists } from '../components/ContactLists';
+import { TabBar } from '../ui/primitives';
 import { ImportDialog } from '../components/ImportDialog';
 
 /** Contacts list (frame 13). Admins see everyone and can bulk-assign; reps see their own. */
@@ -24,6 +26,8 @@ export default function ContactsPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const search = params.get('search') ?? '';
   const stage = params.get('stage') ?? '';
+  const group = ['prospects', 'clients'].includes(params.get('group') ?? '') ? params.get('group')! : '';
+  const listId = params.get('list_id') ?? '';
   const rep = params.get('rep_id') ?? '';
   const segment = params.get('segment') ?? '';
   const market = params.get('market_state') ?? params.get('market') ?? '';
@@ -31,6 +35,7 @@ export default function ContactsPage() {
   const filterCount = [stage, rep, segment, market, review].filter(Boolean).length;
   const setFilter = (key: string, value: string) => setParams((old) => {
     const next = new URLSearchParams(old);
+    if (key === 'group') next.delete('stage');
     if (key === 'market_state') next.delete('market');
     if (value) next.set(key, value); else next.delete(key);
     return next;
@@ -41,22 +46,24 @@ export default function ContactsPage() {
   const [importing, setImporting] = useState(false);
   const [bulk, setBulk] = useState<'assign' | 'drip' | null>(null);
 
-  useEffect(() => { setPage(1); setSelected([]); }, [search, stage, rep, segment, market, review]);
+  useEffect(() => { setPage(1); setSelected([]); }, [search, stage, rep, segment, market, review, listId, group]);
   useEffect(() => {
     if (params.get('new') === '1' && meta) { setAdding(meta.can.create); params.delete('new'); setParams(params, { replace: true }); }
   }, [params, setParams, meta]);
 
-  const filters = { search, stage, rep_id: rep, segment, market_state: market, needs_review: review || undefined, include_lost: stage === 'lost' || undefined, page, per_page: 50 };
+  const filters = { group, list_id: listId, search, stage, rep_id: rep, segment, market_state: market, needs_review: review || undefined, include_lost: stage === 'lost' || undefined, page, per_page: 50 };
   const list = useCrmQuery<Paged<Contact>>(crmKeys.contacts(filters), '/contacts', filters);
   const stats = useCrmQuery<{ stats: Stat[] } | Stat[]>(['crm', 'contacts', 'stats'], '/contacts/stats');
   const statList = Array.isArray(stats.data) ? stats.data : stats.data?.stats;
 
   const rows = list.data?.data ?? [];
   const allSelected = rows.length > 0 && rows.every((r) => selected.includes(r.id));
-  const canBulk = Boolean(meta?.can.assign || meta?.can.enrol_drips);
+  const canBulk = Boolean(meta?.can.assign || meta?.can.enrol_drips || meta?.can.import);
 
   return (
     <CrmPage
+      tabs={<TabBar<string> ariaLabel="Contact groups" value={group} onChange={key => setFilter('group', key)}
+        tabs={[{ key: '', label: 'All contacts' }, { key: 'prospects', label: 'Prospects' }, { key: 'clients', label: 'Clients' }]} />}
       title="Contacts"
       count={list.data?.meta.total ?? null}
       description={meta?.can.view_all ? 'Everyone in the CRM, across all reps.' : 'The contacts assigned to you.'}
@@ -66,6 +73,8 @@ export default function ContactsPage() {
       </>}
     >
       {statList && <StatStrip stats={statList} />}
+      <ContactLists value={listId} group={group} filtered={Boolean(search || filterCount)} selected={selected}
+        onChange={id => setFilter('list_id', id)} reset={() => setSelected([])} />
 
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="crm-list-search crm-pipeline-search" data-page-search-container>
@@ -77,12 +86,12 @@ export default function ContactsPage() {
           <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />Filters{filterCount ? ` (${filterCount})` : ''}
         </Button>
         <div id="crm-contact-filters" className={`min-w-0 flex-wrap items-center gap-2 max-md:w-full md:flex ${filtersOpen ? 'flex' : 'hidden'}`}>
-          <FilterSelect label="Stage" allLabel="All open" value={stage} onChange={(v) => setFilter('stage', v)} options={(meta?.stages ?? []).map((s) => ({ value: s.key, label: s.label }))} />
+          {group !== 'clients' && <FilterSelect label="Stage" allLabel="All open" value={stage} onChange={(v) => setFilter('stage', v)} options={(meta?.stages ?? []).filter(s => !group || !['client_pool', 'lost'].includes(s.key)).map((s) => ({ value: s.key, label: s.label }))} />}
           {meta?.can.view_all && <FilterSelect label="Rep" allLabel="All reps" value={rep} onChange={(v) => setFilter('rep_id', v)} options={[{ value: 'unassigned', label: 'Unassigned' }, ...meta.reps.map((r) => ({ value: String(r.id), label: r.name }))]} />}
           <FilterSelect label="Segment" allLabel="All" value={segment} onChange={(v) => setFilter('segment', v)} options={(meta?.segments ?? []).map((s) => ({ value: s.key, label: s.label }))} />
           <FilterSelect label="Market" allLabel="All markets" value={market} onChange={(v) => setFilter('market_state', v)} options={(meta?.markets ?? []).map((m) => ({ value: m, label: m }))} />
           <label className="flex h-9 items-center gap-2 whitespace-nowrap rounded-lg border bg-card px-2.5 text-[13px]"><Checkbox checked={review} onCheckedChange={(checked) => setFilter('filter', checked === true ? 'needs_review' : '')} />Needs clean-up</label>
-          {filterCount > 0 && <Button type="button" variant="ghost" size="sm" onClick={() => setParams(search ? { search } : {}, { replace: true })}>Clear filters</Button>}
+          {filterCount > 0 && <Button type="button" variant="ghost" size="sm" onClick={() => setParams({ ...(group && { group }), ...(listId && { list_id: listId }) }, { replace: true })}>Clear filters</Button>}
         </div>
       </div>
 
@@ -146,7 +155,7 @@ export default function ContactsPage() {
       )}
 
       <ContactFormDialog open={adding} onOpenChange={setAdding} />
-      <ImportDialog open={importing} onOpenChange={setImporting} />
+      <ImportDialog initialList={listId} onImported={id => setParams({ list_id: String(id) })} open={importing} onOpenChange={setImporting} />
       <BulkDialog kind={bulk} ids={selected} onClose={(done) => { setBulk(null); if (done) setSelected([]); }} />
     </CrmPage>
   );

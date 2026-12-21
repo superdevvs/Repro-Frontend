@@ -665,7 +665,7 @@ export const fetchPendingApprovalInvoices = async (params: { page?: number; per_
 
 export const fetchAdminInvoiceReviewQueue = async (params: {
   role?: 'photographer' | 'salesRep';
-  approval_status?: 'pending' | 'pending_approval' | 'approved' | 'accounts_approved' | 'rejected';
+  approval_status?: 'pending' | 'pending_approval' | 'approved' | 'accounts_approved' | 'rejected' | 'approved_unpaid';
   search?: string;
   start?: string;
   end?: string;

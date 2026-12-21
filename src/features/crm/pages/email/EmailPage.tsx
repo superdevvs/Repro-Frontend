@@ -152,7 +152,7 @@ function TemplatesTab() {
   );
 }
 
-function CreateDialog({ kind, onClose }: { kind: 'campaign' | 'template' | null; onClose: () => void }) {
+export function CreateDialog({ kind, onClose, list }: { kind: 'campaign' | 'template' | null; onClose: () => void; list?: { id: number; name: string; group: string } }) {
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [templateKind, setTemplateKind] = useState('one_off');
@@ -160,7 +160,7 @@ function CreateDialog({ kind, onClose }: { kind: 'campaign' | 'template' | null;
   const templates = useCrmQuery<{ data: EmailTemplate[] }>(['crm', 'templates', 'campaign-approved'], '/templates', { kind: 'campaign', approved_only: 1 }, kind === 'campaign');
   type Created = { campaign?: { id: number }; template?: { id: number } };
   const create = useCrmMutation<void, Created>(() => kind === 'campaign'
-    ? crmApi.post<Created>('/campaigns', { name, template_id: Number(templateId) })
+    ? crmApi.post<Created>('/campaigns', { name, template_id: Number(templateId), ...(list && { audience: { list_id: list.id, list_group: list.group || null } }) })
     : crmApi.post<Created>('/templates', { name, kind: templateKind, subject: name, body_html: '<p>Hi {{first_name}},</p><p></p>' }));
   React.useEffect(() => { setName(''); setTemplateId(''); }, [kind]);
   return (
@@ -168,11 +168,12 @@ function CreateDialog({ kind, onClose }: { kind: 'campaign' | 'template' | null;
       <DialogContent className="crm-root max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{kind === 'campaign' ? 'New campaign' : 'New template'}</DialogTitle>
-          <DialogDescription>{kind === 'campaign' ? 'Start from an approved campaign template, then choose who receives it.' : 'Write it, then submit it for review. Only approved versions can be sent.'}</DialogDescription>
+          <DialogDescription>{list ? `Start with an approved template for ${list.name} · ${list.group || 'all active contacts'}. Review recipients before sending.` : kind === 'campaign' ? 'Start from an approved campaign template, then choose who receives it.' : 'Write it, then submit it for review. Only approved versions can be sent.'}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <Field label="Name" required>{(id) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} autoFocus />}</Field>
           {kind === 'campaign' && <Field label="Template" required>{(id) => <Select id={id} value={templateId} onChange={(e) => setTemplateId(e.target.value)} placeholder="Choose…" options={(templates.data?.data ?? []).map((t) => ({ value: String(t.id), label: t.name }))} />}</Field>}
+          {kind === 'campaign' && templates.data?.data.length === 0 && <p className="text-sm">No approved campaign templates yet. <Link className="underline" to="/crm/email?tab=templates" onClick={onClose}>View templates</Link></p>}
           {kind === 'template' && <Field label="Used for">{(id) => <Select id={id} value={templateKind} onChange={(e) => setTemplateKind(e.target.value)} options={Object.entries(TEMPLATE_KIND).map(([value, label]) => ({ value, label }))} />}</Field>}
         </div>
         <DialogFooter className="gap-2">

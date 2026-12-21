@@ -43,10 +43,16 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking, bat
   const requiresArea = (selection === 'declutter' || needsLawn) && !hasSelection;
   const canStart = canStartEdit(chosen) && !pending && !busy && !connectionError && !requiresArea && !marking;
   const showOptions = !pending && !connectionError && chosen?.quota_exhausted && session.offer;
-  const note = chosen && (!chosen.unlimited && chosen.remaining === 0 && chosen.quota_exhausted !== false ? (chosen.shared_remaining != null ? 'Your shared generation credits have been used.' : chosen.resets_at ? 'Allowance resets ' + new Date(chosen.resets_at).toLocaleDateString() + '.' : 'Free allowance used.')
+  const ordered = catalog.destination === 'review';
+  const note = ordered && chosen?.quota_exhausted ? 'All ordered photos have drafts or results. Review existing edits.' : chosen && (!chosen.unlimited && chosen.remaining === 0 && chosen.quota_exhausted !== false ? (chosen.shared_remaining != null ? 'Your shared generation credits have been used.' : chosen.resets_at ? 'Allowance resets ' + new Date(chosen.resets_at).toLocaleDateString() + '.' : 'Free allowance used.')
     : !chosen.enabled ? chosen.reason || 'This edit is currently unavailable.' : null);
   return <div className="ai-edit-panel">
     <div className="ai-edit-scroll">
+      {ordered && <div className="px-3 pt-2 text-xs leading-5">
+        <strong>Prepare in Listing Studio</strong>
+        <p>Private until released. No client credits used.</p>
+        {catalog.tools.map(tool => <p key={tool.id}>{tool.order_label} · {tool.remaining} of {tool.limit} available</p>)}
+      </div>}
       <div className="ai-edit-context"><h3 className="ai-mobile-presets-title">Presets</h3><SceneSelector session={session} />
         {parent && <button className="ai-parent-chip" type="button" onClick={() => session.changeParent(undefined)} title="Return to original photo">
           <CornerDownRight aria-hidden />{editLabels[parent.tool]}<X aria-hidden /></button>}
@@ -85,7 +91,7 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking, bat
     </div>
     {batchFooter ?? <div className="ai-edit-footer">
       {(error || connectionError) && <p role="alert">{error || 'Reconnecting to check your edits…'}</p>}
-      {session.variation && <p>Another variation uses one {chosen?.label.toLowerCase()} credit.</p>}
+      {session.variation && !ordered && <p>Another variation uses one {chosen?.label.toLowerCase()} credit.</p>}
       <button type="button" className="ai-primary" disabled={viewExisting || showOptions ? (busy || marking) : !canStart}
         onClick={async () => { if (viewExisting) { onReview(viewExisting); return; } if (showOptions && chosen) { showOptions(chosen.id); return; } if (await session.start()) onStarted(); }}>
         <Sparkles aria-hidden />{viewExisting ? 'View edited' : busy ? 'Working…' : pending ? 'Edit in progress' : showOptions ? 'See generation options' : 'Preview edit'}</button>

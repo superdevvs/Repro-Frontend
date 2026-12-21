@@ -11,6 +11,7 @@ import { AccountingHeader, type AccountingTab } from '@/components/accounting/Ac
 import { AccountingDateRangeControl } from '@/components/accounting/AccountingDateRangeControl';
 import { accountingRangeForPeriod, accountingRangeDays, type AccountingPeriod } from '@/components/accounting/accountingDateRange';
 import { PhotographerEarningsOverview } from '@/components/accounting/PhotographerEarningsOverview';
+import { PhotographerEarningsToDate } from '@/components/accounting/PhotographerEarningsToDate';
 import { InvoiceList } from '@/components/accounting/InvoiceList';
 import { ClientBillingOverviewCards } from '@/components/accounting/ClientBillingOverviewCards';
 import { ClientBillingSidePanel } from '@/components/accounting/ClientBillingSidePanel';
@@ -582,7 +583,11 @@ const AccountingPage = () => {
                   </div>
                 ) : (
                   <>
-                    {accountingMode === 'photographer' && <PhotographerEarningsOverview shoots={shoots} dateRange={reportingRange} />}
+                    {accountingMode === 'photographer' && <>
+                      <PhotographerEarningsToDate key={invoiceAccessScope} scope={invoiceAccessScope} />
+                      <h2 className="text-base font-semibold">Completed shoots in the selected reporting period</h2>
+                      <PhotographerEarningsOverview shoots={shoots} dateRange={reportingRange} />
+                    </>}
                     {accountingMode === 'editor' && <>
                       <Suspense fallback={null}><LazyEditorEarningsWorkspace mode="self" startDate={reportingRange.startDate} endDate={reportingRange.endDate} /></Suspense>
                       <Suspense fallback={null}><LazyEditorRateSettings className="min-h-0 max-h-[min(72vh,38rem)]" /></Suspense>
@@ -641,7 +646,8 @@ const AccountingPage = () => {
               {activeTab === 'photographers' && accountingMode === 'admin' && (
                 <div className="flex flex-col gap-4 sm:gap-6">
                   <Suspense fallback={null}>
-                    <LazyPhotographerInvoiceReviewWorkspace />
+                    <PhotographerEarningsToDate key={invoiceAccessScope} scope={invoiceAccessScope} admin />
+                    <LazyPhotographerInvoiceReviewWorkspace key={'review-' + invoiceAccessScope} canRecordPayouts={canMarkAsPaid} />
                   </Suspense>
                 </div>
               )}

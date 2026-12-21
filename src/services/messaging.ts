@@ -506,9 +506,10 @@ export const getSmsSenders = async (): Promise<SmsNumberConfig[]> => {
   return response.data.numbers ?? [];
 };
 
-export type SmsLine = { number: string; label?: string | null };
+export type SmsLine = { number: string; label?: string | null; unanswered?: number };
 
 export const getSmsThreads = async (params?: {
+  include_line_counts?: 1;
   line?: string;
   incoming?: 1;
   scope?: 'inbox' | 'system';
