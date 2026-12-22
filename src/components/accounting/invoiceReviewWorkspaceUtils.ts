@@ -88,10 +88,18 @@ const numberFromRecord = (record: Record<string, unknown> | null | undefined, ke
 export const getSalesRepCommissionSummary = (invoice: WeeklyInvoice) => {
   const snapshot = invoice.approval_snapshot;
   const metadata = (invoice.items || []).map((item) => item.meta || {});
+  // An approved invoice must always use its own snapshot. Pending drafts may
+  // also contain unchanged older lines whose commission was based on gross.
+  const basis = snapshot ? [snapshot] : metadata;
+  const hasNet = basis.some((meta) => numberFromRecord(meta, 'commissionable_net') != null);
   return {
-    commissionableGross: snapshot
-      ? numberFromRecord(snapshot, 'commissionable_gross') ?? 0
-      : metadata.reduce((total, meta) => total + (numberFromRecord(meta, 'commissionable_gross') ?? 0), 0),
+    commissionableGross: basis.reduce((total, meta) => total + (numberFromRecord(meta, 'commissionable_gross') ?? 0), 0),
+    commissionDiscountAmount: hasNet
+      ? basis.reduce((total, meta) => total + (numberFromRecord(meta, 'commission_discount_amount') ?? 0), 0)
+      : null,
+    commissionableNet: hasNet
+      ? basis.reduce((total, meta) => total + (numberFromRecord(meta, 'commissionable_net') ?? numberFromRecord(meta, 'commissionable_gross') ?? 0), 0)
+      : null,
     excludedFeeTotal: snapshot
       ? numberFromRecord(snapshot, 'excluded_fees_total') ?? numberFromRecord(snapshot, 'excluded_fee_total') ?? 0
       : metadata.reduce((total, meta) => total + (numberFromRecord(meta, 'excluded_fees_total') ?? numberFromRecord(meta, 'excluded_fee_total') ?? 0), 0),

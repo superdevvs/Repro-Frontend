@@ -30,8 +30,21 @@ const salesRepInvoice = {
 } as WeeklyInvoice;
 
 describe('payout review detail lines', () => {
+  it('breaks out the discount and commissionable net only on invoices that record them', () => {
+    const invoice = {
+      ...salesRepInvoice, approval_status: 'accounts_approved', total_amount: 135,
+      approval_snapshot: { commission_rate: 10, commissionable_gross: 1400, commission_discount_amount: 50, commissionable_net: 1350 },
+    };
+    render(<DetailShell invoice={invoice} detailLoading={false} onApprove={vi.fn()} onReturn={vi.fn()} role="salesRep" />);
+    expect(screen.getByText('Eligible gross')).toHaveTextContent('$1,400.00');
+    expect(screen.getByText('Discounts')).toHaveTextContent('$50.00');
+    expect(screen.getByText('Commissionable net')).toHaveTextContent('$1,350.00');
+    expect(screen.getByText('Frozen total')).toHaveTextContent('$135.00');
+  });
+
   it('shows each sales rep line client under its address, including lines generated before names were stored', () => {
     render(<DetailShell invoice={salesRepInvoice} detailLoading={false} onApprove={vi.fn()} onReturn={vi.fn()} role="salesRep" />);
+    expect(screen.queryByText('Commissionable net')).not.toBeInTheDocument();
 
     const table = screen.getByRole('table');
     expect(table).toHaveTextContent('1234 Main St');

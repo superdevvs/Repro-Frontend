@@ -226,8 +226,13 @@ export interface PayoutSummary {
   service_count?: number;
   gross_total: number;
   average_value: number;
+  commission_discount_amount?: number | null;
+  commissionable_net?: number | null;
   commission_rate?: number | null;
   commission_total?: number | null;
+  compensation_total?: number | null;
+  adjustment_total?: number | null;
+  payout_total?: number | null;
   unpaid_amount?: number | null;
   paid_amount?: number | null;
 }

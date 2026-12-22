@@ -10,8 +10,10 @@ import { StudioOrderCard } from './StudioOrderCard';
 import { studioIsActive, studioLabels, studioMoney } from './studioPresentation';
 
 const studioPresetImages: Record<StudioService, string> = {
-  staging: '/studio-assets/listing-studio/staging.png', decluttering: '/studio-assets/listing-studio/declutter.png',
-  grass: '/studio-assets/listing-studio/grass.png', twilight: '/studio-assets/listing-studio/twilight.png',
+  staging: '/studio-assets/listing-studio/staging-bedroom-v2.webp',
+  decluttering: '/studio-assets/listing-studio/declutter-kitchen-v2.webp',
+  grass: '/studio-assets/listing-studio/grass-farmhouse-v2.webp',
+  twilight: '/studio-assets/listing-studio/twilight.png',
 };
 
 export function StudioClientHome({ accountId, name, catalog, onFile, onHistory, onOrder, readOnly = false }: {

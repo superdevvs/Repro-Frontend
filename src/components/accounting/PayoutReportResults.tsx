@@ -3,7 +3,6 @@ import { PageSearch } from '@/components/search/PageSearch';
 import { pageSearchResults } from '@/components/search/pageSearchResults';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { formatCurrency } from './invoiceReviewWorkspaceUtils';
 import type { PayoutReportRow } from './payoutReportDisplay';
 
@@ -62,7 +61,17 @@ export function PayoutReportResults({ rows }: { rows: PayoutReportRow[] }) {
                 {!!selected.unallocated_count && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Awaiting reconciliation</dt><dd className="text-right">{selected.unallocated_count} lines · {formatCurrency(selected.unallocated_total ?? 0)}</dd></div>}
                 {!!selected.late_count && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Earlier-week lines included</dt><dd>{selected.late_count}</dd></div>}
               </>}
-              {selected.group === 'salesRep' && <><div className="flex justify-between gap-3"><dt className="text-muted-foreground">Gross total</dt><dd>{formatCurrency(selected.gross_total)}</dd></div><div className="flex justify-between gap-3"><dt className="text-muted-foreground">Commission rate</dt><dd>{selected.commission_rate == null ? 'Not recorded' : `${selected.commission_rate}%`}</dd></div></>}
+              {selected.group === 'salesRep' && <>
+                <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{selected.commissionable_net == null ? 'Gross total' : 'Eligible gross'}</dt><dd>{formatCurrency(selected.gross_total)}</dd></div>
+                {selected.commission_discount_amount != null && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Discounts</dt><dd>{formatCurrency(selected.commission_discount_amount)}</dd></div>}
+                {selected.commissionable_net != null && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Commissionable net</dt><dd>{formatCurrency(selected.commissionable_net)}</dd></div>}
+                <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Commission rate</dt><dd>{selected.commission_rate == null ? 'Not recorded' : `${selected.commission_rate}%`}</dd></div>
+                {(!!selected.compensation_total || !!selected.adjustment_total) && <>
+                  {selected.commission_total != null && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Commission</dt><dd>{formatCurrency(selected.commission_total)}</dd></div>}
+                  {!!selected.compensation_total && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Compensation</dt><dd>{formatCurrency(selected.compensation_total)}</dd></div>}
+                  {!!selected.adjustment_total && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Adjustments</dt><dd>{formatCurrency(selected.adjustment_total)}</dd></div>}
+                </>}
+              </>}
               {selected.paid_amount != null && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Paid</dt><dd>{formatCurrency(selected.paid_amount)}</dd></div>}
               {selected.unpaid_amount != null && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Unpaid</dt><dd>{formatCurrency(selected.unpaid_amount)}</dd></div>}
             </dl>
@@ -70,7 +79,7 @@ export function PayoutReportResults({ rows }: { rows: PayoutReportRow[] }) {
               <p className="text-xs text-muted-foreground">{selected.invoice_basis === 'reconciled_invoices' ? 'Total uses saved invoice lines, including reviewed corrections and reimbursements.' : 'Calculated preview: reconcile to create invoice lines before sending a recap.'}</p>
               {!!selected.pending_lines?.length && <details><summary className="cursor-pointer text-xs font-medium">Pending work and reasons</summary><ul className="mt-2 max-h-48 space-y-2 overflow-y-auto text-xs">{selected.pending_lines.map((line, index) => <li key={`${line.shoot_id}-${index}`} className="border-t pt-2"><p className="break-words font-medium">{line.work_date} · {line.address} · {formatCurrency(line.amount)}</p><p className="text-muted-foreground">{line.service_name} · {line.reason}</p></li>)}</ul></details>}
             </>}
-            <p className="border-t pt-4 text-xs leading-relaxed text-muted-foreground">Report amounts come from the selected billing weeks. Record approvals and payments through the invoice workflow.</p>
+            <p className="border-t pt-4 text-xs leading-relaxed text-muted-foreground">Report amounts cover the selected period. Record approvals and payments through the invoice workflow.</p>
           </div>
         </> : <p className="ar-empty p-5">Select a payee to inspect the payout breakdown.</p>}
       </aside>

@@ -7,10 +7,32 @@ describe('Sales commission review amounts', () => {
     const invoice = {
       total_amount: 0,
       approval_snapshot: { commissionable_gross: 500, commission_rate: 0, excluded_fees_total: 0, excluded_fee_total: 75 },
-      items: [{ meta: { commission_rate: 15, commissionable_gross: 900 } }],
+      items: [{ meta: { commission_rate: 15, commissionable_gross: 900, commissionable_net: 880, commission_discount_amount: 20 } }],
     } as unknown as WeeklyInvoice;
     expect(getSalesRepCommissionSummary(invoice)).toEqual({
       commissionableGross: 500, excludedFeeTotal: 0, commissionRate: 0, commissionAmount: 0, isFrozen: true,
+      commissionableNet: null, commissionDiscountAmount: null,
+    });
+  });
+  it('uses the saved discount and net on approval, including a fully discounted shoot', () => {
+    const invoice = {
+      total_amount: 0,
+      approval_snapshot: { commissionable_gross: 175, commission_discount_amount: 175, commissionable_net: 0, commission_rate: 15 },
+      items: [{ meta: { commissionable_gross: 175, commission_discount_amount: 8.75, commissionable_net: 166.25 } }],
+    } as unknown as WeeklyInvoice;
+    expect(getSalesRepCommissionSummary(invoice)).toMatchObject({
+      commissionableGross: 175, commissionDiscountAmount: 175, commissionableNet: 0, commissionAmount: 0, isFrozen: true,
+    });
+  });
+  it('preserves unchanged lines and uses the recorded payout for mixed drafts', () => {
+    const invoice = { total_amount: 55.19, items: [
+      { meta: { commissionable_gross: 175, commission_rate: 15 } },
+      { meta: { commissionable_gross: '175.00', commission_discount_amount: '8.75', commissionable_net: '166.25', excluded_fees_total: 50 } },
+      { type: 'expense', total_amount: 4 },
+    ] } as unknown as WeeklyInvoice;
+    expect(getSalesRepCommissionSummary(invoice)).toMatchObject({
+      commissionableGross: 350, commissionDiscountAmount: 8.75, commissionableNet: 341.25,
+      commissionAmount: 55.19, excludedFeeTotal: 50, isFrozen: false,
     });
   });
   it('does not invent a commission rate when no snapshot or rate metadata exists', () => {

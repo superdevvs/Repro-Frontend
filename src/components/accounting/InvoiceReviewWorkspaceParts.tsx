@@ -75,8 +75,12 @@ export const DetailShell = ({ invoice, detailLoading, onApprove, onReturn, onOpe
           {warnings.map((warning, index) => <p className="mt-2 text-xs" key={index}>{warning.message || 'Unresolved payout warning.'}</p>)}
         </section>}
         {invoice.warning_override_reason && <p className="rounded-lg bg-muted/40 p-3 text-xs"><strong>Accounts override:</strong> {invoice.warning_override_reason}</p>}
-        {commission && <div className="ar-facts ar-commission">
-          <span>Commissionable <strong>{formatCurrency(commission.commissionableGross)}</strong></span>
+        {commission && <div className="ar-facts ar-commission" data-net={commission.commissionableNet != null}>
+          {commission.commissionableNet != null ? <>
+            <span>Eligible gross <strong>{formatCurrency(commission.commissionableGross)}</strong></span>
+            <span>Discounts <strong>{formatCurrency(commission.commissionDiscountAmount ?? 0)}</strong></span>
+            <span>Commissionable net <strong>{formatCurrency(commission.commissionableNet)}</strong></span>
+          </> : <span>Commissionable <strong>{formatCurrency(commission.commissionableGross)}</strong></span>}
           <span>Excluded fees <strong>{formatCurrency(commission.excludedFeeTotal)}</strong></span>
           <span>Rate <strong>{commission.commissionRate == null ? 'Not recorded' : `${commission.commissionRate}%`}</strong></span>
           <span>{commission.isFrozen ? 'Frozen total' : 'Current total'} <strong>{formatCurrency(commission.commissionAmount)}</strong></span>

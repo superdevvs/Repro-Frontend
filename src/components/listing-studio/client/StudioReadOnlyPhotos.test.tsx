@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
@@ -58,6 +58,30 @@ describe('Listing Studio photo preview', () => {
     const file = new File(['image'], 'photo.jpg', { type: 'image/jpeg' });
     fireEvent.drop(screen.getByLabelText('Start a photo edit'), { dataTransfer: { files: [file] } });
     expect(onFile).not.toHaveBeenCalled();
+  });
+
+  it('keeps each preset image paired with its upload action', async () => {
+    const onFile = vi.fn();
+    view(<StudioClientHome {...workspace} name="Alex" onFile={onFile} onHistory={vi.fn()} onOrder={vi.fn()} />);
+    const cards = within(screen.getByRole('region', { name: 'Available photo edits' }));
+    const input = screen.getByLabelText('Upload your listing photo');
+    const openPicker = vi.fn();
+    input.addEventListener('click', openPicker);
+    for (const [label, service, filename] of [
+      ['Virtual staging', 'staging', 'staging-bedroom-v2.webp'],
+      ['Decluttering', 'decluttering', 'declutter-kitchen-v2.webp'],
+      ['Green grass', 'grass', 'grass-farmhouse-v2.webp'],
+      ['Digital twilight', 'twilight', 'twilight.png'],
+    ]) {
+      const card = cards.getByRole('button', { name: new RegExp(label) });
+      expect(card.querySelector('img')).toHaveAttribute('src', '/studio-assets/listing-studio/' + filename);
+      await userEvent.click(card);
+      expect(openPicker).toHaveBeenCalledTimes(1);
+      openPicker.mockClear();
+      const file = new File(['image'], service + '.jpg', { type: 'image/jpeg' });
+      fireEvent.change(input, { target: { files: [file] } });
+      expect(onFile).toHaveBeenLastCalledWith(file, service);
+    }
   });
 
   it('keeps direct client uploads enabled', async () => {

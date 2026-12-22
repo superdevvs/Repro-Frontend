@@ -163,7 +163,17 @@ export const PayoutReportPanel: React.FC<PayoutReportPanelProps> = ({
       const columns = [
         { key: 'name', label: 'Payee' }, { key: 'email', label: 'Email' }, { key: 'group', label: 'Role' },
         { key: 'shoot_count', label: 'Shoots' }, { key: 'service_count', label: 'Services' },
-        { key: 'gross_total', label: 'Gross total' }, { key: 'commission_rate', label: 'Commission rate (%)' },
+        { key: 'gross_total', label: 'Gross total' },
+        ...(rows.some((row) => row.group === 'salesRep' && row.commissionable_net != null) ? [
+          { key: 'commission_discount_amount', label: 'Discounts (USD)' },
+          { key: 'commissionable_net', label: 'Commissionable net (USD)' },
+        ] as const : []),
+        { key: 'commission_rate', label: 'Commission rate (%)' },
+        ...(rows.some((row) => row.group === 'salesRep' && (row.compensation_total || row.adjustment_total)) ? [
+          { key: 'commission_total', label: 'Commission (USD)' },
+          { key: 'compensation_total', label: 'Compensation (USD)' },
+          { key: 'adjustment_total', label: 'Adjustments (USD)' },
+        ] as const : []),
         { key: 'payout', label: 'Payout (USD)' },
       ] as const;
       const filename = `payout-report-${report?.period.start || 'current'}-${report?.period.end || 'week'}`;

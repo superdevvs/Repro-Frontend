@@ -26,6 +26,6 @@ export function getPayoutReportRows(report: PayoutReport | null, role: PayoutRep
   return groups.flatMap(([group, entries]) => shouldShowPayoutGroup(role, group)
     ? entries.map((entry) => ({
       ...entry, key: `${group}:${entry.id}`, group,
-      payout: Number(group === 'salesRep' ? entry.commission_total ?? 0 : entry.gross_total),
+      payout: Number(group === 'salesRep' ? entry.payout_total ?? entry.commission_total ?? 0 : entry.gross_total),
     })) : []);
 }
