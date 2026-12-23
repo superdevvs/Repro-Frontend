@@ -28,7 +28,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Listing Studio requests', () => {
-  it.each(['salesRep', 'admin', 'superadmin'])('shows synced subscriptions to %s without review actions in that tab', async role => {
+  it.each(['salesRep', 'admin', 'superadmin', 'editing_manager'])('shows synced subscriptions to %s without review actions in that tab', async role => {
     auth.role = role;
     mount();
     expect(listingStudioService.subscriptions).not.toHaveBeenCalled();
@@ -190,8 +190,8 @@ describe('Listing Studio requests', () => {
     expect(screen.queryByRole('button', { name: 'Approve request' })).not.toBeInTheDocument();
   });
 
-  it('does not expose review actions to reps', async () => {
-    auth.role = 'salesRep';
+  it.each(['salesRep', 'editing_manager'])('lets %s inspect request history without approval or decline actions', async role => {
+    auth.role = role;
     mount();
     fireEvent.mouseDown(await screen.findByRole('tab', { name: 'Request history' }), { button: 0, ctrlKey: false });
     await screen.findByText('Awaiting review');
@@ -199,7 +199,16 @@ describe('Listing Studio requests', () => {
     expect(screen.queryByRole('button', { name: 'Decline request' })).not.toBeInTheDocument();
   });
 
-  it.each(['client', 'editor', 'photographer', 'editing_manager'])('does not open or fetch studio for %s', role => {
+  it('requires a primary editing manager role for staff request access', () => {
+    auth.role = 'editor';
+    auth.user.secondary_roles = ['editing_manager'];
+    mount('requests');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(listingStudioService.catalog).not.toHaveBeenCalled();
+    expect(listingStudioService.requests).not.toHaveBeenCalled();
+  });
+
+  it.each(['client', 'editor', 'photographer'])('does not open or fetch studio for %s', role => {
     auth.role = role;
     mount();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
