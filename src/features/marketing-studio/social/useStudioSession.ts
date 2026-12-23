@@ -1,3 +1,4 @@
+import { canOpenMarketing } from '@/utils/listingStudio';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { getStoredAuthToken } from '@/utils/authToken';
 
@@ -15,8 +16,7 @@ function bindClient(scope: string) {
         getStoredAuthToken() === token &&
         !localStorage.getItem('originalUser') &&
         String(user?.id) === scope &&
-        user.role === 'client' &&
-        user.isActive !== false
+        canOpenMarketing(user.role, false, user.isActive)
       );
     } catch {
       return false;

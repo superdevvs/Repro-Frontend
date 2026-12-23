@@ -28,7 +28,7 @@ export function canManageStudioBilling(role?: string | null): boolean {
 }
 
 export function canViewStudioPricing(role?: string | null): boolean {
-  return canManageStudioBilling(role) || studioBillingRole(role) === 'admin';
+  return canManageStudioBilling(role) || ['admin', 'editingmanager'].includes(studioBillingRole(role));
 }
 
 export function isStudioManagedAccount(account: StudioAccount | undefined): account is StudioManagedAccount {

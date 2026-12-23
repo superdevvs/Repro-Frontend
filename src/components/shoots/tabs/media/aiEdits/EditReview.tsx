@@ -1,3 +1,4 @@
+import { SantaVideo } from '@/components/listing-studio/client/SantaVideo';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeftRight, Download, Ellipsis, Loader2, X } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/use-media-query';
@@ -87,6 +88,9 @@ export function EditReview({ session, job, original, filename, close, configure,
           aria-controls={moreId} onClick={() => setMoreOpen(!moreOpen)}><Ellipsis aria-hidden /></button>}
         {compact && closeButton}
       </div>
+      {job.tool === 'holiday' && job.videoStatus && <SantaVideo sourceId={session.path + '/' + job.id}
+        status={job.videoStatus} readOnly={!job.has_download}
+        load={signal => lightboxAiEdits.video(session.path!, job.id, signal)} />}
       {issue && <p role="alert">{issue} <button type="button" onClick={() => { setError(''); setReload(n => n + 1); }}>Reload preview</button></p>}
       {(!decoded || (showingBefore && !sourcePhoto)) && !issue && <p role="status"><Loader2 className="animate-spin" aria-hidden />{showingBefore ? 'Loading original…' : 'Loading preview…'}</p>}
       {job.status === 'ready' && requiresConsent && <label className="ai-size-warning"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />

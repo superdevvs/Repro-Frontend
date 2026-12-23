@@ -12,6 +12,16 @@ function catalog(signature: string, tools: EditTool[] = ['green-grass'], remaini
 }
 
 describe('Selected photo preview requests', () => {
+  it.each([{ santa: true }, { video: true }] as const)('retains holiday settings %j on every selected exterior without sharing source-specific masks', flags => {
+    const options = { style: 'champagne', snow: 'none', decorations: 'medium', ...flags } as const;
+    const first = catalog('a', ['holiday']);
+    const second = catalog('b', ['holiday']);
+    first.tools[0].id = second.tools[0].id = 'holiday';
+    const settings = sharedSettings({ ...options, auto_mask: 'source-only' });
+    const plan = batchEditPlan(['1', '2'], { 1: { catalog: first }, 2: { catalog: second } }, 'holiday', settings, {});
+    expect(plan.reason).toBe('');
+    expect(plan.photos.map(photo => photo.settings)).toEqual([options, options]);
+  });
   it('honors unlimited edits at a zero shared balance and enforces the request size separately', () => {
     const first = catalog('a', ['green-grass'], 0);
     const second = catalog('b', ['green-grass'], 0);

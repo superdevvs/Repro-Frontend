@@ -47,6 +47,22 @@ beforeEach(() => {
 afterEach(() => { cleanup(); queryClient.clear(); vi.unstubAllGlobals(); });
 
 describe('Listing Studio photo preview', () => {
+  it('shows the seasonal card only when offered and binds its upload to the holiday preset', async () => {
+    const onFile = vi.fn();
+    const home = { ...workspace, name: 'Alex', onFile, onHistory: vi.fn(), onOrder: vi.fn() };
+    const first = view(<StudioClientHome {...home} />);
+    expect(screen.queryByRole('button', { name: /Christmas weather/ })).toBeNull();
+    first.unmount();
+    const service = { ...workspace.catalog.services[3], id: 'holiday' as const, name: 'Christmas weather', availableUntil: '2027-01-07T05:00:00Z' };
+    view(<StudioClientHome {...home} catalog={{ ...workspace.catalog, services: [...workspace.catalog.services, service] }} />);
+    const card = screen.getByRole('button', { name: /Christmas weather/ });
+    expect(card.querySelector('img')).toHaveAttribute('src', '/images/lightbox-edits/holiday.webp');
+    expect(card).toHaveTextContent('Through Jan 6');
+    await userEvent.click(card);
+    const file = new File(['photo'], 'house.jpg', { type: 'image/jpeg' });
+    await userEvent.upload(screen.getByLabelText('Upload your listing photo'), file);
+    expect(onFile).toHaveBeenCalledWith(file, 'holiday');
+  });
   it('allows preset browsing and prevents upload by click or drop', async () => {
     const onFile = vi.fn();
     view(<StudioClientHome {...workspace} name="Alex" generations={135} readOnly onFile={onFile} onHistory={vi.fn()} onOrder={vi.fn()} />);

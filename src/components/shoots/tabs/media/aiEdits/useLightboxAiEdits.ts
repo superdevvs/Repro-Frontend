@@ -50,6 +50,10 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [],
         setForbidden(false);
         setConnectionError('');
         if (next.jobs.some(editWorking) || sceneWorking(next.scene)) timer = setTimeout(read, 4000);
+        else if (next.jobs.some(job => job.videoStatus === 'queued' || job.videoStatus === 'processing')) {
+          // Motion renders independently. Keep the delivered photo usable while the clip finishes.
+          timer = setTimeout(read, 8000);
+        }
       } catch (cause) {
         if (controller.signal.aborted) return;
         const failure = normalizeApiError(cause);

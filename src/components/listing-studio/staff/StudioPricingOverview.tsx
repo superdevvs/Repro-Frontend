@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowUpRight, FileText, Layers, ReceiptText, RefreshCw, ShieldCheck, Sparkles, Users } from 'lucide-react';
+import { FileText, Layers, ReceiptText, RefreshCw, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -11,12 +11,12 @@ import { StudioClientPicker } from './StudioClientPicker';
 import { StudioGenerationCredits } from './StudioGenerationCredits';
 import styles from './StudioPricingOverview.module.css';
 
-export function StudioPricingOverview({ actorId, role, withinAiEditing = false }: { actorId: string; role: string; withinAiEditing?: boolean }) {
+export function StudioPricingOverview({ actorId, role }: { actorId: string; role: string }) {
   const [params, setParams] = useSearchParams();
   const billingRole = studioBillingRole(role);
   const canManage = canManageStudioBilling(role);
   const canGrant = billingRole === 'superadmin';
-  const internalStaff = canGrant || billingRole === 'admin';
+  const internalStaff = canGrant || billingRole === 'admin' || billingRole === 'editingmanager';
   const requestedTab = params.get('tab');
   const tab = requestedTab === 'credits' && canGrant ? 'credits' : requestedTab === 'clients' && canManage ? 'clients' : 'pricing';
   const changeTab = (value: string) => setParams(current => {
@@ -33,9 +33,9 @@ export function StudioPricingOverview({ actorId, role, withinAiEditing = false }
   const catalog = useQuery({ queryKey: ['listing-studio-catalog', actorId, billingRole], queryFn: listingStudioService.catalog, staleTime: 60000 });
   const pricing = catalog.data?.billing;
 
-  return <div className={withinAiEditing ? 'min-w-0' : styles.standalone}>
+  return <div className={styles.standalone}>
     <header className={styles.header}>
-      <h1>Listing Studio</h1>
+      <h1>Plans &amp; accounts</h1>
       <div className={styles.actions}>
         <Button asChild variant="outline" className={styles.action}>
           <Link to={legacyHref('requests')}><FileText aria-hidden="true" />Requests</Link>
@@ -62,7 +62,6 @@ export function StudioPricingOverview({ actorId, role, withinAiEditing = false }
         {internalStaff && (
           <div className={styles.note}>
             <span><ShieldCheck aria-hidden="true" />Staff editing doesn’t use client credits.</span>
-            {!withinAiEditing && <Link to="/ai-editing">Open editor <ArrowUpRight aria-hidden="true" /></Link>}
           </div>
         )}
       </div>
@@ -85,7 +84,7 @@ export function StudioPricingOverview({ actorId, role, withinAiEditing = false }
       </TabsContent>
       {canManage && (
         <TabsContent value="clients">
-          <StudioClientPicker actorId={actorId} embedded withinAiEditing={withinAiEditing} />
+          <StudioClientPicker actorId={actorId} embedded />
         </TabsContent>
       )}
       {canGrant && (

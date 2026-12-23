@@ -45,6 +45,13 @@ export const listingStudioClient = {
     return studioImageBlob(`${orderPath(id)}/preview`, version ? { variant, version } : { variant }, signal);
   },
   uploadPreview(id: string, signal?: AbortSignal) { return studioImageBlob(`${root}/uploads/${encodeURIComponent(id)}/preview`, undefined, signal); },
+  async video(id: string, signal?: AbortSignal): Promise<Blob> {
+    const { data } = await apiClient.get<Blob>(`${orderPath(id)}/video`, {
+      responseType: 'blob', headers: { Accept: 'video/mp4' }, signal, timeout: 60000,
+    });
+    if (!(data instanceof Blob) || !data.size || data.type.split(';')[0] !== 'video/mp4') throw new Error('This video is not available.');
+    return data;
+  },
   async download(order: Pick<StudioOrder, 'id' | 'service'>, version?: string) {
     const blob = await studioImageBlob(`${orderPath(order.id)}/download`, version ? { version } : undefined);
     saveStudioBlob(blob, `listing-studio-${order.service}`);

@@ -1,9 +1,10 @@
 import { apiClient } from './api';
+import { holidayDefaults, holidaySettings, holidaySummary, type HolidaySettings } from '@/lib/studioHoliday';
 
 export const editLabels = {
   'green-grass': 'Green grass', 'virtual-staging': 'Virtual staging', twilight: 'Twilight',
   'golden-hour': 'Golden hour', 'extend-vertically': 'Extend vertically',
-  'sky-replacement': 'Sky replacement', declutter: 'Declutter',
+  'sky-replacement': 'Sky replacement', declutter: 'Declutter', holiday: 'Christmas weather',
 } as const;
 
 export type EditTool = keyof typeof editLabels;
@@ -12,7 +13,8 @@ export type EditRegions = RegionPoint[][];
 export type DetectedItem = { label: string; region: RegionPoint[]; approximate?: boolean };
 type ItemDetection = { token: string; status: 'preparing' | 'ready'; items?: DetectedItem[] };
 export type AreaTool = 'green-grass' | 'sky-replacement';
-export type EditSettings = { room_type?: string; style?: string; sky?: string; ratio?: string; regions?: EditRegions; auto_mask?: string };
+export type EditSettings = { room_type?: string; style?: string; sky?: string; ratio?: string; regions?: EditRegions; auto_mask?: string }
+  & Partial<Pick<HolidaySettings, 'snow' | 'decorations' | 'santa' | 'video'>>;
 export const stagingFurnitureStyles: Record<string, string> = { standard: 'Standard', modern: 'Modern', scandinavian: 'Scandinavian', industrial: 'Industrial', midcentury: 'Mid-century', luxury: 'Luxury', farmhouse: 'Farmhouse', coastal: 'Coastal' };
 export function sameEditSettings(a: EditSettings, b: EditSettings) {
   return (Object.keys({ ...a, ...b }) as (keyof EditSettings)[]).every(key => JSON.stringify(a[key]) === JSON.stringify(b[key]));
@@ -25,6 +27,7 @@ export type EditScene = {
 export type EditStyle = { value: string; label: string; description?: string };
 export type ToolAllowance = {
   id: EditTool; label: string; order_label?: string; recipe_version?: string; styles?: EditStyle[]; enabled: boolean;
+  availableUntil?: string;
   remaining: number; limit: number; unlimited?: boolean; shared_remaining?: number | null; included_remaining?: number; batch_limit?: number;
   resets_at: string | null; quota_exhausted?: boolean; reason?: string | null;
 };
@@ -39,6 +42,7 @@ export function editAllowanceLabel(tool: ToolAllowance) {
   return tool.unlimited ? 'Unlimited edits' : tool.remaining + ' of ' + tool.limit + ' remaining';
 }
 export type EditJob = {
+  videoStatus?: 'queued' | 'processing' | 'completed' | 'failed' | null;
   id: number; shoot_file_id: number; source_version: number; source_signature?: string; parent_id: number | null;
   tool: EditTool; settings: EditSettings; lineage: EditTool[]; recipe_version?: string; source_scene?: EditScene['scene'] | null; needs_regions?: boolean;
   status: 'queued' | 'processing' | 'reconciling' | 'ready' | 'publishing' | 'published' | 'failed' | 'expired';
@@ -79,6 +83,9 @@ export const lightboxAiEdits = {
   async update(path: string, job: EditJob, action: 'publish' | 'undo', confirmSize = false) {
     return (await apiClient.post<Envelope<EditJob>>(path + '/' + job.id + '/' + action, { expected_version: job.current_version, confirm_size: confirmSize })).data.data;
   },
+  async video(path: string, id: number, signal?: AbortSignal) {
+    return (await apiClient.get<Blob>(path + '/' + id + '/video', { signal, responseType: 'blob', timeout: 90000 })).data;
+  },
   async image(path: string, id: number, kind: 'preview' | 'original' | 'thumbnail' | 'download', signal?: AbortSignal) {
     return (await apiClient.get<Blob>(path + '/' + id + '/' + kind, { signal, responseType: 'blob', timeout: 60000 })).data;
   },
@@ -112,6 +119,7 @@ export const lightboxAiEdits = {
 };
 
 export function defaultSettings(tool: EditTool): EditSettings {
+  if (tool === 'holiday') return { ...holidayDefaults };
   if (tool === 'virtual-staging') return { room_type: 'living', style: 'modern' };
   if (tool === 'extend-vertically') return { ratio: '4:5' };
   if (tool === 'sky-replacement') return { sky: 'CLEAR' };
@@ -119,6 +127,7 @@ export function defaultSettings(tool: EditTool): EditSettings {
 }
 
 export function editStyleLabel(tool: ToolAllowance | undefined, settings: EditSettings) {
+  if (tool?.id === 'holiday' || (!tool && settings.snow)) return holidaySummary(holidaySettings(settings));
   const value = tool?.id === 'sky-replacement' ? settings.sky : settings.style;
   if (!value) return tool?.styles?.[0]?.label;
   return tool?.styles?.find(style => style.value === value)?.label ?? (tool?.id === 'virtual-staging' ? stagingFurnitureStyles[value] : undefined);

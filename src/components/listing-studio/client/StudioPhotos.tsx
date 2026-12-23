@@ -11,7 +11,7 @@ import type { StudioCatalog, StudioOrder } from '@/types/listingStudioClient';
 import type { StudioRevisionSource } from './StudioNewEdit';
 import { StudioOrderPanel } from './StudioOrderPanel';
 import { StudioOrderCard } from './StudioOrderCard';
-import { studioDate, studioIsActive, studioLabels, studioStatusLabels } from './studioPresentation';
+import { studioDate, studioOrderActive, studioLabels, studioStatusLabels } from './studioPresentation';
 
 export function StudioPhotos({ accountId, catalog, selectedOrderId, onSelectOrder, onRevision, onNewEdit, onCheckout, checkoutBusy, onBack, readOnly = false }: {
   accountId: string; catalog: StudioCatalog; selectedOrderId: string | null; onSelectOrder: (id: string) => void;
@@ -21,7 +21,7 @@ export function StudioPhotos({ accountId, catalog, selectedOrderId, onSelectOrde
 }) {
   const [page, setPage] = useState(1); const [downloading, setDownloading] = useState<string | null>(null); const [error, setError] = useState('');
   const [search, setSearch] = useState(''); const [filter, setFilter] = useState('all');
-  const orders = useQuery({ queryKey: ['studio-client', accountId, 'orders', page], queryFn: () => listingStudioClient.orders(page), refetchInterval: query => query.state.data?.orders.some(order => studioIsActive(order.item.status) || order.aiRevisions?.active) ? 10000 : false });
+  const orders = useQuery({ queryKey: ['studio-client', accountId, 'orders', page], queryFn: () => listingStudioClient.orders(page), refetchInterval: query => query.state.data?.orders.some(studioOrderActive) ? 10000 : false });
   const trials = useQuery({ queryKey: ['studio-client', accountId, 'trials'], queryFn: getListingStudioTrials });
   useStudioOrderBalanceRefresh(accountId, orders.data?.orders);
   const downloadTrial = async (trial: ListingStudioTrial) => {
@@ -29,7 +29,7 @@ export function StudioPhotos({ accountId, catalog, selectedOrderId, onSelectOrde
     try { await downloadListingStudioTrial(trial); } catch (failure) { setError(normalizeApiError(failure).message); } finally { setDownloading(null); }
   };
   if (selectedOrderId) return <StudioOrderPanel readOnly={readOnly} key={selectedOrderId} accountId={accountId} orderId={selectedOrderId} onRevision={onRevision} onCheckout={onCheckout} checkoutBusy={checkoutBusy} presentation="canvas" onBack={onBack} onNewEdit={onNewEdit} catalog={catalog} />;
-  const visible = orders.data?.orders.filter(order => (filter === 'all' || (filter === 'active' ? studioIsActive(order.item.status) || order.aiRevisions?.active : order.item.status === filter && !(filter === 'completed' && order.aiRevisions?.active))) && `${studioLabels[order.service]} ${studioStatusLabels[order.item.status]} ${order.aiRevisions?.active ? 'AI revision' : ''} ${studioDate(order.createdAt)}`.toLowerCase().includes(search.toLowerCase()));
+  const visible = orders.data?.orders.filter(order => (filter === 'all' || (filter === 'active' ? studioOrderActive(order) : order.item.status === filter && !(filter === 'completed' && studioOrderActive(order)))) && `${studioLabels[order.service]} ${studioStatusLabels[order.item.status]} ${order.aiRevisions?.active ? 'AI revision' : ''} ${order.item.options?.santa ? 'Santa' : ''} ${order.item.videoStatus ? 'video' : ''} ${studioDate(order.createdAt)}`.toLowerCase().includes(search.toLowerCase()));
   return <div className="space-y-6">
     <div className="flex items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold sm:text-[28px]">My edits</h1><p className="mt-3 text-sm text-muted-foreground">Your uploads, work in progress and finished photos, all in one place.</p></div>{!readOnly && <Button size="sm" onClick={onNewEdit}><Plus className="mr-2 h-4 w-4" />New edit</Button>}</div>
     <div className="flex flex-wrap items-center justify-between gap-3"><div className="relative w-full sm:max-w-md"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Search your edits" placeholder="Search by service or status" value={search} onChange={event => setSearch(event.target.value)} className="h-11 rounded-xl pl-10" /></div><div className="flex flex-wrap gap-1" aria-label="Filter edits">{[['all', 'All edits'], ['completed', 'Ready'], ['active', 'In progress'], ['awaiting_funding', 'Awaiting payment']].map(([value, label]) => <button type="button" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)} className={`rounded-full px-3 py-2 text-xs ${filter === value ? 'bg-muted text-foreground' : 'text-muted-foreground'}`}>{label}</button>)}</div></div>

@@ -40,6 +40,41 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('Lightbox AI edits', () => {
+  it('opens the listing video preset with motion selected but no automatic render', async () => {
+    catalog.scene.tools.push('holiday');
+    render(<MediaViewer {...base} openAiEdits="holiday-video" />);
+    expect(await screen.findByRole('radio', { name: /Photo \+ video/ })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Add Santa' })).not.toBeChecked();
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
+  });
+  it('loads a private companion clip only on request while preserving the photo download', async () => {
+    catalog.scene.tools.push('holiday');
+    catalog.jobs = [{ ...ready, tool: 'holiday', settings: { video: true }, videoStatus: 'completed' }];
+    const video = vi.spyOn(lightboxAiEdits, 'video').mockResolvedValue(new Blob(['mp4'], { type: 'video/mp4' }));
+    show();
+    await userEvent.click(await screen.findByRole('button', { name: 'View edited' }));
+    expect(video).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole('button', { name: 'View video' }));
+    expect(video).toHaveBeenCalledWith(path, ready.id, expect.any(AbortSignal));
+    expect(await screen.findByRole('link', { name: 'Download video' })).toHaveAttribute('download', 'holiday-video.mp4');
+    expect(screen.getByRole('button', { name: 'Download edited photo' })).toBeInTheDocument();
+  });
+
+  it('applies Christmas settings to the selected property only on explicit preview', async () => {
+    catalog.scene.tools.push('holiday');
+    show(); await openTab();
+    await userEvent.click(await screen.findByRole('button', { name: /Christmas weather, 3 of 3/ }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Add Santa' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Randomize' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Less snow' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Minimal' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Palette' }), 'woodland');
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Preview edit' }));
+    expect(lightboxAiEdits.start).toHaveBeenCalledWith(path, expect.objectContaining({
+      tool: 'holiday', settings: { snow: 'light', decorations: 'minimal', style: 'woodland', santa: true }, source_version: 2, source_signature: 'group',
+    }), [12, 13, 14]);
+  });
   it('shows one shared balance while retaining the included allowances in preset totals', async () => {
     catalog.source.kind = 'delivered';
     catalog.destination = 'gallery';

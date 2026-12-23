@@ -103,7 +103,7 @@ function EnhanceAction({ model, shootId, reviewing, onReviewChange, onPhotoWorki
       model.toast({ title: 'Enhancement could not start', description: normalizeApiError(cause).message, variant: 'destructive' });
     }
   };
-  const plansUrl = model.isClient ? '/listing-studio?tab=billing' : `mailto:${BRAND_EMAIL}?subject=Enhance%20Pro%20access`;
+  const plansUrl = model.isClient ? '/marketing-studio/listing?tab=billing' : `mailto:${BRAND_EMAIL}?subject=Enhance%20Pro%20access`;
   const action = <button ref={buttonRef} type="button" className="media-enhance-button" aria-expanded={reviewable ? reviewing : undefined}
       disabled={pendingAction || (!error && (unavailable || needsReview || (pending && !reviewable) || tooLong))} title={explanation}
       aria-label={[label, count, durationLimit, 'Pro', explanation].filter(Boolean).join(', ')} onClick={() => void activate()}>

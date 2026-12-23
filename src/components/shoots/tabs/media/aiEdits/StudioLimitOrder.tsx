@@ -4,6 +4,7 @@ import { normalizeApiError } from '@/services/apiError';
 import { lightboxAiEdits, type EditSettings } from '@/services/lightboxAiEdits';
 import type { StudioAccount, StudioCatalog, StudioOrder, StudioService } from '@/types/listingStudioClient';
 import { StudioNewEdit } from '@/components/listing-studio/client/StudioNewEdit';
+import { holidaySettings } from '@/lib/studioHoliday';
 import { prepareStudioPhoto } from './prepareStudioPhoto';
 import type { LimitSource } from './useGenerationLimit';
 
@@ -37,5 +38,6 @@ export function StudioLimitOrder({ source, service, settings, accountId, account
   if (!file) return <div className="generation-limit-choices">{error ? <p role="alert">{error} <button type="button" onClick={() => setAttempt(n => n + 1)}>Try again</button></p> : <p role="status">Opening your photo…</p>}
     <button type="button" onClick={onBack}>Back to options</button></div>;
   return <>{size && <p role="status">Studio will use a {size} copy of this photo.</p>}<StudioNewEdit accountId={accountId} account={account} catalog={catalog} initialFile={file} initialService={service}
+    initialHoliday={service === 'holiday' ? holidaySettings(settings) : undefined}
     onBusyChange={onBusyChange} initialRoom={settings?.room_type} initialStyle={settings?.style} onCancelRevision={onBack} onBack={onBack} onCreated={onCreated} /></>;
 }

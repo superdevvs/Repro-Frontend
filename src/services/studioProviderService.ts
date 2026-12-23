@@ -2,6 +2,7 @@ import { apiClient } from './api';
 
 export interface StudioServiceAvailability { ready: boolean; reason?: string }
 export interface StudioCapabilities {
+  holidayUntil?: string;
   presets: Record<string, StudioServiceAvailability>;
   revision: StudioServiceAvailability & { referenceImages: boolean };
   customRevision?: StudioServiceAvailability & { referenceImages: boolean };

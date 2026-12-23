@@ -13,7 +13,7 @@ export function StudioAiRevisions({ accountId, order, onUpdated }: { accountId: 
   const [pending, setPending] = useState(() => readStudioAiRevision(accountId, order.id));
   const [instructions, setInstructions] = useState(pending?.instructions || ''); const [error, setError] = useState('');
   const [busy, setBusy] = useState(false); const lock = useRef(false); const usage = order.aiRevisions;
-  const examples = { staging: 'Use a lighter rug and keep the furniture placement.', decluttering: 'Remove the remaining items on the countertop and keep the furniture.', grass: 'Make the lawn a natural, even green and preserve the landscaping.', twilight: 'Add a softer sunset glow and warm window lighting.' };
+  const examples = { staging: 'Use a lighter rug and keep the furniture placement.', decluttering: 'Remove the remaining items on the countertop and keep the furniture.', grass: 'Make the lawn a natural, even green and preserve the landscaping.', twilight: 'Add a softer sunset glow and warm window lighting.', holiday: 'Reduce the snow and keep the lights on the porch.' };
   if (order.kind !== 'ai_edit' || !usage) return null;
   const latestFailed = !usage.active && usage.used > Math.max(0, ...usage.versions.map(version => version.number));
   const request = async () => {

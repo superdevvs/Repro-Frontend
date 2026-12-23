@@ -12,10 +12,10 @@ import { StudioPricingOverview } from './StudioPricingOverview';
 
 vi.mock('@/services/listingStudioService', () => ({ listingStudioService: { catalog: vi.fn() } }));
 vi.mock('@/services/listingStudioStaffService', () => ({ listingStudioStaff: { clients: vi.fn() } }));
-const view = (role = 'admin', path = '/listing-studio/manage', withinAiEditing = false) => render(
+const view = (role = 'admin', path = '/marketing-studio/listing/manage') => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
     <MemoryRouter initialEntries={[path]}>
-      <StudioPricingOverview actorId="9" role={role} withinAiEditing={withinAiEditing} />
+      <StudioPricingOverview actorId="9" role={role} />
     </MemoryRouter>
   </QueryClientProvider>,
 );
@@ -28,39 +28,38 @@ afterEach(cleanup);
 
 describe('staff Studio pricing overview', () => {
   it('opens the selector directly from Change client and preserves its tab in legacy tools', async () => {
-    view('superadmin', '/listing-studio/manage?tab=clients');
+    view('superadmin', '/marketing-studio/listing/manage?tab=clients');
     expect(await screen.findByLabelText('Find an active client')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: /Jane Client/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Client accounts' })).toHaveAttribute('data-state', 'active');
-    expect(screen.getByRole('link', { name: 'Requests' })).toHaveAttribute('href', '/listing-studio/manage?tab=clients&listingStudio=1&listingStudioTab=requests');
+    expect(screen.getByRole('link', { name: 'Requests' })).toHaveAttribute('href', '/marketing-studio/listing/manage?tab=clients&listingStudio=1&listingStudioTab=requests');
     await userEvent.click(screen.getByRole('tab', { name: 'Plans & pricing' }));
     expect(await screen.findByRole('heading', { name: 'Monthly client plans' })).toBeInTheDocument();
   });
   it('ignores a delegated client-tab URL for primary admin without requesting client data', async () => {
-    view('admin', '/listing-studio/manage?tab=clients');
+    view('admin', '/marketing-studio/listing/manage?tab=clients');
     expect(await screen.findByRole('heading', { name: 'Monthly client plans' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Find an active client')).not.toBeInTheDocument();
     expect(listingStudioStaff.clients).not.toHaveBeenCalled();
   });
-  it.each(['salesRep', 'admin'])('keeps account grants private on a direct credit URL for %s', async role => {
-    view(role, '/listing-studio/manage?tab=credits');
+  it.each(['salesRep', 'admin','editing_manager'])('keeps account grants private on a direct credit URL for %s', async role => {
+    view(role, '/marketing-studio/listing/manage?tab=credits');
     expect(await screen.findByRole('heading', { name: 'Monthly client plans' })).toBeVisible();
     expect(screen.queryByRole('tab', { name: 'Generation credits' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Find an account')).not.toBeInTheDocument();
   });
   it('opens generation credits directly for a primary superadmin', async () => {
-    view('super_admin', '/listing-studio/manage?tab=credits');
+    view('super_admin', '/marketing-studio/listing/manage?tab=credits');
     expect(screen.getByRole('tab', { name: 'Generation credits' })).toHaveAttribute('data-state', 'active');
     expect(screen.getByLabelText('Find an account')).toBeVisible();
   });
-  it('gives primary admin read-only canonical pricing and its existing internal editor', async () => {
+  it('gives primary admin read-only canonical pricing and subscriptions', async () => {
     view();
     expect(await screen.findByRole('heading', { name: 'Monthly client plans' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Pay per photo' })).toBeInTheDocument();
     expect(screen.getByText('Staff editing doesn’t use client credits.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open editor' })).toHaveAttribute('href', '/ai-editing');
-    expect(screen.getByRole('link', { name: 'Requests' })).toHaveAttribute('href', '/listing-studio/manage?listingStudio=1&listingStudioTab=requests');
-    expect(screen.getByRole('link', { name: 'Subscriptions' })).toHaveAttribute('href', '/listing-studio/manage?listingStudio=1&listingStudioTab=subscriptions');
+    expect(screen.getByRole('link', { name: 'Requests' })).toHaveAttribute('href', '/marketing-studio/listing/manage?listingStudio=1&listingStudioTab=requests');
+    expect(screen.getByRole('link', { name: 'Subscriptions' })).toHaveAttribute('href', '/marketing-studio/listing/manage?listingStudio=1&listingStudioTab=subscriptions');
     expect(screen.queryByRole('button', { name: 'Choose a client' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Client accounts' })).not.toBeInTheDocument();
     expect(listingStudioStaff.clients).not.toHaveBeenCalled();
@@ -70,7 +69,7 @@ describe('staff Studio pricing overview', () => {
     await screen.findByRole('heading', { name: 'Monthly client plans' });
     expect(listingStudioStaff.clients).not.toHaveBeenCalled();
     fireEvent.click(screen.getAllByRole('button', { name: 'Choose a client' })[0]);
-    expect(await screen.findByRole('link', { name: /Jane Client/ })).toHaveAttribute('href', '/listing-studio/manage/42');
+    expect(await screen.findByRole('link', { name: /Jane Client/ })).toHaveAttribute('href', '/marketing-studio/listing/manage/42');
     if (role === 'salesRep') expect(screen.queryByRole('link', { name: 'Open editor' })).not.toBeInTheDocument();
   });
   it('uses server pricing in both the monthly comparison and per-photo view', async () => {
@@ -88,10 +87,10 @@ describe('staff Studio pricing overview', () => {
     expect(screen.getByRole('heading', { name: 'Starter' })).toBeVisible();
     expect(listingStudioStaff.clients).not.toHaveBeenCalled();
   });
-  it('keeps embedded plan reviews informational and preserves the AI Editing section in staff links', async () => {
-    view('superadmin', '/ai-editing?section=listing-studio', true);
+  it('keeps plan reviews informational and preserves the staff route', async () => {
+    view('superadmin');
     expect(screen.getByRole('link', { name: 'Subscriptions' })).toHaveAttribute(
-      'href', '/ai-editing?section=listing-studio&listingStudio=1&listingStudioTab=subscriptions',
+      'href', '/marketing-studio/listing/manage?listingStudio=1&listingStudioTab=subscriptions',
     );
     expect(screen.queryByRole('link', { name: 'Open editor' })).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'View Pro' }));

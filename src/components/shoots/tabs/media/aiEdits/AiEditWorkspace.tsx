@@ -35,7 +35,7 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
   useEffect(() => {
     if (selectedHere && catalog) onBatchSource?.(model.currentFile.id, { catalog });
   }, [selectedHere, catalog, onBatchSource, model.currentFile.id]);
-  const [aiTab, setAiTab] = useState(Boolean(batch));
+  const [aiTab, setAiTab] = useState(Boolean(batch || model.openAiEdits));
   const batchJob = batch?.currentJobId;
   const sourceRevision = batch?.sourceRevision;
   const { refresh, selectJob } = session;
@@ -67,6 +67,22 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
       setMobileOpen(true);
     }
   }, [setMobileOpen, setReviewId]);
+  const openedFromListing = useRef(false);
+  useEffect(() => {
+    if (model.openAiEdits && tabAvailable && !openedFromListing.current) {
+      openedFromListing.current = true;
+      openTab();
+    }
+  }, [model.openAiEdits, tabAvailable, openTab]);
+  const openedPreset = useRef<string>();
+  const { select, setSettings, selection } = session;
+  useEffect(() => {
+    if (!path || openedPreset.current === path || selection || typeof model.openAiEdits !== 'string') return;
+    if (!catalog?.scene.tools.includes('holiday') || !catalog.tools.some(tool => tool.id === 'holiday')) return;
+    openedPreset.current = path;
+    select('holiday');
+    if (model.openAiEdits === 'holiday-video') setSettings(current => ({ ...current, video: true }));
+  }, [path, model.openAiEdits, catalog, select, setSettings, selection]);
   const showReview = (selected: EditJob, trigger?: HTMLButtonElement) => {
     const focusedButton = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
     reviewOpener.current = trigger ?? (isCompactViewer() && mobileOpen ? mobileAiButton.current : focusedButton) ?? stageReviewButton.current;

@@ -1,3 +1,4 @@
+import { LISTING_STUDIO_CLIENT_PATH } from '@/config/listingStudio';
 
 import { useState, useEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -52,7 +53,7 @@ export function Sidebar({ className }: SidebarProps) {
 
   // Tablet expansion is temporary and must not overwrite the desktop preference.
   const isTabletNavigation = !isMobile && (isNarrowDesktop || isTouchViewport);
-  const clientStudioEditor = !isTabletNavigation && role === 'client' && !isImpersonating && location.pathname === '/listing-studio'
+  const clientStudioEditor = !isTabletNavigation && role === 'client' && !isImpersonating && location.pathname === LISTING_STUDIO_CLIENT_PATH
     && (new URLSearchParams(location.search).has('order') || new URLSearchParams(location.search).get('edit') === '1');
   const isCollapsed = clientStudioEditor ? !studioExpanded : isTabletNavigation ? !tabletExpanded : (manualCollapsedPref ?? false);
   useEffect(() => { setStudioExpanded(false); }, [clientStudioEditor]);

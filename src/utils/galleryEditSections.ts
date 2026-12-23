@@ -9,6 +9,7 @@ export const galleryEditSections = [
   { id: 'extendVertically', preset: 'extend-vertically', label: 'Extend Vertically' },
   { id: 'skyReplacement', preset: 'sky-replacement', label: 'Sky Replacement' },
   { id: 'declutter', preset: 'declutter', label: 'Declutter' },
+  { id: 'holiday', preset: 'holiday', label: 'Christmas weather' },
 ] as const satisfies ReadonlyArray<{ id: string; preset: EditTool; label: string }>;
 
 export type GalleryEditTab = typeof galleryEditSections[number]['id'];

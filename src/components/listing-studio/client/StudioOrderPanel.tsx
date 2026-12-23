@@ -7,7 +7,8 @@ import { normalizeApiError } from '@/services/apiError';
 import { listingStudioClient } from '@/services/listingStudioClientService';
 import type { StudioCatalog, StudioOrder } from '@/types/listingStudioClient';
 import type { StudioRevisionSource } from './StudioNewEdit';
-import { studioDate, studioIsActive, studioLabels, studioMoney, studioStatusLabels } from './studioPresentation';
+import { studioDate, studioOrderActive, studioLabels, studioMoney, studioStatusLabels } from './studioPresentation';
+import { StudioHolidayResult } from './StudioHolidayResult';
 import { StudioOrderCanvas } from './StudioOrderCanvas';
 
 function StudioOrderComparison({ accountId, order }: { accountId: string; order: StudioOrder }) {
@@ -47,7 +48,7 @@ export function StudioOrderPanel({ accountId, orderId, onRevision, onCheckout, c
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ['studio-client', accountId, 'order', orderId], queryFn: () => listingStudioClient.order(orderId),
-    refetchInterval: query => query.state.data && (studioIsActive(query.state.data.item.status) || Boolean(query.state.data.aiRevisions?.active)) ? 8000 : false,
+    refetchInterval: query => query.state.data && studioOrderActive(query.state.data) ? 8000 : false,
   });
   const [downloading, setDownloading] = useState(false); const [cancelling, setCancelling] = useState(false); const [error, setError] = useState(''); const downloadLock = useRef(false); const cancelLock = useRef(false);
   const order = query.data;
@@ -79,6 +80,7 @@ export function StudioOrderPanel({ accountId, orderId, onRevision, onCheckout, c
     <header className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">{studioLabels[order.service]}{order.kind === 'human_revision' ? ' · Team revision' : ''}</h2><p className="mt-1 text-xs text-muted-foreground">{studioDate(order.createdAt)}</p></div><Button variant="ghost" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button></header>
     <div role="status" className="flex items-center gap-2 text-sm">{isWorking ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : order.item.status === 'completed' ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : null}{studioStatusLabels[order.item.status]}</div>
     <StudioOrderComparison accountId={accountId} order={order} />
+    <StudioHolidayResult order={order} readOnly={readOnly} />
     {order.item.status === 'needs_attention' && <p className="rounded-xl bg-muted p-3 text-sm leading-6">{['payment_review', 'payment_refunded'].includes(order.item.error?.code ?? '') ? 'This order is on hold because of its payment or refund status. No new edit will start while it is on hold.' : 'We’re checking this existing edit. Its processing request is saved; starting another request is not needed.'}</p>}
     {order.item.error && <p role="alert" className="text-sm text-destructive">{order.item.error.message}</p>}
     {order.item.revisionFulfillment && order.item.status !== 'completed' && <p className="text-sm text-muted-foreground">Our team is handling this revision. {order.item.revisionFulfillment.status === 'assigned' ? 'An editor has been assigned.' : order.item.revisionFulfillment.status === 'in_progress' ? 'Your editor is working on it.' : 'Your request is in the team queue.'}</p>}

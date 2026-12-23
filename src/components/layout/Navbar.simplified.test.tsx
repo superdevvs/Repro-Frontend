@@ -91,27 +91,27 @@ describe('photographer and editor account menu', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open account menu' }));
     expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Profile' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Listing Studio' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Marketing Studio' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Messaging' })).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Messaging' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Listing Studio' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Marketing Studio' })).not.toBeInTheDocument();
   });
 
   it.each(['photographer', 'editor'])('offers Listing Studio for %s with an eligible secondary role', (role) => {
     auth.role = role;
     auth.user = { id: '1', name: 'Staff member', role, secondary_roles: ['sales_rep'] };
     render(<MemoryRouter><Navbar /></MemoryRouter>);
-    expect(screen.getByRole('button', { name: 'Listing Studio' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Marketing Studio' })).toBeInTheDocument();
   });
 
   it.each(['photographer', 'editor'])('links to the website for %s with only a secondary client role', role => {
     auth.role = role;
     auth.user = { id: '1', name: 'Client member', role, secondary_roles: ['client'] };
     render(<MemoryRouter><Navbar /></MemoryRouter>);
-    const link = screen.getByRole('link', { name: 'Listing Studio' });
+    const link = screen.getByRole('link', { name: 'Marketing Studio' });
     expect(link).toHaveAttribute('href', LISTING_STUDIO_WEBSITE_URL);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(screen.queryByRole('button', { name: 'Listing Studio' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Marketing Studio' })).not.toBeInTheDocument();
   });
 });

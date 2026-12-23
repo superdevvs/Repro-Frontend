@@ -4,11 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import { StudioOrderPanel } from './StudioOrderPanel';
+import { studioOrderActive } from './studioPresentation';
 import { listingStudioClient } from '@/services/listingStudioClientService';
 import type { StudioOrder } from '@/types/listingStudioClient';
 import fixtures from './studioFixtures.test-data.json';
 
-vi.mock('@/services/listingStudioClientService', () => ({ listingStudioClient: { order: vi.fn(), cancelOrder: vi.fn(), preview: vi.fn(), download: vi.fn() } }));
+vi.mock('@/services/listingStudioClientService', () => ({ listingStudioClient: { order: vi.fn(), cancelOrder: vi.fn(), preview: vi.fn(), download: vi.fn(), video: vi.fn() } }));
 let queryClient: QueryClient; let current: StudioOrder;
 function view() { return render(<QueryClientProvider client={queryClient}><StudioOrderPanel accountId="42" orderId={current.id} onCheckout={vi.fn()} onRevision={vi.fn()} checkoutBusy={false} /></QueryClientProvider>); }
 beforeEach(() => {
@@ -19,6 +20,25 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); queryClient.clear(); });
 describe('order recovery and unpaid cancellation', () => {
+  it('keeps a completed still in progress until the video settles and only fetches it on demand', async () => {
+    current = { ...current, service: 'holiday', item: { ...current.item, status: 'completed', videoStatus: 'queued',
+      options: { santa: true, decorations: 'off', snow: 'none' } }, actions: { ...current.actions, canDownload: true, canCheckout: false, canCancel: false } };
+    expect(studioOrderActive(current)).toBe(true);
+    current.item.videoStatus = 'processing';
+    expect(studioOrderActive(current)).toBe(true);
+    current.item.videoStatus = 'failed';
+    expect(studioOrderActive(current)).toBe(false);
+    current.item.videoStatus = 'completed';
+    expect(studioOrderActive(current)).toBe(false);
+    vi.mocked(listingStudioClient.video).mockRejectedValue(new Error('offline'));
+    view();
+    expect(await screen.findByText('No snow · No decorations · Santa · 5s video')).toBeVisible();
+    expect(listingStudioClient.video).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'View video' }));
+    expect(listingStudioClient.video).toHaveBeenCalledWith(current.id, expect.any(AbortSignal));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The video could not be loaded');
+    expect(screen.getByRole('button', { name: 'Download full-size photo' })).toBeEnabled();
+  });
   it('shows a structured safe recovery message without rendering its object or enabling checkout', async () => {
     current = { ...current, item: { ...current.item, status: 'needs_attention', error: { code: 'provider_pending', message: 'The original processing request is being checked.' } }, actions: { ...current.actions, canCheckout: false, canCancel: false } };
     view(); await screen.findByText('The original processing request is being checked.');

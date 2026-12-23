@@ -28,13 +28,13 @@ describe('mobile More client-only editing credit', () => {
   it('shows the client own balance and closes More on billing navigation', () => {
     show();
     const link = screen.getByRole('link', { name: /editing credit available/ });
-    expect(link.getAttribute('href')).toBe('/listing-studio?tab=billing');
+    expect(link.getAttribute('href')).toBe('/marketing-studio/listing?tab=billing');
     fireEvent.click(link);
     expect(closeMenu).toHaveBeenCalledOnce();
     expect(state.account).toHaveBeenCalled();
   });
   it.each(['superadmin', 'admin', 'editing_manager', 'editingManager', 'salesRep', 'rep'].flatMap(role =>
-    ['/dashboard', '/listing-studio/manage/81?tab=billing'].map(path => ({ role, path })),
+    ['/dashboard', '/marketing-studio/listing/manage/81?tab=billing'].map(path => ({ role, path })),
   ))('omits both staff launcher and selected-client balance for $role on $path', ({ role, path }) => {
     state.auth.user.role = role;
     state.auth.user.secondary_roles = ['client'];

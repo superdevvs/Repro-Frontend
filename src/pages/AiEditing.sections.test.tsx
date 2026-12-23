@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { V4Media } from '@/components/studio/v4/types';
 import AiEditing from './AiEditing';
@@ -27,9 +27,6 @@ vi.mock('@/components/layout/DashboardLayout', () => ({
   DashboardLayout: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
 vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ can: () => true }) }));
-vi.mock('./ListingStudioManage', () => ({
-  ListingStudioStaffWorkspace: ({ clientId }: { clientId?: string }) => <h1>Client plans & credit{clientId ? ` for ${clientId}` : ''}</h1>,
-}));
 vi.mock('@/services/studioProviderService', () => ({
   studioProviderService: { capabilities: fixtures.capabilities },
   presetAvailability: () => ({ ready: true }),
@@ -50,11 +47,11 @@ vi.mock('@/components/studio/v4/MediaPicker', () => ({
 }));
 
 function LocationSearch() {
-  return <output aria-label="Search parameters">{useLocation().search}</output>;
+  return <output aria-label="Search parameters">{useLocation().pathname + useLocation().search}</output>;
 }
 
 function open(search = '') {
-  render(<MemoryRouter initialEntries={[`/ai-editing${search}`]}><AiEditing /><LocationSearch /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[`/ai-editing${search}`]}><Routes><Route path="/ai-editing" element={<AiEditing />} /><Route path="*" element={null} /></Routes><LocationSearch /></MemoryRouter>);
 }
 
 beforeEach(() => {
@@ -66,27 +63,35 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('AI Editing sections', () => {
+  it.each(['image', 'video'])('opens the seasonal %s preset on the listing gallery', async mode => {
+    fixtures.capabilities.mockResolvedValue({ presets: {}, holidayUntil: '2099-01-07T05:00:00Z' });
+    open('?section=' + mode);
+    await userEvent.click(await screen.findByRole('button', { name: 'Christmas weather ' + mode + ' preset' }));
+    expect(screen.getByLabelText('Search parameters')).toHaveTextContent('/marketing-studio/listing?tab=listing&preset=holiday&output=' + mode);
+  });
+
+  it('does not list a seasonal preset after its server cutoff', async () => {
+    fixtures.capabilities.mockResolvedValue({ presets: {}, holidayUntil: '2001-01-01T00:00:00Z' });
+    open();
+    await screen.findByRole('combobox', { name: 'Editing preset' });
+    expect(screen.queryByRole('button', { name: /Christmas weather/ })).not.toBeInTheDocument();
+  });
+
   it('loads a managed Listing Studio deep link without starting any AI workspace requests', async () => {
     open('?section=listing-studio&clientId=42&tab=billing');
 
-    expect(screen.getByRole('tab', { name: 'Listing Studio', selected: true })).toBeVisible();
-    expect(await screen.findByRole('heading', { name: 'Client plans & credit for 42' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Open Studio revisions' })).toHaveAttribute('href', '/dashboard?requests=editing&editingSource=studio');
+    await waitFor(() => expect(screen.getByLabelText('Search parameters')).toHaveTextContent('/marketing-studio/listing/manage/42?tab=billing'));
     expect(fixtures.capabilities).not.toHaveBeenCalled();
     expect(fixtures.history).not.toHaveBeenCalled();
     expect(fixtures.getWorkspace).not.toHaveBeenCalled();
     expect(fixtures.resolveShoot).not.toHaveBeenCalled();
   });
 
-  it('keeps revision access separate from client billing authority', () => {
-    fixtures.role = 'editing_manager';
-    open('?section=listing-studio&clientId=42');
-
-    expect(screen.getByRole('tab', { name: 'Listing Studio', selected: true })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Open Studio revisions' })).toBeVisible();
-    expect(screen.queryByRole('heading', { name: /client plans/i })).not.toBeInTheDocument();
+  it('keeps editor-only revision bookmarks on the existing dashboard queue', async () => {
+    fixtures.role = 'editor';
+    open('?section=listing-studio');
+    await waitFor(() => expect(screen.getByLabelText('Search parameters')).toHaveTextContent('/dashboard?requests=editing&editingSource=studio'));
     expect(fixtures.capabilities).not.toHaveBeenCalled();
-    expect(fixtures.history).not.toHaveBeenCalled();
   });
 
   it('retains the media and prompt while switching sections', async () => {
@@ -102,14 +107,7 @@ describe('AI Editing sections', () => {
     expect(screen.getByRole('textbox', { name: 'Describe your edit' })).toHaveValue('Keep the original color');
     expect(screen.getByRole('button', { name: 'View 1 selected files' })).toBeVisible();
 
-    const providerCalls = fixtures.capabilities.mock.calls.length;
-    const historyCalls = fixtures.history.mock.calls.length;
-    await user.click(screen.getByRole('tab', { name: 'Listing Studio' }));
-    await screen.findByRole('heading', { name: 'Client plans & credit' });
-    expect(screen.queryByRole('textbox', { name: 'Describe your edit' })).not.toBeInTheDocument();
-    expect(fixtures.capabilities).toHaveBeenCalledTimes(providerCalls);
-    expect(fixtures.history).toHaveBeenCalledTimes(historyCalls);
-
+    expect(screen.queryByRole('tab', { name: 'Listing Studio' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Image' }));
     expect(screen.getByRole('combobox', { name: 'Editing preset' })).toHaveTextContent('Listing ready');
     expect(screen.getByRole('textbox', { name: 'Describe your edit' })).toHaveValue('Keep the original color');

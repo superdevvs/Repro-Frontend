@@ -31,7 +31,7 @@ export default function ListingStudioClaim() {
         <p className="flex items-center gap-2 text-sm font-medium text-primary"><Sparkles className="h-4 w-4" />REPro · Listing Studio</p>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your edited photos</h1>
         <p className="max-w-xl text-sm leading-6 text-muted-foreground">Save your finished edits to your account and download the full-size photos.</p>
-        {user?.role === 'client' && !isImpersonating && <div className="flex flex-wrap gap-3 pt-2"><Button onClick={() => plans.current?.scrollIntoView({ block: 'start' })}>View monthly plans<ArrowLeft className="ml-2 h-4 w-4 rotate-180" /></Button><Button variant="outline" asChild><a href="/listing-studio">Open dashboard Studio</a></Button></div>}
+        {user?.role === 'client' && !isImpersonating && <div className="flex flex-wrap gap-3 pt-2"><Button onClick={() => plans.current?.scrollIntoView({ block: 'start' })}>View monthly plans<ArrowLeft className="ml-2 h-4 w-4 rotate-180" /></Button><Button variant="outline" asChild><a href="/marketing-studio/listing">Open dashboard Studio</a></Button></div>}
       </header>
       {user?.role === 'client' && !isImpersonating
         ? <div key={user.id} className="space-y-8"><ClaimWorkspace /><div ref={plans} className="scroll-mt-6"><ListingStudioClaimPlans accountId={String(user.id)} /></div></div>

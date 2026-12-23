@@ -1,7 +1,8 @@
 import type { ListingStudioTrialService } from '@/services/listingStudioTrials';
+import type { HolidayOptions, HolidaySettings } from '@/lib/studioHoliday';
 import type { StudioBillingRequest, StudioSubscriptionSummary } from './listingStudioStaff';
 
-export type StudioService = ListingStudioTrialService;
+export type StudioService = ListingStudioTrialService | 'holiday';
 export type StudioKind = 'ai_edit' | 'human_revision';
 export type StudioFundingMethod = 'credits' | 'card';
 export type StudioSource = { kind: 'upload' | 'paid_item' | 'claimed_trial'; id: string };
@@ -24,6 +25,7 @@ export interface StudioCatalogService {
   id: StudioService; name: string; aiPriceCents: number; aiCreditCents: number;
   revisionBasePriceCents: number; revisionBaseCreditCents: number;
   aiAvailable: boolean; revisionAvailable: boolean; unavailableReason: string | null;
+  availableUntil?: string;
 }
 export interface StudioCatalog {
   version: string; currency: 'usd'; creditScale: number; services: StudioCatalogService[];
@@ -52,7 +54,7 @@ export interface StudioPricing {
 }
 export interface StudioQuoteInput {
   kind: StudioKind; service: StudioService; source: StudioSource;
-  options: { roomType?: string; style?: string }; instructions?: string;
+  options: { roomType?: string; style?: string } & Partial<Pick<HolidaySettings, 'snow' | 'decorations' | 'santa' | 'video'>>; instructions?: string;
 }
 export interface StudioQuote extends StudioQuoteInput {
   id: string; expiresAt: string; catalogVersion: string; pricing: StudioPricing;
@@ -64,6 +66,8 @@ export interface StudioOrder {
   funding: { method: StudioFundingMethod; status: StudioFundingStatus; reservedCreditCents: number; capturedCreditCents: number; paidAmountCents: number; refundedAmountCents: number };
   item: {
     id: string; status: StudioItemStatus; progress: number | null;
+    options?: HolidayOptions;
+    videoStatus?: 'queued' | 'processing' | 'completed' | 'failed' | null;
     source: StudioSource & { originalPreviewAvailable: boolean };
     previewAvailable: boolean; downloadAvailable: boolean; completedAt: string | null;
     error: { code: string; message: string } | null;

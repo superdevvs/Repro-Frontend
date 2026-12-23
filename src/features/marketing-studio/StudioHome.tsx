@@ -17,6 +17,7 @@ import {
   Palette,
   Plus,
   ArrowRight,
+  ScanLine,
   RefreshCw,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -101,7 +102,14 @@ export function StudioHome({ scope }: { scope: string }) {
     retry: false,
     gcTime: 0,
   });
-  const listing = selected ?? listings.data?.listings[0];
+  const requested = params.get('listing');
+  const target = useQuery({
+    queryKey: ['social', scope, 'selected', requested],
+    queryFn: () => studio.listing(requested!),
+    enabled: !!requested && !selected,
+    gcTime: 0, retry: false,
+  });
+  const listing = selected ?? (requested ? target.data : listings.data?.listings[0]);
   const local = new Map(prints.data?.projects.map((p) => [p.id, p]));
   const cloud = new Map(projects.data?.projects.map((p) => [p.project_id, p]));
   const rows = [
@@ -169,7 +177,7 @@ export function StudioHome({ scope }: { scope: string }) {
   const failed = [projects, social, prints].filter((q) => q.isError);
   return (
     <>
-      <StudioSwitcher />
+      <StudioSwitcher listingId={listing?.id} />
       <section className={css.home}>
         <div className={css.row}>
           <h1>{params.has('publications') ? 'Slides & books' : 'Create for your listing'}</h1>
@@ -215,6 +223,9 @@ export function StudioHome({ scope }: { scope: string }) {
                 <RefreshCw size={14} />
                 {listing ? 'Change property' : 'Choose listing'}
               </button>
+              <Link to={href('listing')}>
+                <ScanLine size={15} /> {listing ? 'Edit listing photos' : 'Edit a photo'}
+              </Link>
               <button onClick={() => open('robbie')}>
                 <Sparkles size={15} /> Ask Robbie
               </button>

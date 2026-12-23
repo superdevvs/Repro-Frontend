@@ -18,6 +18,13 @@ function allowance(id: EditTool): ToolAllowance {
   return { id, label: editLabels[id], remaining: 3, limit: 3, enabled: true, resets_at: null };
 }
 
+it('keeps Santa in the edit history description after the seasonal tool leaves the catalog', () => {
+  const settings = { ...defaultSettings('holiday'), santa: true } as const;
+  expect(editStyleLabel(allowance('holiday'), settings)).toBe('Less snow · Medium decorations · Classic · Santa · 5s video');
+  expect(editStyleLabel(undefined, settings)).toBe('Less snow · Medium decorations · Classic · Santa · 5s video');
+  expect(defaultSettings('holiday')).not.toHaveProperty('santa');
+});
+
 it.each(Object.entries(styles))('sends the selected %s style and preserves the photo selection', async (id, choices) => {
   const tool = { ...allowance(id as EditTool), styles: choices.map(value => ({ value, label: 'Look ' + value })) };
   const field = id === 'sky-replacement' ? 'sky' : 'style';

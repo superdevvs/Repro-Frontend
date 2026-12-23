@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
-import { Armchair, ArrowRight, Check, ChevronDown, CircleCheck, Images, Info, Layers, Leaf, MoonStar, Sparkles, WandSparkles } from 'lucide-react';
+import { Armchair, ArrowRight, Check, ChevronDown, CircleCheck, Images, Info, Layers, Leaf, MoonStar, Snowflake, Sparkles, WandSparkles } from 'lucide-react';
+import { holidayWindowLabel } from '@/lib/studioHoliday';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { StudioCatalog, StudioCatalogService, StudioPlan } from '@/types/listingStudioClient';
 import { studioMoney, studioPresetImages } from '../client/studioPresentation';
@@ -17,7 +18,7 @@ type Props = {
 };
 type Details = { plan: StudioPlan } | { service: StudioCatalogService };
 const taglines = { starter: 'For occasional listings', pro: 'For regular listings', studio: 'For high-volume teams' };
-const icons = { staging: Armchair, decluttering: WandSparkles, grass: Leaf, twilight: MoonStar };
+const icons = { staging: Armchair, decluttering: WandSparkles, grass: Leaf, twilight: MoonStar, holiday: Snowflake };
 
 // Match ListingStudioCatalogService::price, which rounds the discount to cents before subtracting.
 function revisionPrice(service: StudioCatalogService, plan?: StudioPlan) {
@@ -37,7 +38,7 @@ function RateList({ catalog, plan }: { catalog: StudioCatalog; plan?: StudioPlan
 }
 
 function Benefits({ plan, catalog }: { plan?: StudioPlan; catalog: StudioCatalog }) {
-  const priority = { staging: 0, twilight: 1, decluttering: 2, grass: 3 };
+  const priority = { staging: 0, twilight: 1, decluttering: 2, grass: 3, holiday: 4 };
   const examples = catalog.services.filter(s => s.aiAvailable && s.aiCreditCents > 0)
     .sort((a, b) => priority[a.id] - priority[b.id])
     .slice(0, 2);
@@ -119,7 +120,7 @@ function ServiceCard({ service, plans, index, open }: {
   return <article className="ls-service" aria-label={service.name}>
     <div className="ls-photo" style={{ backgroundImage: 'linear-gradient(transparent 25%, rgb(0 0 0 / 85%)), url(' + studioPresetImages[service.id] + ')' }}>
       <HolidayTrim index={index} />
-      <span><Icon size={16} aria-hidden />AI photo edit</span><h3>{service.name}</h3>
+      <span><Icon size={16} aria-hidden />{service.id === 'holiday' ? holidayWindowLabel(service.availableUntil) : 'AI photo edit'}</span><h3>{service.name}</h3>
     </div>
     <div className="ls-service-body">
       <div className="ls-price"><strong>{studioMoney(service.aiPriceCents)}</strong> / photo</div>

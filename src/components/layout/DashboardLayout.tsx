@@ -79,7 +79,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, clas
   const isSupportWorkspace = location.pathname === '/messaging/email/inbox' && isSupportInbox(location.search);
   const isCallsWorkspace = location.pathname === '/calls' || location.pathname.startsWith('/calls/');
   const useCompactShell = isMobile || (isDashboardRoute && isCompactDashboardShell);
-  const isClientStudioWorkspace = location.pathname === '/listing-studio' && user?.role === 'client' && !isImpersonating
+  const isClientStudioWorkspace = location.pathname === LISTING_STUDIO_CLIENT_PATH && user?.role === 'client' && !isImpersonating
     && (new URLSearchParams(location.search).get('edit') === '1' || new URLSearchParams(location.search).has('order'));
   const isStudioWorkspace = (location.pathname === '/ai-editing' && new URLSearchParams(location.search).has('workspace')) || isClientStudioWorkspace;
   const fillSms =
@@ -124,7 +124,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, clas
     : undefined;
   const shouldHideFooter =
     hideFooter || isMarketingDesign || isCallsWorkspace || isSupportWorkspace || lockCompactDashboard || fillDesktopCalendar ||
-    location.pathname === '/ai-editing' || location.pathname === '/listing-studio' ||
+    location.pathname === '/ai-editing' || location.pathname === LISTING_STUDIO_CLIENT_PATH ||
     location.pathname.startsWith('/chat-with-reproai') ||
     location.pathname === '/messaging/sms' ||
     location.pathname === '/messaging/email/compose' ||

@@ -1,52 +1,40 @@
 .studio-client-page{font-family:Inter,system-ui,sans-serif}
 
-/* Keep the tabs first for keyboard navigation, but float them at the bottom
-   of the scrolling workspace, centered independently of the sidebar. */
-.studio-client-tabs > [role="tabpanel"] {
-  padding-bottom: 34px;
-}
-.studio-client-tabs > [role="tabpanel"] :focus {
-  scroll-margin-bottom: calc(var(--mobile-bottom-nav-height, 0px) + 70px);
-}
 .studio-client-tabs > .studio-client-dock {
-  position: sticky;
-  bottom: 6px;
-  z-index: 20;
-  order: 1;
-  align-self: center;
-  flex: none;
-  margin-top: auto;
+  display: flex;
   height: auto;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid hsl(var(--foreground) / 0.12);
-  border-radius: 999px;
-  color: hsl(var(--foreground) / 0.85);
-  background: hsl(var(--card) / 0.76);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  backdrop-filter: blur(16px) saturate(150%);
-  box-shadow: 0 4px 18px rgb(0 0 0 / 0.13), 0 1px 3px rgb(0 0 0 / 0.06);
+  margin: -18px 0 22px;
+  padding: 0;
+  background: transparent;
+  justify-content: flex-start;
+  gap: clamp(10px, 2.5cqw, 34px);
+  border-bottom: 1px solid hsl(var(--border));
+  border-radius: 0;
 }
 .studio-client-dock [role="tab"] {
-  min-height: 30px;
-  padding: 0 clamp(9px, 2.5vw, 14px);
-  border-radius: 999px;
-  font-size: 0.75rem !important;
-  line-height: 1rem;
+  min-height: 46px;
+  gap: 7px;
+  padding: 4px 2px;
+  font-size: 13px !important;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  color: hsl(var(--muted-foreground));
 }
-.studio-client-dock [role="tab"]:hover {
-  background: hsl(var(--foreground) / 0.08);
-}
+.studio-client-dock svg { width: 16px; height: 16px; }
+.studio-client-dock [role="tab"]:hover { color: hsl(var(--foreground)); }
 .studio-client-dock [role="tab"][data-state="active"] {
-  color: hsl(var(--primary-foreground));
-  background: color-mix(in srgb, hsl(var(--primary)) 82%, black);
+  border-bottom-color: currentColor;
+  color: hsl(var(--foreground));
+  font-weight: 620;
+  background: transparent;
+  box-shadow: none;
 }
-@media (max-width: 767px), (max-height: 500px) and (max-width: 1024px) {
-  /* Main already reserves the nav height. Clear its raised booking button. */
-  .studio-client-tabs > .studio-client-dock { bottom: 18px; }
-}
-@media (max-width: 767px), (pointer: coarse) {
-  .studio-client-dock [role="tab"] { min-height: 36px; }
+@container (max-width: 660px) {
+  .studio-client-tabs > .studio-client-dock { gap: 2px; margin: -12px 0 18px; }
+  .studio-client-dock [role="tab"] {
+    flex: 1 1 0; flex-direction: column; gap: 3px; min-height: 54px;
+    font-size: 11px !important; line-height: 1.15; white-space: normal;
+  }
 }
 
 .studio-client-canvas>.v4-editor{flex:1;border-radius:0;border:0}

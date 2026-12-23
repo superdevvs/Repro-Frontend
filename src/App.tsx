@@ -83,9 +83,9 @@ const PrivateListingPortal = lazy(() => import('./pages/PrivateListingPortal'));
 const ListingStudioFreeEdits = lazy(() => import('./pages/ListingStudioFreeEdits'));
 const ListingStudioClaim = lazy(() => import('./pages/ListingStudioClaim'));
 const MarketingStudio = lazy(() => import('./features/marketing-studio/MarketingStudio'));
-const ListingStudioClient = lazy(() => import('./pages/ListingStudioClient'));
+const MarketingListing = lazy(() => import('./features/marketing-studio/MarketingListing'));
 const SocialStudio = lazy(() => import('./features/marketing-studio/social/SocialStudio'));
-const ListingStudioManage = lazy(() => import('./pages/ListingStudioManage'));
+import { LegacyListingRoute } from './features/marketing-studio/LegacyListingRoute';
 const ListingStudioPaymentRequest = lazy(() => import('./pages/ListingStudioPaymentRequest'));
 const ListingStudioRevisions = lazy(() => import('./pages/ListingStudioRevisions'));
 const ExclusiveListingDetails = lazy(() => import('./pages/ExclusiveListingDetails'));
@@ -572,10 +572,11 @@ const AppRoutes = () => {
       <Route path="/search" element={<ProtectedRoute loadingFallback={<DashboardRouteFallback />}><SearchPage /></ProtectedRoute>} />
       <Route path="/listing-studio/free-edits" element={<PermissionRoute resource="support"><ListingStudioFreeEdits /></PermissionRoute>} />
       <Route path="/marketing-studio/:format?/:projectId?" element={<MarketingStudio />} />
-      <Route path="/listing-studio" element={<ListingStudioClient />} />
+      <Route path="/marketing-studio/listing" element={<MarketingListing />} />
+      <Route path="/marketing-studio/listing/manage/:clientId?" element={<MarketingListing manage />} />
+      <Route path="/listing-studio" element={<LegacyListingRoute />} />
       <Route path="/marketing-studio/social/*" element={<SocialStudio />} />
-      <Route path="/listing-studio/manage" element={<ListingStudioManage />} />
-      <Route path="/listing-studio/manage/:clientId" element={<ListingStudioManage />} />
+      <Route path="/listing-studio/manage/:clientId?" element={<LegacyListingRoute manage />} />
       <Route path="/listing-studio/payment-requests/:requestId" element={<ListingStudioPaymentRequest />} />
       <Route path="/listing-studio/revisions" element={<ListingStudioRevisions />} />
       <Route path="/dashboard" element={

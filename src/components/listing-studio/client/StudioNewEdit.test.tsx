@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { StudioNewEdit } from './StudioNewEdit';
@@ -7,6 +7,7 @@ import { listingStudioClient } from '@/services/listingStudioClientService';
 import { readStudioPurchase } from '@/lib/listingStudioPurchase';
 import type { StudioAccount, StudioCatalog, StudioOrder, StudioQuote } from '@/types/listingStudioClient';
 import fixtures from './studioFixtures.test-data.json';
+import { holidayDefaults, holidayRandomizer, holidaySummary } from '@/lib/studioHoliday';
 
 vi.mock('@/services/listingStudioClientService', () => ({ listingStudioClient: { upload: vi.fn(), quote: vi.fn(), createOrder: vi.fn() } }));
 const catalog = fixtures.catalog as StudioCatalog; const account = fixtures.account as StudioAccount;
@@ -30,6 +31,110 @@ beforeEach(() => {
   vi.mocked(listingStudioClient.createOrder).mockResolvedValue({ order, created: true, nextAction: { type: 'await_processing' } });
 });
 afterEach(cleanup);
+
+describe('Christmas weather', () => {
+  const seasonalCatalog: StudioCatalog = { ...catalog, services: [
+    ...catalog.services, { ...catalog.services[3], id: 'holiday', name: 'Christmas weather', availableUntil: '2027-01-07T05:00:00Z' },
+  ] };
+  it('opts into Santa independently of weather and decorations and removes it on a fresh quote', async () => {
+    const user = userEvent.setup();
+    vi.mocked(listingStudioClient.quote).mockResolvedValue({ ...quote, service: 'holiday' });
+    view({ catalog: seasonalCatalog, initialFile: newPhoto(), initialService: 'holiday' });
+    const santa = screen.getByRole('switch', { name: 'Add Santa' });
+    expect(santa).toHaveAttribute('aria-checked', 'false');
+    expect(santa).toHaveAccessibleDescription(/lands out front.*flies overhead.*drops gifts/);
+    await user.click(santa);
+    await user.click(screen.getByRole('button', { name: 'Randomize' }));
+    expect(santa).toHaveAttribute('aria-checked', 'true');
+    await user.click(screen.getByRole('radio', { name: 'No snow' }));
+    await user.click(screen.getByRole('radio', { name: 'Off' }));
+    const options = { snow: 'none', decorations: 'off', style: 'classic' } as const;
+    expect(screen.getByRole('radio', { name: /Photo \+ video/ })).toBeChecked();
+    expect(holidaySummary({ ...options, santa: true })).toBe('No snow · No decorations · Santa · 5s video');
+    await user.click(screen.getByRole('button', { name: 'Review price' }));
+    expect(listingStudioClient.quote).toHaveBeenLastCalledWith(expect.objectContaining({ options: { ...options, santa: true } }));
+    await screen.findByRole('button', { name: /Confirm · use/ });
+    await user.click(santa);
+    expect(screen.queryByRole('button', { name: /Confirm · use/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Review price' }));
+    expect(listingStudioClient.quote).toHaveBeenLastCalledWith(expect.objectContaining({ options }));
+    expect(listingStudioClient.upload).toHaveBeenCalledTimes(1);
+    expect(listingStudioClient.createOrder).not.toHaveBeenCalled();
+  });
+  it('lets any look include video without Santa and never sends both flags', async () => {
+    const user = userEvent.setup();
+    view({ catalog: seasonalCatalog, initialFile: newPhoto(), initialService: 'holiday' });
+    const santa = screen.getByRole('switch', { name: 'Add Santa' });
+    const photo = screen.getByRole('radio', { name: 'Photo' });
+    expect(photo).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: /Photo \+ video/ }));
+    await user.click(screen.getByRole('button', { name: 'Randomize' }));
+    await user.click(screen.getByRole('button', { name: 'Review price' }));
+    const first = vi.mocked(listingStudioClient.quote).mock.calls[0][0].options;
+    expect(first.video).toBe(true);
+    expect(first).not.toHaveProperty('santa');
+    await user.click(santa);
+    await user.click(screen.getByRole('button', { name: 'Review price' }));
+    const second = vi.mocked(listingStudioClient.quote).mock.calls[1][0].options;
+    expect(second.santa).toBe(true);
+    expect(second).not.toHaveProperty('video');
+    await user.click(photo);
+    expect(santa).toHaveAttribute('aria-checked', 'false');
+    expect(listingStudioClient.createOrder).not.toHaveBeenCalled();
+  });
+  it('randomizes every decorated look once before repeating, even across cycle boundaries', () => {
+    const randomize = holidayRandomizer();
+    let look = holidayDefaults;
+    const looks = new Set([JSON.stringify(look)]);
+    for (let index = 1; index <= 45; index++) {
+      const next = randomize(look);
+      expect(next).not.toEqual(look);
+      expect(next.decorations).not.toBe('off');
+      if (index < 45) expect(looks.has(JSON.stringify(next))).toBe(false);
+      looks.add(JSON.stringify(next));
+      look = next;
+    }
+    expect(looks.size).toBe(45);
+  });
+  it('keeps the source while randomizing and requires a new quote and delegated confirmation', async () => {
+    const user = userEvent.setup();
+    vi.mocked(listingStudioClient.quote).mockResolvedValue({ ...quote, service: 'holiday' });
+    view({ catalog: seasonalCatalog, initialFile: newPhoto(), forClient: { name: 'Jane Client' } });
+    await user.click(screen.getByRole('radio', { name: /Christmas weather/ }));
+    expect(screen.getByText('Through Jan 6')).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'Less snow' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'No snow' }));
+    await user.click(screen.getByRole('radio', { name: 'Maximum' }));
+    expect(screen.getByText(/snow sculptures on clear ground/i)).toBeVisible();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Palette' }), 'nordic');
+    await user.click(screen.getByRole('button', { name: 'Review price' }));
+    const initial = { kind: 'ai_edit', source: quote.source, service: 'holiday', options: { snow: 'none', decorations: 'maximum', style: 'nordic' } };
+    expect(listingStudioClient.quote).toHaveBeenCalledWith(initial);
+    await user.click(await screen.findByRole('checkbox', { name: /I confirm using/ }));
+    await user.click(screen.getByRole('button', { name: 'Randomize' }));
+    expect(screen.queryByRole('button', { name: /Confirm · use/ })).not.toBeInTheDocument();
+    expect(listingStudioClient.quote).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Review price' }));
+    expect(await screen.findByRole('button', { name: /Confirm · use/ })).toBeDisabled();
+    expect(listingStudioClient.quote).toHaveBeenLastCalledWith({ ...initial, options: expect.not.objectContaining(initial.options) });
+    expect(listingStudioClient.upload).toHaveBeenCalledTimes(1);
+    expect(listingStudioClient.createOrder).not.toHaveBeenCalled();
+  });
+  it('syncs canvas settings with the mobile Customize dialog and clears irrelevant options', async () => {
+    const user = userEvent.setup();
+    view({ catalog: seasonalCatalog, initialFile: newPhoto(), initialService: 'holiday', presentation: 'canvas' });
+    await user.click(screen.getByRole('button', { name: 'Customize' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('radio', { name: 'Off' }));
+    expect(dialog.queryByRole('combobox', { name: 'Palette' })).toBeNull();
+    await user.click(dialog.getByRole('button', { name: 'Review price' }));
+    expect(listingStudioClient.quote).toHaveBeenCalledWith(expect.objectContaining({ service: 'holiday', options: { ...holidayDefaults, decorations: 'off' } }));
+    await user.click(dialog.getByRole('radio', { name: /Green grass/ }));
+    expect(dialog.queryByRole('button', { name: 'Randomize' })).toBeNull();
+    await user.click(dialog.getByRole('button', { name: 'Review price' }));
+    expect(listingStudioClient.quote).toHaveBeenLastCalledWith(expect.objectContaining({ service: 'grass', options: {} }));
+  });
+});
 
 describe('paid photo confirmation and recovery', () => {
   it('shows a server quote before any purchase, and prevents duplicate confirmation', async () => {

@@ -2,8 +2,9 @@ import { apiClient } from '@/services/api';
 import type { SceneCopy, SocialDesign, SocialFormat } from './editorModel';
 export const root = '/marketing-studio/social';
 const prefix = '/social-studio';
-export type Asset = { id: string; mime: string; name: string };
+export type Asset = { fileId?: number; id: string; mime: string; name: string };
 export type Listing = {
+  shootId?: number;
   id: string;
   address: string;
   city: string;

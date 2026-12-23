@@ -188,13 +188,15 @@ for (const [width, height, theme] of [
     const compact = await more.isVisible();
     if (compact) await more.click();
     const entry = page.getByRole('link', { name: 'Marketing Studio', exact: true });
-    await expect(entry).toHaveAttribute('href', '/marketing-studio/social');
+    await expect(entry).toHaveAttribute('href', '/marketing-studio');
     // On tablets, activate a collapsed sidebar once to reveal its labels.
     if (!compact && await page.getByTestId('application-sidebar').getAttribute('data-state') === 'collapsed') {
       await entry.click();
       await expect(page.getByTestId('application-sidebar')).toHaveAttribute('data-state', 'expanded');
     }
     await entry.click();
+    await expect(page.getByRole('link', {name: 'Edit listing photos'})).toBeVisible();
+    await page.getByRole('link', { name: 'Social Media Studio' }).click();
     await expect(page.getByRole('heading', { name: 'Create a post' })).toBeVisible();
     await expect(page.locator('.ss-photo img[alt*="Margaret"]')).toBeVisible();
     await expectDashboardBackground(page);

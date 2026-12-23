@@ -1,4 +1,4 @@
-import { Armchair, Check, Leaf, MoonStar, Sparkles } from 'lucide-react';
+import { Armchair, Check, Leaf, MoonStar, Snowflake, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { StudioCatalog, StudioPlan } from '@/types/listingStudioClient';
@@ -32,11 +32,11 @@ export function StudioPlanCards({ plans, currentPlanCode, onSelect, canSelect, a
   </div>;
 }
 
-const serviceIcons = { staging: Armchair, decluttering: Sparkles, grass: Leaf, twilight: MoonStar };
+const serviceIcons = { staging: Armchair, decluttering: Sparkles, grass: Leaf, twilight: MoonStar, holiday: Snowflake };
 export function StudioServicePricing({ catalog }: { catalog: StudioCatalog }) {
   return <section aria-labelledby="studio-photo-pricing" className="space-y-4">
     <div><h2 id="studio-photo-pricing" className="text-lg font-semibold tracking-tight">Pay per photo</h2><p className="mt-1 text-sm text-muted-foreground">One photo, one service. Use editing credit or pay for an individual edit.</p></div>
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className={`grid gap-3 sm:grid-cols-2 ${catalog.services.length === 5 ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
       {catalog.services.map(service => { const Icon = serviceIcons[service.id]; return <article key={service.id} className="min-w-0 rounded-2xl border bg-card p-4 lg:p-5">
         <div className="mb-4 flex items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted"><Icon aria-hidden="true" className="h-4 w-4 text-muted-foreground" /></span><h3 className="text-sm font-semibold">{service.name}</h3></div>
         <p className="text-2xl font-semibold tabular-nums">{studioMoney(service.aiPriceCents)}<span className="ml-1 text-xs font-normal text-muted-foreground">/ photo</span></p>

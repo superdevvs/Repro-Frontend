@@ -10,89 +10,94 @@
 .header {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 0 18px;
   justify-content: space-between;
-  gap: 8px 24px;
-  min-height: 72px;
-  margin-bottom: 26px;
+  padding: 16px 0 0;
+  margin-bottom: 22px;
   border-bottom: 1px solid hsl(var(--border));
-  font:
-    500 14px/1.3 Inter,
-    system-ui,
-    sans-serif;
+  font: 500 14px/1.3 Inter, system-ui, sans-serif;
 }
 
-.switcher {
-  display: inline-flex;
-  align-items: stretch;
-  max-width: 100%;
-  margin-block: 8px;
-  padding: 3px;
-  gap: 3px;
-  background: hsl(var(--muted));
-  border-radius: 12px;
-}
-
-.switcher a {
+.heading, .heading a, .switcher a, .tabs :is(a, button) {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 40px;
-  padding: 6px clamp(8px, 1vw, 14px);
-  font-size: 14px;
-  line-height: 1.3;
-  font-weight: 500;
-  text-align: center;
+}
+.heading {
+  gap: 16px;
+  margin-bottom: 14px;
+  font-size: 19px;
+  letter-spacing: -.04em;
+  font-weight: 670;
+}
+.heading a {
+  font-weight: 580;
+  font-size: 13px;
+  letter-spacing: 0;
   border-radius: 9px;
+  padding: 8px 12px;
+  color: hsl(166 54% 27%);
+  background: hsl(163 35% 94%);
+}
+:global(.dark) .heading a {
+  background: #18362e;
+  color: #9fe4c6;
+}
+.switcher {
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  align-items: stretch;
+  max-width: 100%;
+  margin-bottom: 14px;
+  padding: 4px;
+  gap: 2px;
+  background: hsl(var(--muted) / .8);
+  border-radius: 13px;
+}
+.switcher a {
+  min-height: 38px;
+  padding: 5px clamp(7px, 1.2cqw, 19px);
+  font-size: 13px;
+  font-weight: 560;
+  border-radius: 10px;
   color: hsl(var(--muted-foreground));
 }
-
-.switcher a:hover {
-  color: hsl(var(--foreground));
+.switcher svg { width: 16px; height: 16px; flex-shrink: 0; }
+.switcher a:hover, .tabs :is(a, button):hover { color: hsl(var(--foreground)); }
+.header :is(.switcher, .heading) a[aria-current='page'] {
+  background: #103d34;
+  color: white;
+  box-shadow: 0 2px 4px #062f2521;
 }
-
-.switcher a[aria-current='page'] {
-  background: hsl(var(--card));
-  color: hsl(var(--foreground));
-  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
-  font-weight: 600;
+:global(.dark) .header :is(.switcher, .heading) a[aria-current='page'] {
+  background: #9fe4c6;
+  color: #08261e;
 }
-
 .header :is(a, button):focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 1px;
 }
-
 .tabs {
   display: flex;
-  align-self: stretch;
-  gap: clamp(12px, 2.5cqw, 36px);
+  width: 100%;
+  gap: clamp(12px, 2.5cqw, 34px);
+  overflow-x: auto;
 }
-
 .tabs :is(a, button) {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 0 3px;
-  min-height: 48px;
-  /* The Dashboard sizes mobile buttons like inputs. Keep these tabs aligned with links. */
-  font-size: 14px !important;
-  color: hsl(var(--muted-foreground));
+  min-height: 46px;
+  padding-inline: 2px;
+  font-size: 13px !important;
   border-bottom: 2px solid transparent;
+  color: hsl(var(--muted-foreground));
 }
-
-.tabs :is(a, button):hover {
-  color: hsl(var(--foreground));
-}
-
 .tabs :is([aria-current='page'], [aria-pressed='true']) {
-  color: hsl(var(--accent-foreground));
-  border-color: hsl(var(--primary));
-  font-weight: 600;
+  color: hsl(var(--foreground));
+  border-color: currentColor;
+  font-weight: 630;
 }
-
 .tabs b {
   background: #0864db;
   color: white;
@@ -102,118 +107,20 @@
   line-height: 18px;
   text-align: center;
 }
-
-@container (max-width: 840px) {
-  .header {
-    flex-direction: column;
-    gap: 0;
-    min-height: auto;
-    margin-bottom: 20px;
-  }
-  .tabs {
-    justify-content: space-around;
-    gap: 0;
-  }
+@container (max-width: 1020px) {
+  .heading { width: 100%; justify-content: space-between; }
+  .switcher { width: 100%; }
 }
-
-@container (max-width: 500px) {
-  .switcher {
-    width: 100%;
-  }
-  .switcher a {
-    flex: 1 0 auto;
-  }
-  .tabs :is(a, button) {
-    flex-direction: column;
-    gap: 4px;
-    min-height: 58px;
-    padding: 0;
-    font-size: 12px !important;
-  }
-  .tabs b {
-    position: absolute;
-    top: 0;
-    left: calc(50% + 8px);
-  }
+@container (max-width: 660px) {
+  .header { padding-top: 10px; margin-bottom: 16px; }
+  .heading { margin-bottom: 10px; font-size: 17px; }
+  .switcher { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 10px; }
+  .switcher a { padding: 4px; gap: 5px; min-height: 40px; font-size: 12px; }
+  .tabs { justify-content: space-around; gap: 4px; }
+  .tabs :is(a, button) { flex-direction: column; gap: 3px; min-height: 52px; font-size: 12px !important; }
+  .tabs b { position: absolute; top: 0; left: calc(50% + 8px); }
 }
-
-@container (max-width: 345px) {
-  .switcher a {
-    font-size: 13px;
-    padding-inline: 4px;
-  }
-  .switcher svg {
-    display: none;
-  }
-}
-@media (min-width: 1024px) and (max-height: 800px) {
-  .header {
-    min-height: 52px;
-    margin-bottom: 14px;
-  }
-  .switcher {
-    margin-block: 5px;
-  }
-  .switcher a {
-    font-size: 13px;
-    min-height: 32px;
-  }
-  .tabs :is(a, button) {
-    font-size: 13px !important;
-    min-height: 38px;
-  }
-}
-
-.header {
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-.switcher {
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-.switcher a {
-  flex-shrink: 0;
-  font-size: 13px;
-  min-height: 34px;
-}
-@container (max-width:1100px) {
-  .header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-  }
-  .switcher {
-    width: max-content;
-    max-width: 100%;
-  }
-  .tabs {
-    justify-content: flex-start;
-    gap: 20px;
-    overflow: auto;
-  }
-}
-@container (max-width:670px) {
-  .switcher {
-    display: grid;
-    width: 100%;
-    grid-template-columns: auto repeat(2, 1fr);
-    gap: 2px;
-  }
-  .switcher a {
-    min-height: 32px;
-    font-size: 12px;
-    padding: 5px;
-    gap: 4px;
-  }
-  .switcher a:first-child {
-    grid-row: span 2;
-  }
-  .switcher a:first-child svg {
-    display: block;
-  }
-  .tabs {
-    justify-content: space-around;
-    gap: 4px;
-  }
+@container (max-width: 390px) {
+  .switcher a { flex-direction: column; gap: 3px; min-height: 48px; font-size: 11px; }
+  .tabs :is(a, button) { font-size: 11px !important; }
 }

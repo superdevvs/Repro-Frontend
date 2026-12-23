@@ -10,6 +10,8 @@ import { listingStudioClient } from '@/services/listingStudioClientService';
 import { apiClient } from '@/services/api';
 import fixtures from '@/components/listing-studio/client/studioFixtures.test-data.json';
 import type { StudioCatalog, StudioAccount } from '@/types/listingStudioClient';
+// Load the real lazy editor with the test module so its initial transform isn't timed as a user interaction.
+import './GenerationLimitDialog';
 
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 8 }, role: 'client' }) }));
 vi.mock('@/services/api', () => ({ getApiHeaders: () => ({}), getImpersonatedUserId: () => null, apiClient: { get: vi.fn() } }));
@@ -38,6 +40,34 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); });
 describe('Free lightbox generation options', () => {
+  it('keeps the same snow and decorations if a preview reaches its limit and the client reviews a paid edit', async () => {
+    const studioCatalog = fixtures.catalog as StudioCatalog;
+    vi.mocked(listingStudioClient.catalog).mockResolvedValue({ ...studioCatalog, services: [...studioCatalog.services, {
+      ...studioCatalog.services[3], name: 'Christmas weather', id: 'holiday',
+    }] });
+    catalog.scene = { scene: 'exterior', status: 'ready', tools: ['holiday'], suggestions: ['holiday'] };
+    catalog.tools = [{ id: 'holiday', label: 'Christmas weather', enabled: true, remaining: 1, limit: 3, resets_at: null }];
+    vi.mocked(lightboxAiEdits.start).mockRejectedValue({ response: { status: 429, data: { code: 'generation_limit_reached', billing: { plan: 'free' } } } });
+    const original = new Blob(['photo'], { type: 'image/jpeg' });
+    original.slice = vi.fn(() => ({ arrayBuffer: () => Promise.resolve(new Uint8Array([255,216,255]).buffer) }) as unknown as Blob);
+    vi.mocked(apiClient.get).mockResolvedValue({ data: original });
+    const quote = vi.spyOn(listingStudioClient, 'quote');
+    render(<MediaViewer {...props} />);
+    await userEvent.click(await screen.findByRole('tab', { name: 'AI edits' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Christmas weather, .* remaining/ }));
+    await userEvent.click(screen.getByRole('radio', { name: 'No snow' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Minimal' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Palette' }), 'champagne');
+    await userEvent.click(screen.getByRole('switch', { name: 'Add Santa' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Preview edit' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Keep editing your photos' }));
+    await userEvent.click(await dialog.findByRole('button', { name: /Get this edit/ }));
+    expect(await dialog.findByRole('radio', { name: 'No snow' })).toBeChecked();
+    expect(dialog.getByRole('radio', { name: 'Minimal' })).toBeChecked();
+    expect(dialog.getByRole('combobox', { name: 'Palette' })).toHaveValue('champagne');
+    expect(dialog.getByRole('switch', { name: 'Add Santa' })).toHaveAttribute('aria-checked', 'true');
+    expect(quote).not.toHaveBeenCalled();
+  });
   it('uses Studio prices and offers the full photo for review before ordering', async () => {
     const readHeader = { arrayBuffer: () => Promise.resolve(new Uint8Array([255,216,255]).buffer) };
     const original = new Blob(['photo'], { type: 'image/jpeg' });
@@ -49,7 +79,7 @@ describe('Free lightbox generation options', () => {
     const offer = await within(dialog).findByRole('button', { name: /Get this edit/ });
     const price = fixtures.catalog.services.find(item => item.id === 'staging')!.aiPriceCents;
     expect(offer).toHaveTextContent('$' + price / 100);
-    expect(within(dialog).getByRole('link', { name: /View plans/ })).toHaveAttribute('href', '/listing-studio?tab=billing&source=lightbox');
+    expect(within(dialog).getByRole('link', { name: /View plans/ })).toHaveAttribute('href', '/marketing-studio/listing?tab=billing&source=lightbox');
     await userEvent.click(offer);
     expect(await screen.findByRole('button', { name: 'Review price' })).toBeEnabled();
     expect(apiClient.get).toHaveBeenCalledWith('/images/18/download/original', expect.objectContaining({ responseType: 'blob' }));

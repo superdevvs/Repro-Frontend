@@ -1,3 +1,4 @@
+import { canOpenMarketing } from '@/utils/listingStudio';
 import { lazy, Suspense, useState } from 'react';
 import { Link, NavLink, Navigate, Routes, Route, useNavigate, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -30,7 +31,7 @@ const tabs = [
 ] as const;
 export default function SocialStudio() {
   const { user, role, isImpersonating } = useAuth();
-  if (!user?.id || role !== 'client' || isImpersonating || user.isActive === false)
+  if (!user?.id || !canOpenMarketing(user.role ?? role, isImpersonating, user.isActive))
     return <Navigate to="/dashboard" replace />;
   return <StudioShell key={user.id} scope={String(user.id)} />;
 }

@@ -12,6 +12,7 @@ interface EditorShellProps {
   shootLabel: string;
   onBack: () => void;
   backLabel?: string;
+  settingsLabel?: string;
   onChangeSource?: () => void;
   modeControl?: ReactNode;
   actions: ReactNode;
@@ -25,7 +26,7 @@ interface EditorShellProps {
 }
 
 /** The existing dashboard owns global navigation; this is the single local editor tier. */
-export function EditorShell({ compact = false, title, subtitle, shootLabel, onBack, backLabel = 'Back to AI editing', onChangeSource, modeControl, actions, mobileContent, inspector, inspectorFooter, filmstrip, children, error, status }: EditorShellProps) {
+export function EditorShell({ compact = false, title, subtitle, shootLabel, onBack, backLabel = 'Back to AI editing', settingsLabel, onChangeSource, modeControl, actions, mobileContent, inspector, inspectorFooter, filmstrip, children, error, status }: EditorShellProps) {
   return (
     <section className={`v4-editor${compact ? ' v4-editor-compact' : ''}`} aria-label={`${title} workspace`}>
       <header className="v4-editor-toolbar">
@@ -36,7 +37,7 @@ export function EditorShell({ compact = false, title, subtitle, shootLabel, onBa
         <span className="v4-editor-status" aria-live="polite">{status}</span>
         <div className="v4-editor-desktop-actions">{actions}</div>
         <Dialog>
-          <DialogTrigger asChild><Button variant="outline" size="icon" className="v4-editor-inspector-trigger" aria-label="Edit settings"><SlidersHorizontal /></Button></DialogTrigger>
+          <DialogTrigger asChild><Button variant="outline" size={settingsLabel ? 'sm' : 'icon'} className="v4-editor-inspector-trigger gap-1" aria-label={settingsLabel || 'Edit settings'}><SlidersHorizontal />{settingsLabel}</Button></DialogTrigger>
           <DialogContent className="v4-editor-dialog v4-editor-settings-dialog">
             <div className="v4-editor-settings-heading"><DialogTitle>Edit settings</DialogTitle><DialogDescription>{subtitle}</DialogDescription></div>
             <div className="v4-editor-settings-content">{inspector}</div>

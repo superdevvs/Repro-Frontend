@@ -4,8 +4,8 @@ export type BatchSource = { catalog?: EditCatalog; error?: string };
 export type PhotoMark = { tool: EditTool; signature: string; settings: EditSettings };
 
 export function sharedSettings(settings: EditSettings): EditSettings {
-  const { room_type, style, sky, ratio } = settings;
-  return Object.fromEntries(Object.entries({ room_type, style, sky, ratio }).filter(([, value]) => value !== undefined));
+  const { room_type, style, sky, ratio, snow, decorations, santa, video } = settings;
+  return Object.fromEntries(Object.entries({ room_type, style, sky, ratio, snow, decorations, santa, video }).filter(([, value]) => value !== undefined));
 }
 
 export function batchEditPlan(ids: string[], sources: Record<string, BatchSource>, tool: EditTool | undefined,

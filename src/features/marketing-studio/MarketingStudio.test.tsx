@@ -63,8 +63,8 @@ it('switches between the existing social calendar and local print projects', asy
 });
 
 it.each([
-  ['admin', false, true],
-  ['superadmin', false, true],
+  ['admin', true, true],
+  ['superadmin', false, false],
   ['salesRep', false, true],
   ['client', true, true],
   ['client', false, false],
@@ -76,4 +76,14 @@ it.each([
   expect(await screen.findByText('Dashboard')).toBeInTheDocument();
   expect(loadLibrary).not.toHaveBeenCalled();
   expect(studio.posts).not.toHaveBeenCalled();
+});
+
+it.each(['admin','superadmin','editing_manager'])('allows %s to use print and social with insights and listing navigation', async role => {
+  session.role = role;
+  openStudio('/marketing-studio/print');
+  expect(await screen.findByText(/Saved on this device/)).toBeInTheDocument();
+  expect(screen.getByRole('link', {name:'Insights'})).toHaveAttribute('href','/marketing-studio/insights');
+  expect(screen.getByRole('link', {name:'Listings'})).toHaveAttribute('href','/marketing-studio/listing');
+  fireEvent.click(screen.getByRole('link', {name: 'Social Media Studio'}));
+  expect(await screen.findByRole('heading', { name: 'Create a post' })).toBeInTheDocument();
 });

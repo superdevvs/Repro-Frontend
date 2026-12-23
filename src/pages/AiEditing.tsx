@@ -1,16 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePageLoading } from '@/hooks/use-page-loading';
+import { canViewStudioPricing } from '@/lib/studioBillingAccess';
 import { usePermission } from '@/hooks/usePermission';
-import { Link, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowUpRight, Image as ImageIcon, RefreshCw, ShieldCheck, Sparkles, Video } from 'lucide-react';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { LISTING_STUDIO_EDITOR_SECTION } from '@/config/listingStudio';
-import pricingStyles from '@/components/listing-studio/staff/StudioPricingOverview.module.css';
-import { canOpenListingStudioInAiEditing, canUseListingStudioRevisions } from '@/utils/listingStudio';
+import { LISTING_STUDIO_CLIENT_PATH, LISTING_STUDIO_EDITOR_SECTION, listingStudioManageHref } from '@/config/listingStudio';
+import { canUseListingStudioRevisions, isMarketingStaff } from '@/utils/listingStudio';
 import { studioRevisionsDashboardHref } from '@/utils/studioRevisionNavigation';
 import { readShootStudioEntry } from '@/components/studio/shootStudioDeepLink';
 import { studioError, studioWorkspaceService, workspaceSources, type StudioWorkspaceSummary } from '@/services/studioWorkspaceService';
@@ -24,12 +24,10 @@ import { PhotoWorkspace } from '@/components/ai-editing/v4/PhotoWorkspace';
 import { VideoWorkspace } from '@/components/ai-editing/v4/VideoWorkspace';
 import { presetAvailability, studioProviderService, type StudioCapabilities } from '@/services/studioProviderService';
 import { approveEditingReview } from '@/services/shootMediaService';
-import { getApiHeaders } from '@/services/api';
+import { apiClient, getApiHeaders } from '@/services/api';
 
 const StudioVideoEditor = lazy(() => import('@/features/studio-video/editor/StudioVideoEditor'));
-const ListingStudioStaffWorkspace = lazy(() =>
-  import('./ListingStudioManage').then(module => ({ default: module.ListingStudioStaffWorkspace })),
-);
+
 
 type EditingMode = V4Preset['kind'];
 const sectionClass = 'rounded-full px-3 py-2 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:px-6 sm:text-sm';
@@ -39,19 +37,23 @@ export default function AiEditing() {
   const permission = usePermission();
   const [params, setParams] = useSearchParams();
   const ownActiveAccount = Boolean(user && isAuthenticated && !isImpersonating && user.isActive !== false);
-  const canOpenPricing = isAuthenticated && canOpenListingStudioInAiEditing(user?.role, true, isImpersonating, user?.isActive);
-  const canOpenRevisions = ownActiveAccount && permission.can('dashboard', 'view') && canUseListingStudioRevisions(role, user?.secondary_roles);
-  const showListingStudio = canOpenPricing || canOpenRevisions;
+  const { hash } = useLocation();
   const selected = params.get('section');
   const shootEntry = readShootStudioEntry(params);
   const mode: EditingMode = shootEntry ? shootEntry.media === 'videos' ? 'video' : 'image' : selected === 'video' ? 'video' : 'image';
-  const inListingStudio = showListingStudio && selected === LISTING_STUDIO_EDITOR_SECTION && !params.get('workspace');
-  const section = inListingStudio ? LISTING_STUDIO_EDITOR_SECTION : mode;
   const inWorkspace = Boolean(params.get('workspace'));
-  const [mediaVisited, setMediaVisited] = useState(!inListingStudio);
-  useEffect(() => {
-    if (!inListingStudio) setMediaVisited(true);
-  }, [inListingStudio]);
+  if (selected === LISTING_STUDIO_EDITOR_SECTION && !inWorkspace && ownActiveAccount) {
+    if (canViewStudioPricing(user?.role)) {
+      const next = new URLSearchParams(params);
+      const clientId = next.get('clientId') || undefined;
+      next.delete('section');
+      next.delete('clientId');
+      return <Navigate replace to={listingStudioManageHref({ clientId, search: next.toString(), hash })} />;
+    }
+    if (permission.can('dashboard', 'view') && canUseListingStudioRevisions(role, user?.secondary_roles))
+      return <Navigate replace to={studioRevisionsDashboardHref('')} />;
+  }
+  const section = mode;
   const changeSection = (next: string) => {
     if (next === section) return;
     setParams(current => {
@@ -59,28 +61,23 @@ export default function AiEditing() {
       search.set('section', next);
       // A section switch is separate from the shoot or client deep link that opened the page.
       ['rec', 'media', 'preset', 'wf', 'clientId', 'tab'].forEach(key => search.delete(key));
-      if (next === LISTING_STUDIO_EDITOR_SECTION) search.delete('d');
       return search;
     });
   };
 
   return (
     <DashboardLayout hideFooter>
-      <Tabs value={section} onValueChange={changeSection} className={inWorkspace ? 'flex h-full min-h-0 flex-col' : inListingStudio ? pricingStyles.surface : 'min-w-0'}>
+      <Tabs value={section} onValueChange={changeSection} className={inWorkspace ? 'flex h-full min-h-0 flex-col' : 'min-w-0'}>
         {!inWorkspace && (
-          <div className={inListingStudio ? pricingStyles.dock : 'flex justify-center pt-4 sm:pt-7'}>
+          <div className="flex justify-center pt-4 sm:pt-7">
             <TabsList aria-label="AI Editing sections" className="h-auto max-w-full rounded-full bg-muted/40 p-1">
               <TabsTrigger value="image" className={sectionClass}>
-                {inListingStudio && <ImageIcon aria-hidden="true" />}Image
+                Image
               </TabsTrigger>
               <TabsTrigger value="video" className={sectionClass}>
-                {inListingStudio && <Video aria-hidden="true" />}Video
+                Video
               </TabsTrigger>
-              {showListingStudio && (
-                <TabsTrigger value={LISTING_STUDIO_EDITOR_SECTION} className={sectionClass}>
-                  {inListingStudio && <Sparkles aria-hidden="true" />}Listing Studio
-                </TabsTrigger>
-              )}
+
             </TabsList>
           </div>
         )}
@@ -89,36 +86,7 @@ export default function AiEditing() {
           className={inWorkspace ? 'm-0 flex min-h-0 flex-1 flex-col' : 'm-0'}
           {...(inWorkspace ? { role: 'region', 'aria-label': 'Editing workspace', 'aria-labelledby': undefined, tabIndex: -1 } : {})}
         >
-          {(!inListingStudio || mediaVisited) && (
-            <div hidden={inListingStudio} className={inWorkspace ? 'flex min-h-0 flex-1 flex-col' : undefined}>
-              <MediaEditingWorkflow key={user?.id} mode={mode} active={!inListingStudio} />
-            </div>
-          )}
-          {inListingStudio && (
-            <div className={pricingStyles.workspace}>
-              {canOpenPricing && (
-                <Suspense fallback={<p role="status" className="p-4 text-sm">Loading Listing Studio…</p>}>
-                  <ListingStudioStaffWorkspace clientId={params.get('clientId') ?? undefined} embedded />
-                </Suspense>
-              )}
-              {canOpenRevisions && (
-                <section className={pricingStyles.revisions} aria-label="Studio revisions">
-                  <div>
-                    <h2>Studio revisions</h2>
-                    <p>Review and deliver client edits in Dashboard Requests.</p>
-                  </div>
-                  <Button asChild variant="outline" className={pricingStyles.action}>
-                    <Link to={studioRevisionsDashboardHref('')}>
-                      Open Studio revisions <ArrowUpRight aria-hidden="true" />
-                    </Link>
-                  </Button>
-                  <span className={pricingStyles.mobileHint}>
-                    <ShieldCheck aria-hidden="true" />Staff edits don’t use client credits.
-                  </span>
-                </section>
-              )}
-            </div>
-          )}
+          <MediaEditingWorkflow key={user?.id} mode={mode} active />
         </TabsContent>
       </Tabs>
     </DashboardLayout>
@@ -127,7 +95,8 @@ export default function AiEditing() {
 
 /** Persists the media workspace and draft before running provider jobs. */
 function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; active: boolean }) {
-  const { user } = useAuth();
+  const { user, isImpersonating } = useAuth();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const workspaceId = params.get('workspace');
   const entryKey = JSON.stringify(['d', 'rec', 'media', 'preset'].map(key => params.get(key)));
@@ -283,6 +252,32 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
     }
     finally { lock.current = false; setBusy(false); }
   };
+  const openHoliday = async () => {
+    if (lock.current) return;
+    const next = new URLSearchParams({ tab: 'listing', preset: 'holiday', output: mode });
+    if (media.length) {
+      const [photo] = media;
+      if (media.length !== 1 || photo.kind !== 'image' || !photo.shootId || !photo.fileId) {
+        setError('Choose one exterior photo from a delivered listing to use Christmas weather.');
+        return;
+      }
+      lock.current = true;
+      setBusy(true);
+      try {
+        const { data } = await apiClient.get<{ id: string }>('/marketing-studio/listing-for-photo/' + photo.shootId + '/' + photo.fileId);
+        next.set('listing', data.id);
+        next.set('file', String(photo.fileId));
+      } catch {
+        setError('This photo is unavailable in Marketing Studio. Choose a released exterior photo.');
+        return;
+      } finally {
+        lock.current = false;
+        setBusy(false);
+      }
+    }
+    navigate(LISTING_STUDIO_CLIENT_PATH + '?' + next);
+  };
+
   const start = async (prompt: string, chosen = preset, sources = media, projectName = label, intent?: { style?: string; effect?: string }) => {
     const availability = presetAvailability(chosen.id, capabilities);
     if (!availability.ready) { setError(availability.reason || 'This edit is not available yet.'); return; }
@@ -345,6 +340,7 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
         initialStyleSlug={params.get('videoStyle')} initialEffectSlug={params.get('videoEffect')} onIntentHandled={clearVideoIntent} /></Suspense> : props.preset.kind === 'video' ? <VideoWorkspace {...props} /> : <PhotoWorkspace {...props} /> : <>
         {(error || historyError) && <div role="alert" className="mx-auto mb-3 flex max-w-[1132px] items-center gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm"><AlertCircle size={17} className="shrink-0 text-destructive" /><span className="flex-1">{error || historyError}</span><Button variant="ghost" size="sm" onClick={() => workspaceId ? void refreshWorkspace(workspaceId) : void refreshHistory()}><RefreshCw size={14} className="mr-1" />Retry</Button>{workspaceId && <Button variant="outline" size="sm" onClick={back}>Back</Button>}</div>}
         {!workspaceId && <StudioHome active={isActive} onSearch={isActive ? refreshHistory : undefined} historyLoading={historySearching} historyError={!!historyError} capabilities={capabilities} name={user?.name?.split(' ')[0] || 'there'} view={view} onView={setView} mode={mode} media={media} label={label} preset={preset} onPreset={setPreset} onMedia={() => setPicker(true)} onStart={(prompt, p) => void start(prompt, p)}
+          onHoliday={!isImpersonating && isMarketingStaff(user?.role) && capabilities?.holidayUntil && Date.parse(capabilities.holidayUntil) > Date.now() ? openHoliday : undefined}
           onVideoStyle={style => pickVideoPreset({ style, prompt: '' })} onVideoEffect={(effect, prompt) => pickVideoPreset({ effect, prompt })}
           busy={busy} workspaces={history} onResume={openWorkspace} onRefresh={() => void refreshHistory()} />}
       </>}

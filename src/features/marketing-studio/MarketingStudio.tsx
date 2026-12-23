@@ -2,19 +2,25 @@ import { lazy, Suspense } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { canOpenMarketing } from './printModel';
+import { canOpenMarketing, isMarketingStaff } from '@/utils/listingStudio';
 import { PrintStudio } from './PrintStudio';
 import { projectApi } from './studioProject';
 import { StudioHome } from './StudioHome';
 import styles from './StudioSwitcher.module.css';
 
+const Insights = lazy(() => import('./StudioInsights'));
 const Reel = lazy(() => import('./reels/ReelEditor'));
 const Publication = lazy(() => import('./publications/PublicationEditor'));
 export default function MarketingStudio() {
   const { user, isImpersonating, role } = useAuth();
   const { pathname } = useLocation();
-  if (!user?.id || !canOpenMarketing(role, isImpersonating, user.isActive))
+  if (!user?.id || !canOpenMarketing(user.role ?? role, isImpersonating, user.isActive))
     return <Navigate to="/dashboard" replace />;
+  if (pathname.replace(/\/$/, '') === '/marketing-studio/insights') {
+    return isMarketingStaff(user.role ?? role)
+      ? <Suspense fallback={<p role="status">Loading insights…</p>}><Insights key={user.id} scope={String(user.id)} /></Suspense>
+      : <Navigate to="/marketing-studio" replace />;
+  }
   return <StudioRoute scope={String(user.id)} agent={user.name || ''} key={user.id + pathname} />;
 }
 function StudioRoute({ scope, agent }: { scope: string; agent: string }) {

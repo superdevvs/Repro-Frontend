@@ -249,7 +249,7 @@ describe('Enhance in the media viewer', () => {
     api.status.mockResolvedValue({ ...photo, remaining: 0 });
     const first = render(<MediaViewer {...viewer} />);
     fireEvent.click(await screen.findByRole('button', { name: /Enhance, 0\/10/ }));
-    expect(screen.getByRole('link', { name: 'View plans' })).toHaveAttribute('href', '/listing-studio?tab=billing');
+    expect(screen.getByRole('link', { name: 'View plans' })).toHaveAttribute('href', '/marketing-studio/listing?tab=billing');
     expect(api.start).not.toHaveBeenCalled();
     first.unmount();
     api.status.mockResolvedValue({ ...ready, remaining: 0 });

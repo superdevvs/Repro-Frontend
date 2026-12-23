@@ -101,7 +101,7 @@ export function StudioCard({ accountId, offer, video, setVideo, finish, deck }: 
       if (result.url && Date.now() >= deadline) finish();
       else if (result.url) window.location.assign(studioCheckoutUrl(result.url));
       else if (result.status === 'awaiting_webhook' || result.status === 'paid') {
-        window.location.assign('/listing-studio?tab=new&checkout=returned');
+        window.location.assign('/marketing-studio/listing?tab=new&checkout=returned');
       } else setError('Checkout is pending. Try again to check its status.');
     } catch (reason) {
       const details = normalizeApiError(reason);

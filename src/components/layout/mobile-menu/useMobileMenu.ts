@@ -8,7 +8,7 @@ import { usePermission } from '@/hooks/usePermission';
 import { canUseEmailWorkspace } from '@/utils/messagingRoles';
 import { MESSAGING_SUPPORT_URL } from '@/pages/messaging/messagingSupport';
 import { useLinkedSharedVisibility } from '@/hooks/useLinkedSharedVisibility';
-import { canOpenListingStudioInAiEditing, canUseListingStudio, listingStudioIsExternal, listingStudioHref } from '@/utils/listingStudio';
+import { marketingDestination } from '@/utils/listingStudio';
 import { canOpenSchedulingSettings, LEGACY_SCHEDULING_SETTINGS_PATH } from '@/config/schedulingSettings';
 
 export interface MobileMenuItem {
@@ -25,7 +25,7 @@ export const useMobileMenu = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const location = useLocation();
   const { pathname } = location;
-  const { role, user, isImpersonating, logout } = useAuth();
+  const { role, user, originalUser, isImpersonating, logout } = useAuth();
   const permission = usePermission();
   const canViewEmail = canUseEmailWorkspace(role) && permission.can('messaging-email', 'view');
   const canViewAiEditing = permission.can('ai-editing', 'view');
@@ -33,8 +33,7 @@ export const useMobileMenu = () => {
   const showStandaloneScheduling = canOpenSchedulingSettings(role)
     && permission.can('scheduling-settings', 'view')
     && !canViewSettings;
-  const showStandaloneListingStudio = canUseListingStudio(role, user?.secondary_roles)
-    && !canOpenListingStudioInAiEditing(user?.role ?? role, canViewAiEditing, isImpersonating, user?.isActive);
+  const marketingHref = marketingDestination(location, user?.role ?? role, user?.secondary_roles, isImpersonating, user?.isActive, originalUser?.role);
   const linkedSharedVisibility = useLinkedSharedVisibility();
   const canViewShared = linkedSharedVisibility.data.hasLinkedAccounts;
 
@@ -123,19 +122,12 @@ export const useMobileMenu = () => {
       visible: permission.can('portal', 'view'),
     },
     {
-      to: listingStudioHref(location, user?.role ?? role, user?.secondary_roles),
-      external: listingStudioIsExternal(role, user?.secondary_roles),
-      icon: "Sparkles",
-      label: "Listing Studio",
-      isActive: pathname === '/listing-studio' || pathname === '/listing-studio/manage' || pathname.startsWith('/listing-studio/manage/'),
-      visible: showStandaloneListingStudio,
-    },
-    {
-      to: "/marketing-studio",
+      to: marketingHref ?? '/marketing-studio',
+      external: marketingHref?.startsWith('https://'),
       icon: "Megaphone",
       label: "Marketing Studio",
       isActive: pathname === '/marketing-studio' || pathname.startsWith('/marketing-studio/'),
-      visible: role === 'client' && !isImpersonating && user?.isActive !== false,
+      visible: !!marketingHref,
     },
     {
       to: "/accounting",

@@ -27,7 +27,7 @@ function CreditLink({ to, label, isCollapsed, onNavigate, children }: Props & { 
 function AccountCreditCard({ isCollapsed, onNavigate }: Props) {
   const account = useStudioAccount();
   const data = account.data;
-  const destination = '/listing-studio?tab=billing';
+  const destination = '/marketing-studio/listing?tab=billing';
   const unavailable = account.isError || (!data && !account.isPending);
   const available = data ? studioMoney(data.credits.availableCents) : '';
   const reserved = data && data.credits.reservedCents > 0 ? studioMoney(data.credits.reservedCents) : '';

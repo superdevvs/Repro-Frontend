@@ -1,5 +1,7 @@
 import { stagingFurnitureStyles, type EditSettings, type EditTool, type ToolAllowance } from '@/services/lightboxAiEdits';
 import { useId } from 'react';
+import { HolidayControls } from '@/components/listing-studio/client/HolidayControls';
+import { holidaySettings } from '@/lib/studioHoliday';
 
 const roomTypes = { living: 'Living room', bed: 'Bedroom', kitchen: 'Kitchen', dining: 'Dining room', home_office: 'Home office', outdoor: 'Outdoor', kids_room: 'Kids’ room' };
 type Option = ['room_type' | 'style' | 'sky' | 'ratio', string, Record<string, string>];
@@ -9,9 +11,11 @@ const options: Partial<Record<EditTool, Option[]>> = {
   'extend-vertically': [['ratio', 'Aspect ratio', { '4:5': '4:5 · Portrait', '9:16': '9:16 · Story' }]],
 };
 
-export function EditOptions({ tool, settings, onChange }: { tool: ToolAllowance; settings: EditSettings; onChange: (settings: EditSettings) => void }) {
+export function EditOptions({ tool, settings, onChange, busy }: { tool: ToolAllowance; settings: EditSettings; onChange: (settings: EditSettings) => void; busy?: boolean }) {
   const styles = tool.styles ?? [];
   const descriptionId = useId();
+  if (tool.id === 'holiday') return <HolidayControls value={holidaySettings(settings)} onChange={onChange}
+    availableUntil={tool.availableUntil} disabled={busy} />;
   const field = tool.id === 'sky-replacement' ? 'sky' : 'style';
   const staging = tool.id === 'virtual-staging';
   const controls = (options[tool.id] ?? []).filter(([key]) => !styles.length || key !== field);

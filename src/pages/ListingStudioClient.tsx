@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { Eye, Loader2 } from 'lucide-react';
+import { Eye, Loader2, History, Images, Upload, Wallet } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -15,6 +15,9 @@ import { listingStudioClient, studioCheckoutUrl } from '@/services/listingStudio
 import type { StudioOrder, StudioService } from '@/types/listingStudioClient';
 import { useStudioAccount } from '@/hooks/useStudioAccount';
 import { studioClientScope } from '@/lib/studioBillingAccess';
+import { StudioSwitcher } from '@/features/marketing-studio/StudioSwitcher';
+import { ListingGallery } from '@/features/marketing-studio/ListingGallery';
+import studioStyles from '@/features/marketing-studio/StudioSwitcher.module.css';
 import '@/components/listing-studio/client/studioClient.css';
 
 const tabs = ['photos', 'new', 'billing'];
@@ -31,7 +34,9 @@ export default function ListingStudioClient() {
 function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly: boolean }) {
   const queryClient = useQueryClient(); const [params, setParams] = useSearchParams();
   const { user } = useAuth();
-  const activeTab = tabs.includes(params.get('tab') ?? '') ? params.get('tab')! : 'new';
+  const tab = params.get('tab');
+  const activeTab = tab && tabs.includes(tab) ? tab
+    : !readOnly && (tab === 'listing' || (!tab && params.has('listing'))) ? 'listing' : 'new';
   const rawOrderId = params.get('order'); const selectedOrderId = rawOrderId && orderIdPattern.test(rawOrderId) ? rawOrderId : null;
   const [revision, setRevision] = useState<StudioRevisionSource | null>(null);
   const [file, setFile] = useState<File | null>(null); const [service, setService] = useState<StudioService>('staging');
@@ -101,7 +106,8 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
     if (main && !canvas) main.scrollTop = 0;
   }, [activeTab, canvas]);
 
-  return <div ref={pageRef} className={canvas ? 'studio-client-page flex min-h-0 flex-1 flex-col' : 'studio-client-page flex w-full min-w-0 flex-auto flex-col space-y-6 px-1 pt-3 sm:px-5 lg:pt-8 xl:px-9'}>
+  return <div ref={pageRef} className={canvas ? 'studio-client-page flex min-h-0 flex-1 flex-col' : studioStyles.page + ' studio-client-page flex min-w-0 flex-auto flex-col'}>
+    {!canvas && !readOnly && <StudioSwitcher />}
     {readOnly && <div className="flex shrink-0 items-center gap-2 rounded-xl border bg-muted/40 px-3 py-2 text-xs leading-5 text-muted-foreground sm:text-sm">
       <Eye aria-hidden="true" className="h-4 w-4 shrink-0" />
       <p><strong className="font-medium text-foreground">Read-only preview.</strong> Editing, downloads and billing changes are disabled.</p>
@@ -116,11 +122,13 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
       <Tabs value={activeTab} onValueChange={tab => changeTab(tab)} className={canvas ? 'flex min-h-0 flex-1 flex-col' : 'studio-client-tabs flex flex-auto flex-col'}>
         {!canvas && (
           <TabsList aria-label="Listing Studio" className="studio-client-dock">
-            <TabsTrigger value="new">Studio</TabsTrigger>
-            <TabsTrigger value="photos">My edits</TabsTrigger>
-            <TabsTrigger value="billing">Credits and plans</TabsTrigger>
+            <TabsTrigger value="new"><Upload />Upload photo</TabsTrigger>
+            {!readOnly && <TabsTrigger value="listing"><Images />Listing photos</TabsTrigger>}
+            <TabsTrigger value="photos"><History />My edits</TabsTrigger>
+            <TabsTrigger value="billing"><Wallet />Credits &amp; plans</TabsTrigger>
           </TabsList>
         )}
+        {!readOnly && <TabsContent value="listing" className="m-0"><ListingGallery scope={accountId} /></TabsContent>}
         <TabsContent value="photos" className={canvas ? 'm-0 flex min-h-0 flex-1 flex-col' : 'm-0'}><StudioPhotos readOnly={readOnly} accountId={accountId} catalog={catalog.data} selectedOrderId={selectedOrderId} onSelectOrder={id => changeTab('photos', id)} onBack={() => changeTab('photos')} onRevision={beginRevision} onNewEdit={newEdit} onCheckout={order => void checkout(order)} checkoutBusy={checkoutBusy} /></TabsContent>
         <TabsContent value="new" className={canvas ? 'm-0 flex min-h-0 flex-1 flex-col' : 'm-0'}>{!readOnly && (file || revision || recovering) ? <StudioNewEdit key={revision ? `${revision.source.kind}:${revision.source.id}` : file ? `${file.name}:${file.lastModified}` : 'recover'} accountId={accountId} account={account.data} catalog={catalog.data} revision={revision} presentation={canvas ? 'canvas' : 'default'} initialFile={file ?? undefined} initialService={service} onBack={() => { setFile(null); changeTab('photos'); }} onCancelRevision={newEdit} onCreated={created} /> : <StudioClientHome generations={account.data.generationCredits?.sharedRemaining} readOnly={readOnly} accountId={accountId} catalog={catalog.data} name={user?.name?.split(' ')[0] || 'there'} onFile={(photo, preset) => { setService(preset); setFile(photo); setParams(current => { const next = new URLSearchParams(current); next.set('tab', 'new'); next.set('edit', '1'); next.delete('order'); return next; }); }} onHistory={() => changeTab('photos')} onOrder={id => changeTab('photos', id)} />}</TabsContent>
         <TabsContent value="billing" className="m-0"><StudioBilling readOnly={readOnly} onNewEdit={newEdit} accountId={accountId} account={account.data} catalog={catalog.data} lightbox={params.get('source') === 'lightbox'} initialPlanCode={params.get('plan')} onPlanConsumed={() => setParams(current => { const next = new URLSearchParams(current); next.delete('plan'); return next; }, { replace: true })} /></TabsContent>

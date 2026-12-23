@@ -180,5 +180,4 @@ export const paper = (art: Artwork) => {
   const edge = art.bleed ? 0.125 : 0;
   return { w: w + edge * 2, h: h + edge * 2, edge };
 };
-export const canOpenMarketing = (role?: string, impersonating = false, active = true) =>
-  role === 'client' && !impersonating && active !== false;
+export { canOpenMarketing } from '@/utils/listingStudio';

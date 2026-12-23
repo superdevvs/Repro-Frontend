@@ -25,12 +25,12 @@ describe('persistent Studio credit', () => {
   it.each([false, true])('shows shared generations separately from a zero dollar balance (collapsed=%s)', collapsed => {
     state.query.data = { ...fixture.account, subscription: null, credits: { ...fixture.account.credits, availableCents: 0, reservedCents: 0 }, generationCredits: { sharedRemaining: 135 } };
     show('/dashboard', collapsed);
-    expect(screen.getByRole('link', { name: /\$0 editing credit available\. 135 generation credits/ }).getAttribute('href')).toBe('/listing-studio?tab=billing');
+    expect(screen.getByRole('link', { name: /\$0 editing credit available\. 135 generation credits/ }).getAttribute('href')).toBe('/marketing-studio/listing?tab=billing');
     expect(screen.getByText(collapsed ? '135' : '135 generation credits')).toBeTruthy();
   });
   it('uses the server available amount and opens the editing billing page', () => {
     show();
-    expect(screen.getByRole('link').getAttribute('href')).toBe('/listing-studio?tab=billing');
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/marketing-studio/listing?tab=billing');
     expect(screen.getByText('$125.50')).toBeTruthy();
     expect(screen.getByText('$15 reserved')).toBeTruthy();
     expect(screen.getByText(/Pro/)).toBeTruthy();
@@ -77,7 +77,7 @@ describe('persistent Studio credit', () => {
     expect(state.account).not.toHaveBeenCalled();
   });
   it.each(['salesRep', 'rep', 'superadmin', 'admin', 'editing_manager', 'editingManager'].flatMap(role =>
-    ['/dashboard', '/listing-studio/manage/81?tab=billing'].flatMap(path => [false, true].map(collapsed => ({ role, path, collapsed }))),
+    ['/dashboard', '/marketing-studio/listing/manage/81?tab=billing'].flatMap(path => [false, true].map(collapsed => ({ role, path, collapsed }))),
   ))('hides staff credit and launcher for $role on $path (collapsed=$collapsed)', ({ role, path, collapsed }) => {
     state.auth.user.role = role;
     state.query.data = { ...(state.query.data as object), client: { id: '81', name: 'Jane Client', email: 'jane@example.test' }, management: { canPurchase: true, canManageSubscription: false } };
@@ -87,8 +87,8 @@ describe('persistent Studio credit', () => {
     expect(state.account).not.toHaveBeenCalled();
   });
   it('always reads the primary client own balance, regardless of a managed route parameter', () => {
-    show('/listing-studio/manage/81?tab=billing');
+    show('/marketing-studio/listing/manage/81?tab=billing');
     expect(state.account).toHaveBeenCalledWith(undefined);
-    expect(screen.getByRole('link').getAttribute('href')).toBe('/listing-studio?tab=billing');
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/marketing-studio/listing?tab=billing');
   });
 });

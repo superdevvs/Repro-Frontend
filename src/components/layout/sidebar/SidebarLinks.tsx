@@ -31,7 +31,7 @@ import {
   Handshake as HandshakeIcon,
 } from 'lucide-react';
 import styles from './SidebarLinks.module.css';
-import { canOpenListingStudioInAiEditing, canUseListingStudio, listingStudioIsExternal, listingStudioHref } from '@/utils/listingStudio';
+import { marketingDestination } from '@/utils/listingStudio';
 import { canOpenSchedulingSettings, LEGACY_SCHEDULING_SETTINGS_PATH } from '@/config/schedulingSettings';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useMessagingBadgeCounts } from '@/hooks/useMessagingBadgeCounts';
@@ -77,7 +77,7 @@ const MotionLink = motion(Link);
 export function SidebarLinks({ isCollapsed, role }: SidebarLinksProps) {
   const location = useLocation();
   const { pathname } = location;
-  const { user, isImpersonating } = useAuth();
+  const { user, originalUser, isImpersonating } = useAuth();
   const navListRef = React.useRef<HTMLDivElement | null>(null);
   const [activeIndicator, setActiveIndicator] = React.useState<{
     top: number;
@@ -108,8 +108,7 @@ export function SidebarLinks({ isCollapsed, role }: SidebarLinksProps) {
   const canViewCalls = permission.can('voice-calls', 'view');
   const canViewSupport = permission.can('support', 'view');
   const canViewAiEditing = permission.can('ai-editing', 'view');
-  const showStandaloneListingStudio = canUseListingStudio(role, user?.secondary_roles)
-    && !canOpenListingStudioInAiEditing(user?.role ?? role, canViewAiEditing, isImpersonating, user?.isActive);
+  const marketingHref = marketingDestination(location, user?.role ?? role, user?.secondary_roles, isImpersonating, user?.isActive, originalUser?.role);
   const canViewRobbie = permission.can('robbie', 'view');
   const messagingBadges = useMessagingBadgeCounts();
 
@@ -159,7 +158,7 @@ export function SidebarLinks({ isCollapsed, role }: SidebarLinksProps) {
     window.addEventListener('resize', measureActiveIndicator);
 
     return () => window.removeEventListener('resize', measureActiveIndicator);
-  }, [pathname, role, canViewShared, canBookShoot, showStandaloneScheduling, canViewPortal, showStandaloneListingStudio, canViewAccounting, canViewEmailInbox, canViewMessagingOverview, canViewSms, canViewCalls, canViewSupport, canViewAiEditing, canViewRobbie, canViewCrm, measureActiveIndicator]);
+  }, [pathname, role, canViewShared, canBookShoot, showStandaloneScheduling, canViewPortal, marketingHref, canViewAccounting, canViewEmailInbox, canViewMessagingOverview, canViewSms, canViewCalls, canViewSupport, canViewAiEditing, canViewRobbie, canViewCrm, measureActiveIndicator]);
 
   React.useLayoutEffect(() => {
     setActiveIndicator(null);
@@ -361,20 +360,10 @@ export function SidebarLinks({ isCollapsed, role }: SidebarLinksProps) {
         />
       )}
 
-      {showStandaloneListingStudio && (
+      {marketingHref && (
         <NavLink
-          to={listingStudioHref(location, user?.role ?? role, user?.secondary_roles)}
-          external={listingStudioIsExternal(role, user?.secondary_roles)}
-          icon={<Sparkles className="h-5 w-5" />}
-          label="Listing Studio"
-          isCollapsed={isCollapsed}
-          isActive={pathname === '/listing-studio' || pathname === '/listing-studio/manage' || pathname.startsWith('/listing-studio/manage/')}
-        />
-      )}
-
-      {role === 'client' && !isImpersonating && user?.isActive !== false && (
-        <NavLink
-          to="/marketing-studio"
+          to={marketingHref}
+          external={marketingHref.startsWith('https://')}
           icon={<Megaphone className="h-5 w-5" />}
           label="Marketing Studio"
           isCollapsed={isCollapsed}

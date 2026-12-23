@@ -21,9 +21,9 @@ import { studioDate, studioLabels, studioMoney, studioStatusLabels } from '../cl
 import { StudioPaymentRequestCard } from './StudioPaymentRequestCard';
 import { StudioSubscriptionManagement } from './StudioSubscriptionManagement';
 
-export function StudioManagedWorkspace({ actorId, clientId, withinAiEditing = false }: { actorId: string; clientId: string; withinAiEditing?: boolean }) {
-  const studioHref = listingStudioManageHref({ embedded: withinAiEditing });
-  const clientsHref = listingStudioManageHref({ embedded: withinAiEditing, search: 'tab=clients' });
+export function StudioManagedWorkspace({ actorId, clientId }: { actorId: string; clientId: string }) {
+  const studioHref = listingStudioManageHref();
+  const clientsHref = listingStudioManageHref({ search: 'tab=clients' });
   const queryClient = useQueryClient(); const [params, setParams] = useSearchParams(); const tab = ['billing', 'new', 'orders'].includes(params.get('tab') ?? '') ? params.get('tab')! : 'billing';
   const scope = studioManagedScope(actorId, clientId); const actionScope = studioManagedActionScope(actorId, clientId);
   const accountQuery = useStudioAccount(clientId); const account = isStudioManagedAccount(accountQuery.data) ? accountQuery.data : undefined;

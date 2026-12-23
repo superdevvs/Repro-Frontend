@@ -54,7 +54,7 @@ for (const width of [1366, 390]) {
     await expect(balance.getByText('135 generation credits')).toBeVisible();
     await noOverflow(page);
     await capture(page, `generations-home-${width}`);
-    await page.getByRole('tab', { name: 'Credits and plans' }).click();
+    await page.getByRole('tab', { name: 'Credits & plans' }).click();
     await page.reload();
     await expect(balance.getByText('135 generation credits')).toBeVisible();
     await expect(page.getByRole('tabpanel').getByText('$0', { exact: true })).toBeVisible();
@@ -69,7 +69,7 @@ for (const width of [1366, 390]) {
 }
 
 for (const [width, height, theme] of [[1366, 560, 'light'], [1280, 540, 'dark'], [844, 390, 'light'], [390, 844, 'light'], [320, 740, 'dark']] as const) {
-  test(`floating Studio tabs stay reachable at ${width}px`, async ({ page, baseURL }) => {
+  test(`Marketing and listing tabs fit the workspace at ${width}px`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width, height });
     await install(page, baseURL, theme);
     await page.goto('/listing-studio');
@@ -79,41 +79,25 @@ for (const [width, height, theme] of [[1366, 560, 'light'], [1280, 540, 'dark'],
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator('main > div').first()).toHaveCSS('transform', 'none');
     const main = page.locator('main');
-    const position = () => tabs.evaluate(el => {
-      const box = el.getBoundingClientRect();
-      const area = el.closest('main')!.getBoundingClientRect();
-      const nav = document.querySelector('[data-mobile-bottom-nav]');
-      return {
-        centered: Math.abs(box.left + box.width / 2 - (area.left + area.width / 2)) < 10,
-        compact: box.width <= 300 && box.height <= 44 && box.left >= area.left && box.right <= area.right,
-        clear: Math.abs((nav?.getBoundingClientRect().top ?? area.bottom) - box.bottom - 18) < 3,
-      };
-    });
-    const expected = { centered: true, compact: true, clear: true };
-    await expect.poll(position).toEqual(expected);
-    await expect(tabs).toHaveCSS('background-color', /^rgba\(/);
-    const dockTop = await tabs.evaluate(el => el.getBoundingClientRect().top);
-    const preset = page.getByRole('combobox', { name: 'Editing preset' });
-    expect(await preset.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(dockTop);
+    const navigation = page.getByRole('navigation', { name: 'Marketing Studio' });
+    await expect(navigation.getByRole('link', { name: 'Listings' })).toHaveAttribute('aria-current', 'page');
+    await expect(tabs.getByRole('tab')).toHaveCount(4);
+    for (const row of [navigation, tabs]) {
+      expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    }
     await noOverflow(page);
     await capture(page, `tabs-${width}-${theme}`);
-    await main.evaluate(el => { el.scrollTop = el.scrollHeight; });
-    await expect.poll(() => main.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
-    await expect.poll(position).toEqual(expected);
-    const lastContent = page.getByRole('tabpanel').locator(':scope > :last-child');
-    expect(await lastContent.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(dockTop);
-
-    await tabs.getByRole('tab', { name: 'Studio', exact: true }).press('ArrowRight');
+    await page.route('**/api/social-studio/listings*', route => route.fulfill({ json: { data: { listings: [], hasMore: false } } }));
+    await tabs.getByRole('tab', { name: 'Upload photo', exact: true }).press('ArrowRight');
+    await expect(tabs.getByRole('tab', { name: 'Listing photos' })).toHaveAttribute('aria-selected', 'true');
+    await tabs.getByRole('tab', { name: 'Listing photos' }).press('ArrowRight');
     await expect(tabs.getByRole('tab', { name: 'My edits' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('button', { name: /Green grass.*1 photo/ })).toBeVisible();
     await expect.poll(() => main.evaluate(el => el.scrollTop)).toBe(0);
-    await expect.poll(position).toEqual(expected);
-    await tabs.getByRole('tab', { name: 'Credits and plans' }).click();
+    await tabs.getByRole('tab', { name: 'Credits & plans' }).click();
     await expect(page.getByRole('heading', { name: 'Credit activity' })).toBeVisible();
     await main.evaluate(el => { el.scrollTop = el.scrollHeight; });
-    await expect.poll(position).toEqual(expected);
-    expect(await lastContent.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(dockTop);
-    await tabs.getByRole('tab', { name: 'Studio', exact: true }).click();
+    await tabs.getByRole('tab', { name: 'Upload photo', exact: true }).click();
     await expect(page.getByRole('heading', { name: /Hey Shubham/ })).toBeInViewport();
     await expect.poll(() => main.evaluate(el => el.scrollTop)).toBe(0);
   });
@@ -132,7 +116,7 @@ test('superadmin can preview a client Studio on mobile without purchase or editi
   await expect(page.getByLabel('Upload your listing photo')).toHaveCount(0);
   await noOverflow(page);
   await capture(page, 'superadmin-preview-mobile');
-  await page.getByRole('tab', { name: 'Credits and plans' }).click();
+  await page.getByRole('tab', { name: 'Credits & plans' }).click();
   await expect(page.getByRole('heading', { name: 'Credit activity' })).toBeVisible();
   await expect(page.getByRole('button', { name: /manage billing|checkout|subscribe/i })).toHaveCount(0);
   await noOverflow(page);
@@ -165,7 +149,7 @@ for (const viewport of [{ width: 1728, height: 1117 }, { width: 1440, height: 90
   test(`client Studio tabs and default comparison fit ${viewport.width}px`, async ({ page, baseURL }) => {
     await page.setViewportSize(viewport); const state = await install(page, baseURL);
     await page.goto('/listing-studio');
-    await expect(page.getByRole('tab', { name: 'Studio', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Upload photo', exact: true })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('heading', { name: /Hey Shubham/ })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.fonts.check('16px Inter'))).toBe(true);
@@ -174,7 +158,7 @@ for (const viewport of [{ width: 1728, height: 1117 }, { width: 1440, height: 90
     for (const image of await photos.all()) expect(await image.evaluate((n: HTMLImageElement) => n.complete && n.naturalWidth > 0)).toBe(true);
     if (viewport.width >= 1440) expect(await page.getByRole('region', { name: 'Start a photo edit' }).evaluate(n => n.getBoundingClientRect().width / n.closest('main')!.clientWidth)).toBeGreaterThan(0.9);
     await noOverflow(page); await capture(page, `studio-${viewport.width}`);
-    await page.getByRole('tab', { name: 'Credits and plans' }).click(); await expect(page.getByRole('heading', { name: 'Credits and plans', exact: true })).toBeVisible(); await noOverflow(page); await capture(page, `billing-${viewport.width}`);
+    await page.getByRole('tab', { name: 'Credits & plans' }).click(); await expect(page.getByRole('heading', { name: 'Credits and plans', exact: true })).toBeVisible(); await noOverflow(page); await capture(page, `billing-${viewport.width}`);
     await page.getByRole('tab', { name: 'My edits' }).click(); await expect(page.getByRole('heading', { name: 'My edits', exact: true })).toBeVisible(); await noOverflow(page);
     await page.getByRole('button', { name: /Green grass.*1 photo/ }).click();
     const controls = page.getByRole('group', { name: 'Photo view' });

@@ -11,6 +11,10 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking, bat
   const { catalog, selection, busy, error, connectionError, parent } = session;
   const catalogReady = Boolean(catalog);
   const presets = useRef<HTMLDivElement>(null);
+  const options = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (selection === 'holiday') options.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selection, catalogReady]);
   useEffect(() => {
     const rail = presets.current;
     if (!rail) return;
@@ -30,7 +34,9 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking, bat
   }, [selection, catalogReady]);
   if (!catalog) return <section className="ai-edit-loading" role="status">{connectionError || 'Loading AI edits…'}
     {connectionError && <button type="button" onClick={session.refresh}>Check again</button>}</section>;
-  const tools = catalog.tools.filter(tool => catalog.scene.tools.includes(tool.id));
+  // Keep the limited-time preset visible on the first screen of the mobile rail.
+  const tools = catalog.tools.filter(tool => catalog.scene.tools.includes(tool.id))
+    .sort((a, b) => Number(b.id === 'holiday') - Number(a.id === 'holiday'));
   const chosen = tools.find(tool => tool.id === selection);
   const matching = chosen ? catalog.jobs.filter(job => job.tool === chosen.id && job.source_version === catalog.source.version && (job.parent_id ?? null) === (parent?.id ?? null)
     && (!catalog.source.signature || job.source_signature === catalog.source.signature)
@@ -74,6 +80,7 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking, bat
           }}>
           <span className="ai-card-art"><img src={'/images/lightbox-edits/' + (tool.id === 'golden-hour'
             ? 'golden-hour-' + (catalog.scene.scene === 'interior' ? 'interior' : 'exterior') : tool.id) + '.webp'} alt="" width={142} height={97} />
+            {tool.id === 'holiday' && <span className="absolute left-1 top-1 rounded bg-emerald-900 px-1.5 py-0.5 text-[10px] text-white">Seasonal</span>}
             <span className="ai-card-balance" aria-hidden title={editAllowanceLabel(tool)}>
               {tool.unlimited && <InfinityIcon size={15} />}
               {tool.shared_remaining ?? (tool.unlimited ? null : tool.remaining + '/' + tool.limit)}
@@ -83,7 +90,7 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking, bat
         </button>)}
       </div>
       {!tools.length && <p className="ai-edit-note">Choose the scene and visible features to see suitable edits.</p>}
-      {chosen && <div className="ai-edit-options"><EditOptions tool={chosen} settings={session.settings} onChange={session.setSettings} />
+      {chosen && <div className="ai-edit-options" ref={options}><EditOptions tool={chosen} settings={session.settings} onChange={session.setSettings} busy={busy} />
         {needsLawn && !hasSelection && <p className="ai-edit-note">The lawn boundary was unclear. Mark the lawn to retry. Your preview credit was returned.</p>}
         {(selection === 'declutter' || selection === 'virtual-staging' || selection === 'green-grass' || selection === 'sky-replacement') && <div className="ai-area-option">
           <span>{selection === 'declutter' ? 'Objects to remove' : selection === 'green-grass' ? 'Lawn area' : selection === 'sky-replacement' ? 'Sky area' : 'Staging area'}<small>{marking ? 'Selecting on photo…' : session.settings.auto_mask ? (areaCount ? 'Automatic + manual areas' : 'Automatically selected') : areaCount ? areaCount + (areaCount === 1 ? ' area marked' : ' areas marked') : selection === 'declutter' ? 'Mark at least one area' : selection === 'green-grass' || selection === 'sky-replacement' ? 'Automatic' : 'Entire photo'}</small></span>

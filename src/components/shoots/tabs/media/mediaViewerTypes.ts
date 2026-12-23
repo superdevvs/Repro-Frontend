@@ -2,6 +2,7 @@ import type { ShootData } from '@/types/shoots';
 import type { MediaFile } from '@/hooks/useShootFiles';
 
 export interface MediaViewerProps {
+  openAiEdits?: boolean | 'holiday-image' | 'holiday-video';
   sourceTab?: 'uploaded' | 'edited';
   stackFileIds?: number[];
   stacksByFile?: ReadonlyMap<string, number[]>;
@@ -86,4 +87,3 @@ export const getRequestStatusClassName = (status?: string) => {
 
 export const SLIDESHOW_INTERVAL_OPTIONS = [5, 7, 10, 3] as const;
 export const MAX_MEDIA_VIEWER_ZOOM = 10;
-

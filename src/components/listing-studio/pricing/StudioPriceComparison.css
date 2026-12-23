@@ -40,6 +40,9 @@
 .ls-switch button[aria-pressed=true] { color: var(--ls-ink); background: var(--ls-tint); box-shadow: inset 0 1px 1px #a9dcff33, 0 1px 4px #04142a14; }
 .ls-price-grid { display: grid; gap: clamp(16px, 1.95cqw, 30px); grid-template-columns: repeat(4,minmax(0,1fr)); margin: 46px 1px 0; }
 .ls-price-grid[data-count="3"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
+@container ls-pricing (min-width: 1170px) {
+  .ls-price-grid[data-count="5"] { grid-template-columns: repeat(5,minmax(0,1fr)); }
+}
 .ls-price-grid[data-count="2"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .ls-price-grid[data-count="1"] { grid-template-columns: minmax(0,420px); }
 .ls-price-grid:has(.ls-holiday-trim) { margin-top: 58px; }
