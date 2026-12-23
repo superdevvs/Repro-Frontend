@@ -6,3 +6,10 @@ export const studioMoney = (cents: number) => new Intl.NumberFormat('en-US', { s
 export const studioGenerationLabel = (count: number) => `${count.toLocaleString('en-US')} generation ${count === 1 ? 'credit' : 'credits'}`;
 export const studioDate = (date: string | null) => date ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(date)) : '—';
 export const studioIsActive = (status: StudioItemStatus) => ['awaiting_funding', 'queued', 'processing', 'needs_attention'].includes(status);
+
+export const studioPresetImages: Record<StudioService, string> = {
+  staging: '/studio-assets/listing-studio/staging-bedroom-v2.webp',
+  decluttering: '/studio-assets/listing-studio/declutter-kitchen-v2.webp',
+  grass: '/studio-assets/listing-studio/grass-farmhouse-v2.webp',
+  twilight: '/studio-assets/listing-studio/twilight.png',
+};

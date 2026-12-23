@@ -12,7 +12,13 @@ import { StudioPricingOverview } from './StudioPricingOverview';
 
 vi.mock('@/services/listingStudioService', () => ({ listingStudioService: { catalog: vi.fn() } }));
 vi.mock('@/services/listingStudioStaffService', () => ({ listingStudioStaff: { clients: vi.fn() } }));
-const view = (role = 'admin', path = '/listing-studio/manage') => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}><MemoryRouter initialEntries={[path]}><StudioPricingOverview actorId="9" role={role} /></MemoryRouter></QueryClientProvider>);
+const view = (role = 'admin', path = '/listing-studio/manage', withinAiEditing = false) => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+    <MemoryRouter initialEntries={[path]}>
+      <StudioPricingOverview actorId="9" role={role} withinAiEditing={withinAiEditing} />
+    </MemoryRouter>
+  </QueryClientProvider>,
+);
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(listingStudioService.catalog).mockResolvedValue({ plans: [], services: [], billing: fixture.catalog as StudioCatalog });
@@ -67,14 +73,31 @@ describe('staff Studio pricing overview', () => {
     expect(await screen.findByRole('link', { name: /Jane Client/ })).toHaveAttribute('href', '/listing-studio/manage/42');
     if (role === 'salesRep') expect(screen.queryByRole('link', { name: 'Open editor' })).not.toBeInTheDocument();
   });
-  it('renders server prices and credits without introducing a second price list', async () => {
+  it('uses server pricing in both the monthly comparison and per-photo view', async () => {
     const catalog = structuredClone(fixture.catalog) as StudioCatalog;
     catalog.plans[0].monthlyPriceCents = 5012; catalog.plans[0].monthlyCreditCents = 7311; catalog.services[0].aiPriceCents = 1605;
     vi.mocked(listingStudioService.catalog).mockResolvedValue({ plans: [], services: [], billing: catalog });
     view();
     expect(await screen.findByText('$50.12')).toBeInTheDocument();
     expect(screen.getByText('$73.11', { exact: false })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Per photo' }));
+    expect(screen.getByRole('button', { name: 'Per photo' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('heading', { name: 'Virtual staging' })).toBeVisible();
     expect(screen.getByText('$16.05', { exact: false })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'All plans' }));
+    expect(screen.getByRole('heading', { name: 'Starter' })).toBeVisible();
+    expect(listingStudioStaff.clients).not.toHaveBeenCalled();
+  });
+  it('keeps embedded plan reviews informational and preserves the AI Editing section in staff links', async () => {
+    view('superadmin', '/ai-editing?section=listing-studio', true);
+    expect(screen.getByRole('link', { name: 'Subscriptions' })).toHaveAttribute(
+      'href', '/ai-editing?section=listing-studio&listingStudio=1&listingStudioTab=subscriptions',
+    );
+    expect(screen.queryByRole('link', { name: 'Open editor' })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'View Pro' }));
+    expect(screen.getByRole('dialog', { name: 'Pro plan' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /checkout|subscribe|payment request/i })).not.toBeInTheDocument();
+    expect(listingStudioStaff.clients).not.toHaveBeenCalled();
   });
   it('handles a missing canonical catalog without inventing pricing or client access', async () => {
     vi.mocked(listingStudioService.catalog).mockResolvedValue({ plans: [], services: [] });

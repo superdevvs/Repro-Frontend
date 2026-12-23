@@ -17,18 +17,23 @@ export function StudioCreditSummary({ account }: { account: StudioAccount }) {
   </section>;
 }
 
-export function StudioBilling({ accountId, account, catalog, initialPlanCode, onPlanConsumed, onNewEdit, readOnly = false }: {
+export function StudioBilling({ accountId, account, catalog, initialPlanCode, onPlanConsumed, onNewEdit, readOnly = false, lightbox = false }: {
   accountId: string; account: StudioAccount; catalog: StudioCatalog; initialPlanCode?: string | null;
-  onPlanConsumed?: () => void; onNewEdit?: () => void; readOnly?: boolean;
+  onPlanConsumed?: () => void; onNewEdit?: () => void; readOnly?: boolean; lightbox?: boolean;
 }) {
+  const preview = readOnly || !!account.readOnly;
+  const canSubscribe = !preview && account.capabilities.canSubscribe && catalog.checkoutAvailable;
+  const currentPlan = catalog.plans.find(plan => plan.code === account.subscription?.planCode);
+  const offers = lightbox ? { ...catalog, plans: catalog.plans.filter(plan => plan.code === 'pro' || plan.code === 'studio') } : catalog;
   const [page, setPage] = useState(1);
-  const [selectedPlan, setSelectedPlan] = useState<StudioPlan | null>(() => !readOnly && account.capabilities.canSubscribe ? catalog.plans.find(plan => plan.code === initialPlanCode) ?? null : null);
+  const [selectedPlan, setSelectedPlan] = useState<StudioPlan | null>(() => canSubscribe ? offers.plans.find(plan => plan.code === initialPlanCode) ?? null : null);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const lock = useRef(false);
   const [notice, setNotice] = useState(''); const queryClient = useQueryClient();
   const history = useQuery({ queryKey: ['studio-client', accountId, 'transactions', page], queryFn: () => listingStudioClient.transactions(page) });
-  useEffect(() => { if (!readOnly && initialPlanCode) onPlanConsumed?.(); }, [readOnly, initialPlanCode, onPlanConsumed]);
+  useEffect(() => { if (!preview && initialPlanCode) onPlanConsumed?.(); }, [preview, initialPlanCode, onPlanConsumed]);
   const navigateBilling = async (plan?: StudioPlan) => {
-    if (readOnly || lock.current) return; lock.current = true; setBusy(true); setError(''); setNotice('');
+    if (preview || lock.current || (plan ? !canSubscribe : !account.capabilities.canManageBilling)) return;
+    lock.current = true; setBusy(true); setError(''); setNotice('');
     try {
       const result = plan
         ? await listingStudioClient.subscriptionCheckout(plan.code, studioActionKey(accountId, `subscription:${plan.code}`))
@@ -45,5 +50,5 @@ export function StudioBilling({ accountId, account, catalog, initialPlanCode, on
       setError(details.message);
     } finally { lock.current = false; setBusy(false); }
   };
-  return <StudioBillingView account={account} catalog={catalog} readOnly={readOnly} selectedPlan={selectedPlan} setSelectedPlan={plan => { setError(''); setSelectedPlan(plan); }} busy={busy} error={error} notice={notice} navigateBilling={plan => void navigateBilling(plan)} history={history} page={page} setPage={setPage} onNewEdit={onNewEdit} />;
+  return <StudioBillingView account={account} catalog={offers} currentPlan={currentPlan} readOnly={preview} selectedPlan={canSubscribe ? selectedPlan : null} setSelectedPlan={plan => { setError(''); setSelectedPlan(plan); }} busy={busy} error={error} notice={notice} navigateBilling={plan => void navigateBilling(plan)} history={history} page={page} setPage={setPage} onNewEdit={onNewEdit} />;
 }

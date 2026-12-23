@@ -96,3 +96,24 @@ describe('subscription checkout recovery', () => {
     else expect(secondKey).toBe(firstKey);
   });
 });
+
+it('keeps a lightbox subscriber’s actual plan while only offering Pro and Studio', async () => {
+  const client = { ...fixtures.account, subscription: { ...fixtures.account.subscription, planCode: 'starter' } } as StudioAccount;
+  render(<QueryClientProvider client={queryClient}>
+    <StudioBilling lightbox accountId="42" account={client} catalog={catalog} />
+  </QueryClientProvider>);
+  await screen.findByText('No Studio transactions yet.');
+  expect(screen.getByRole('region', { name: 'Current editing plan' })).toHaveTextContent('Starter');
+  expect(screen.queryByRole('article', { name: 'Starter' })).not.toBeInTheDocument();
+  expect(screen.getByRole('article', { name: 'Pro' })).toBeVisible();
+  expect(screen.getByRole('article', { name: 'Studio' })).toBeVisible();
+});
+
+it('respects catalog checkout availability on linked plans', async () => {
+  render(<QueryClientProvider client={queryClient}>
+    <StudioBilling accountId="42" account={account} catalog={{ ...catalog, checkoutAvailable: false }} initialPlanCode="pro" />
+  </QueryClientProvider>);
+  await screen.findByText('No Studio transactions yet.');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Choose Pro' })).toBeDisabled();
+});

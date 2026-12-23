@@ -2,13 +2,14 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { usePageLoading } from '@/hooks/use-page-loading';
 import { usePermission } from '@/hooks/usePermission';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, Image as ImageIcon, RefreshCw, ShieldCheck, Sparkles, Video } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LISTING_STUDIO_EDITOR_SECTION } from '@/config/listingStudio';
+import pricingStyles from '@/components/listing-studio/staff/StudioPricingOverview.module.css';
 import { canOpenListingStudioInAiEditing, canUseListingStudioRevisions } from '@/utils/listingStudio';
 import { studioRevisionsDashboardHref } from '@/utils/studioRevisionNavigation';
 import { readShootStudioEntry } from '@/components/studio/shootStudioDeepLink';
@@ -65,13 +66,21 @@ export default function AiEditing() {
 
   return (
     <DashboardLayout hideFooter>
-      <Tabs value={section} onValueChange={changeSection} className={inWorkspace ? 'flex h-full min-h-0 flex-col' : 'min-w-0'}>
+      <Tabs value={section} onValueChange={changeSection} className={inWorkspace ? 'flex h-full min-h-0 flex-col' : inListingStudio ? pricingStyles.surface : 'min-w-0'}>
         {!inWorkspace && (
-          <div className="flex justify-center pt-4 sm:pt-7">
+          <div className={inListingStudio ? pricingStyles.dock : 'flex justify-center pt-4 sm:pt-7'}>
             <TabsList aria-label="AI Editing sections" className="h-auto max-w-full rounded-full bg-muted/40 p-1">
-              <TabsTrigger value="image" className={sectionClass}>Image</TabsTrigger>
-              <TabsTrigger value="video" className={sectionClass}>Video</TabsTrigger>
-              {showListingStudio && <TabsTrigger value={LISTING_STUDIO_EDITOR_SECTION} className={sectionClass}>Listing Studio</TabsTrigger>}
+              <TabsTrigger value="image" className={sectionClass}>
+                {inListingStudio && <ImageIcon aria-hidden="true" />}Image
+              </TabsTrigger>
+              <TabsTrigger value="video" className={sectionClass}>
+                {inListingStudio && <Video aria-hidden="true" />}Video
+              </TabsTrigger>
+              {showListingStudio && (
+                <TabsTrigger value={LISTING_STUDIO_EDITOR_SECTION} className={sectionClass}>
+                  {inListingStudio && <Sparkles aria-hidden="true" />}Listing Studio
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
         )}
@@ -86,22 +95,27 @@ export default function AiEditing() {
             </div>
           )}
           {inListingStudio && (
-            <div className="mx-auto w-full max-w-[1260px] space-y-4 px-2 pb-8 pt-4 sm:px-5 sm:pt-6">
-              {canOpenRevisions && (
-                <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3" aria-label="Studio revisions">
-                  <div>
-                    <h2 className="text-sm font-semibold">Studio revisions</h2>
-                    <p className="text-sm text-muted-foreground">Review and deliver Listing Studio edits in Dashboard Requests.</p>
-                  </div>
-                  <Button asChild variant="outline" size="sm">
-                    <Link to={studioRevisionsDashboardHref('')}>Open Studio revisions</Link>
-                  </Button>
-                </section>
-              )}
+            <div className={pricingStyles.workspace}>
               {canOpenPricing && (
                 <Suspense fallback={<p role="status" className="p-4 text-sm">Loading Listing Studio…</p>}>
                   <ListingStudioStaffWorkspace clientId={params.get('clientId') ?? undefined} embedded />
                 </Suspense>
+              )}
+              {canOpenRevisions && (
+                <section className={pricingStyles.revisions} aria-label="Studio revisions">
+                  <div>
+                    <h2>Studio revisions</h2>
+                    <p>Review and deliver client edits in Dashboard Requests.</p>
+                  </div>
+                  <Button asChild variant="outline" className={pricingStyles.action}>
+                    <Link to={studioRevisionsDashboardHref('')}>
+                      Open Studio revisions <ArrowUpRight aria-hidden="true" />
+                    </Link>
+                  </Button>
+                  <span className={pricingStyles.mobileHint}>
+                    <ShieldCheck aria-hidden="true" />Staff edits don’t use client credits.
+                  </span>
+                </section>
               )}
             </div>
           )}

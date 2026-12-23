@@ -1,0 +1,147 @@
+.studio-credit-activity {
+  container: studio-activity / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+
+.studio-credit-activity .studio-activity-title {
+  font-size: clamp(18px, 2.1cqw, 23px);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.3;
+}
+
+.studio-activity-filter {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 11px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+}
+
+.studio-activity-filter select {
+  appearance: none;
+  min-height: 38px;
+  padding: 0 32px 0 36px;
+  border-radius: inherit;
+  background: transparent;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.studio-activity-filter option {
+  color: hsl(var(--foreground));
+  background: hsl(var(--card));
+}
+
+.studio-activity-filter select:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.studio-activity-filter svg {
+  position: absolute;
+  left: 12px;
+  width: 16px;
+  pointer-events: none;
+}
+
+.studio-activity-filter svg:last-child {
+  left: auto;
+  right: 10px;
+}
+
+.studio-activity-ledger {
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 17px;
+  background: linear-gradient(115deg, hsl(var(--primary) / 0.045), transparent 86%), hsl(var(--card));
+}
+
+.studio-activity-ledger th {
+  height: 44px;
+  background: hsl(var(--muted) / 0.6);
+  font-size: 13px;
+}
+
+.studio-activity-ledger td {
+  padding-block: 13px;
+  overflow-wrap: anywhere;
+}
+
+@container studio-activity (min-width: 681px) {
+  .studio-activity-ledger :is(td, th):first-child { padding-left: 22px; }
+  .studio-activity-ledger :is(td, th):last-child { padding-right: 22px; }
+}
+
+.studio-activity-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 39px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, hsl(var(--primary) / 0.15), hsl(var(--primary) / 0.06));
+  box-shadow: inset 0 0 0 1px hsl(var(--primary) / 0.12);
+  color: #1466b7;
+}
+
+.dark .studio-activity-icon { color: #8bc9ff; }
+.studio-activity-icon svg { width: 20px; height: 20px; }
+.studio-activity-description { width: 43%; }
+.studio-activity-date, .studio-activity-account { font-size: 13px; }
+.studio-activity-amount { text-align: right; font-weight: 550; font-variant-numeric: tabular-nums; }
+.studio-activity-ledger td.studio-activity-empty { padding-block: 30px; text-align: center; color: hsl(var(--muted-foreground)); }
+
+@container studio-activity (max-width: 680px) {
+  .studio-activity-filter select { font-size: 12px; padding-inline: 29px 24px; }
+  .studio-activity-filter svg { width: 14px; left: 9px; }
+  .studio-activity-filter svg:last-child { right: 7px; }
+
+  /* Keep each field in a single cell. Stack secondary details below the amount
+     and description without duplicating the labels or transaction values. */
+  .studio-activity-ledger thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .studio-activity-ledger table, .studio-activity-ledger tbody { display: block; }
+  .studio-activity-ledger tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(78px, 30%);
+    grid-template-areas: 'activity amount' 'date account';
+    align-items: end;
+    gap: 3px 10px;
+    padding: 13px 15px;
+  }
+
+  .studio-activity-ledger tbody td { padding: 0; font-size: 13px; line-height: 1.4; }
+  .studio-activity-ledger .studio-activity-description { grid-area: activity; width: auto; }
+  .studio-activity-icon { height: 36px; width: 36px; }
+  .studio-activity-icon svg { width: 18px; height: 18px; }
+  .studio-activity-ledger .studio-activity-date,
+  .studio-activity-ledger .studio-activity-account {
+    color: hsl(var(--muted-foreground));
+    font-size: 12px;
+  }
+  .studio-activity-ledger .studio-activity-date { grid-area: date; padding-left: 48px; }
+  .studio-activity-account { grid-area: account; text-align: right; }
+  .studio-activity-account svg { display: none; }
+  .studio-activity-amount { grid-area: amount; }
+  .studio-activity-empty { grid-column: 1 / -1; }
+  .studio-credit-activity nav { justify-content: center; }
+}
+
+@container studio-activity (max-width: 365px) {
+  .studio-activity-icon, .studio-activity-filter svg:first-child { display: none; }
+  .studio-activity-filter select { padding-left: 10px; }
+  .studio-activity-ledger .studio-activity-date { padding-left: 0; }
+  .studio-activity-ledger tbody tr { padding-inline: 12px; }
+}
