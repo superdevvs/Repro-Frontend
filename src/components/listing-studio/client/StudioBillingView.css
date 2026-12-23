@@ -72,10 +72,10 @@ main:has(.ls-billing) { background: #f4f8fe; }
   .ls-account-header button { padding-inline: 12px; font-size: 13px; }
 }
 @media (max-width: 767px) {
-  .ls-billing { gap: 17px; }
+  .ls-billing { gap: 14px; }
 }
 @container studio-account (max-width: 620px) {
-  .ls-account-top { grid-template-columns: minmax(0,1fr) auto; gap: 13px 5px; align-items: center; }
+  .ls-account-top { grid-template-columns: minmax(0,1fr) auto; gap: 10px 5px; align-items: center; }
   .ls-account-header, .ls-account-header > div { display: contents; }
   .ls-account-header h1 { grid-area: 1/1; font-size: clamp(18px,6.6cqw,26px); }
   .ls-account-header h1 span, .ls-account-header .ls-manage svg:first-child { display: none; }
@@ -95,12 +95,12 @@ main:has(.ls-billing) { background: #f4f8fe; }
   .ls-balances, .ls-balances[data-generations=true] {
     grid-area: 2/1/3/-1;
     grid-template-columns: minmax(0,1fr);
-    padding: 14px;
+    padding: 12px 14px;
     border-radius: 16px;
   }
   .ls-balances[data-generations=true] { grid-template-columns: 1fr .93fr; }
   .ls-balances section { padding: 0; }
-  .ls-balances > section:first-child { grid-column: 1/-1; padding-bottom: 11px; margin-bottom: 12px; border-bottom: 1px solid var(--billing-edge); }
+  .ls-balances > section:first-child { grid-column: 1/-1; padding-bottom: 9px; margin-bottom: 10px; border-bottom: 1px solid var(--billing-edge); }
   .ls-balances > section:first-child h2, .ls-meter, .ls-balances h2 svg, .ls-balances section:nth-child(3) p span { display: none; }
   .ls-balances > section:nth-child(2) { border: 0; padding-right: 7px; }
   .ls-balances > section:nth-child(3) { margin: 0; padding: 0 0 0 12px; grid-column: auto; border: 0; border-left: 1px solid var(--billing-edge); }
@@ -110,8 +110,11 @@ main:has(.ls-billing) { background: #f4f8fe; }
   .ls-amount strong { font-size: 24px; }
   .ls-status { font-size: 11px; padding-inline: 7px; }
   .ls-balances p { font-size: 11.5px; line-height: 1.45; }
-  .ls-amount .ls-generations { font-size: clamp(14px,4.5cqw,19px); }
+  .ls-balances > section:nth-child(3) h2 { display: none; }
+  .ls-balances > section:nth-child(3) .ls-amount { margin-top: 0; gap: 3px; }
+  .ls-amount .ls-generations { width: 100%; font-size: clamp(13px,3.76cqw,17px); letter-spacing: -.025em; }
   .ls-amount a { margin: 0; font-size: 12px; }
+  .ls-balances > section:nth-child(3) p { line-height: 1.32; }
 }
 @container studio-account (max-width: 325px) {
   .ls-account-header .ls-start svg { display: none; }
