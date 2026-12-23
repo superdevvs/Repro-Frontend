@@ -177,6 +177,17 @@ describe('Mobile card stack', () => {
     expect(advance).not.toHaveBeenCalled();
   });
 
+  it('lets a lone splash swipe away with no timer, controls, counter or backing cards on screen', () => {
+    render(modal({ total: 1, labels: ['Booking'] }));
+    expect(stack().querySelector('.mobile-card-controls,.mobile-card-navigation,.mobile-card-back')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    swipe(front(), 115);
+    tick(250);
+    expect(advance).toHaveBeenCalledTimes(1);
+    tick(10000);
+    expect(advance).toHaveBeenCalledTimes(1);
+  });
+
   it('executes reduced-motion swipes immediately and never schedules a disabled timer', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     render(modal({ total: 1, labels: ['Test'], seconds: 0 }));

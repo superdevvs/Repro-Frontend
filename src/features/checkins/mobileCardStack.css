@@ -20,6 +20,10 @@
   gap: var(--gap);
   isolation: isolate;
 }
+.mobile-card-stack[data-single="true"] {
+  --rail: 0px;
+  --gap: 0px;
+}
 .mobile-card-controls,
 .mobile-card-navigation {
   display: flex;

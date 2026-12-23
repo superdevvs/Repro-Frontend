@@ -75,7 +75,7 @@ export function StudioCard({ accountId, offer, video, setVideo, finish, deck }: 
   const close = (all = false) => {
     if (locked.current || closed.current) return;
     if (video) {
-      if (all) finish(true);
+      if (deck || all) finish(all);
       else setVideo(false);
       return;
     }
@@ -118,7 +118,7 @@ export function StudioCard({ accountId, offer, video, setVideo, finish, deck }: 
     paused={(video && playing) || Boolean(error)}>
     <div className="client-prompt-card">
       <button type="button" className="client-prompt-close" onClick={() => close()} disabled={busy}
-        aria-label={video ? 'Close video and see offer' : 'Close offer'}><X size={19} aria-hidden /></button>
+        aria-label={video ? (deck ? 'Close Listing Studio' : 'Close video and see offer') : 'Close offer'}><X size={19} aria-hidden /></button>
       {video ? <>
         <header className="client-prompt-hero">
           <PromptDecor />
@@ -138,7 +138,7 @@ export function StudioCard({ accountId, offer, video, setVideo, finish, deck }: 
         </p>
         <footer>
           <span><Sparkles size={16} aria-hidden /> Starter · First month</span>
-          <button type="button" className="client-prompt-cta" onClick={() => close()}>See 90% offer <ArrowRight size={17} aria-hidden /></button>
+          <button type="button" className="client-prompt-cta" onClick={() => setVideo(false)}>See 90% offer <ArrowRight size={17} aria-hidden /></button>
         </footer>
       </> : <>
         <header className="client-prompt-hero">

@@ -184,31 +184,31 @@ export function MobileCardStack({
   const elapsed = seconds > 0 ? 1 - remaining / (seconds * 1000) : 0;
   return (
     <div className="mobile-card-stack" data-testid="mobile-card-stack" data-state={phase}
-      data-position={position} data-depth={behind.length} data-paused={stopped}
+      data-position={position} data-depth={behind.length} data-paused={stopped} data-single={total === 1}
       style={{ '--deck-depth': behind.length } as CSSProperties}>
-      <div className="mobile-card-controls">
-        {seconds > 0 && (
-          <button type="button" data-testid="mobile-card-pause" disabled={blocked}
-            aria-label={manualPause ? 'Resume timer' : 'Pause timer'}
-            onClick={() => setManualPause(value => !value)}>
-            {manualPause ? <Play size={15} aria-hidden /> : <Pause size={15} aria-hidden />}
-            <span aria-hidden>{Math.ceil(remaining / 1000)}s</span>
-          </button>
-        )}
-        <span className="mobile-card-progress" aria-hidden>
-          {Array.from({ length: total }, (_, i) => (
-            <span key={i}><i style={{ transform: 'scaleX(' + (i < position - 1 ? 1 : i === position - 1 ? elapsed : 0) + ')' }} /></span>
-          ))}
-        </span>
-        <span className="mobile-card-count" role="status" aria-atomic="true">
-          <span className="sr-only">Card </span>{position} of {total}
-        </span>
-        {total > 1 && (
+      {total > 1 && (
+        <div className="mobile-card-controls">
+          {seconds > 0 && (
+            <button type="button" data-testid="mobile-card-pause" disabled={blocked}
+              aria-label={manualPause ? 'Resume timer' : 'Pause timer'}
+              onClick={() => setManualPause(value => !value)}>
+              {manualPause ? <Play size={15} aria-hidden /> : <Pause size={15} aria-hidden />}
+              <span aria-hidden>{Math.ceil(remaining / 1000)}s</span>
+            </button>
+          )}
+          <span className="mobile-card-progress" aria-hidden>
+            {Array.from({ length: total }, (_, i) => (
+              <span key={i}><i style={{ transform: 'scaleX(' + (i < position - 1 ? 1 : i === position - 1 ? elapsed : 0) + ')' }} /></span>
+            ))}
+          </span>
+          <span className="mobile-card-count" role="status" aria-atomic="true">
+            <span className="sr-only">Card </span>{position} of {total}
+          </span>
           <Dialog.Close type="button" className="mobile-card-close-all" data-testid="mobile-card-close-all" disabled={blocked}>
             Close all <X size={15} aria-hidden />
           </Dialog.Close>
-        )}
-      </div>
+        </div>
+      )}
       <div className="mobile-card-stage">
         {behind.map((label, i) => (
           <div key={i} className="mobile-card-back" data-testid="mobile-card-back"
@@ -228,12 +228,14 @@ export function MobileCardStack({
           {children}
         </div>
       </div>
-      <div className="mobile-card-navigation">
-        <span aria-hidden><MoveHorizontal size={19} /> Swipe to {last ? 'finish' : 'continue'}</span>
-        <button type="button" data-testid="mobile-card-next" disabled={blocked} onClick={() => advance()}>
-          {last ? 'Done' : 'Next'} <ArrowRight size={16} aria-hidden />
-        </button>
-      </div>
+      {total > 1 && (
+        <div className="mobile-card-navigation">
+          <span aria-hidden><MoveHorizontal size={19} /> Swipe to {last ? 'finish' : 'continue'}</span>
+          <button type="button" data-testid="mobile-card-next" disabled={blocked} onClick={() => advance()}>
+            {last ? 'Done' : 'Next'} <ArrowRight size={16} aria-hidden />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

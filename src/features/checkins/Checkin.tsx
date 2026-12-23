@@ -426,8 +426,7 @@ function QuestionCard({ offer, deck, advance }: {
 
 const cardTitles = {
   question: "Weekly feedback",
-  video: "Listing Studio",
-  starter: "Starter offer",
+  studio: "Listing Studio",
   booking: "Book a shoot",
 };
 type CardId = keyof typeof cardTitles;
@@ -441,13 +440,14 @@ function MobilePrompts({ accountId, batch, bookingEligible, onBook, onFinished }
     const items: CardId[] = [];
     if (offer) items.push("question");
     if (studio && Date.parse(studio.expiresAt) > Date.now()) {
-      if (!studio.resume) items.push("video");
-      items.push("starter");
+      items.push("studio");
     }
     if (bookingEligible && hasClientBookingLogin(accountId)) items.push("booking");
     return items;
   });
   const [index, setIndex] = useState(0);
+  // Walkthrough, pricing and replay are views of one Studio invitation.
+  const [video, setVideo] = useState(!studio?.resume);
   // Consume a login once, even if Close all skips a booking lower in the stack.
   useEffect(() => { takeClientBookingLogin(accountId); }, [accountId]);
 
@@ -463,21 +463,16 @@ function MobilePrompts({ accountId, batch, bookingEligible, onBook, onFinished }
     // Use the source index so they cannot consume the next card as well.
     if (all) { setCards([]); return; }
     if (studio && Date.parse(studio.expiresAt) <= Date.now()) {
-      setCards(items => items.filter((id, i) => i <= index || (id !== "video" && id !== "starter")));
+      setCards(items => items.filter((id, i) => i <= index || id !== "studio"));
     }
     setIndex(previous => previous === index ? index + 1 : previous);
   };
   if (current === "question" && offer) {
     return <QuestionCard offer={offer} deck={deck} advance={advance} />;
   }
-  if ((current === "video" || current === "starter") && studio) {
-    const setVideo = (show: boolean) => {
-      if (!show) return advance();
-      if (cards[index - 1] === "video") setIndex(index - 1);
-      else setCards(items => [...items.slice(0, index), "video", ...items.slice(index)]);
-    };
-    return <StudioCard key={current} accountId={accountId} offer={studio}
-      video={current === "video"} setVideo={setVideo} finish={advance} deck={deck} />;
+  if (current === "studio" && studio) {
+    return <StudioCard key={video ? "video" : "starter"} accountId={accountId} offer={studio}
+      video={video} setVideo={setVideo} finish={advance} deck={deck} />;
   }
   if (current === "booking") {
     return (
