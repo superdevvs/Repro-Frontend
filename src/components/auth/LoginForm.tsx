@@ -188,6 +188,7 @@ export function LoginForm({ onTabChange }: LoginFormProps = {}) {
       toast({
         title: 'Success',
         description: 'You have successfully logged in!',
+        className: 'login-success-toast',
       });
 
       login(normalizedUser, token);

@@ -1,3 +1,8 @@
+/* The sign-in confirmation can otherwise cover Next on a short phone. */
+body:has(.mobile-card-dialog) .login-success-toast {
+  display: none;
+}
+
 .mobile-card-dialog {
   position: fixed;
   z-index: 101;
