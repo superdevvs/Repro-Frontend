@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { requiresFirstUseAgreement } from "@/components/auth/firstUseAgreement";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { ClientCheckin } from "@/features/checkins/Checkin";
 import { listingStudioClient } from "@/services/listingStudioClientService";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -186,6 +187,14 @@ export const ClientDashboardView = ({
   const [mobileToolbarHost, setMobileToolbarHost] = useState<HTMLDivElement | null>(null);
   const deliveryNotifications = useClientDeliveryNotifications();
   const clientOnboarding = useDashboardOnboarding(user, "client");
+  const phone = useIsMobile();
+  const [finishedStack, setFinishedStack] = useState<string | null>(null);
+  const bookingEligible = promptsAllowed && showDelivered && can("book-shoot", "create") &&
+    !clientCompletedRecords.some(({ data }) => hasPendingVisit(data));
+  const promptsPaused = clientOnboarding.welcomeOpen || clientOnboarding.tourOpen || shootDetailsOpen ||
+    rescheduleDialogOpen || paymentModalOpen || stripePaymentOpen || paymentSelectionOpen ||
+    multiPaymentOpen || accessInfoOpen || !!selectedClientInvoice;
+  const openBooking = () => navigate("/book-shoot");
   const shootToPayServiceItems = shootToPay
     ? getShootServiceItems(shootToPay.data).filter((item) => item.balanceDue > 0.01)
     : [];
@@ -481,19 +490,28 @@ export const ClientDashboardView = ({
           {isMobile ? clientMobileContent : clientDesktopContent}
         </div>
         {/* Keep optional dialogs inside the dashboard email verification gate. */}
-        {user?.id && promptsAllowed && shootsReady && !shootDetailsOpen && !clientOnboarding.welcomeOpen && !clientOnboarding.tourOpen &&
-          !rescheduleDialogOpen && !paymentModalOpen && !stripePaymentOpen && !paymentSelectionOpen &&
-          !multiPaymentOpen && !accessInfoOpen && !selectedClientInvoice && <ClientCheckin key={`checkin-${user.id}`} />}
-        <ClientBookingPrompt
-          key={`booking-${user?.id}`}
-          userId={user?.id}
-          ready={shootsReady && !permissionsLoading && promptsAllowed}
-          eligible={promptsAllowed && showDelivered && can("book-shoot", "create") &&
-            !clientCompletedRecords.some(({ data }) => hasPendingVisit(data))}
-          studioDue={studioDue}
-          paused={clientOnboarding.welcomeOpen || clientOnboarding.tourOpen || shootDetailsOpen || rescheduleDialogOpen || paymentModalOpen || stripePaymentOpen || paymentSelectionOpen || multiPaymentOpen || accessInfoOpen || !!selectedClientInvoice}
-          onBook={() => navigate("/book-shoot")}
-        />
+        {user?.id && promptsAllowed && shootsReady && !promptsPaused &&
+          (!phone || (!permissionsLoading && finishedStack !== String(user.id))) && (
+          <ClientCheckin
+            key={`checkin-${user.id}-${phone}`}
+            mobile={phone ? {
+              bookingEligible,
+              onBook: openBooking,
+              onFinished: () => setFinishedStack(String(user.id)),
+            } : undefined}
+          />
+        )}
+        {!phone && (
+          <ClientBookingPrompt
+            key={`booking-${user?.id}`}
+            userId={user?.id}
+            ready={shootsReady && !permissionsLoading && promptsAllowed}
+            eligible={bookingEligible}
+            studioDue={studioDue}
+            paused={promptsPaused}
+            onBook={openBooking}
+          />
+        )}
         <DashboardOnboarding
           roleKey="client"
           steps={dashboardOnboardingConfig.client.steps}

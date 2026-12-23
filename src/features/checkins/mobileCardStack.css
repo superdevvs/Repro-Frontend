@@ -1,0 +1,195 @@
+.mobile-card-dialog {
+  position: fixed;
+  z-index: 101;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(540px, calc(100vw - 20px));
+  outline: none;
+  color: #f7fbff;
+  color-scheme: dark;
+  --deck-height: calc(100dvh - 16px - 2 * max(env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px)));
+}
+.mobile-card-stack {
+  --peek: 12px;
+  --rail: 44px;
+  --gap: 10px;
+  --deck-inset: calc(var(--peek) * var(--deck-depth));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  isolation: isolate;
+}
+.mobile-card-controls,
+.mobile-card-navigation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--rail);
+  margin-inline: 5px;
+  padding-inline: 4px;
+  font-size: 13px;
+  font-weight: 540;
+  border-radius: 24px;
+  background: linear-gradient(112deg, rgb(20 42 70 / 94%), rgb(9 22 40 / 96%));
+  box-shadow: inset 0 0 0 1px #a2d5ff3b, 0 5px 16px #030c1e2e;
+}
+.mobile-card-controls button,
+.mobile-card-navigation button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: var(--rail);
+  padding-inline: 9px;
+  border-radius: 21px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.mobile-card-controls button:focus-visible,
+.mobile-card-navigation button:focus-visible {
+  outline: 2px solid #96deff;
+  outline-offset: -2px;
+}
+.mobile-card-controls button:active,
+.mobile-card-navigation button:active { background: #7fceff2b; }
+.mobile-card-controls button:disabled,
+.mobile-card-navigation button:disabled { opacity: .55; }
+.mobile-card-controls button:first-child span { min-width: 3ch; text-align: start; }
+.mobile-card-controls button:first-child svg { fill: currentColor; color: #86ddff; }
+.mobile-card-count {
+  font-size: 12px;
+  color: #e0efff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-right: 5px;
+}
+.mobile-card-progress {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+.mobile-card-progress > span {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #a4cfff38;
+}
+.mobile-card-progress i {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  background: linear-gradient(90deg, #57b8ff, #92eaff);
+}
+.mobile-card-stage {
+  position: relative;
+  isolation: isolate;
+  margin-top: var(--deck-inset);
+}
+.mobile-card-back {
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--peek)) 6% 5%;
+  border-radius: 23px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 80% -10%, #53bff9, transparent 52%),
+    linear-gradient(159deg, #285d97, #142d50 52%, #0e2036);
+  box-shadow: inset 0 0 0 1px #c3eaff94, 0 7px 17px #020d1d5c;
+  pointer-events: none;
+  user-select: none;
+}
+.mobile-card-back[data-layer="2"] {
+  z-index: -2;
+  inset: calc(-2 * var(--peek)) 12% 8%;
+  background: linear-gradient(110deg, #225088, #4496bd);
+}
+.mobile-card-back::after {
+  content: attr(data-label);
+  display: block;
+  max-width: 84%;
+  text-align: center;
+  font-size: 20px;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+  font-weight: 620;
+}
+.mobile-card-dialog .mobile-card-stage .mobile-card-front {
+  position: relative;
+  inset: auto;
+  transform: none;
+  transform-origin: center 82%;
+  width: 100%;
+  max-height: calc(var(--deck-height) - 2 * (var(--rail) + var(--gap)) - var(--deck-inset));
+  overscroll-behavior: contain;
+  animation: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mobile-card-dialog .mobile-card-front.ci-card {
+  border-radius: 23px;
+  margin-inline: 5px;
+  width: calc(100% - 10px);
+}
+.mobile-card-front img { -webkit-user-drag: none; }
+.mobile-card-front :is(input, textarea, [contenteditable=true]) {
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* Permit browser scrolling and zoom. Native media controls and text fields
+   keep their horizontal gestures, including scrubbing and text selection. */
+.mobile-card-front:not(:has(video, input, textarea, select, [contenteditable=true])),
+.mobile-card-front :not(video, input, textarea, select, [contenteditable=true]):not(:has(video, input, textarea, select, [contenteditable=true])) {
+  touch-action: pan-y pinch-zoom;
+}
+.mobile-card-stack[data-state="exiting"] .mobile-card-front { pointer-events: none; }
+.mobile-card-navigation {
+  position: relative;
+  justify-content: space-between;
+  padding-left: 16px;
+  background: #09182be8;
+}
+.mobile-card-navigation > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #d0e5fa;
+}
+.mobile-card-navigation > span svg { color: #86ddff; }
+.mobile-card-navigation button {
+  color: #f6fbff;
+  padding-inline: 15px;
+  background: #24639980;
+  background-clip: padding-box;
+  border-block: 4px solid transparent;
+}
+@media (max-width: 360px), (max-height: 620px) {
+  .mobile-card-stack { --peek: 9px; --gap: 5px; }
+  .mobile-card-controls { gap: 5px; }
+  .mobile-card-controls button { padding-inline: 6px; }
+  .mobile-card-dialog .ci-card header { padding: 17px 14px 12px; max-height: 32dvh; }
+  .mobile-card-dialog .ci-card h2 { font-size: 19px; margin-top: 8px; }
+  .mobile-card-dialog .ci-card section { padding-block: 14px; }
+  .mobile-card-dialog .ci-card footer { padding-bottom: 10px; }
+  .mobile-card-dialog .ci-card section button { padding-inline: 10px; gap: 8px; }
+  .mobile-card-dialog .ci-card .ci-photos button { padding-inline: 0; }
+  .mobile-card-dialog .ci-card .ci-scale button { padding-inline: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-card-stack[data-state="idle"] .mobile-card-front {
+    transition: transform 190ms cubic-bezier(.18,.85,.32,1.13);
+  }
+  .mobile-card-stack[data-state="exiting"] .mobile-card-front {
+    transition: transform 190ms cubic-bezier(.5,0,.75,.55), opacity 190ms ease-in;
+    opacity: .08;
+  }
+  .mobile-card-progress i { transition: transform 100ms linear; }
+  .mobile-card-back { transition: transform 190ms ease-out; }
+  .mobile-card-stack[data-state="exiting"] .mobile-card-back[data-layer="1"] {
+    transform: translateY(var(--peek)) scale(1.07);
+  }
+}
