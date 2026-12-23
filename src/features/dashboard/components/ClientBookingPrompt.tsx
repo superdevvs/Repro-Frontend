@@ -1,6 +1,9 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { ArrowRight, CalendarDays, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowRight, CalendarDays, EyeOff, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAuth } from '@/components/auth/AuthProvider';
+import { apiClient, getImpersonatedUserId } from '@/services/api';
+import { PromptFrame, type CardPosition } from '@/features/checkins/PromptFrame';
 import { hasClientBookingLogin, takeClientBookingLogin } from '../utils/clientBookingLogin';
 import calendar from './booking-calendar.svg';
 import { PromptDecor } from './PromptDecor';
@@ -60,46 +63,83 @@ export function ClientBookingPrompt({ userId, ready, eligible, paused, studioDue
 
   if (checking) return <span hidden data-checkin-busy="true" />;
 
-  return (
-    <Dialog.Root open={open && eligible && !paused} onOpenChange={setOpen}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="client-prompt-scrim" />
-        <Dialog.Content
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            (event.target as HTMLElement).querySelector<HTMLElement>('h2')?.focus();
-          }}
-          className="client-prompt booking-prompt-dialog"
-        >
-          <BookingCard close={() => setOpen(false)} onBook={() => { setOpen(false); onBook(); }} />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
+  if (!open || !eligible || paused) return null;
+  return <BookingCard close={() => setOpen(false)} onBook={() => { setOpen(false); onBook(); }} />;
 }
 
-export function BookingCard({ close, onBook }: { close: () => void; onBook: () => void }) {
+interface BookingCardProps {
+  close: () => void;
+  onBook: () => void;
+  deck?: CardPosition;
+}
+
+export function BookingCard({ close, onBook, deck }: BookingCardProps) {
+  const { user, setUser, role, isImpersonating } = useAuth();
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const client = useRef(user);
+  useLayoutEffect(() => {
+    client.current = role === 'client' && !isImpersonating ? user : null;
+    return () => { client.current = null; };
+  }, [user, role, isImpersonating]);
+
+  async function hideReminder() {
+    const id = client.current?.id;
+    if (!id || saving || getImpersonatedUserId()) return;
+    setSaving(true);
+    setFailed(false);
+    try {
+      const { data } = await apiClient.put<{
+        user?: { id: number | string; metadata?: { preferences?: { hideClientBookingPrompt?: boolean } } };
+      }>('/profile', { preferences: { hideClientBookingPrompt: true } }, { timeout: 10000 });
+      // A successful status alone does not confirm that the preference was saved.
+      if (String(data.user?.id) !== String(id) || data.user?.metadata?.preferences?.hideClientBookingPrompt !== true) {
+        throw new Error('Booking preference was not saved');
+      }
+      const current = client.current;
+      if (current?.id !== id || getImpersonatedUserId()) return;
+      // Patch just this preference in the latest session, preserving concurrent profile changes.
+      setUser({ ...current, metadata: {
+        ...current.metadata,
+        preferences: { ...current.metadata?.preferences, hideClientBookingPrompt: true },
+      } });
+      close();
+    } catch {
+      if (client.current?.id === id) setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <div className="client-prompt-card">
-      <header className="client-prompt-hero">
-        <PromptDecor />
-        <p className="client-prompt-label"><CalendarDays size={16} aria-hidden /> Book a shoot</p>
-        <Dialog.Title tabIndex={-1}>Ready for your<br />next listing?</Dialog.Title>
-        <img alt="" src={calendar} className="booking-prompt-calendar" />
-      </header>
-      <div className="booking-prompt-body">
-        <Dialog.Description>
-          You have no shoots scheduled. Choose a date and time for your next shoot.
-        </Dialog.Description>
-        <button type="button" className="client-prompt-cta"
-          onClick={onBook}>
-          Book a shoot <ArrowRight size={18} aria-hidden />
+    <PromptFrame className="client-prompt booking-prompt-dialog" deck={deck}
+      seconds={12} close={close} locked={saving} paused={failed}>
+      <div className="client-prompt-card">
+        <header className="client-prompt-hero">
+          <PromptDecor />
+          <p className="client-prompt-label"><CalendarDays size={16} aria-hidden /> Book a shoot</p>
+          <Dialog.Title tabIndex={-1}>Ready for your<br />next listing?</Dialog.Title>
+          <img alt="" src={calendar} className="booking-prompt-calendar" />
+        </header>
+        <div className="booking-prompt-body">
+          <Dialog.Description>
+            You have no shoots scheduled. Choose a date and time for your next shoot.
+          </Dialog.Description>
+          <button type="button" className="client-prompt-cta"
+            disabled={saving} onClick={onBook}>
+            Book a shoot <ArrowRight size={18} aria-hidden />
+          </button>
+          <button type="button" className="client-prompt-link" disabled={saving} onClick={close}>Maybe later</button>
+          {failed && <span className="booking-prompt-error" role="alert">Couldn’t save this choice. Try again.</span>}
+          <button type="button" className="booking-prompt-hide" onClick={hideReminder} disabled={saving}>
+            <EyeOff size={15} aria-hidden />
+            {saving ? 'Saving…' : 'Don’t show this again'}
+          </button>
+        </div>
+        <button type="button" disabled={saving} onClick={close} aria-label="Close" className="client-prompt-close">
+          <X size={19} aria-hidden />
         </button>
-        <button type="button" className="client-prompt-link" onClick={close}>Maybe later</button>
       </div>
-      <button type="button" onClick={close} aria-label="Close" className="client-prompt-close">
-        <X size={19} aria-hidden />
-      </button>
-    </div>
+    </PromptFrame>
   );
 }

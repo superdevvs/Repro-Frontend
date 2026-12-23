@@ -495,12 +495,7 @@ function MobilePrompts({ accountId, batch, bookingEligible, onBook, onFinished }
       video={video} setVideo={changeStudioView} finish={advance} deck={deck} />;
   }
   if (current === "booking") {
-    return (
-      <PromptFrame className="client-prompt booking-prompt-dialog" deck={deck}
-        seconds={12} close={advance}>
-        <BookingCard close={() => advance()} onBook={() => { advance(true); onBook(); }} />
-      </PromptFrame>
-    );
+    return <BookingCard deck={deck} close={() => advance()} onBook={() => { advance(true); onBook(); }} />;
   }
   return null;
 }

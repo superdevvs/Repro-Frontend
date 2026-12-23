@@ -32,7 +32,8 @@ export function ClientVisitPrompts({ bookingEligible, paused }: Props) {
 
   // A shoot refresh error can only disqualify booking. Feedback and Studio
   // have independent eligibility checks on the server.
-  const eligible = !refreshIssue && bookingEligible && can('book-shoot', 'create');
+  const eligible = !refreshIssue && bookingEligible && can('book-shoot', 'create') &&
+    user?.metadata?.preferences?.hideClientBookingPrompt !== true;
   const onBook = () => navigate('/book-shoot');
   const key = visit.accountId + ':' + visit.revision;
   return <>

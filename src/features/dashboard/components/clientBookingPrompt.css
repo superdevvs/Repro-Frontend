@@ -22,3 +22,23 @@
   text-wrap: pretty;
 }
 .booking-prompt-body .client-prompt-link { margin-top: 5px; }
+.booking-prompt-hide {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 3px;
+  border-top: 1px solid #b4dbff24;
+  font-size: 13px;
+  font-weight: 500;
+  color: #aabfd8;
+}
+.booking-prompt-hide:hover { color: #fff; }
+.booking-prompt-error {
+  color: #ffc4c4;
+  font-size: 13px;
+  text-align: center;
+  padding-bottom: 8px;
+}

@@ -11,7 +11,10 @@ import { ClientVisitProvider } from './ClientVisitProvider';
 import { ClientVisitPrompts, HistoryVisitPrompts } from './ClientVisitPrompts';
 
 const auth = vi.hoisted(() => ({
-  role: 'client', user: { id: 7, name: 'Test Client', email: 'client@example.test' },
+  role: 'client', setUser: vi.fn(), user: {
+    id: 7, name: 'Test Client', email: 'client@example.test',
+    metadata: { preferences: { uiDensity: 'compact', hideClientBookingPrompt: false } },
+  },
   isAuthenticated: true, isLoading: false, isImpersonating: false, impersonatedId: null as number | null,
 }));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => auth }));
@@ -19,7 +22,8 @@ vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({
   can: (resource: string, action: string) => resource === 'book-shoot' && action === 'create',
   isLoading: false,
 }) }));
-vi.mock('@/services/api', () => ({ getImpersonatedUserId: () => auth.impersonatedId }));
+const put = vi.hoisted(() => vi.fn());
+vi.mock('@/services/api', () => ({ apiClient: { put }, getImpersonatedUserId: () => auth.impersonatedId }));
 vi.mock('./api', () => ({ checkin: vi.fn() }));
 vi.mock('@/services/listingStudioClientService', () => ({
   listingStudioClient: { earlyOffer: vi.fn() },
@@ -62,6 +66,8 @@ async function advance(ms = 1200) {
 }
 const booking = () => screen.getByRole('button', { name: 'Book a shoot' });
 const dismiss = () => fireEvent.click(screen.getByRole('button', { name: 'Maybe later' }));
+const hide = () => fireEvent.click(screen.getByRole('button', { name: 'Don’t show this again' }));
+const saved = { data: { user: { id: '7', metadata: { preferences: { hideClientBookingPrompt: true } } } } };
 const showPage = (persisted: boolean) => fireEvent(window, new PageTransitionEvent('pageshow', { persisted }));
 
 describe('Client mobile visits', () => {
@@ -82,7 +88,72 @@ describe('Client mobile visits', () => {
     vi.resetAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+    auth.user.metadata.preferences.hideClientBookingPrompt = false;
     Object.assign(auth, { isImpersonating: false, impersonatedId: null, role: 'client', isLoading: false });
+  });
+
+  it('saves only the booking preference, closes on confirmation and keeps other profile fields', async () => {
+    put.mockResolvedValueOnce(saved);
+    const view = render(page('history'));
+    await advance();
+    hide();
+    await advance(1);
+    expect(put).toHaveBeenCalledExactlyOnceWith('/profile',
+      { preferences: { hideClientBookingPrompt: true } }, expect.objectContaining({ timeout: expect.any(Number) }));
+    expect(auth.setUser).toHaveBeenCalledExactlyOnceWith({
+      ...auth.user, metadata: { preferences: { uiDensity: 'compact', hideClientBookingPrompt: true } },
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    view.unmount();
+    auth.user.metadata.preferences.hideClientBookingPrompt = true;
+    render(page('dashboard'));
+    await advance();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps feedback eligible and omits the hidden booking reminder from the stack', async () => {
+    auth.user.metadata.preferences.hideClientBookingPrompt = true;
+    vi.mocked(checkin).mockResolvedValue({ offer: weekly });
+    render(page('history'));
+    await advance();
+    expect(screen.getByText(weekly.question.prompt)).toBeTruthy();
+    expect(screen.queryByTestId('mobile-card-back')).toBeNull();
+    fireEvent.click(screen.getByText('Skip this week'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('waits for a confirmed save, pauses auto-close on failure and supports retry', async () => {
+    let resolve!: (value: unknown) => void;
+    put.mockReturnValueOnce(new Promise(done => { resolve = done; }))
+      .mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(saved);
+    render(page('dashboard'));
+    await advance();
+    hide();
+    expect(booking()).toHaveProperty('disabled', true);
+    expect(screen.getByTestId('mobile-card-stack').dataset.paused).toBe('true');
+    await act(async () => resolve({ data: { user: { id: 7 } } }));
+    await advance(15000);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    hide();
+    await advance(1);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(auth.setUser).not.toHaveBeenCalled();
+    hide();
+    await advance(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(auth.setUser).toHaveBeenCalledOnce();
+  });
+
+  it('does not update a different session with an old profile response', async () => {
+    let resolve!: (value: unknown) => void;
+    put.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+    const view = render(page('history'));
+    await advance();
+    hide();
+    view.unmount();
+    await act(async () => resolve(saved));
+    expect(auth.setUser).not.toHaveBeenCalled();
   });
 
   it('shows booking once after a fresh login even without browser focus', async () => {
@@ -95,6 +166,7 @@ describe('Client mobile visits', () => {
     expect(booking()).toBeTruthy();
     expect(sessionStorage.getItem(CLIENT_BOOKING_PROMPT_KEY)).toBeNull();
     dismiss();
+    expect(put).not.toHaveBeenCalled();
     visit.rerender(page('history'));
     await advance();
     visit.rerender(page('dashboard'));
