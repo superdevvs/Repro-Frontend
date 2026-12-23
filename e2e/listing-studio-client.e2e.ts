@@ -41,6 +41,33 @@ async function capture(page: Page, name: string) {
 }
 async function noOverflow(page: Page) { expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1); }
 
+for (const width of [1366, 390]) {
+  test(`shared generation credits stay separate from editing dollars at ${width}px`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const { account, requests } = await install(page, baseURL, width === 390 ? 'dark' : 'light');
+    account.subscription = null;
+    account.credits = { earnedCents: 0, usedCents: 0, availableCents: 0, reservedCents: 0, expiresAt: null, rollover: false };
+    account.capabilities.canUseCredits = false;
+    account.generationCredits = { sharedRemaining: 135 };
+    await page.goto('/listing-studio');
+    const balance = page.getByRole('region', { name: 'Generation credits' });
+    await expect(balance.getByText('135 generation credits')).toBeVisible();
+    await noOverflow(page);
+    await capture(page, `generations-home-${width}`);
+    await page.getByRole('tab', { name: 'Credits and plans' }).click();
+    await page.reload();
+    await expect(balance.getByText('135 generation credits')).toBeVisible();
+    await expect(page.getByRole('tabpanel').getByText('$0', { exact: true })).toBeVisible();
+    await expect(balance.getByRole('link', { name: 'View shoots' })).toHaveAttribute('href', '/shoot-history');
+    await noOverflow(page);
+    await capture(page, `generations-billing-${width}`);
+    account.generationCredits.sharedRemaining = 134;
+    await page.reload();
+    await expect(balance.getByText('134 generation credits')).toBeVisible();
+    expect(requests.every(request => request.method === 'GET')).toBe(true);
+  });
+}
+
 for (const [width, height, theme] of [[1366, 560, 'light'], [1280, 540, 'dark'], [844, 390, 'light'], [390, 844, 'light'], [320, 740, 'dark']] as const) {
   test(`floating Studio tabs stay reachable at ${width}px`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width, height });

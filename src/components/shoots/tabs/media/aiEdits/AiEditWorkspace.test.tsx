@@ -40,6 +40,19 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('Lightbox AI edits', () => {
+  it('shows one shared balance while retaining the included allowances in preset totals', async () => {
+    catalog.source.kind = 'delivered';
+    catalog.destination = 'gallery';
+    catalog.tools = catalog.tools.map(tool => ({ ...tool, included_remaining: tool.remaining, remaining: tool.remaining + 135, limit: 138 }));
+    show(); await openTab();
+    expect(await screen.findByText('135 generation credits')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Twilight, 135 of 138 remaining' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Golden hour, 138 of 138 remaining' })).toBeVisible();
+    catalog.tools = catalog.tools.map(tool => ({ ...tool, remaining: tool.included_remaining ?? 0 }));
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    await waitFor(() => expect(screen.queryByText('135 generation credits')).not.toBeInTheDocument());
+  });
+
   it('keeps ordered results private and offers staff review instead of a gallery update', async () => {
     catalog.source.kind = 'ordered';
     catalog.destination = 'review';

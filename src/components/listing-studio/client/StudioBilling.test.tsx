@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import { StudioBilling } from './StudioBilling';
@@ -20,9 +21,21 @@ beforeEach(() => {
   vi.mocked(listingStudioClient.subscriptionCheckout).mockResolvedValue({ status: 'awaiting_webhook', url: null, nextAction: { type: 'await_payment' } });
 });
 afterEach(() => { cleanup(); queryClient.clear(); });
+it('links to delivered shoots for shared generations even with no subscription or editing credit', async () => {
+  const client = { ...account, credits: { ...account.credits, availableCents: 0 }, generationCredits: { sharedRemaining: 135 } };
+  render(<QueryClientProvider client={queryClient}><MemoryRouter>
+    <StudioBilling accountId="42" account={client} catalog={catalog} />
+  </MemoryRouter></QueryClientProvider>);
+  await screen.findByText('No Studio transactions yet.');
+  expect(screen.getByText('No active subscription')).toBeVisible();
+  expect(screen.getByText('$0')).toBeVisible();
+  expect(screen.getByText('135 generation credits')).toBeVisible();
+  expect(screen.getByText('AI edits')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'View shoots' })).toHaveAttribute('href', '/shoot-history');
+});
 describe('read-only billing preview', () => {
   it('shows credit activity and plan comparisons without opening billing or payment requests', async () => {
-    const subscribed = { ...fixtures.account, pendingBilling: { count: 1, requests: [billingRequest] } } as StudioAccount;
+    const subscribed = { ...fixtures.account, generationCredits: { sharedRemaining: 1 }, pendingBilling: { count: 1, requests: [billingRequest] } } as StudioAccount;
     vi.mocked(listingStudioClient.transactions).mockResolvedValueOnce({
       transactions: [{
         id: 'tx-1', kind: 'credit_grant', status: 'succeeded', amountCents: 13500,
@@ -36,6 +49,8 @@ describe('read-only billing preview', () => {
     </QueryClientProvider>);
     expect(await screen.findByText('Monthly editing credit')).toBeVisible();
     expect(screen.getByText('$113')).toBeVisible();
+    expect(screen.getByText('1 generation credit')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'View shoots' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /manage subscription/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Pending billing changes' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Compare plans' }));

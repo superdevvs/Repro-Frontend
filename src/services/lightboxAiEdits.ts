@@ -25,7 +25,7 @@ export type EditScene = {
 export type EditStyle = { value: string; label: string; description?: string };
 export type ToolAllowance = {
   id: EditTool; label: string; order_label?: string; recipe_version?: string; styles?: EditStyle[]; enabled: boolean;
-  remaining: number; limit: number; unlimited?: boolean; shared_remaining?: number | null; batch_limit?: number;
+  remaining: number; limit: number; unlimited?: boolean; shared_remaining?: number | null; included_remaining?: number; batch_limit?: number;
   resets_at: string | null; quota_exhausted?: boolean; reason?: string | null;
 };
 

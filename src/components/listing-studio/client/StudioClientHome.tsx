@@ -7,6 +7,7 @@ import { listingStudioClient } from '@/services/listingStudioClientService';
 import { useStudioOrderBalanceRefresh } from '@/hooks/useStudioOrderBalanceRefresh';
 import type { StudioCatalog, StudioService } from '@/types/listingStudioClient';
 import { StudioOrderCard } from './StudioOrderCard';
+import { StudioGenerationBalance } from './StudioGenerationBalance';
 import { studioIsActive, studioLabels, studioMoney } from './studioPresentation';
 
 const studioPresetImages: Record<StudioService, string> = {
@@ -16,7 +17,8 @@ const studioPresetImages: Record<StudioService, string> = {
   twilight: '/studio-assets/listing-studio/twilight.png',
 };
 
-export function StudioClientHome({ accountId, name, catalog, onFile, onHistory, onOrder, readOnly = false }: {
+export function StudioClientHome({ accountId, name, catalog, onFile, onHistory, onOrder, readOnly = false, generations }: {
+  generations?: number;
   accountId: string; name: string; catalog: StudioCatalog; onFile: (file: File, service: StudioService) => void;
   onHistory: () => void; onOrder: (id: string) => void; readOnly?: boolean;
 }) {
@@ -32,6 +34,7 @@ export function StudioClientHome({ accountId, name, catalog, onFile, onHistory, 
     : filter === 'Recent' ? recentIndex(a.id) - recentIndex(b.id) : 0);
   return <div className="space-y-4 lg:space-y-8">
     <h1 className="text-center text-lg font-normal leading-6 tracking-tight lg:pb-1 lg:text-[28px] lg:leading-7">Hey {name}! what are we editing today?</h1>
+    <StudioGenerationBalance remaining={generations} readOnly={readOnly} />
     {!readOnly && <input ref={input} type="file" className="sr-only" aria-label="Upload your listing photo" accept={catalog.uploadConstraints.mimeTypes.join(',')} onChange={event => {
       const file = event.target.files?.[0]; event.target.value = ''; if (!file) return;
       if (!file.size || !catalog.uploadConstraints.mimeTypes.includes(file.type) || file.size > catalog.uploadConstraints.maxFileBytes) { setError('Choose one JPEG, PNG or WebP photo up to 10 MiB.'); return; }

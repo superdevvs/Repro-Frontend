@@ -26,6 +26,7 @@ export interface StudioCatalog {
 }
 export interface StudioAccount {
   readOnly?: boolean;
+  generationCredits?: { sharedRemaining: number };
   status: 'ready' | 'billing_attention';
   subscription: { id: string; planCode: string; status: string; periodStart: string | null; periodEnd: string | null; cancelAtPeriodEnd: boolean } | null;
   credits: { earnedCents: number; usedCents: number; reservedCents: number; availableCents: number; expiresAt: string | null; rollover: false };

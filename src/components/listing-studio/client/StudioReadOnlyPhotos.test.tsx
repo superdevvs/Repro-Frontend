@@ -49,7 +49,8 @@ afterEach(() => { cleanup(); queryClient.clear(); vi.unstubAllGlobals(); });
 describe('Listing Studio photo preview', () => {
   it('allows preset browsing and prevents upload by click or drop', async () => {
     const onFile = vi.fn();
-    view(<StudioClientHome {...workspace} name="Alex" readOnly onFile={onFile} onHistory={vi.fn()} onOrder={vi.fn()} />);
+    view(<StudioClientHome {...workspace} name="Alex" generations={135} readOnly onFile={onFile} onHistory={vi.fn()} onOrder={vi.fn()} />);
+    expect(screen.getByText('135 generation credits')).toBeVisible();
     const preset = screen.getByRole('button', { name: /Decluttering/ });
     await userEvent.click(preset);
     expect(preset).toHaveAttribute('aria-pressed', 'true');

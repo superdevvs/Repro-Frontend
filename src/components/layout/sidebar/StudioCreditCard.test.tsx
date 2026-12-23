@@ -22,6 +22,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('persistent Studio credit', () => {
+  it.each([false, true])('shows shared generations separately from a zero dollar balance (collapsed=%s)', collapsed => {
+    state.query.data = { ...fixture.account, subscription: null, credits: { ...fixture.account.credits, availableCents: 0, reservedCents: 0 }, generationCredits: { sharedRemaining: 135 } };
+    show('/dashboard', collapsed);
+    expect(screen.getByRole('link', { name: /\$0 editing credit available\. 135 generation credits/ }).getAttribute('href')).toBe('/listing-studio?tab=billing');
+    expect(screen.getByText(collapsed ? '135' : '135 generation credits')).toBeTruthy();
+  });
   it('uses the server available amount and opens the editing billing page', () => {
     show();
     expect(screen.getByRole('link').getAttribute('href')).toBe('/listing-studio?tab=billing');

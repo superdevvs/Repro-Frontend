@@ -1,4 +1,5 @@
 import { EditHistory } from './EditHistory';
+import { studioGenerationLabel } from '@/components/listing-studio/client/studioPresentation';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Check, CornerDownRight, InfinityIcon, Scan, Sparkles, X } from 'lucide-react';
 import { canStartEdit, currentRecipe, defaultSettings, editAllowanceLabel, editLabels, editWorking, sameEditSettings, type EditJob } from '@/services/lightboxAiEdits';
@@ -44,6 +45,10 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking, bat
   const canStart = canStartEdit(chosen) && !pending && !busy && !connectionError && !requiresArea && !marking;
   const showOptions = !pending && !connectionError && chosen?.quota_exhausted && session.offer;
   const ordered = catalog.destination === 'review';
+  // Every preset includes the same shared balance on top of its own allowance.
+  const preset = catalog.tools[0];
+  const shared = !ordered && preset && !preset.unlimited && preset.included_remaining != null
+    ? preset.remaining - preset.included_remaining : 0;
   const note = ordered && chosen?.quota_exhausted ? 'All ordered photos have drafts or results. Review existing edits.' : chosen && (!chosen.unlimited && chosen.remaining === 0 && chosen.quota_exhausted !== false ? (chosen.shared_remaining != null ? 'Your shared generation credits have been used.' : chosen.resets_at ? 'Allowance resets ' + new Date(chosen.resets_at).toLocaleDateString() + '.' : 'Free allowance used.')
     : !chosen.enabled ? chosen.reason || 'This edit is currently unavailable.' : null);
   return <div className="ai-edit-panel">
@@ -57,6 +62,9 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking, bat
         {parent && <button className="ai-parent-chip" type="button" onClick={() => session.changeParent(undefined)} title="Return to original photo">
           <CornerDownRight aria-hidden />{editLabels[parent.tool]}<X aria-hidden /></button>}
       </div>
+      {shared > 0 && <p className="px-3 pb-2 text-xs leading-5">
+        Each preset total includes the same <strong>{studioGenerationLabel(shared)}</strong>.
+      </p>}
       <div ref={presets} className="ai-card-grid" role="group" aria-label="Photo edits">
         {tools.map(tool => <button type="button" className="ai-edit-card" key={tool.id} aria-pressed={selection === tool.id}
           aria-label={tool.label + ', ' + editAllowanceLabel(tool)}
