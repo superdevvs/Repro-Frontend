@@ -7,6 +7,7 @@ import { usePageLoading } from '@/hooks/use-page-loading';
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
+import { HistoryVisitPrompts } from '@/features/checkins/ClientVisitPrompts'
 import { Button } from '@/components/ui/button'
 import { StripePaymentDialog } from '@/components/payments/StripePaymentDialog'
 import { HostedPaymentReturnNotice } from '@/components/payments/HostedPaymentReturnNotice'
@@ -857,6 +858,11 @@ const ShootHistory: React.FC = () => {
   return (
     <>
       <DashboardLayout>
+        {isClient && <HistoryVisitPrompts paused={Boolean(
+          isDetailOpen || detailShootId || detailLoading || isUploadDialogOpen || isBulkActionsOpen ||
+          invoiceDialogOpen || paymentShoot || hostedPayment.blockCheckout || downloadingShootIds.size ||
+          operationalFiltersOpen || historyFiltersOpen
+        )} />}
         <HostedPaymentReturnNotice state={hostedPayment.state} onCheck={hostedPayment.checkStatus} />
         <ShootHistoryView
           gridContainerRef={gridContainerRef}

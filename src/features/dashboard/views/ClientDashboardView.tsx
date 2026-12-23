@@ -6,9 +6,7 @@ import { format } from "date-fns";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { requiresFirstUseAgreement } from "@/components/auth/firstUseAgreement";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { ClientCheckin } from "@/features/checkins/Checkin";
-import { listingStudioClient } from "@/services/listingStudioClientService";
+import { ClientVisitPrompts } from "@/features/checkins/ClientVisitPrompts";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RescheduleDialog } from "@/components/dashboard/RescheduleDialog";
 import { StripePaymentDialog } from "@/components/payments/StripePaymentDialog";
@@ -50,7 +48,6 @@ import { resolveClientCancelEndpoint } from "../utils/clientCancelRequest";
 import { DashboardOnboarding } from "../components/DashboardOnboarding";
 import { dashboardOnboardingConfig } from "../config/dashboardOnboardingConfig";
 import { ClientInvoicesCard } from "../components/ClientInvoicesCard";
-import { ClientBookingPrompt } from "../components/ClientBookingPrompt";
 import { ClientMyShoots } from "../components/ClientMyShoots";
 import { DashboardMobileToolbarContext } from '../components/dashboardMobileToolbarContext';
 import { ClientAccessInfoDialog } from "../components/ClientAccessInfoDialog";
@@ -73,10 +70,6 @@ import { useClientDeliveryNotifications } from "../hooks/useClientDeliveryNotifi
 import type { MobileClientDashboardTab } from "../types";
 
 type ToastFn = ReturnType<typeof useToast>["toast"];
-
-async function studioDue(signal: AbortSignal) {
-  return Boolean(await listingStudioClient.earlyOffer(signal));
-}
 
 const LazyInvoiceViewDialog = React.lazy(() =>
   import('@/components/invoices/InvoiceViewDialog').then((module) => ({ default: module.InvoiceViewDialog })),
@@ -144,17 +137,9 @@ export const ClientDashboardView = ({
   onSetSelectedShoot,
 }: ClientDashboardViewProps) => {
   const navigate = useNavigate();
-  const { can, isLoading: permissionsLoading } = usePermission();
+  const { can } = usePermission();
   const { isImpersonating } = useAuth();
-  const [downloadFor, setDownloadFor] = useState<string | null>(null);
-  // Details and payment dialogs unmount the check-in, so defer at the visit level.
-  useEffect(() => {
-    const defer = () => setDownloadFor(String(user?.id));
-    window.addEventListener("shoot-media-download-started", defer);
-    return () => window.removeEventListener("shoot-media-download-started", defer);
-  }, [user?.id]);
   const awaitingTerms = !isImpersonating && requiresFirstUseAgreement(user?.metadata);
-  const promptsAllowed = !isImpersonating && !awaitingTerms && downloadFor !== String(user?.id);
   const studioRevisions = useStudioRevisionRequests();
   const canViewClientBillingWidget = can("dashboard-client-billing", "view");
   const { data: clientBillingData, loading: clientBillingLoading } = useClientBilling();
@@ -187,14 +172,11 @@ export const ClientDashboardView = ({
   const [mobileToolbarHost, setMobileToolbarHost] = useState<HTMLDivElement | null>(null);
   const deliveryNotifications = useClientDeliveryNotifications();
   const clientOnboarding = useDashboardOnboarding(user, "client");
-  const phone = useIsMobile();
-  const [finishedStack, setFinishedStack] = useState<string | null>(null);
-  const bookingEligible = promptsAllowed && showDelivered && can("book-shoot", "create") &&
+  const bookingEligible = showDelivered &&
     !clientCompletedRecords.some(({ data }) => hasPendingVisit(data));
   const promptsPaused = clientOnboarding.welcomeOpen || clientOnboarding.tourOpen || shootDetailsOpen ||
     rescheduleDialogOpen || paymentModalOpen || stripePaymentOpen || paymentSelectionOpen ||
     multiPaymentOpen || accessInfoOpen || !!selectedClientInvoice;
-  const openBooking = () => navigate("/book-shoot");
   const shootToPayServiceItems = shootToPay
     ? getShootServiceItems(shootToPay.data).filter((item) => item.balanceDue > 0.01)
     : [];
@@ -490,28 +472,7 @@ export const ClientDashboardView = ({
           {isMobile ? clientMobileContent : clientDesktopContent}
         </div>
         {/* Keep optional dialogs inside the dashboard email verification gate. */}
-        {user?.id && promptsAllowed && shootsReady && !promptsPaused &&
-          (!phone || (!permissionsLoading && finishedStack !== String(user.id))) && (
-          <ClientCheckin
-            key={`checkin-${user.id}-${phone}`}
-            mobile={phone ? {
-              bookingEligible,
-              onBook: openBooking,
-              onFinished: () => setFinishedStack(String(user.id)),
-            } : undefined}
-          />
-        )}
-        {!phone && (
-          <ClientBookingPrompt
-            key={`booking-${user?.id}`}
-            userId={user?.id}
-            ready={shootsReady && !permissionsLoading && promptsAllowed}
-            eligible={bookingEligible}
-            studioDue={studioDue}
-            paused={promptsPaused}
-            onBook={openBooking}
-          />
-        )}
+        <ClientVisitPrompts bookingEligible={bookingEligible} paused={promptsPaused} />
         <DashboardOnboarding
           roleKey="client"
           steps={dashboardOnboardingConfig.client.steps}

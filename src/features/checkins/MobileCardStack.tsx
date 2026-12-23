@@ -59,7 +59,8 @@ export function MobileCardStack({
   const idleTimer = useRef<number>();
   const [phase, setPhase] = useState<'idle' | 'dragging' | 'exiting'>('idle');
   const [manualPause, setManualPause] = useState(false);
-  const [away, setAway] = useState(() => document.hidden || !document.hasFocus());
+  // Mobile Safari can have a visible page without desktop-style window focus.
+  const [away, setAway] = useState(() => document.hidden);
   const [engaged, setEngaged] = useState(false);
   const [editing, setEditing] = useState(false);
   const next = useRef(onAdvance);
@@ -78,15 +79,17 @@ export function MobileCardStack({
   useEffect(() => {
     const leave = () => { setAway(true); settle(); };
     const visibility = () => {
-      if (document.hidden || !document.hasFocus()) leave();
+      if (document.hidden) leave();
       else setAway(false);
     };
     window.addEventListener('blur', leave);
     window.addEventListener('focus', visibility);
+    window.addEventListener('pageshow', visibility);
     document.addEventListener('visibilitychange', visibility);
     return () => {
       window.removeEventListener('blur', leave);
       window.removeEventListener('focus', visibility);
+      window.removeEventListener('pageshow', visibility);
       document.removeEventListener('visibilitychange', visibility);
       window.clearTimeout(exitTimer.current);
       window.clearTimeout(idleTimer.current);

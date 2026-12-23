@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useContext } from "react";
+import { ClientVisitContext } from "./clientVisit";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   Calendar,
@@ -298,11 +299,13 @@ export function ClientCheckin({ mobile }: { mobile?: PhoneOptions } = {}) {
   const { user, isImpersonating, role } = useAuth();
   const accountId = String(user?.id);
   const phone = Boolean(mobile);
+  const visit = useContext(ClientVisitContext);
   const [batch, setBatch] = useState<PromptBatch | null>(null);
   const [reviewFinished, setReviewFinished] = useState(false);
   const allowed = role === "client" && !isImpersonating && !!user?.id;
   useEffect(() => {
-    if (!allowed || getImpersonatedUserId()) return;
+    if (!allowed || getImpersonatedUserId() || visit?.presented || visit?.downloaded) return;
+    const delay = phone ? 1200 : 10000;
     const controller = new AbortController();
     let live = true,
       timer: number,
@@ -313,10 +316,10 @@ export function ClientCheckin({ mobile }: { mobile?: PhoneOptions } = {}) {
       queued: PromptBatch | undefined;
     const blocked = () =>
       document.hidden ||
-      !document.hasFocus() ||
+      (!phone && !document.hasFocus()) ||
       !!getImpersonatedUserId() ||
       !!document.querySelector(
-        "[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[aria-modal=true],[data-checkin-busy=true]",
+        ':is([role=dialog],[role=alertdialog],[role=menu],[role=listbox],[aria-modal=true]):not([hidden]):not([data-state=closed]),[data-checkin-busy=true]',
       ) ||
       document.activeElement?.matches(
         "input,textarea,select,[contenteditable=true]",
@@ -324,30 +327,39 @@ export function ClientCheckin({ mobile }: { mobile?: PhoneOptions } = {}) {
     function reset() {
       last = Date.now();
       clearTimeout(timer);
-      if (!finished && !pending && live) timer = window.setTimeout(run, 10000);
+      if (!finished && !pending && live) timer = window.setTimeout(run, delay);
+    }
+    function present(batch: PromptBatch) {
+      if (visit) visit.presented = true;
+      setBatch(batch);
     }
     async function run() {
       if (blocked()) return reset();
       if (queued !== undefined) {
-        setBatch(queued);
+        present(queued);
         finished = true;
         return;
       }
       pending = true;
       try {
-        const result = await checkin<{ offer: Offer | null }>("offer", "POST");
+        // The POST reserves this week's question. Navigation during a slow
+        // response must not consume the question or ask for it twice.
+        const feedback = visit?.feedback ?? checkin<{ offer: Offer | null }>("offer", "POST");
+        if (visit) visit.feedback = feedback;
+        const result = await feedback;
         if (!live) return;
         // Only build a phone stack once feedback eligibility is known.
         const studio = phone ? await loadStudioOffer(accountId, controller.signal) : null;
         if (!live) return;
         queued = { offer: result.offer, studio };
-        if (blocked() || Date.now() - last < 10000) {
+        if (blocked() || Date.now() - last < delay) {
           pending = false;
           reset();
           return;
         }
-        setBatch(queued);
+        present(queued);
       } catch {
+        if (visit && live) visit.feedback = undefined;
         // Unknown review eligibility must not let a promotion jump the queue.
         if (live && ++failures < 3) {
           pending = false;
@@ -362,7 +374,7 @@ export function ClientCheckin({ mobile }: { mobile?: PhoneOptions } = {}) {
         if (pending) finished = true;
       }
     }
-    const events = [
+    const events = phone ? ["pointerdown", "keydown", "pageshow", "visibilitychange"] : [
       "pointerdown",
       "pointermove",
       "keydown",
@@ -388,7 +400,7 @@ export function ClientCheckin({ mobile }: { mobile?: PhoneOptions } = {}) {
       clearTimeout(timer);
       events.forEach((e) => window.removeEventListener(e, reset, true));
     };
-  }, [accountId, allowed, phone]);
+  }, [accountId, allowed, phone, visit]);
   if (!allowed || !batch) return null;
   if (mobile) {
     return <MobilePrompts accountId={accountId} batch={batch} {...mobile} />;
@@ -436,20 +448,23 @@ function MobilePrompts({ accountId, batch, bookingEligible, onBook, onFinished }
   batch: PromptBatch;
 }) {
   const { offer, studio } = batch;
+  const visit = useContext(ClientVisitContext);
   const [cards, setCards] = useState<CardId[]>(() => {
     const items: CardId[] = [];
     if (offer) items.push("question");
     if (studio && Date.parse(studio.expiresAt) > Date.now()) {
       items.push("studio");
     }
-    if (bookingEligible && hasClientBookingLogin(accountId)) items.push("booking");
+    if (bookingEligible && (visit?.accountId === accountId || hasClientBookingLogin(accountId))) items.push("booking");
     return items;
   });
   const [index, setIndex] = useState(0);
   // Walkthrough, pricing and replay are views of one Studio invitation.
   const [video, setVideo] = useState(!studio?.resume);
   // Consume a login once, even if Close all skips a booking lower in the stack.
-  useEffect(() => { takeClientBookingLogin(accountId); }, [accountId]);
+  useEffect(() => {
+    try { takeClientBookingLogin(accountId); } catch { /* The visit also prevents duplicate prompts. */ }
+  }, [accountId]);
 
   // Do not advertise a pending visit or stale price if the account refreshes.
   const visible = bookingEligible ? cards : cards.filter(id => id !== "booking");

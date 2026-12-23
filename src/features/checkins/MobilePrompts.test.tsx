@@ -91,9 +91,9 @@ describe('Client dashboard mobile prompts', () => {
 
   it('counts Studio playback, replay and pricing as the second of three splashes', async () => {
     mount();
-    await advance(9000);
+    await advance(900);
     fireEvent.pointerDown(document.body);
-    await advance(9999);
+    await advance(1199);
     expect(checkin).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
     await advance(2);
@@ -132,7 +132,7 @@ describe('Client dashboard mobile prompts', () => {
   it('keeps an unsent answer and comment, then advances after a single successful submission', async () => {
     vi.mocked(listingStudioClient.earlyOffer).mockResolvedValue(null);
     mount();
-    await advance(10001);
+    await advance(1201);
     card(1, 2);
     fireEvent.click(screen.getByLabelText('Good (4/5)'));
     const comment = screen.getByLabelText('Optional comment');
@@ -155,7 +155,7 @@ describe('Client dashboard mobile prompts', () => {
 
   it('advances unattended cards without sending an answer, charging or booking a shoot', async () => {
     mount();
-    await advance(10001);
+    await advance(1201);
     card(1, 3);
     await advance(20250);
     card(2, 3);
@@ -175,7 +175,7 @@ describe('Client dashboard mobile prompts', () => {
 
   it('closes all from a question without dismissing unseen prices or reopening booking on remount', async () => {
     const visit = mount();
-    await advance(10001);
+    await advance(1201);
     await closeAll();
     expect(checkin).toHaveBeenLastCalledWith('weekly/respond', 'POST', { skip: true });
     expect(checkin).toHaveBeenCalledTimes(2);
@@ -186,7 +186,7 @@ describe('Client dashboard mobile prompts', () => {
     noReview();
     vi.mocked(listingStudioClient.earlyOffer).mockResolvedValue(null);
     mount();
-    await advance(10001);
+    await advance(1201);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(listingStudioClient.dismissEarlyOffer).not.toHaveBeenCalled();
     expect(listingStudioClient.earlyCheckout).not.toHaveBeenCalled();
@@ -196,7 +196,7 @@ describe('Client dashboard mobile prompts', () => {
   it('closes from a walkthrough without consuming a price dismissal', async () => {
     noReview();
     mount();
-    await advance(10001);
+    await advance(1201);
     card(1, 2);
     expect(video()).toBeTruthy();
     await closeAll();
@@ -208,7 +208,7 @@ describe('Client dashboard mobile prompts', () => {
   it('keeps standalone Studio free of stack controls during playback, pricing and replay', async () => {
     noReview();
     mount(false);
-    await advance(10001);
+    await advance(1201);
     card(1, 1);
     seeOffer();
     card(1, 1);
@@ -227,7 +227,7 @@ describe('Client dashboard mobile prompts', () => {
   it('skips Studio entirely on Next during the walkthrough and keeps booking at 2 of 2', async () => {
     noReview();
     mount();
-    await advance(10001);
+    await advance(1201);
     card(1, 2);
     expect(video()).toBeTruthy();
     await next();
@@ -241,7 +241,7 @@ describe('Client dashboard mobile prompts', () => {
   it('shows only the weekly question and its own skip action when nothing else is due', async () => {
     vi.mocked(listingStudioClient.earlyOffer).mockResolvedValue(null);
     mount(false);
-    await advance(10001);
+    await advance(1201);
     card(1, 1);
     fireEvent.click(screen.getByText('Skip this week'));
     expect(checkin).toHaveBeenLastCalledWith('weekly/respond', 'POST', { skip: true });
@@ -252,7 +252,7 @@ describe('Client dashboard mobile prompts', () => {
     noReview();
     vi.mocked(listingStudioClient.earlyOffer).mockResolvedValue(null);
     mount();
-    await advance(10001);
+    await advance(1201);
     card(1, 1);
     expect(book()).toBeTruthy();
     await advance(11999);
@@ -266,7 +266,7 @@ describe('Client dashboard mobile prompts', () => {
     noReview();
     vi.mocked(listingStudioClient.earlyOffer).mockResolvedValue({ ...starter, resume: true });
     mount();
-    await advance(10001);
+    await advance(1201);
     card(1, 2);
     expect(screen.getByText('Resume checkout · $4.90')).toBeTruthy();
     await closeAll();
@@ -281,7 +281,7 @@ describe('Client dashboard mobile prompts', () => {
     noReview();
     vi.mocked(listingStudioClient.earlyCheckout).mockImplementation(() => new Promise(() => {}));
     mount();
-    await advance(10001);
+    await advance(1201);
     seeOffer();
     const button = screen.getByText('Subscribe now · $4.90');
     fireEvent.click(button);
@@ -299,10 +299,10 @@ describe('Client dashboard mobile prompts', () => {
   it('removes expired Studio cards without charging, dismissing or losing eligible booking', async () => {
     noReview();
     vi.mocked(listingStudioClient.earlyOffer).mockResolvedValue({
-      ...starter, expiresAt: new Date(Date.now() + 12000).toISOString(),
+      ...starter, expiresAt: new Date(Date.now() + 3200).toISOString(),
     });
     mount();
-    await advance(10001);
+    await advance(1201);
     expect(video()).toBeTruthy();
     await advance(3500);
     expect(book()).toBeTruthy();
@@ -314,10 +314,10 @@ describe('Client dashboard mobile prompts', () => {
   it('keeps a fresh booking invitation when feedback cannot load, without offering a promotion', async () => {
     vi.mocked(checkin).mockRejectedValue(new Error('Offline'));
     mount();
-    await advance(30001);
+    await advance(3601);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(checkin).toHaveBeenCalledTimes(3);
-    await advance(10000);
+    await advance(1200);
     card(1, 1);
     expect(listingStudioClient.earlyOffer).not.toHaveBeenCalled();
     expect(screen.queryByTestId('mobile-card-close-all')).toBeNull();
@@ -329,7 +329,7 @@ describe('Client dashboard mobile prompts', () => {
   it('drops the booking card if a new pending shoot appears during feedback', async () => {
     vi.mocked(listingStudioClient.earlyOffer).mockResolvedValue(null);
     const view = mount();
-    await advance(10001);
+    await advance(1201);
     card(1, 2);
     view.rerender(mobile(false));
     card(1, 1);
@@ -349,7 +349,7 @@ describe('Client dashboard mobile prompts', () => {
     if (marker === null) sessionStorage.removeItem(CLIENT_BOOKING_PROMPT_KEY);
     else sessionStorage.setItem(CLIENT_BOOKING_PROMPT_KEY, marker);
     mount(eligible);
-    await advance(10001);
+    await advance(1201);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(onBook).not.toHaveBeenCalled();
   });

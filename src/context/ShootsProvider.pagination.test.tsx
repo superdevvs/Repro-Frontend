@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShootsProvider } from './ShootsProvider';
 import { useShoots } from './shootsContextState';
@@ -8,10 +8,11 @@ import { DashboardRefreshNotice } from '@/components/dashboard/DashboardRefreshN
 
 const auth = vi.hoisted(() => ({
   user: { id: '42', name: 'Office', role: 'admin' },
+  isImpersonating: false,
   logout: vi.fn(),
 }));
 const effects = vi.hoisted(() => ({ toast: vi.fn() }));
-vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ ...auth, isImpersonating: false }) }));
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => auth }));
 vi.mock('@/components/ui/use-toast', () => ({ toast: effects.toast }));
 
 const response = (payload: unknown, status = 200) => ({
@@ -19,10 +20,13 @@ const response = (payload: unknown, status = 200) => ({
 }) as Response;
 
 const Probe = () => {
+  const navigate = useNavigate();
   const { shoots, isInitialLoading, ensureShootsHydrated, fetchShoots, refreshIssue, updateShoot, deleteShoot } = useShoots();
   return <>
     <DashboardRefreshNotice />
     <button onClick={ensureShootsHydrated}>Load account insights</button>
+    <button onClick={() => navigate('/dashboard')}>Dashboard</button>
+    <button onClick={() => navigate('/shoot-history')}>History</button>
     <button onClick={() => void fetchShoots()}>Refresh</button>
     <button onClick={() => void fetchShoots(undefined, 1, 25, { includeFiles: true })}>Refresh with files</button>
     <button onClick={() => void updateShoot('101', { workflowStatus: 'ready' }, { skipApi: true })}>Commit submission</button>
@@ -37,8 +41,68 @@ const Probe = () => {
 const showProbe = (path = '/dashboard') => render(<MemoryRouter initialEntries={[path]}><ShootsProvider><Probe /></ShootsProvider></MemoryRouter>);
 const record = (id: number) => ({ id, status: 'scheduled', address: `Property ${id}`, scheduled_date: id <= 9 ? '2026-09-28' : '2026-10-02', time: '10:00' });
 
-beforeEach(() => { localStorage.clear(); localStorage.setItem('authToken', 'test-token'); auth.logout.mockClear(); effects.toast.mockClear(); });
+beforeEach(() => { localStorage.clear(); localStorage.setItem('authToken', 'test-token'); auth.isImpersonating = false; auth.logout.mockClear(); effects.toast.mockClear(); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe('client Shoot History prompt hydration', () => {
+  it('waits for an explicit request and shares every scheduled page with Dashboard across navigation', async () => {
+    auth.user.role = 'client';
+    localStorage.setItem('shoots', JSON.stringify([record(999)]));
+    let finishPage!: (value: Response) => void;
+    const pending = new Promise<Response>(resolve => { finishPage = resolve; });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), 'https://example.test').searchParams;
+      if (params.get('tab') !== 'scheduled') return response({ data: [] });
+      return params.get('page') === '2' ? pending : response({ data: [record(1)], meta: { last_page: 2 } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    showProbe('/shoot-history?tab=delivered');
+    expect(screen.getByTestId('loading').textContent).toBe('true');
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Load account insights'));
+    await waitFor(() => expect(screen.getByTestId('ids').textContent).toBe('1'));
+    expect(screen.getByTestId('loading').textContent).toBe('true');
+    fireEvent.click(screen.getByText('Dashboard'));
+    expect(screen.getByTestId('loading').textContent).toBe('true');
+    await act(async () => finishPage(response({ data: [record(2)] })));
+    await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('false'));
+    fireEvent.click(screen.getByText('History'));
+    fireEvent.click(screen.getByText('Load account insights'));
+    expect(screen.getByTestId('loading').textContent).toBe('false');
+    expect(screen.getByTestId('ids').textContent).toBe('1,2');
+    const urls = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(urls).toHaveLength(4);
+    expect(urls.every(url => url.includes('include_files=false&include_filters=false&view=card'))).toBe(true);
+    expect(urls.some(url => url.includes('tab=completed'))).toBe(true);
+    expect(urls.some(url => url.includes('tab=delivered&page=1&per_page=50'))).toBe(true);
+  });
+
+  it('reports an incomplete refresh when the scheduled section is unavailable', async () => {
+    auth.user.role = 'client';
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
+      response({ data: [] }, String(input).includes('tab=scheduled') ? 403 : 200)));
+    showProbe('/shoot-history/');
+    fireEvent.click(screen.getByText('Load account insights'));
+    await waitFor(() => expect(screen.getByTestId('issue').textContent).toContain('scheduled, page 1'));
+    expect(screen.getByTestId('loading').textContent).toBe('false');
+  });
+
+  it.each(['photographer', 'admin', 'impersonated', 'stored impersonation'])('skips history hydration for %s', mode => {
+    auth.user.role = mode.includes('impersonat') ? 'client' : mode;
+    auth.isImpersonating = mode === 'impersonated';
+    if (mode === 'stored impersonation') {
+      localStorage.setItem('originalUser', JSON.stringify({ id: '12' }));
+      localStorage.setItem('user', JSON.stringify(auth.user));
+    }
+    const fetchMock = vi.fn(async () => response({ data: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    showProbe('/shoot-history');
+    fireEvent.click(screen.getByText('Load account insights'));
+    expect(screen.getByTestId('loading').textContent).toBe('false');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
 
 describe('complete scheduled shoot hydration', () => {
   it('keeps fresh shoots usable when the browser cache is full during initial load and refresh', async () => {

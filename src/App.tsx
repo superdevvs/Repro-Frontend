@@ -29,6 +29,7 @@ import { RequestManagerProvider, useRequestManager } from './context/RequestMana
 import { StudioRevisionRequestsProvider } from './context/StudioRevisionRequestsContext';
 import { PhotographerAssignmentProvider, usePhotographerAssignment } from './context/PhotographerAssignmentContext';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { ClientVisitProvider } from '@/features/checkins/ClientVisitProvider';
 import { CRM_ENABLED } from '@/features/crm/featureFlag';
 import { DashboardRouteSkeleton } from '@/components/layout/DashboardRouteSkeleton';
 import { PageTransition } from '@/components/layout/PageTransition';
@@ -869,7 +870,9 @@ function App() {
                             <FirstLoginLegalAgreementPrompt />
                             <ResponsiveResizeIndicator />
                             <ErrorBoundary>
-                              <AppRoutes />
+                              <ClientVisitProvider>
+                                <AppRoutes />
+                              </ClientVisitProvider>
                             </ErrorBoundary>
                           </SystemTelemetryProvider>
                         </UploadProvider>

@@ -87,6 +87,8 @@ const isAbortError = (error: unknown) =>
 const usesOnDemandShoots = (path: string) =>
   path === '/accounts' || path.startsWith('/accounts/') || path === '/book-shoot';
 
+const isShootHistory = (path: string) => path === '/shoot-history' || path === '/shoot-history/';
+
 const shouldAutoFetchShootsForPath = (path: string) =>
   path === '/dashboard'
   || path === '/accounting'
@@ -115,11 +117,18 @@ export const ShootsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const clientName = user?.name;
   const clientCompany = user?.company;
   const clientEmail = user?.email;
-  const hydrationScope = clientUserId && clientRole ? `${clientUserId}:${clientRole}` : null;
+  const isDirectClient = clientRole === 'client' && !isImpersonating && !getImpersonatedUserId();
+  const isClientHistory = isDirectClient && isShootHistory(location.pathname);
+  const hydrationScope = clientUserId && clientRole
+    ? `${clientUserId}:${clientRole}${clientRole === 'client' && !isDirectClient ? ':impersonated' : ''}`
+    : null;
   const scopedHydrationRequested = Boolean(hydrationScope && requestedHydrationScope === hydrationScope);
+  const shouldHydrate = shouldAutoFetchShootsForPath(location.pathname)
+    || (scopedHydrationRequested && (isClientHistory || usesOnDemandShoots(location.pathname)));
+  // A client entering History can have a cached list or just the visible tab.
+  // Neither is enough to infer availability, even before the prompt requests data.
   const isInitialLoading = Boolean(
-    hydrationScope && hydratedScope !== hydrationScope
-    && (shouldAutoFetchShootsForPath(location.pathname) || (usesOnDemandShoots(location.pathname) && scopedHydrationRequested)),
+    hydrationScope && hydratedScope !== hydrationScope && (isClientHistory || shouldHydrate),
   );
 
   // Keep locationRef in sync without triggering re-fetches
@@ -201,7 +210,8 @@ export const ShootsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const includeFiles = options?.includeFiles ?? false;
     // This provider uses pagination metadata, not the global filter catalog.
     // The card contract preserves operational facts and capabilities for every role.
-    const useCardProfile = !includeFiles && (locationRef.current === '/dashboard' || locationRef.current === '/book-shoot');
+    const useCardProfile = !includeFiles && (locationRef.current === '/dashboard' || locationRef.current === '/book-shoot'
+      || (isDirectClient && isShootHistory(locationRef.current)));
     const listProfile = `&include_filters=false${useCardProfile ? '&view=card' : ''}`;
     if (!token) {
       handleSessionExpired('Please log in to view the latest shoots.');
@@ -375,13 +385,12 @@ export const ShootsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } finally {
       if (generation === fetchGeneration.current) fetchInFlightRef.current = false;
     }
-  }, [clientRole, handleSessionExpired, persistShoots]);
+  }, [clientRole, handleSessionExpired, isDirectClient, persistShoots]);
 
   const refreshShoots = useCallback(async (): Promise<void> => {
-    const path = locationRef.current;
-    if (!shouldAutoFetchShootsForPath(path) && !(usesOnDemandShoots(path) && scopedHydrationRequested)) return;
+    if (!shouldHydrate) return;
     await fetchShoots(undefined, 1, 25, { includeFiles: false });
-  }, [scopedHydrationRequested, fetchShoots]);
+  }, [shouldHydrate, fetchShoots]);
 
   // Set the scope before the fetch to deduplicate automatic and on-demand reads.
   const startShootsHydration = useCallback(() => {
@@ -410,10 +419,8 @@ export const ShootsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [hydrationScope]);
 
   useEffect(() => {
-    if (shouldAutoFetchShootsForPath(location.pathname) || (usesOnDemandShoots(location.pathname) && scopedHydrationRequested)) {
-      startShootsHydration();
-    }
-  }, [scopedHydrationRequested, location.pathname, startShootsHydration]);
+    if (shouldHydrate) startShootsHydration();
+  }, [shouldHydrate, startShootsHydration]);
 
   useEffect(() => {
     if (!user?.id) return;
