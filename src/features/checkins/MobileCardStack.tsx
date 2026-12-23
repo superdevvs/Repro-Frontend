@@ -1,5 +1,3 @@
-import * as Dialog from '@radix-ui/react-dialog';
-import { ArrowRight, MoveHorizontal, Pause, Play, X } from 'lucide-react';
 import {
   useCallback, useEffect, useLayoutEffect, useRef, useState,
   type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode,
@@ -8,6 +6,7 @@ import './mobileCardStack.css';
 
 export interface MobileCardStackProps {
   position: number;
+  showHint?: boolean;
   total: number;
   labels: string[];
   className: string;
@@ -23,33 +22,25 @@ const exitMs = 190;
 type Gesture = { id: number; x: number; y: number; axis?: 'x' | 'y' };
 
 function useIdleCountdown(seconds: number, stopped: boolean, finish: () => void) {
-  const [remaining, setRemaining] = useState(seconds * 1000);
   const balance = useRef(seconds * 1000);
   useEffect(() => {
     balance.current = seconds * 1000;
-    setRemaining(balance.current);
   }, [seconds]);
   useEffect(() => {
     if (stopped || seconds <= 0) return;
     const end = Date.now() + balance.current;
-    const tick = window.setInterval(() => setRemaining(Math.max(0, end - Date.now())), 100);
-    const timeout = window.setTimeout(() => {
-      setRemaining(0);
-      finish();
-    }, balance.current);
+    const timeout = window.setTimeout(finish, balance.current);
     return () => {
       balance.current = Math.max(0, end - Date.now());
       window.clearTimeout(timeout);
-      window.clearInterval(tick);
     };
   }, [stopped, seconds, finish]);
-  return remaining;
 }
 
 // The parent keys this frame by card ID. Previews are purely decorative so the
 // hidden cards never mount their controls, start playback or send requests.
 export function MobileCardStack({
-  position, total, labels, className, children, onAdvance, seconds, paused, locked,
+  position, showHint = true, total, labels, className, children, onAdvance, seconds, paused, locked,
 }: MobileCardStackProps) {
   const front = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -58,7 +49,7 @@ export function MobileCardStack({
   const exitTimer = useRef<number>();
   const idleTimer = useRef<number>();
   const [phase, setPhase] = useState<'idle' | 'dragging' | 'exiting'>('idle');
-  const [manualPause, setManualPause] = useState(false);
+  const hint = useRef<Animation | null>(null);
   // Mobile Safari can have a visible page without desktop-style window focus.
   const [away, setAway] = useState(() => document.hidden);
   const [engaged, setEngaged] = useState(false);
@@ -66,7 +57,30 @@ export function MobileCardStack({
   const next = useRef(onAdvance);
 
   useLayoutEffect(() => { next.current = onAdvance; }, [onAdvance]);
+  const stopHint = useCallback(() => {
+    hint.current?.cancel();
+    hint.current = null;
+  }, []);
+
+  useLayoutEffect(() => {
+    const card = front.current;
+    if (!card?.animate || position !== 1 || !showHint || document.hidden ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    // A short, reversible motion hints at a swipe without firing a gesture,
+    // consuming a card or covering the close button at the edge of the screen.
+    const distance = Math.min(22, Math.round(window.innerWidth * .052));
+    const neutral = 'translateX(0px) rotate(0deg) scale(1)';
+    hint.current = card.animate([
+      { transform: neutral, easing: 'cubic-bezier(.3,0,.3,1)' },
+      { transform: `translateX(${distance}px) rotate(1.4deg) scale(.974)`, offset: .44, easing: 'cubic-bezier(.32,0,.18,1)' },
+      { transform: neutral },
+    ], { delay: 180, duration: 700, iterations: 1 });
+    return stopHint;
+  }, [position, showHint, stopHint]);
+
   const settle = useCallback(() => {
+    stopHint();
     if (gesture.current?.axis === 'x') swallowClick.current = true;
     gesture.current = null;
     if (!advancing.current) {
@@ -74,7 +88,7 @@ export function MobileCardStack({
       setPhase('idle');
     }
     setEngaged(false);
-  }, []);
+  }, [stopHint]);
 
   useEffect(() => {
     const leave = () => { setAway(true); settle(); };
@@ -105,6 +119,7 @@ export function MobileCardStack({
 
   const advance = useCallback((direction = -1) => {
     if (advancing.current || locked) return;
+    stopHint();
     advancing.current = true;
     gesture.current = null;
     setPhase('exiting');
@@ -116,11 +131,12 @@ export function MobileCardStack({
       front.current.style.transform = 'translate3d(' + direction * 115 + 'vw,0,0) rotate(' + direction * 9 + 'deg)';
     }
     exitTimer.current = window.setTimeout(() => next.current(), exitMs);
-  }, [locked]);
-  const stopped = Boolean(paused || locked || manualPause || away || engaged || editing || phase !== 'idle');
-  const remaining = useIdleCountdown(seconds, stopped, advance);
+  }, [locked, stopHint]);
+  const stopped = Boolean(paused || locked || away || engaged || editing || phase !== 'idle');
+  useIdleCountdown(seconds, stopped, advance);
 
   const activity = () => {
+    stopHint();
     setEngaged(true);
     window.clearTimeout(idleTimer.current);
     idleTimer.current = window.setTimeout(() => {
@@ -129,6 +145,7 @@ export function MobileCardStack({
   };
   const start = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (locked || advancing.current || event.button > 0) return;
+    stopHint();
     if (event.isPrimary === false) { settle(); return; }
     swallowClick.current = false;
     const native = (event.target as Element).closest(nativeControls);
@@ -182,36 +199,10 @@ export function MobileCardStack({
   }, [advance, settle]);
 
   const behind = labels.slice(position, Math.min(total, position + 2));
-  const last = position >= total;
-  const blocked = Boolean(locked || phase === 'exiting');
-  const elapsed = seconds > 0 ? 1 - remaining / (seconds * 1000) : 0;
   return (
     <div className="mobile-card-stack" data-testid="mobile-card-stack" data-state={phase}
       data-position={position} data-depth={behind.length} data-paused={stopped} data-single={total === 1}
       style={{ '--deck-depth': behind.length } as CSSProperties}>
-      {total > 1 && (
-        <div className="mobile-card-controls">
-          {seconds > 0 && (
-            <button type="button" data-testid="mobile-card-pause" disabled={blocked}
-              aria-label={manualPause ? 'Resume timer' : 'Pause timer'}
-              onClick={() => setManualPause(value => !value)}>
-              {manualPause ? <Play size={15} aria-hidden /> : <Pause size={15} aria-hidden />}
-              <span aria-hidden>{Math.ceil(remaining / 1000)}s</span>
-            </button>
-          )}
-          <span className="mobile-card-progress" aria-hidden>
-            {Array.from({ length: total }, (_, i) => (
-              <span key={i}><i style={{ transform: 'scaleX(' + (i < position - 1 ? 1 : i === position - 1 ? elapsed : 0) + ')' }} /></span>
-            ))}
-          </span>
-          <span className="mobile-card-count" role="status" aria-atomic="true">
-            <span className="sr-only">Card </span>{position} of {total}
-          </span>
-          <Dialog.Close type="button" className="mobile-card-close-all" data-testid="mobile-card-close-all" disabled={blocked}>
-            Close all <X size={15} aria-hidden />
-          </Dialog.Close>
-        </div>
-      )}
       <div className="mobile-card-stage">
         {behind.map((label, i) => (
           <div key={i} className="mobile-card-back" data-testid="mobile-card-back"
@@ -231,14 +222,6 @@ export function MobileCardStack({
           {children}
         </div>
       </div>
-      {total > 1 && (
-        <div className="mobile-card-navigation">
-          <span aria-hidden><MoveHorizontal size={19} /> Swipe to {last ? 'finish' : 'continue'}</span>
-          <button type="button" data-testid="mobile-card-next" disabled={blocked} onClick={() => advance()}>
-            {last ? 'Done' : 'Next'} <ArrowRight size={16} aria-hidden />
-          </button>
-        </div>
-      )}
     </div>
   );
 }

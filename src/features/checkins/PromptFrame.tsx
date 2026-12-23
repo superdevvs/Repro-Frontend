@@ -5,6 +5,7 @@ import { MobileCardStack } from './MobileCardStack';
 export interface CardPosition {
   position: number;
   labels: string[];
+  showHint?: boolean;
 }
 
 interface FrameProps {

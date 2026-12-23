@@ -117,7 +117,7 @@ export function StudioCard({ accountId, offer, video, setVideo, finish, deck }: 
     deck={deck} close={close} seconds={video ? 25 : 20} locked={busy}
     paused={(video && playing) || Boolean(error)}>
     <div className="client-prompt-card">
-      <button type="button" className="client-prompt-close" onClick={() => close()} disabled={busy}
+      <button type="button" className="client-prompt-close" onClick={() => close(Boolean(deck))} disabled={busy}
         aria-label={video ? (deck ? 'Close Listing Studio' : 'Close video and see offer') : 'Close offer'}><X size={19} aria-hidden /></button>
       {video ? <>
         <header className="client-prompt-hero">

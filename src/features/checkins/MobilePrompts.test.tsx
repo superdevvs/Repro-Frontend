@@ -33,15 +33,22 @@ const starter: StudioEarlyOffer = {
 };
 const onBook = vi.fn();
 const onFinished = vi.fn();
+const originalAnimate = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
 const advance = async (ms: number) => {
   await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 };
-const next = async () => {
-  fireEvent.click(screen.getByTestId('mobile-card-next'));
+const swipe = async (distance = -110) => {
+  const front = screen.getByTestId('mobile-card-front');
+  for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
+    const clientX = type === 'pointerdown' ? 150 : 150 + distance;
+    const event = new MouseEvent(type, { bubbles: true, clientX, clientY: 120 });
+    Object.defineProperties(event, { pointerId: { value: 1 }, isPrimary: { value: true } });
+    fireEvent(front, event);
+  }
   await advance(250);
 };
-const closeAll = async () => {
-  fireEvent.click(screen.getByTestId('mobile-card-close-all'));
+const closeCard = async () => {
+  fireEvent.click(screen.getByRole('button', { name: /^Close(?: |$)/i }));
   await advance(250);
 };
 function card(position: number, total: number) {
@@ -49,16 +56,12 @@ function card(position: number, total: number) {
   const stack = screen.getByTestId('mobile-card-stack');
   expect(stack.dataset.position).toBe(String(position));
   expect(stack.dataset.depth).toBe(String(Math.min(2, total - position)));
-  if (total === 1) {
-    expect(screen.queryByTestId('mobile-card-next')).toBeNull();
-    expect(screen.queryByTestId('mobile-card-close-all')).toBeNull();
-    expect(screen.queryByTestId('mobile-card-pause')).toBeNull();
-    expect(stack.querySelector('.mobile-card-count, .mobile-card-progress')).toBeNull();
-    expect(screen.queryByText(/^(Next|Done|Close all|Swipe to .+|1 of 1|\d+s)$/i)).toBeNull();
-    return;
-  }
-  expect(screen.getByText(`${position} of ${total}`)).toBeTruthy();
-  expect(stack.querySelector('.mobile-card-progress')?.children).toHaveLength(total);
+  expect(screen.queryAllByTestId('mobile-card-back')).toHaveLength(Math.min(2, total - position));
+  expect(screen.queryByTestId('mobile-card-next')).toBeNull();
+  expect(screen.queryByTestId('mobile-card-close-all')).toBeNull();
+  expect(screen.queryByTestId('mobile-card-pause')).toBeNull();
+  expect(stack.querySelector('.mobile-card-controls,.mobile-card-navigation,.mobile-card-count,.mobile-card-progress')).toBeNull();
+  expect(screen.queryByText(/^(Next|Done|Close all|Swipe to .+|\d+ of \d+|\d+s)$/i)).toBeNull();
 }
 const mobile = (bookingEligible: boolean) => <ClientCheckin mobile={{ bookingEligible, onBook, onFinished }} />;
 const mount = (bookingEligible = true) => render(mobile(bookingEligible));
@@ -80,6 +83,8 @@ describe('Client dashboard mobile prompts', () => {
 
   afterEach(() => {
     cleanup();
+    if (originalAnimate) Object.defineProperty(Element.prototype, 'animate', originalAnimate);
+    else Reflect.deleteProperty(Element.prototype, 'animate');
     sessionStorage.clear();
     localStorage.clear();
     vi.restoreAllMocks();
@@ -89,7 +94,7 @@ describe('Client dashboard mobile prompts', () => {
     auth.role = 'client';
   });
 
-  it('counts Studio playback, replay and pricing as the second of three splashes', async () => {
+  it('keeps Studio playback, replay and pricing in the second of three splashes', async () => {
     mount();
     await advance(900);
     fireEvent.pointerDown(document.body);
@@ -100,7 +105,7 @@ describe('Client dashboard mobile prompts', () => {
     card(1, 3);
     expect(screen.getByText(weekly.question.prompt)).toBeTruthy();
     expect(screen.queryByLabelText(/photo editing walkthrough/)).toBeNull();
-    await next();
+    await swipe();
     expect(checkin).toHaveBeenLastCalledWith('weekly/respond', 'POST', { skip: true });
     card(2, 3);
     fireEvent.playing(video());
@@ -118,7 +123,7 @@ describe('Client dashboard mobile prompts', () => {
     expect(listingStudioClient.dismissEarlyOffer).not.toHaveBeenCalled();
     seeOffer();
     card(2, 3);
-    await next();
+    await swipe(110);
     card(3, 3);
     expect(listingStudioClient.dismissEarlyOffer).toHaveBeenCalledExactlyOnceWith(1);
     expect(listingStudioClient.earlyCheckout).not.toHaveBeenCalled();
@@ -148,7 +153,7 @@ describe('Client dashboard mobile prompts', () => {
     expect(checkin).toHaveBeenLastCalledWith('weekly/respond', 'POST', { answer: '4', comment: 'Beautiful photos' });
     expect(checkin).toHaveBeenCalledTimes(2);
     card(2, 2);
-    await next();
+    await swipe();
     expect(onBook).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -173,10 +178,10 @@ describe('Client dashboard mobile prompts', () => {
     expect(onBook).not.toHaveBeenCalled();
   });
 
-  it('closes all from a question without dismissing unseen prices or reopening booking on remount', async () => {
+  it('closes the whole set with the question X without dismissing unseen prices or reopening booking', async () => {
     const visit = mount();
     await advance(1201);
-    await closeAll();
+    await closeCard();
     expect(checkin).toHaveBeenLastCalledWith('weekly/respond', 'POST', { skip: true });
     expect(checkin).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -193,16 +198,56 @@ describe('Client dashboard mobile prompts', () => {
     expect(onBook).not.toHaveBeenCalled();
   });
 
-  it('closes from a walkthrough without consuming a price dismissal', async () => {
+  it('closes the whole set with the walkthrough X without consuming a price dismissal', async () => {
     noReview();
     mount();
     await advance(1201);
     card(1, 2);
     expect(video()).toBeTruthy();
-    await closeAll();
+    await closeCard();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(listingStudioClient.dismissEarlyOffer).not.toHaveBeenCalled();
     expect(listingStudioClient.earlyCheckout).not.toHaveBeenCalled();
+  });
+
+  it('advances one card at a time with Skip this week and Maybe later, then closes booking via X', async () => {
+    mount();
+    await advance(1201);
+    card(1, 3);
+    fireEvent.click(screen.getByRole('button', { name: 'Skip this week' }));
+    expect(checkin).toHaveBeenLastCalledWith('weekly/respond', 'POST', { skip: true });
+    card(2, 3);
+    seeOffer();
+    fireEvent.click(screen.getByRole('button', { name: 'Maybe later' }));
+    card(3, 3);
+    expect(listingStudioClient.dismissEarlyOffer).toHaveBeenCalledExactlyOnceWith(1);
+    expect(onFinished).not.toHaveBeenCalled();
+    await closeCard();
+    expect(onFinished).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(listingStudioClient.earlyCheckout).not.toHaveBeenCalled();
+    expect(onBook).not.toHaveBeenCalled();
+  });
+
+  it('plays the gesture hint once across Studio pricing, replay and the following booking', async () => {
+    const animate = vi.fn(() => ({ cancel: vi.fn() }));
+    Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
+    noReview();
+    mount();
+    await advance(1201);
+    card(1, 2);
+    expect(animate).toHaveBeenCalledOnce();
+    seeOffer();
+    card(1, 2);
+    fireEvent.click(screen.getByText('Replay video'));
+    card(1, 2);
+    fireEvent.ended(video());
+    card(1, 2);
+    fireEvent.click(screen.getByRole('button', { name: 'Maybe later' }));
+    card(2, 2);
+    await advance(1000);
+    expect(animate).toHaveBeenCalledOnce();
+    expect(book()).toBeTruthy();
   });
 
   it('keeps standalone Studio free of stack controls during playback, pricing and replay', async () => {
@@ -224,13 +269,13 @@ describe('Client dashboard mobile prompts', () => {
     expect(listingStudioClient.earlyCheckout).not.toHaveBeenCalled();
   });
 
-  it('skips Studio entirely on Next during the walkthrough and keeps booking at 2 of 2', async () => {
+  it('swipes past Studio during the walkthrough without dismissing unseen pricing', async () => {
     noReview();
     mount();
     await advance(1201);
     card(1, 2);
     expect(video()).toBeTruthy();
-    await next();
+    await swipe();
     card(2, 2);
     expect(book()).toBeTruthy();
     expect(screen.queryByText('Subscribe now · $4.90')).toBeNull();
@@ -269,7 +314,7 @@ describe('Client dashboard mobile prompts', () => {
     await advance(1201);
     card(1, 2);
     expect(screen.getByText('Resume checkout · $4.90')).toBeTruthy();
-    await closeAll();
+    await closeCard();
     await advance(60000);
     expect(listingStudioClient.dismissEarlyOffer).toHaveBeenCalledExactlyOnceWith(1);
     expect(listingStudioClient.earlyCheckout).not.toHaveBeenCalled();
@@ -286,8 +331,8 @@ describe('Client dashboard mobile prompts', () => {
     const button = screen.getByText('Subscribe now · $4.90');
     fireEvent.click(button);
     fireEvent.click(button);
-    await next();
-    await closeAll();
+    await swipe();
+    await closeCard();
     await advance(60000);
     card(1, 2);
     expect(listingStudioClient.earlyCheckout).toHaveBeenCalledExactlyOnceWith(starter.plan, expect.any(String));

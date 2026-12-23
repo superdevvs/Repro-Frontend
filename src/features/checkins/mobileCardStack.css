@@ -1,4 +1,4 @@
-/* The sign-in confirmation can otherwise cover Next on a short phone. */
+/* Keep the sign-in confirmation from overlapping a card on short phones. */
 body:has(.mobile-card-dialog) .login-success-toast {
   display: none;
 }
@@ -17,82 +17,10 @@ body:has(.mobile-card-dialog) .login-success-toast {
 }
 .mobile-card-stack {
   --peek: 12px;
-  --rail: 44px;
-  --gap: 10px;
   --deck-inset: calc(var(--peek) * var(--deck-depth));
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
   isolation: isolate;
-}
-.mobile-card-stack[data-single="true"] {
-  --rail: 0px;
-  --gap: 0px;
-}
-.mobile-card-controls,
-.mobile-card-navigation {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: var(--rail);
-  margin-inline: 5px;
-  padding-inline: 4px;
-  font-size: 13px;
-  font-weight: 540;
-  border-radius: 24px;
-  background: linear-gradient(112deg, rgb(20 42 70 / 94%), rgb(9 22 40 / 96%));
-  box-shadow: inset 0 0 0 1px #a2d5ff3b, 0 5px 16px #030c1e2e;
-}
-.mobile-card-controls button,
-.mobile-card-navigation button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: var(--rail);
-  padding-inline: 9px;
-  border-radius: 21px;
-  font-weight: 560;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  touch-action: manipulation;
-}
-.mobile-card-controls button:focus-visible,
-.mobile-card-navigation button:focus-visible {
-  outline: 2px solid #96deff;
-  outline-offset: -2px;
-}
-.mobile-card-controls button:active,
-.mobile-card-navigation button:active { background: #7fceff2b; }
-.mobile-card-controls button:disabled,
-.mobile-card-navigation button:disabled { opacity: .55; }
-.mobile-card-controls button:first-child span { min-width: 3ch; text-align: start; }
-.mobile-card-controls button:first-child svg { fill: currentColor; color: #86ddff; }
-.mobile-card-count {
-  font-size: 12px;
-  color: #e0efff;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  padding-right: 5px;
-}
-.mobile-card-progress {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  gap: 4px;
-}
-.mobile-card-progress > span {
-  flex: 1;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: #a4cfff38;
-}
-.mobile-card-progress i {
-  display: block;
-  height: 100%;
-  transform-origin: left;
-  background: linear-gradient(90deg, #57b8ff, #92eaff);
 }
 .mobile-card-stage {
   position: relative;
@@ -133,7 +61,7 @@ body:has(.mobile-card-dialog) .login-success-toast {
   transform: none;
   transform-origin: center 82%;
   width: 100%;
-  max-height: calc(var(--deck-height) - 2 * (var(--rail) + var(--gap)) - var(--deck-inset));
+  max-height: calc(var(--deck-height) - var(--deck-inset));
   overscroll-behavior: contain;
   animation: none;
   user-select: none;
@@ -156,30 +84,8 @@ body:has(.mobile-card-dialog) .login-success-toast {
   touch-action: pan-y pinch-zoom;
 }
 .mobile-card-stack[data-state="exiting"] .mobile-card-front { pointer-events: none; }
-.mobile-card-navigation {
-  position: relative;
-  justify-content: space-between;
-  padding-left: 16px;
-  background: #09182be8;
-}
-.mobile-card-navigation > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #d0e5fa;
-}
-.mobile-card-navigation > span svg { color: #86ddff; }
-.mobile-card-navigation button {
-  color: #f6fbff;
-  padding-inline: 15px;
-  background: #24639980;
-  background-clip: padding-box;
-  border-block: 4px solid transparent;
-}
 @media (max-width: 360px), (max-height: 620px) {
-  .mobile-card-stack { --peek: 9px; --gap: 5px; }
-  .mobile-card-controls { gap: 5px; }
-  .mobile-card-controls button { padding-inline: 6px; }
+  .mobile-card-stack { --peek: 9px; }
   .mobile-card-dialog .ci-card header { padding: 17px 14px 12px; max-height: 32dvh; }
   .mobile-card-dialog .ci-card h2 { font-size: 19px; margin-top: 8px; }
   .mobile-card-dialog .ci-card section { padding-block: 14px; }
@@ -196,7 +102,6 @@ body:has(.mobile-card-dialog) .login-success-toast {
     transition: transform 190ms cubic-bezier(.5,0,.75,.55), opacity 190ms ease-in;
     opacity: .08;
   }
-  .mobile-card-progress i { transition: transform 100ms linear; }
   .mobile-card-back { transition: transform 190ms ease-out; }
   .mobile-card-stack[data-state="exiting"] .mobile-card-back[data-layer="1"] {
     transform: translateY(var(--peek)) scale(1.07);

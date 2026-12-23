@@ -163,7 +163,7 @@ export function Prompt({
       </header>
       <button
         type="button"
-        onClick={() => close()}
+        onClick={() => close(Boolean(deck))}
         disabled={saving}
         aria-label="Close"
         className="ci-close"
@@ -461,7 +461,12 @@ function MobilePrompts({ accountId, batch, bookingEligible, onBook, onFinished }
   const [index, setIndex] = useState(0);
   // Walkthrough, pricing and replay are views of one Studio invitation.
   const [video, setVideo] = useState(!studio?.resume);
-  // Consume a login once, even if Close all skips a booking lower in the stack.
+  const [showHint, setShowHint] = useState(true);
+  const changeStudioView = (next: boolean) => {
+    setShowHint(false);
+    setVideo(next);
+  };
+  // Closing the group also consumes a booking lower in the stack.
   useEffect(() => {
     try { takeClientBookingLogin(accountId); } catch { /* The visit also prevents duplicate prompts. */ }
   }, [accountId]);
@@ -472,7 +477,7 @@ function MobilePrompts({ accountId, batch, bookingEligible, onBook, onFinished }
   useEffect(() => {
     if (!current) onFinished?.();
   }, [current, onFinished]);
-  const deck = { labels: visible.map(id => cardTitles[id]), position: index + 1 };
+  const deck = { labels: visible.map(id => cardTitles[id]), position: index + 1, showHint };
   const advance = (all = false) => {
     // An ended video and an active swipe may finish on the same frame.
     // Use the source index so they cannot consume the next card as well.
@@ -487,7 +492,7 @@ function MobilePrompts({ accountId, batch, bookingEligible, onBook, onFinished }
   }
   if (current === "studio" && studio) {
     return <StudioCard key={video ? "video" : "starter"} accountId={accountId} offer={studio}
-      video={video} setVideo={setVideo} finish={advance} deck={deck} />;
+      video={video} setVideo={changeStudioView} finish={advance} deck={deck} />;
   }
   if (current === "booking") {
     return (

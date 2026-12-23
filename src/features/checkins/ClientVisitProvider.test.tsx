@@ -137,7 +137,11 @@ describe('Client mobile visits', () => {
     expect(checkin).toHaveBeenCalledExactlyOnceWith('offer', 'POST');
     expect(listingStudioClient.earlyOffer).toHaveBeenCalledOnce();
     expect(screen.getByText(weekly.question.prompt)).toBeTruthy();
-    expect(screen.getByText('1 of 2')).toBeTruthy();
+    const stack = screen.getByTestId('mobile-card-stack');
+    expect(stack.dataset.position).toBe('1');
+    expect(stack.dataset.depth).toBe('1');
+    expect(screen.getByTestId('mobile-card-back').dataset.label).toBe('Book a shoot');
+    expect(screen.queryByText('1 of 2')).toBeNull();
   });
 
   it('starts another visit only on a persisted pageshow with no open prompt', async () => {
@@ -174,7 +178,8 @@ describe('Client mobile visits', () => {
     render(page('history', { ...account, refreshIssue: 'Partial refresh' }));
     await advance();
     expect(screen.getByText(weekly.question.prompt)).toBeTruthy();
-    expect(screen.queryByTestId('mobile-card-next')).toBeNull();
+    expect(screen.getByTestId('mobile-card-stack').dataset.depth).toBe('0');
+    expect(screen.queryByTestId('mobile-card-back')).toBeNull();
     fireEvent.click(screen.getByText('Skip this week'));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
