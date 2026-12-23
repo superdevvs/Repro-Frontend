@@ -7,6 +7,7 @@ import { listingStudioClient, studioCheckoutUrl } from '@/services/listingStudio
 import { forgetStudioAction, studioActionKey } from '@/lib/listingStudioPurchase';
 import { studioMoney } from '@/components/listing-studio/client/studioPresentation';
 import type { StudioEarlyOffer } from '@/types/listingStudioClient';
+import { PromptDecor } from '../dashboard/components/PromptDecor';
 import './studioEarlyAccess.css';
 
 const action = 'early-access-2026:starter';
@@ -112,60 +113,66 @@ export function StudioEarlyAccess({ accountId }: { accountId: string }) {
 
   return <Dialog.Root open onOpenChange={open => { if (!open) close(); }}>
     <Dialog.Portal>
-      <Dialog.Overlay className="sea-overlay" />
-      <Dialog.Content className={`sea-modal ${video ? 'sea-video' : 'sea-plans'}`}
+      <Dialog.Overlay className="client-prompt-scrim" />
+      <Dialog.Content className={`client-prompt sea-modal ${video ? 'sea-video' : 'sea-plans'}`}
         onOpenAutoFocus={event => { event.preventDefault(); title.current?.focus(); }}>
-        <button type="button" className="sea-close" onClick={close} disabled={busy}
-          aria-label={video ? 'Close video and see offer' : 'Close offer'}><X size={21} /></button>
-        {video ? <>
-          <Dialog.Title ref={title} tabIndex={-1} className="sr-only">See Listing Studio in action</Dialog.Title>
-          <video controls muted playsInline preload="metadata" aria-describedby="sea-walkthrough" autoPlay={!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches}
-            aria-label="Listing Studio photo editing walkthrough" poster="/videos/listing-studio-early-access.webp"
-            src="/videos/listing-studio-early-access.mp4" onEnded={() => setVideo(false)} onError={() => setVideo(false)} />
-          <p className="sr-only" id="sea-walkthrough">
-            In the Studio tab, choose Digital twilight and upload an exterior photo. Review the price and
-            confirm with editing credit. Compare the original and the twilight version, then download the
-            full-resolution photo. Other examples show decluttering, virtual staging and grass enhancement.
-            Get the Starter plan for {studioMoney(plan.firstMonthCents)} for your first month, then {studioMoney(plan.monthlyPriceCents)} monthly.
-            Complete checkout by 11:59 PM Eastern on Dec 31, 2026. Unpaid checkouts start expiring at midnight.
-          </p>
-          <footer>
-            <div><strong>Listing Studio</strong>
+        <div className="client-prompt-card">
+          <button type="button" className="client-prompt-close" onClick={close} disabled={busy}
+            aria-label={video ? 'Close video and see offer' : 'Close offer'}><X size={19} aria-hidden /></button>
+          {video ? <>
+            <header className="client-prompt-hero">
+              <PromptDecor />
+              <Dialog.Title ref={title} tabIndex={-1}>Listing Studio</Dialog.Title>
               <Dialog.Description>Choose a photo, apply an edit and download the result.</Dialog.Description>
-            </div>
-            <button type="button" className="sea-cta" onClick={close}>See 90% offer <ArrowRight size={18} /></button>
-          </footer>
-        </> : <>
-          <header>
-            <span><Sparkles size={16} /> Listing Studio · Early access</span>
-            <Dialog.Title ref={title} tabIndex={-1}>Get 90% off your<br />first month</Dialog.Title>
-          </header>
-          <section>
-            <div className="sea-price">
-              <strong>{studioMoney(plan.firstMonthCents)}</strong>
-              <s>{studioMoney(plan.monthlyPriceCents)}</s>
-              <span>Starter plan</span>
-            </div>
-            <Dialog.Description>
-              Renews at {studioMoney(plan.monthlyPriceCents)} per month until canceled.
+            </header>
+            <video controls muted playsInline preload="metadata" aria-describedby="sea-walkthrough" autoPlay={!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches}
+              aria-label="Listing Studio photo editing walkthrough" poster="/videos/listing-studio-early-access.webp"
+              src="/videos/listing-studio-early-access.mp4" onEnded={() => setVideo(false)} onError={() => setVideo(false)} />
+            <p className="sr-only" id="sea-walkthrough">
+              In the Studio tab, choose Digital twilight and upload an exterior photo. Review the price and
+              confirm with editing credit. Compare the original and the twilight version, then download the
+              full-resolution photo. Other examples show decluttering, virtual staging and grass enhancement.
+              Get the Starter plan for {studioMoney(plan.firstMonthCents)} for your first month, then {studioMoney(plan.monthlyPriceCents)} monthly.
               Complete checkout by 11:59 PM Eastern on Dec 31, 2026. Unpaid checkouts start expiring at midnight.
-            </Dialog.Description>
-            <ul>
-              <li><Check size={17} /><span><b>{studioMoney(plan.monthlyCreditCents)} in monthly editing credit</b> from day one. Unused credit expires each month.</span></li>
-              <li><Check size={17} /><span>{new Intl.ListFormat('en-US').format(offer.services.map((name, index) => index ? name.toLowerCase() : name))}.</span></li>
-              <li><Check size={17} /><span>Saved edits and full-resolution downloads.{offer.humanRevisions && ' Professional revisions cost extra.'}</span></li>
-            </ul>
-            {error && <p role="alert">{error}</p>}
-            <button type="button" className="sea-cta" disabled={busy} onClick={() => void subscribe()}>
-              {busy ? <><Loader2 size={18} className="animate-spin motion-reduce:animate-none" /> Opening Stripe…</> :
-                <>{offer.resume ? 'Resume checkout' : 'Subscribe now'} · {studioMoney(plan.firstMonthCents)} <ArrowRight size={18} /></>}
-            </button>
+            </p>
             <footer>
-              <button type="button" onClick={() => setVideo(true)} disabled={busy}><CirclePlay size={17} /> Replay video</button>
-              <button type="button" onClick={close} disabled={busy}>Maybe later</button>
+              <span><Sparkles size={16} aria-hidden /> Starter · First month</span>
+              <button type="button" className="client-prompt-cta" onClick={close}>See 90% offer <ArrowRight size={17} aria-hidden /></button>
             </footer>
-          </section>
-        </>}
+          </> : <>
+            <header className="client-prompt-hero">
+              <PromptDecor />
+              <p className="client-prompt-label"><Sparkles size={16} aria-hidden /> Listing Studio</p>
+              <Dialog.Title ref={title} tabIndex={-1}>Get 90% off your<br />first month</Dialog.Title>
+              <div className="sea-price">
+                <strong>{studioMoney(plan.firstMonthCents)}</strong>
+                <s>{studioMoney(plan.monthlyPriceCents)}</s>
+                <span>Starter</span>
+              </div>
+              <span className="sea-house" aria-hidden />
+            </header>
+            <section>
+              <ul>
+                <li><Check size={16} aria-hidden /><span><b>{studioMoney(plan.monthlyCreditCents)} in monthly editing credit</b> from day one. Unused credit expires each month.</span></li>
+                <li><Check size={16} aria-hidden /><span>{new Intl.ListFormat('en-US').format(offer.services.map((name, index) => index ? name.toLowerCase() : name))}.</span></li>
+                <li><Check size={16} aria-hidden /><span>Saved edits and full-resolution downloads.{offer.humanRevisions && ' Professional revisions cost extra.'}</span></li>
+              </ul>
+              <Dialog.Description>
+                Renews at {studioMoney(plan.monthlyPriceCents)} per month until canceled.
+                Complete checkout by 11:59 PM Eastern on Dec 31, 2026. Unpaid checkouts start expiring at midnight.
+              </Dialog.Description>
+              {error && <p role="alert">{error}</p>}
+              <button type="button" className="client-prompt-cta" disabled={busy} onClick={() => void subscribe()}>
+                {busy ? <><Loader2 size={18} className="animate-spin motion-reduce:animate-none" /> Opening Stripe…</> :
+                  <>{offer.resume ? 'Resume checkout' : 'Subscribe now'} · {studioMoney(plan.firstMonthCents)} <ArrowRight size={17} aria-hidden /></>}
+              </button>
+              <footer>
+                <button type="button" className="client-prompt-link" onClick={() => setVideo(true)} disabled={busy}><CirclePlay size={17} aria-hidden /> Replay video</button>
+                <button type="button" className="client-prompt-link" onClick={close} disabled={busy}>Maybe later</button>
+              </footer>
+            </section>
+          </>}
+        </div>
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;

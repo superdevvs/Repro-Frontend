@@ -1,0 +1,148 @@
+/* Shared glass card for the two client dashboard promotions. */
+.client-prompt-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgb(2 10 23 / 68%);
+  backdrop-filter: blur(7px);
+}
+.client-prompt {
+  position: fixed;
+  z-index: 101;
+  top: 50%;
+  left: 50%;
+  width: min(540px, calc(100vw - 20px));
+  max-height: calc(100dvh - 18px);
+  padding: 15px 5px 6px;
+  transform: translate(-50%, -50%);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color-scheme: dark;
+  color: #f7fbff;
+  --gutter: clamp(18px, 5.5vw, 30px);
+  --shine: #78dcff;
+  --halo: #098aff;
+  --edge: #62bcff94;
+  --base: #073670;
+  filter: drop-shadow(0 16px 32px #0005);
+  outline: none;
+}
+.client-prompt-card {
+  position: relative;
+  background: linear-gradient(152deg, #11253e, #0a1625 86%);
+  border-radius: 23px;
+  box-shadow: inset 0 0 0 1px var(--edge), inset 0 -1px 7px #6fbbff15;
+  isolation: isolate;
+}
+.client-prompt .client-prompt-hero {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 12px;
+  padding: 36px var(--gutter) 27px;
+  background:
+    radial-gradient(ellipse 73% 126% at 99% 48%, color-mix(in srgb, var(--halo) 68%, transparent), transparent 90%),
+    radial-gradient(ellipse at 28% -50%, #b6eaff4a, transparent 70%),
+    linear-gradient(148deg, var(--base), #0c2141 96%);
+  border-radius: 23px 23px 0 0;
+  box-shadow: inset 0 0 0 1px var(--edge), inset 0 2px 20px #90d9ff1a;
+  isolation: isolate;
+}
+.client-prompt-hero h2 {
+  font-size: clamp(23px, 6.8vw, 38px);
+  line-height: 1.075;
+  color: white;
+  font-weight: 620;
+  letter-spacing: -.044em;
+  outline: none;
+}
+.client-prompt-hero .client-prompt-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.25;
+  color: #d4efff;
+}
+.client-prompt-label svg { color: var(--shine); }
+.client-prompt-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.client-prompt-wave {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 75%;
+  color: var(--shine);
+  opacity: .19;
+  mask-image: linear-gradient(90deg, #0004, #0001 42%, #000);
+}
+.client-prompt-snow {
+  position: absolute;
+  top: -15px;
+  left: -.6%;
+  width: 101.2%;
+  height: 42px;
+  background: url('/images/client-prompts/snow-cap.svg') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 4px #071a453b);
+}
+.client-prompt-trim {
+  position: absolute;
+  width: clamp(65px, 18vw, 86px);
+  aspect-ratio: 82 / 51;
+  right: 59px;
+  top: 7px;
+  background: url('/images/client-prompts/ornaments.svg') center / contain no-repeat;
+  filter: drop-shadow(0 2px 3px #0d264f66);
+}
+.client-prompt-trim.new-year { background-image: url('/images/client-prompts/fireworks.svg'); }
+.client-prompt button:focus-visible { outline: 3px solid #92e2ff; outline-offset: 2px; }
+.client-prompt button:disabled { opacity: .65; cursor: wait; }
+.client-prompt-close {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  z-index: 2;
+  top: 17px;
+  right: 13px;
+  width: 40px;
+  height: 40px;
+  color: #f2f9ff;
+  background: #071a3696;
+  border: 1px solid #b4dbff4a;
+  border-radius: 50%;
+}
+.client-prompt-close:hover { background: #12253f; }
+.client-prompt-cta, .client-prompt-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  line-height: 1.25;
+  min-height: 44px;
+  border-radius: 11px;
+}
+.client-prompt-link { font-size: 14px; color: #bfd3eb; font-weight: 500; }
+.client-prompt-link:hover { color: white; text-decoration: underline; }
+.client-prompt-cta {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  color: white;
+  font-weight: 600;
+  font-size: 16px;
+  background: linear-gradient(110deg, #054dd0, #0875e8 70%, #1399f3);
+  box-shadow: inset 0 1px 2px #c1f0ff94, inset 0 -1px 2px #02275c50, 0 4px 15px #005fdf3d;
+}
+.client-prompt-cta:hover { filter: brightness(1.1); }
+@media (max-width: 360px) {
+  .client-prompt-hero .client-prompt-label { font-size: 12px; gap: 5px; }
+  .client-prompt-close { right: 9px; width: 36px; height: 36px; }
+  .client-prompt-trim { right: 45px; }
+  .client-prompt-cta { font-size: 15px; min-height: 44px; }
+}

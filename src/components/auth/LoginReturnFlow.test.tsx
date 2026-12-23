@@ -75,6 +75,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('upload guide sign-in return flow', () => {
+  it('passes client verification, terms and onboarding through before profile refresh', async () => {
+    const metadata = { first_use_legal_agreement_required: true,
+      preferences: { clientDashboardOnboarding: { eligible: true, version: 1 } } };
+    const email_verification = { required: true, verified: false, reminder: true, enrolled: true, enforce_at: null };
+    mocks.post.mockResolvedValueOnce({ data: { token: 'example', user: {
+      id: 41, role: 'client', metadata, email_verification,
+    } } });
+    mountAt('/');
+    submitCredentials();
+    await waitFor(() => expect(mocks.login).toHaveBeenCalledWith(expect.objectContaining({
+      email_verification, metadata: expect.objectContaining(metadata),
+    }), 'example'));
+  });
+
   it('returns a newly registered unverified client directly to Studio downloads', async () => {
     mountAt('/?returnTo=%2Flisting-studio%2Fclaim');
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Register' }), { button: 0, ctrlKey: false });

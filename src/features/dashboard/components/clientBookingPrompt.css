@@ -1,24 +1,24 @@
-/* Load the one-off booking dialog styles with the client dashboard. */
-.booking-prompt-scrim {
-  z-index: 70;
-  background: rgb(35 56 92 / 40%);
-  backdrop-filter: blur(8px);
+.booking-prompt-dialog .client-prompt-hero {
+  padding-block: clamp(52px, 12vw, 66px) clamp(35px, 10vw, 52px);
+  gap: 15px;
 }
-.booking-prompt-dialog {
-  z-index: 71;
-  max-height: 92dvh;
-  width: min(calc(100% - 2rem), 610px);
+.booking-prompt-calendar {
+  position: absolute;
+  right: 2.8%;
+  bottom: 7%;
+  width: 39%;
+  filter: drop-shadow(0 7px 10px #03163a6b);
 }
-.booking-prompt-hero {
-  background: linear-gradient(to bottom right, #eff7ff, #cde4ff, #edf6ff);
+.booking-prompt-body {
+  display: grid;
+  justify-items: center;
+  padding: 21px var(--gutter) 7px;
 }
-.booking-prompt-calendar { width: 41%; }
-.booking-prompt-label { color: #075ccc; }
-.booking-prompt-title {
-  color: #102449;
-  font-size: clamp(1.375rem, 6vw, 2.25rem);
-  line-height: 1.1;
-  letter-spacing: -.045em;
+.booking-prompt-body p {
+  font-size: clamp(14px, 3.6vw, 16px);
+  line-height: 1.55;
+  color: #d3e2f4;
+  margin-bottom: 20px;
+  text-wrap: pretty;
 }
-.booking-prompt-action { background-color: #1264ec; }
-.booking-prompt-close { color: #304a70; }
+.booking-prompt-body .client-prompt-link { margin-top: 5px; }

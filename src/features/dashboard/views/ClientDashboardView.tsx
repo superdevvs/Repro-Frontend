@@ -5,6 +5,7 @@ import { format } from "date-fns";
 
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { requiresFirstUseAgreement } from "@/components/auth/firstUseAgreement";
 import { ClientCheckin } from "@/features/checkins/Checkin";
 import { listingStudioClient } from "@/services/listingStudioClientService";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -151,7 +152,8 @@ export const ClientDashboardView = ({
     window.addEventListener("shoot-media-download-started", defer);
     return () => window.removeEventListener("shoot-media-download-started", defer);
   }, [user?.id]);
-  const promptsAllowed = !isImpersonating && downloadFor !== String(user?.id);
+  const awaitingTerms = !isImpersonating && requiresFirstUseAgreement(user?.metadata);
+  const promptsAllowed = !isImpersonating && !awaitingTerms && downloadFor !== String(user?.id);
   const studioRevisions = useStudioRevisionRequests();
   const canViewClientBillingWidget = can("dashboard-client-billing", "view");
   const { data: clientBillingData, loading: clientBillingLoading } = useClientBilling();
@@ -478,40 +480,42 @@ export const ClientDashboardView = ({
           />
           {isMobile ? clientMobileContent : clientDesktopContent}
         </div>
+        {/* Keep optional dialogs inside the dashboard email verification gate. */}
+        {user?.id && promptsAllowed && shootsReady && !shootDetailsOpen && !clientOnboarding.welcomeOpen && !clientOnboarding.tourOpen &&
+          !rescheduleDialogOpen && !paymentModalOpen && !stripePaymentOpen && !paymentSelectionOpen &&
+          !multiPaymentOpen && !accessInfoOpen && !selectedClientInvoice && <ClientCheckin key={`checkin-${user.id}`} />}
+        <ClientBookingPrompt
+          key={`booking-${user?.id}`}
+          userId={user?.id}
+          ready={shootsReady && !permissionsLoading && promptsAllowed}
+          eligible={promptsAllowed && showDelivered && can("book-shoot", "create") &&
+            !clientCompletedRecords.some(({ data }) => hasPendingVisit(data))}
+          studioDue={studioDue}
+          paused={clientOnboarding.welcomeOpen || clientOnboarding.tourOpen || shootDetailsOpen || rescheduleDialogOpen || paymentModalOpen || stripePaymentOpen || paymentSelectionOpen || multiPaymentOpen || accessInfoOpen || !!selectedClientInvoice}
+          onBook={() => navigate("/book-shoot")}
+        />
+        <DashboardOnboarding
+          roleKey="client"
+          steps={dashboardOnboardingConfig.client.steps}
+          copy={dashboardOnboardingConfig.client.copy}
+          overlayOpen={awaitingTerms}
+          welcomeOpen={clientOnboarding.welcomeOpen}
+          tourOpen={clientOnboarding.tourOpen}
+          isMobile={isMobile}
+          currentMobileTab={mobileClientTab}
+          lastStep={clientOnboarding.onboardingState.lastStep}
+          onStart={clientOnboarding.startTour}
+          onDismiss={clientOnboarding.dismiss}
+          onComplete={(lastStep) => clientOnboarding.complete({ lastStep })}
+          onProgress={clientOnboarding.saveProgress}
+          onReplay={clientOnboarding.replay}
+          onSetMobileTab={(tab) => onSetMobileClientTab(tab as MobileClientDashboardTab)}
+          onStepView={clientOnboarding.recordStepView}
+          onStepBack={clientOnboarding.recordStepBack}
+          onHelpOpened={clientOnboarding.recordHelpOpened}
+          onHelpMessage={clientOnboarding.recordHelpMessage}
+        />
       </DashboardLayout>
-      {user?.id && promptsAllowed && shootsReady && !shootDetailsOpen && !clientOnboarding.welcomeOpen && !clientOnboarding.tourOpen &&
-        !rescheduleDialogOpen && !paymentModalOpen && !stripePaymentOpen && !paymentSelectionOpen &&
-        !multiPaymentOpen && !accessInfoOpen && !selectedClientInvoice && <ClientCheckin key={`checkin-${user.id}`} />}
-      <ClientBookingPrompt
-        key={`booking-${user?.id}`}
-        userId={user?.id}
-        ready={shootsReady && !permissionsLoading && promptsAllowed}
-        eligible={promptsAllowed && showDelivered && can("book-shoot", "create") &&
-          !clientCompletedRecords.some(({ data }) => hasPendingVisit(data))}
-        studioDue={studioDue}
-        paused={clientOnboarding.welcomeOpen || clientOnboarding.tourOpen || shootDetailsOpen || rescheduleDialogOpen || paymentModalOpen || stripePaymentOpen || paymentSelectionOpen || multiPaymentOpen || accessInfoOpen || !!selectedClientInvoice}
-        onBook={() => navigate("/book-shoot")}
-      />
-      <DashboardOnboarding
-        roleKey="client"
-        steps={dashboardOnboardingConfig.client.steps}
-        copy={dashboardOnboardingConfig.client.copy}
-        welcomeOpen={clientOnboarding.welcomeOpen}
-        tourOpen={clientOnboarding.tourOpen}
-        isMobile={isMobile}
-        currentMobileTab={mobileClientTab}
-        lastStep={clientOnboarding.onboardingState.lastStep}
-        onStart={clientOnboarding.startTour}
-        onDismiss={clientOnboarding.dismiss}
-        onComplete={(lastStep) => clientOnboarding.complete({ lastStep })}
-        onProgress={clientOnboarding.saveProgress}
-        onReplay={clientOnboarding.replay}
-        onSetMobileTab={(tab) => onSetMobileClientTab(tab as MobileClientDashboardTab)}
-        onStepView={clientOnboarding.recordStepView}
-        onStepBack={clientOnboarding.recordStepBack}
-        onHelpOpened={clientOnboarding.recordHelpOpened}
-        onHelpMessage={clientOnboarding.recordHelpMessage}
-      />
       {shootDetailsModal}
       {selectedClientInvoice && (
         <React.Suspense fallback={null}>

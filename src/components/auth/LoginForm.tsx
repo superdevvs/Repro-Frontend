@@ -125,11 +125,17 @@ export function LoginForm({ onTabChange }: LoginFormProps = {}) {
     avatar: typeof apiUser?.avatar === 'string' ? apiUser.avatar : undefined,
     bio: typeof apiUser?.bio === 'string' ? apiUser.bio : undefined,
     isActive: apiUser?.account_status === 'active',
+    // The first dashboard render can precede the background profile refresh.
+    // Keep the server's terms, verification and welcome state on this render.
+    email_verification: apiUser.email_verification as UserData['email_verification'],
+    legal_status: apiUser.legal_status as UserData['legal_status'],
     metadata: {
       city: typeof apiUser?.city === 'string' ? apiUser.city : undefined,
       state: typeof apiUser?.state === 'string' ? apiUser.state : undefined,
       zip: typeof apiUser?.zip === 'string' ? apiUser.zip : undefined,
       country: typeof apiUser?.country === 'string' ? apiUser.country : undefined,
+      ...(apiUser.metadata && typeof apiUser.metadata === 'object' && !Array.isArray(apiUser.metadata)
+        ? apiUser.metadata : {}),
     },
     email_health: normalizeEmailHealth(apiUser?.email_health),
   });

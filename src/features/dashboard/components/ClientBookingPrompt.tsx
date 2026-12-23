@@ -1,8 +1,9 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { X } from 'lucide-react';
+import { ArrowRight, CalendarDays, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { hasClientBookingLogin, takeClientBookingLogin } from '../utils/clientBookingLogin';
 import calendar from './booking-calendar.svg';
+import { PromptDecor } from './PromptDecor';
 import './clientBookingPrompt.css';
 
 interface ClientBookingPromptProps {
@@ -63,41 +64,35 @@ export function ClientBookingPrompt({ userId, ready, eligible, paused, studioDue
   return (
     <Dialog.Root open={open && eligible && !paused} onOpenChange={setOpen}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 booking-prompt-scrim" />
+        <Dialog.Overlay className="client-prompt-scrim" />
         <Dialog.Content
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             title.current?.focus();
           }}
-          className="fixed left-1/2 top-1/2 booking-prompt-dialog -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[24px] border border-white/70 bg-background shadow-2xl outline-none"
+          className="client-prompt booking-prompt-dialog"
         >
-          <div className="booking-prompt-hero relative overflow-hidden px-5 py-10 sm:px-10 sm:py-14">
-            <img alt="" src={calendar} className="absolute bottom-0 right-0 booking-prompt-calendar sm:right-3" />
-            <p className="mb-3 text-sm font-semibold booking-prompt-label sm:text-base">Book a shoot</p>
-            <Dialog.Title ref={title} tabIndex={-1} className="relative outline-none booking-prompt-title font-bold">
-              Ready for your<br />next listing?
-            </Dialog.Title>
-          </div>
-          <div className="space-y-6 p-5 sm:px-9 sm:py-7">
-            <Dialog.Description className="text-[15px] leading-6 text-muted-foreground sm:text-base">
-              You have no shoots scheduled. Choose a date and time for your next shoot.
-            </Dialog.Description>
-            <div className="flex items-center justify-between gap-2">
-              <Dialog.Close className="rounded-full py-3 text-sm font-medium text-muted-foreground hover:text-foreground sm:text-base">
-                Maybe later
-              </Dialog.Close>
-              <button
-                type="button"
-                className="rounded-full booking-prompt-action px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 sm:px-8 sm:text-base"
-                onClick={() => { setOpen(false); onBook(); }}
-              >
-                Book a shoot
+          <div className="client-prompt-card">
+            <header className="client-prompt-hero">
+              <PromptDecor />
+              <p className="client-prompt-label"><CalendarDays size={16} aria-hidden /> Book a shoot</p>
+              <Dialog.Title ref={title} tabIndex={-1}>Ready for your<br />next listing?</Dialog.Title>
+              <img alt="" src={calendar} className="booking-prompt-calendar" />
+            </header>
+            <div className="booking-prompt-body">
+              <Dialog.Description>
+                You have no shoots scheduled. Choose a date and time for your next shoot.
+              </Dialog.Description>
+              <button type="button" className="client-prompt-cta"
+                onClick={() => { setOpen(false); onBook(); }}>
+                Book a shoot <ArrowRight size={18} aria-hidden />
               </button>
+              <Dialog.Close className="client-prompt-link">Maybe later</Dialog.Close>
             </div>
+            <Dialog.Close aria-label="Close" className="client-prompt-close">
+              <X size={19} aria-hidden />
+            </Dialog.Close>
           </div>
-          <Dialog.Close aria-label="Close" className="absolute right-2 top-2 grid size-10 place-items-center rounded-full booking-prompt-close hover:bg-white/60">
-            <X size={22} strokeWidth={1.6} />
-          </Dialog.Close>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
