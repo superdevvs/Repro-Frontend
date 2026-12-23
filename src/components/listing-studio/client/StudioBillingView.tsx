@@ -54,7 +54,7 @@ function BalanceStrip({ account, currentPlan, readOnly }: {
         <strong className="ls-generations">{studioGenerationLabel(remaining)}</strong>
         {!readOnly && <Link to="/shoot-history">View shoots<ArrowUpRight size={15} aria-hidden /></Link>}
       </div>
-      <p>Use <b>AI edits</b> on delivered photos after the included previews.</p>
+      <p>Use <b>AI edits</b> on delivered photos<span> after the included previews</span>.</p>
     </section>}
   </div>;
 }
@@ -66,16 +66,18 @@ export function StudioBillingView({ account, catalog, readOnly, selectedPlan, se
 }) {
   const manage = !readOnly && account.capabilities.canManageBilling ? () => navigateBilling() : undefined;
   return <div className="ls-billing">
+    <div className="ls-account-top">
     <header className="ls-account-header">
       <h1><span aria-hidden />Credits and plans</h1>
       {!readOnly && <div>
-        {manage && <Button variant="outline" disabled={busy} onClick={manage}>
+        {manage && <Button className="ls-manage" variant="outline" disabled={busy} onClick={manage}>
           <CreditCard aria-hidden />{busy ? 'Opening…' : 'Manage billing'}<ArrowUpRight aria-hidden />
         </Button>}
-        {onNewEdit && <Button onClick={onNewEdit}><ImagePlus aria-hidden />Start an edit</Button>}
+        {onNewEdit && <Button className="ls-start" onClick={onNewEdit}><ImagePlus aria-hidden />Start an edit</Button>}
       </div>}
     </header>
     <BalanceStrip account={account} currentPlan={currentPlan} readOnly={readOnly} />
+    </div>
     {!readOnly && <StudioPendingBilling account={account} />}
     {error && !selectedPlan && <p role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">{error}</p>}
     {notice && <p role="status" className="rounded-xl border bg-muted/50 p-4 text-sm">{notice}</p>}

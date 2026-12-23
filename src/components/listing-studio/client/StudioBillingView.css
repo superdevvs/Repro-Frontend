@@ -17,6 +17,7 @@
 }
 main:has(.ls-billing) { background: #f4f8fe; }
 .dark main:has(.ls-billing) { background: radial-gradient(ellipse 70% 530px at 50% 240px,#105cbe11,transparent),#070e16; }
+.ls-account-top { display: grid; grid-template-columns: minmax(0,1fr); gap: 24px; }
 .ls-account-header, .ls-account-header h1, .ls-account-header > div, .ls-amount, .ls-amount a, .ls-balances h2 {
   display: flex;
   align-items: center;
@@ -30,7 +31,7 @@ main:has(.ls-billing) { background: #f4f8fe; }
   filter: drop-shadow(0 5px 8px #0066ff2b);
 }
 .ls-account-header button { border-radius: 11px; min-height: 40px; font-weight: 550; }
-.ls-account-header button:only-child:not(.border-input), .ls-account-header button + button {
+.ls-account-header .ls-start {
   color: white; background: linear-gradient(120deg,#065dc4,#0878ed); box-shadow: inset 0 1px 2px #e0f7ff66,0 3px 10px #0052ee26;
 }
 .ls-account-header button:hover { filter: brightness(1.05); }
@@ -70,14 +71,53 @@ main:has(.ls-billing) { background: #f4f8fe; }
   .ls-amount { min-height: 28px; }
   .ls-account-header button { padding-inline: 12px; font-size: 13px; }
 }
+@media (max-width: 767px) {
+  .ls-billing { gap: 17px; }
+}
 @container studio-account (max-width: 620px) {
-  .ls-account-header > div { flex: 1 0 100%; gap: 7px; }
-  .ls-account-header button { flex: 1; font-size: 12px; padding-inline: 6px; gap: 5px; }
-  .ls-account-header button svg:nth-of-type(2) { display: none; }
-  .ls-balances, .ls-balances[data-generations=true] { grid-template-columns: 1fr; padding: 16px; border-radius: 16px; }
+  .ls-account-top { grid-template-columns: minmax(0,1fr) auto; gap: 13px 5px; align-items: center; }
+  .ls-account-header, .ls-account-header > div { display: contents; }
+  .ls-account-header h1 { grid-area: 1/1; font-size: clamp(18px,6.6cqw,26px); }
+  .ls-account-header h1 span, .ls-account-header .ls-manage svg:first-child { display: none; }
+  .ls-account-header button { min-height: 36px; height: auto; font-size: 12px; padding: 0 10px; gap: 5px; }
+  .ls-account-header .ls-start { grid-area: 1/2; }
+  .ls-account-header .ls-manage {
+    grid-area: 2/1/3/-1;
+    align-self: start;
+    justify-self: end;
+    z-index: 1;
+    margin: 9px 4px 0 0;
+    color: var(--billing-link);
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  .ls-balances, .ls-balances[data-generations=true] {
+    grid-area: 2/1/3/-1;
+    grid-template-columns: minmax(0,1fr);
+    padding: 14px;
+    border-radius: 16px;
+  }
+  .ls-balances[data-generations=true] { grid-template-columns: 1fr .93fr; }
   .ls-balances section { padding: 0; }
-  .ls-balances > section + section, .ls-balances section:nth-child(3) { border-left: 0; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--billing-edge); }
-  .ls-amount { margin: 5px 0; }
-  .ls-balances p { font-size: 12px; }
-  .ls-amount a { margin-left: 0; }
+  .ls-balances > section:first-child { grid-column: 1/-1; padding-bottom: 11px; margin-bottom: 12px; border-bottom: 1px solid var(--billing-edge); }
+  .ls-balances > section:first-child h2, .ls-meter, .ls-balances h2 svg, .ls-balances section:nth-child(3) p span { display: none; }
+  .ls-balances > section:nth-child(2) { border: 0; padding-right: 7px; }
+  .ls-balances > section:nth-child(3) { margin: 0; padding: 0 0 0 12px; grid-column: auto; border: 0; border-left: 1px solid var(--billing-edge); }
+  .ls-balances h2 { font-size: 12px; }
+  .ls-amount { margin: 4px 0; min-height: 24px; font-size: 12px; gap: 4px; }
+  .ls-account-top:has(.ls-manage) .ls-balances section:first-child .ls-amount { padding-right: 108px; margin-top: 0; }
+  .ls-amount strong { font-size: 24px; }
+  .ls-status { font-size: 11px; padding-inline: 7px; }
+  .ls-balances p { font-size: 11.5px; line-height: 1.45; }
+  .ls-amount .ls-generations { font-size: clamp(14px,4.5cqw,19px); }
+  .ls-amount a { margin: 0; font-size: 12px; }
+}
+@container studio-account (max-width: 325px) {
+  .ls-account-header .ls-start svg { display: none; }
+  .ls-account-header .ls-start { padding-inline: 7px; }
+  .ls-balances, .ls-balances[data-generations=true] { padding: 11px; }
+  .ls-amount strong { font-size: 20px; }
+  .ls-balances h2 { font-size: 11.5px; }
+  .ls-balances > section:nth-child(3) { padding-left: 8px; }
 }

@@ -171,3 +171,19 @@
   .ls-disclosure svg { margin-top: 2px; }
   .ls-extras summary { min-height: 42px; }
 }
+
+@container ls-pricing (max-width: 499px) {
+  .ls-billing .ls-toolbar { gap: 9px 3px; }
+  .ls-billing .ls-toolbar h2 button { font-size: clamp(15px,5.1cqw,19px); gap: 4px; }
+  .ls-billing .ls-switch { width: auto; padding: 3px; }
+  .ls-billing .ls-switch button { flex: auto; min-height: 32px; font-size: clamp(11px,3.25cqw,13px); padding-inline: clamp(5px,2.5cqw,12px); }
+  .ls-billing .ls-switch svg { display: none; }
+  .ls-face { min-height: clamp(227px,69cqw,298px); padding: 18px; }
+  .ls-face h3 { font-size: clamp(27px,9.2cqw,36px); }
+  .ls-face > p { font-size: 14px; }
+  .ls-face .ls-price { margin-bottom: 12px; }
+  .ls-face .ls-price strong { font-size: clamp(34px,11.7cqw,44px); }
+  .ls-face .ls-price[data-long=true] strong { font-size: clamp(26px,9cqw,38px); }
+  .ls-house { width: 47%; top: 40%; }
+  .ls-action { min-height: 42px; }
+}
