@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, ChevronDown, ImagePlus, Loader2, Sparkles, Upload } from 'lucide-react';
+import { ArrowRight, Images, Loader2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useStudioMedia, type StudioMediaItem } from '@/features/marketing-studio/media';
+import { ListingComparison } from '@/features/marketing-studio/ListingComparison';
+import s from '@/features/marketing-studio/Listing.module.css';
 import { listingStudioClient } from '@/services/listingStudioClientService';
 import { useStudioOrderBalanceRefresh } from '@/hooks/useStudioOrderBalanceRefresh';
 import type { StudioCatalog, StudioService } from '@/types/listingStudioClient';
@@ -12,8 +14,9 @@ import { studioOrderActive, studioLabels, studioMoney, studioPresetImages } from
 import { holidayWindowLabel } from '@/lib/studioHoliday';
 
 
-export function StudioClientHome({ accountId, name, catalog, onFile, onHistory, onOrder, readOnly = false, generations }: {
+export function StudioClientHome({ accountId, catalog, onListing, onFile, onHistory, onOrder, readOnly = false, generations }: {
   generations?: number;
+  onListing?: (photo: StudioMediaItem, preset: StudioService) => void;
   accountId: string; name: string; catalog: StudioCatalog; onFile: (file: File, service: StudioService) => void;
   onHistory: () => void; onOrder: (id: string) => void; readOnly?: boolean;
 }) {
@@ -27,39 +30,77 @@ export function StudioClientHome({ accountId, name, catalog, onFile, onHistory, 
   const presets = [...services].sort((a, b) => filter === 'Most used'
     ? (orders.data?.orders.filter(o => o.service === b.id).length ?? 0) - (orders.data?.orders.filter(o => o.service === a.id).length ?? 0)
     : filter === 'Recent' ? recentIndex(a.id) - recentIndex(b.id) : Number(b.id === 'holiday') - Number(a.id === 'holiday'));
-  return <div className="space-y-4 lg:space-y-8">
-    <h1 className="text-center text-lg font-normal leading-6 tracking-tight lg:pb-1 lg:text-[28px] lg:leading-7">Hey {name}! what are we editing today?</h1>
-    <StudioGenerationBalance remaining={generations} readOnly={readOnly} />
+  const { openMedia, selection, restoring } = useStudioMedia();
+  const current = selection.find(item => item.file || (item.listingId && item.fileId));
+  const apply = (file?: File, preset = service) => {
+    if (readOnly || !file) return;
+    if (!file.size || !catalog.uploadConstraints.mimeTypes.includes(file.type) || file.size > catalog.uploadConstraints.maxFileBytes) {
+      setError('Choose one JPEG, PNG or WebP photo up to 10 MiB.');
+      return;
+    }
+    setError(''); onFile(file, preset);
+  };
+  const review = (photo?: StudioMediaItem, preset = service) => {
+    if (readOnly) return;
+    if (photo?.file) apply(photo.file, preset);
+    else if (photo?.listingId && onListing) onListing(photo, preset);
+    else choose(preset);
+  };
+  const browse = () => {
+    if (!readOnly && onListing) openMedia({ max: 1, onApply: ([photo]) => review(photo) });
+  };
+  return <div className={s.listing}>
+    <div className={s.row}>
+      <h1>Edit listing photos</h1>
+      <StudioGenerationBalance remaining={generations} readOnly={readOnly} />
+    </div>
     {!readOnly && <input ref={input} type="file" className="sr-only" aria-label="Upload your listing photo" accept={catalog.uploadConstraints.mimeTypes.join(',')} onChange={event => {
-      const file = event.target.files?.[0]; event.target.value = ''; if (!file) return;
-      if (!file.size || !catalog.uploadConstraints.mimeTypes.includes(file.type) || file.size > catalog.uploadConstraints.maxFileBytes) { setError('Choose one JPEG, PNG or WebP photo up to 10 MiB.'); return; }
-      setError(''); onFile(file, service);
+      const file = event.target.files?.[0]; event.target.value = ''; apply(file);
     }} />}
-    <section className="rounded-[26px] border bg-card/80 p-4 lg:p-6" aria-label="Start a photo edit" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); if (readOnly) return; const file = event.dataTransfer.files[0]; if (!file || event.dataTransfer.files.length !== 1 || !file.size || !catalog.uploadConstraints.mimeTypes.includes(file.type) || file.size > catalog.uploadConstraints.maxFileBytes) { setError('Choose one JPEG, PNG or WebP photo up to 10 MiB.'); return; } setError(''); onFile(file, service); }}>
-      <button type="button" className="mb-3 block w-full rounded-xl pb-1 text-left lg:mb-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" disabled={readOnly} onClick={() => choose()}><span className="block text-base text-muted-foreground lg:text-xl">Upload a photo, then choose the edit for your listing…</span><span className="mt-1 block text-[11px] leading-4 text-muted-foreground lg:mt-3 lg:leading-5">JPEG, PNG or WebP · Up to 10 MiB · One photo per edit</span></button>
-      <div className="flex items-center gap-2 sm:gap-3"><Button variant="outline" className="h-14 justify-between gap-5 rounded-xl bg-muted/35 px-2 sm:px-3" disabled={readOnly} onClick={() => choose()}><span className="text-left"><span className="block text-sm">Upload photo</span><span className="mt-1 block text-[10px] font-normal text-muted-foreground">From your device</span></span><ChevronDown className="hidden sm:block" size={14} /></Button>
-        <Select value={service} onValueChange={value => setService(value as StudioService)}><SelectTrigger className="h-14 min-w-0 gap-1 rounded-xl bg-muted/35 px-1.5 sm:w-auto sm:min-w-52 sm:gap-2 sm:px-3" aria-label="Editing preset"><Sparkles className="hidden h-8 w-8 shrink-0 rounded-lg bg-primary/10 p-2 text-primary sm:block" /><span className="text-left text-xs max-sm:!line-clamp-2 sm:truncate sm:text-sm"><SelectValue /></span></SelectTrigger><SelectContent>{services.map(item => <SelectItem key={item.id} value={item.id}>{studioLabels[item.id]}</SelectItem>)}</SelectContent></Select>
-        <Button variant="ghost" className="hidden gap-2 sm:inline-flex" disabled={readOnly} onClick={() => choose()}><ImagePlus size={18} />Media</Button><Button className="ml-auto h-12 w-12 shrink-0 rounded-full" size="icon" aria-label="Choose a photo to continue" disabled={readOnly} onClick={() => choose()}><ArrowRight size={21} /></Button></div>
-      {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+    <section className={s.launch} aria-label="Start a photo edit" onDragOver={event => event.preventDefault()} onDrop={event => {
+      event.preventDefault();
+      if (readOnly) return;
+      if (event.dataTransfer.files.length !== 1) { setError('Choose one photo at a time.'); return; }
+      apply(event.dataTransfer.files[0]);
+    }}>
+      <div className={s.composer}>
+        <h2>{current ? current.address || 'Your upload' : 'Start with a photo'}</h2>
+        <p>{current ? current.name : 'Choose a photo from your delivered shoots or drop a JPEG, PNG or WebP here. Up to 10 MiB per upload.'}</p>
+        <div className={s.actions}>
+          {onListing && !readOnly && <Button variant="outline" disabled={restoring} onClick={browse}>
+            {current ? <img src={current.thumbnail} alt="" /> : <Images size={16} />}
+            {current ? 'Change photo' : 'My shoots'}
+          </Button>}
+          <Button variant="outline" disabled={readOnly} onClick={() => choose()}><Upload size={16} />Upload photo</Button>
+          <select aria-label="Editing preset" value={service} onChange={e => setService(e.target.value as StudioService)}>
+            {services.map(item => <option key={item.id} value={item.id} disabled={!item.aiAvailable}>{studioLabels[item.id]}</option>)}
+          </select>
+          <Button className={s.primary} disabled={readOnly || restoring || !services.some(item => item.id === service && item.aiAvailable)}
+            onClick={() => review(current)}>Continue<ArrowRight size={16} /></Button>
+        </div>
+        {error && <p role="alert" className="text-destructive">{error}</p>}
+      </div>
+      {!current && service === 'twilight' ? <ListingComparison /> : <div className={s.feature}>
+        <img src={current?.url || studioPresetImages[service]} alt="" />
+        <span>{current ? 'Selected photo' : studioLabels[service] + ' · Example'}</span>
+      </div>}
     </section>
-    <section aria-label="Available photo edits"><div className="mb-3 flex flex-wrap items-center justify-between gap-2 lg:mb-4 lg:gap-3"><h2 className="text-xl font-medium">Create for your listing</h2><div className="flex gap-1" aria-label="Preset order">{['All edits', 'Most used', 'Recent'].map(value => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`rounded-full px-3 py-2 text-[11px] max-md:!text-xs ${filter === value ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>{value}</button>)}</div></div>
-      <div className={`grid grid-cols-2 gap-3 xl:gap-5 ${presets.length === 5 ? 'lg:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-4'}`}>
-        {presets.map(item => {
-          const seasonal = item.id === 'holiday';
-          return <button key={item.id} type="button" aria-pressed={readOnly ? service === item.id : undefined}
-            disabled={!item.aiAvailable} onClick={() => choose(item.id)}
-            className={`group relative overflow-hidden rounded-2xl border border-border/50 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-primary disabled:opacity-50 ${seasonal && filter === 'All edits' ? 'col-span-2 aspect-[2.8] lg:aspect-[3.16] xl:col-span-1 xl:aspect-[1.54]' : 'aspect-[1.54]'}`}>
-            <img src={studioPresetImages[item.id]} alt="" className="h-full w-full object-cover" />
-            <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent" />
-            {seasonal && item.aiAvailable
-              ? <span className="absolute left-2 top-2 rounded-md bg-emerald-900 px-2 py-1 text-[10px] font-medium text-white">{holidayWindowLabel(item.availableUntil)}</span>
-              : <span className="absolute left-2 top-2 rounded-md bg-black/80 px-2 py-1 text-[10px] text-white">{item.aiAvailable ? `${studioMoney(item.aiPriceCents)} / photo` : 'Unavailable'}</span>}
-            <h3 className="absolute bottom-2 left-3 right-2 text-sm font-medium leading-tight text-white">
-              {studioLabels[item.id]}
-              {seasonal && <span className="mt-0.5 block text-[11px]">{studioMoney(item.aiPriceCents)} / photo</span>}
-            </h3>
-          </button>;
-        })}
+    <section aria-label="Available photo edits">
+      <div className={s.row}>
+        <h2>Photo presets</h2>
+        <div className={s.filters} role="group" aria-label="Preset order">
+          {['All edits', 'Most used', 'Recent'].map(value => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{value}</button>)}
+        </div>
+      </div>
+      <div className={s.grid + ' mt-4'}>
+        {presets.map(item =>
+          <button key={item.id} className={s.card} type="button" aria-pressed={service === item.id} disabled={!item.aiAvailable}
+            onClick={() => { setService(item.id); review(current, item.id); }}>
+            <img src={studioPresetImages[item.id]} alt="" />
+            <strong>{studioLabels[item.id]}</strong>
+            <span>{item.aiAvailable ? studioMoney(item.aiPriceCents) + ' / uploaded photo' : 'Unavailable'}
+              {item.id === 'holiday' && item.aiAvailable && ' · ' + holidayWindowLabel(item.availableUntil)}</span>
+          </button>)}
       </div>
     </section>
     <section aria-label="Recent edits"><div className="mb-4 flex items-center justify-between"><h2 className="text-xl font-medium">Recent</h2><Button variant="link" size="sm" onClick={onHistory}>View all<ArrowRight className="ml-2 h-3.5 w-3.5" /></Button></div>

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { type StudioProject, useStudioProject } from '../studioProject';
-import { initialDocument, isPublication, type Publication } from './publication';
+import { editionFromCollection } from './collections';
+import { isPublication, type Publication } from './publication';
 
 type Entry = { doc: Publication; edits: string[] };
 type Recovery = Entry & { id: string; version: number };
@@ -30,6 +31,7 @@ export function usePublication(
   motion: boolean,
   name: string,
   listing: string,
+  design = '',
 ) {
   const navigate = useNavigate();
   const key =
@@ -38,11 +40,13 @@ export function usePublication(
     ':' +
     format +
     ':' +
-    (project?.project_id || 'new:' + listing + ':' + String(motion));
+    (project?.project_id || 'new:' + listing + ':' + String(motion) + (design ? ':' + design : ''));
   const [recovery] = useState(() => read(key, project?.project_id));
   const [version, setVersion] = useState(project?.version ?? 0);
   const [initial] = useState<Entry>(() => ({
-    doc: isPublication(project?.document) ? project.document : initialDocument(format, motion, name),
+    doc: isPublication(project?.document)
+      ? project.document
+      : editionFromCollection(format, motion, name, design),
     edits: [],
   }));
   const [conflict, setConflict] = useState(() =>

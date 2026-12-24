@@ -26,6 +26,7 @@ export const trims = {
   '8 × 8': [576, 576],
 } as const;
 export type Publication = {
+  style?: import('./collections').Treatment;
   schema: 1;
   title: string;
   edition: 'presentation' | 'book';
@@ -58,11 +59,7 @@ export function section(title: string, layout: Layout = 'feature', src?: Asset):
     locked: false,
   };
 }
-export function initialDocument(
-  edition: Publication['edition'],
-  motion = false,
-  contact = '',
-): Publication {
+export function initialDocument(edition: Publication['edition'], motion = false, contact = ''): Publication {
   return {
     schema: 1,
     title: edition === 'book' ? 'Property book' : 'Buyer tour',

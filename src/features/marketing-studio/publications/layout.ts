@@ -69,8 +69,12 @@ export function pagesFor(d: Publication): Spread[] {
   return d.sections.map((s, index) => {
     const both = book && index > 0 && index < d.sections.length - 1;
     const cover = book && !both;
-    const reverse = both ? index % 2 === 1 : s.layout === 'detail';
-    const dark = cover || s.layout === 'cover' || s.layout === 'closing';
+    const style = d.style || 'Classic';
+    const reverse =
+      (both ? index % 2 === 1 : s.layout === 'detail') !== (style === 'Reverse' || style === 'Gallery');
+    const dark =
+      style === 'Monograph' ||
+      (style !== 'Gallery' && (cover || s.layout === 'cover' || s.layout === 'closing'));
     const bg = dark ? d.ink : palette.paper;
     const fg = dark ? palette.paper : d.ink;
     const secondary = dark ? palette.accent : palette.rust;
@@ -87,37 +91,61 @@ export function pagesFor(d: Publication): Spread[] {
       slot,
       photo: s.photos[slot],
     });
-    const ratio = s.layout === 'gallery' ? 0.49 : s.layout === 'feature' ? 0.46 : 0.435;
+    const ratio =
+      style === 'Offset'
+        ? 0.38
+        : style === 'Monograph'
+          ? 0.5
+          : style === 'Gallery'
+            ? 0.41
+            : s.layout === 'gallery'
+              ? 0.49
+              : s.layout === 'feature'
+                ? 0.46
+                : 0.435;
     const col = book ? width : width * ratio;
     const left = book || !reverse ? 0 : width - col;
-    const margin = col * 0.079;
+    const margin = col * (style === 'Framed' ? 0.09 : 0.079);
     const tx = left + margin,
       tw = col - margin * 2;
-    const ty = cover ? height * 0.51 : 0,
+    const ty = cover
+        ? height *
+          (style === 'Offset' ? 0.61 : style === 'Gallery' ? 0.57 : style === 'Monograph' ? 0.43 : 0.51)
+        : 0,
       th = height - ty;
     const labelSize = Math.min(col * 0.037, th * 0.043);
     target.layers.push({ kind: 'box', color: bg, x: 0, y: 0, width, height });
-    if (s.photos[0]) {
-      if (cover) target.layers.push(paint(0, 0, width, ty, 0));
-      else if (both) main.layers.push(paint(0, 0, width, height, 0));
-      else main.layers.push(paint(reverse ? 0 : col, 0, width - col, height, 0));
-    } else {
-      if (both) main.layers.push({ kind: 'box', color: d.ink, x: 0, y: 0, width, height });
-      main.placeholder = {
-        x: book || reverse ? 0 : col,
-        y: 0,
-        width: book ? width : width - col,
-        height: cover ? ty : height,
-      };
-    }
+    const border =
+      style === 'Framed'
+        ? Math.min(width, height) * 0.048
+        : style === 'Offset'
+          ? Math.min(width, height) * 0.029
+          : 0;
+    const frame = {
+      x: (book || reverse ? 0 : col) + border,
+      y: border,
+      width: (book ? width : width - col) - 2 * border,
+      height: (cover ? ty : height) - 2 * border,
+    };
+    if (both && (border || !s.photos[0]))
+      main.layers.push({ kind: 'box', color: d.ink, x: 0, y: 0, width, height });
+    if (s.photos[0]) main.layers.push(paint(frame.x, frame.y, frame.width, frame.height, 0));
+    else main.placeholder = frame;
+    if (style === 'Offset' || style === 'Monograph')
+      target.layers.push({
+        kind: 'box',
+        color: secondary,
+        x: tx,
+        y: ty + 0.165 * th,
+        width: 0.2 * tw,
+        height: 2,
+      });
     const details = s.photos.slice(1);
     const photoTop = th * 0.57;
     const photoHeight = th * 0.27;
     const thumbWidth = (tw - 10 * (details.length - 1)) / Math.max(1, details.length);
     details.forEach((_, i) =>
-      target.layers.push(
-        paint(tx + i * (thumbWidth + 10), ty + photoTop, thumbWidth, photoHeight, i + 1),
-      ),
+      target.layers.push(paint(tx + i * (thumbWidth + 10), ty + photoTop, thumbWidth, photoHeight, i + 1)),
     );
     const label = (
       field: TextLine['field'],
@@ -133,8 +161,7 @@ export function pagesFor(d: Publication): Spread[] {
       const serif = field === 'title' && d.font === 'serif';
       // Find the largest fitting size without measuring every half-point on every keystroke.
       const fits = (lines: string[], size: number) =>
-        lines.length * size * 1.12 <= maxHeight &&
-        lines.every((v) => widthOf(v, size, serif) <= maxWidth);
+        lines.length * size * 1.12 <= maxHeight && lines.every((v) => widthOf(v, size, serif) <= maxWidth);
       const at = (size: number) => wrap(value, maxWidth * 0.98, size, serif);
       let size = base,
         lines = at(base);
@@ -175,7 +202,7 @@ export function pagesFor(d: Publication): Spread[] {
     label('header', header.toUpperCase(), th * 0.058, th * 0.087, labelSize, labelSize * 0.7);
     const body = s.body || (index === 0 ? addressOf(d) : '');
     const compact = details.length > 0;
-    const titleTop = compact ? 0.16 : body ? 0.22 : 0.295;
+    const titleTop = compact ? 0.175 : body ? 0.22 : 0.295;
     const titleHeight = compact ? 0.215 : 0.325;
     const baseSize = Math.min(col * 0.17, th * 0.135);
     label('title', s.title, titleTop * th, titleHeight * th, baseSize, baseSize * 0.38);

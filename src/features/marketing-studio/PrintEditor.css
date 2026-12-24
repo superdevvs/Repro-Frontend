@@ -331,3 +331,124 @@
     font-size: 9px !important;
   }
 }
+
+/* Editor, proof and resize share the same trim-aware canvas. */
+.ps-root .pe-shell {
+  --blue: #165dd8;
+  --tint: #edf4ff;
+  --edge: #e4e9f0;
+  --ink: #142235;
+  --ps-muted: #53647c;
+}
+.dark .ps-root .pe-shell {
+  --blue: #98c1ff;
+  --tint: #152d47;
+  --ink: hsl(var(--foreground));
+  --ps-muted: hsl(var(--muted-foreground));
+  --edge: hsl(var(--border));
+}
+.pe-shell .ps-fields {
+  gap: 14px;
+}
+.pe-shell :where(aside, nav) {
+  scrollbar-gutter: stable;
+}
+.pe-shell .pe-panel-title {
+  padding: 16px 0;
+}
+.pe-shell .pe-panel-title h2 {
+  font-size: 17px;
+  letter-spacing: -0.5px;
+}
+.pe-shell .ps-fields input[type='range'].ps-fill {
+  height: 24px;
+}
+.ps-root .pe-shell .ps-fields :is(select, button:not([aria-label])) {
+  min-height: 36px;
+}
+.pe-shell .pe-proof-sides {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+.ps-root .pe-shell .pe-proof-sides button {
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 10px 5px 6px;
+}
+.ps-root .pe-proof-sides button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+.pe-shell .pe-proof-sides canvas {
+  max-height: 82px;
+}
+.pe-shell .pe-proof-sides .ps-proof {
+  height: 84px;
+  align-items: center;
+}
+.ps-root .pe-shell .ps-fields button.pe-fix {
+  justify-content: space-between;
+  text-align: left;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--tint);
+  color: var(--blue);
+  border: 0;
+}
+.pe-shell .pe-template {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 205px;
+  border-radius: 10px;
+  padding: 12px;
+  background: hsl(var(--muted));
+}
+.pe-shell .pe-template canvas {
+  max-height: 255px;
+}
+.pe-shell .pe-template .ps-proof p {
+  font-size: 13px;
+}
+.pe-shell .pe-template .ps-proof:has(p) .ps-paper {
+  display: none;
+}
+@container (min-width:1000px) {
+  .ps-root .pe-shell {
+    grid-template-columns: 78px clamp(272px, 22vw, 320px) minmax(0, 1fr);
+    grid-template-rows: 58px minmax(0, 1fr);
+  }
+  .pe-shell aside {
+    padding: 0 16px 20px;
+  }
+  .pe-shell .pe-desktop {
+    grid-template-rows: 46px minmax(0, 1fr) auto;
+  }
+  .pe-shell .pe-options {
+    border-bottom: 1px solid var(--edge);
+    padding-inline: 16px;
+  }
+  .pe-shell .pe-desktop footer {
+    height: 44px;
+    padding-inline: 16px;
+    border-top: 1px solid var(--edge);
+  }
+  .ps-root
+    .pe-shell
+    :is(header, aside)
+    :where(
+      input:not([type='range'], [type='checkbox'], [type='file']),
+      textarea,
+      select,
+      button,
+      .ps-upload
+    ) {
+    border-radius: 8px;
+  }
+  .pe-shell .ps-fields :is(input:not([type='file'], [type='checkbox'], [type='range']), select) {
+    height: 38px;
+  }
+}

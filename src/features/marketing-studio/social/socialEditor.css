@@ -1,0 +1,289 @@
+.se-editor {
+  --line: #e2e8f0;
+  --panel: #fff;
+  --base: #edf1f6;
+  --text: #142235;
+  --se-muted: #53647c;
+  --blue: #165dd8;
+  --pale: #eaf2ff;
+  color-scheme: light;
+}
+.dark .se-editor {
+  --line: hsl(var(--border));
+  --panel: hsl(var(--card));
+  --base: hsl(var(--background));
+  --text: hsl(var(--foreground));
+  --se-muted: hsl(var(--muted-foreground));
+  --blue: #7fb4ff;
+  --pale: #193151;
+  color-scheme: dark;
+}
+.se-editor .se-tools {
+  border-radius: 9px;
+  box-shadow: 0 2px 6px #14223508;
+}
+.se-editor .se-tools button {
+  font-size: 12px;
+  font-weight: 550;
+  min-height: 32px;
+}
+.se-editor .se-art {
+  box-shadow:
+    0 1px 4px #14223516,
+    0 7px 24px #14223519;
+}
+.se-editor .se-group {
+  gap: 13px;
+}
+.se-editor .se-photos:empty {
+  display: none;
+}
+.se-editor .se-group label.se-fill {
+  isolation: isolate;
+  position: relative;
+  min-height: 36px;
+  display: flex;
+  justify-content: center;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: var(--base);
+  overflow: hidden;
+  cursor: ew-resize;
+}
+.se-editor .se-group label.se-fill span {
+  pointer-events: none;
+  z-index: 1;
+  color: var(--text);
+  font-size: 12px;
+}
+.se-editor .se-fill small {
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.se-editor .se-group label.se-fill input {
+  position: absolute;
+  inset: 0;
+  appearance: none;
+  border: 0;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  cursor: ew-resize;
+}
+.se-editor .se-fill:focus-within {
+  outline: 2px solid #165dd8;
+  outline-offset: 1px;
+}
+.se-editor .se-fill input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 36px;
+  background: #6098e9;
+}
+.se-editor .se-fill input::-moz-range-thumb {
+  width: 1px;
+  height: 36px;
+  background: #6098e9;
+  border: none;
+}
+.se-editor .se-notice {
+  max-width: 95%;
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.se-editor .se-inspector h2,
+.se-editor .se-list h2 {
+  font-size: 17px;
+  letter-spacing: -0.38px;
+}
+.se-editor .se-inspector h3,
+.se-editor .se-library h3 {
+  font-size: 13.5px;
+}
+.se-editor :is(.se-library, .se-inspector, .se-rail, .se-list) {
+  overscroll-behavior: contain;
+}
+.se-editor .se-inspector fieldset {
+  min-inline-size: 0;
+}
+.se-editor .se-inspector fieldset button {
+  min-height: 31px;
+  padding-inline: 4px;
+}
+.se-editor .se-inspector fieldset :is(button, textarea, select) {
+  border-radius: 6px;
+}
+.se-editor .se-inspector fieldset input[type='range'] {
+  margin: 0;
+}
+.se-editor .se-inspector fieldset label {
+  flex-direction: row;
+  align-items: center;
+}
+.se-editor .se-inspector .se-group .se-pair button {
+  font-size: 12px;
+  white-space: normal;
+}
+.se-editor .se-photos button img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.se-editor .se-photos button[aria-pressed='true'] {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.se-editor .se-art canvas {
+  background: #fff;
+}
+@container (min-width:881px) {
+  .se-editor .se-header {
+    height: 64px;
+    padding: 10px 20px;
+    gap: 10px;
+  }
+  .se-editor .se-title input:not([type]),
+  .se-editor .se-title strong {
+    font-size: 15px;
+  }
+  .se-editor .se-header small {
+    font-size: 11.5px;
+  }
+  .se-editor .se-header button {
+    font-size: 13px;
+    min-height: 36px;
+    border-radius: 8px;
+  }
+  .se-editor .se-rail {
+    width: 74px;
+    padding: 10px 6px;
+    gap: 4px;
+  }
+  .se-editor .se-rail button {
+    min-height: 55px;
+    gap: 5px;
+    border-radius: 8px;
+    font-size: 11px;
+    padding: 7px 1px;
+  }
+  .se-editor .se-rail button svg {
+    width: 20px;
+    height: 20px;
+    stroke-width: 1.7;
+  }
+  .se-editor .se-rail button[aria-pressed='true'] {
+    font-weight: 600;
+  }
+  .se-editor .se-inspector,
+  .se-editor .se-list,
+  .se-editor .se-library {
+    padding: 15px;
+    gap: 14px;
+  }
+  .se-editor .se-inspector {
+    width: clamp(268px, 22.4cqw, 306px);
+  }
+  .se-editor .se-library {
+    width: clamp(195px, 19cqw, 255px);
+  }
+  .se-editor .se-list {
+    width: clamp(214px, 22cqw, 292px);
+  }
+  .se-editor .se-stage {
+    padding: 14px 18px 0;
+  }
+  .se-editor.se-vertical .se-stage {
+    padding: 20px 14px;
+  }
+  .se-editor.se-vertical .se-art {
+    border-radius: 0;
+  }
+  .se-editor .se-vertical-label {
+    position: static;
+    font-size: 12px;
+    color: var(--se-muted);
+  }
+  .se-editor :is(.se-inspector, .se-library, .se-list) button {
+    font-size: 13px;
+    border-radius: 8px;
+    gap: 5px;
+  }
+  .se-editor :is(.se-inspector, .se-library, .se-list) :is(.se-outline, .se-blue) {
+    min-height: 36px;
+    padding-inline: 8px;
+  }
+  .se-editor :is(.se-inspector, .se-library, .se-list) :is(p, small) {
+    font-size: 12px;
+  }
+  .se-editor
+    .se-inspector
+    :is(input, textarea, select):not([type='range'], [type='checkbox'], [type='color'], [type='file']) {
+    font-size: 13px;
+  }
+  .se-editor .se-inspector .se-group label {
+    font-size: 12px;
+  }
+  .se-editor .se-inspector > .se-between {
+    position: sticky;
+    top: -15px;
+    z-index: 4;
+    background: var(--panel);
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+    margin-top: -12px;
+  }
+}
+@container (min-width:881px) and (max-width:1090px) {
+  .se-editor .se-library {
+    width: 191px;
+    padding: 11px;
+  }
+  .se-editor .se-inspector {
+    width: 247px;
+    padding-inline: 12px;
+  }
+  .se-editor .se-inspector .se-swatches {
+    gap: 5px;
+  }
+  .se-editor .se-inspector .se-swatches button {
+    width: 28px;
+  }
+  .se-editor .se-tools button {
+    padding-inline: 6px;
+    gap: 3px;
+  }
+  .se-editor .se-tools button:nth-child(-n + 3) svg {
+    display: none;
+  }
+  .se-editor .se-header .se-status {
+    max-width: 92px;
+  }
+}
+@container (max-width:880px) {
+  .se-editor .se-inspector.se-sheet {
+    max-height: min(74%, 570px);
+    border-radius: 13px 13px 0 0;
+    box-shadow: 0 -6px 26px #1422351a;
+  }
+  .se-editor .se-inspector > .se-between {
+    z-index: 4;
+  }
+  .se-editor .se-rail {
+    scrollbar-width: thin;
+  }
+}
+
+/* Keep the artwork sized by its stage after changing panel or viewport width. */
+.se-editor .se-fit {
+  container-type: normal;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.se-editor .se-art {
+  flex: none;
+  max-width: 100%;
+  max-height: 100%;
+}

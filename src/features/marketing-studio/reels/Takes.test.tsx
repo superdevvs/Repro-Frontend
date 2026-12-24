@@ -1,4 +1,8 @@
 // @vitest-environment jsdom
+import { MediaContext } from '../media/useStudioMedia';
+import type { OpenMediaOptions } from '../media/types';
+import { studio } from '../social/studioApi';
+import { verticalById } from './verticals';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { V4Workspace } from '@/components/studio/v4/types';
@@ -111,4 +115,115 @@ it('requires an explicit video checkout after validation and returns only stable
   expect(onClips).toHaveBeenCalledWith(0, [
     { kind: 'generated', id: clip.id, workspace: 'job', name: 'Studio take · 1', duration: 5 },
   ]);
+});
+
+it('only uploads an authorized portrait at review and never silently loses it from the order', async () => {
+  const onClips = vi.fn();
+  vi.spyOn(work, 'list').mockResolvedValue([]);
+  vi.spyOn(video, 'catalog').mockResolvedValue({ creation: { enabled: true }, effects: [] } as VideoCatalog);
+  vi.spyOn(work, 'run');
+  vi.spyOn(work, 'create');
+  const check = vi.fn(() => new AbortController().signal);
+  const upload = vi
+    .spyOn(studio, 'upload')
+    .mockResolvedValue({ id: 'owned-photo', mime: 'image/jpeg', name: 'host.jpg' });
+  const validate = vi.spyOn(video, 'validateTimeline').mockImplementation(async (t) => {
+    const clean = JSON.parse(JSON.stringify(t));
+    delete clean.variants[0].clips[0].effect.presenter;
+    return clean;
+  });
+  const revoke = vi.fn();
+  vi.stubGlobal(
+    'createImageBitmap',
+    vi.fn(async () => ({ width: 500, height: 700, close: vi.fn() })),
+  );
+  const create = URL.createObjectURL,
+    remove = URL.revokeObjectURL;
+  URL.createObjectURL = () => 'blob:portrait-test';
+  URL.revokeObjectURL = revoke;
+  try {
+    render(
+      <Takes
+        recipe={verticalById.get(1001).recipe}
+        index={0}
+        check={check}
+        close={() => {}}
+        onClips={onClips}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Shot 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Female' }));
+    fireEvent.change(screen.getByLabelText('Wardrobe'), { target: { value: 'Linen' } });
+    expect((screen.getByLabelText('Wardrobe') as HTMLSelectElement).value).toBe('Linen');
+    fireEvent.click(screen.getByRole('button', { name: 'My photo' }));
+    const file = new File(['photo'], 'host.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByLabelText('Presenter photo'), { target: { files: [file] } });
+    await screen.findByText('host.jpg');
+    fireEvent.click(screen.getByText(/Choose photos/));
+    fireEvent.click(screen.getByText('Home photo'));
+    const review = screen.getByRole('button', { name: 'Review video order' });
+    expect((review as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(upload).not.toHaveBeenCalled();
+    fireEvent.click(review);
+    expect(await screen.findByText(/server could not confirm/)).toBeTruthy();
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(validate.mock.calls[0][0].variants[0].clips[0].effect).toMatchObject({
+      presenter: { mode: 'portrait', assetId: 'owned-photo', consent: true },
+    });
+    expect(work.create).not.toHaveBeenCalled();
+    expect(work.run).not.toHaveBeenCalled();
+    cleanup();
+    expect(revoke).toHaveBeenCalled();
+  } finally {
+    URL.createObjectURL = create;
+    URL.revokeObjectURL = remove;
+    vi.unstubAllGlobals();
+  }
+});
+
+it('preserves reordered shoot photos and male presenter settings through review in the shared picker', async () => {
+  const recipe = verticalById.get(1001).recipe;
+  const chosen = recipe.shots.map((_, i) => ({
+    id: 'file:' + (42 + i),
+    fileId: 42 + i,
+    shootId: 5,
+    name: 'Listing ' + i,
+    thumbnail: '',
+    url: '',
+  }));
+  const openMedia = vi.fn((options: OpenMediaOptions) => options.onApply(chosen));
+  vi.spyOn(work, 'list').mockResolvedValue([]);
+  vi.spyOn(video, 'catalog').mockResolvedValue({ creation: { enabled: true }, effects: [] } as VideoCatalog);
+  const run = vi.spyOn(work, 'run');
+  const create = vi.spyOn(work, 'create');
+  const validate = vi.spyOn(video, 'validateTimeline').mockImplementation(async (timeline) => {
+    const result = JSON.parse(JSON.stringify(timeline));
+    delete result.variants[0].clips[1].effect.presenter.wardrobe;
+    return result;
+  });
+  const signal = new AbortController().signal;
+  render(
+    <MediaContext.Provider
+      value={{ provided: true, selection: [], clearMedia() {}, openMedia, restoring: false }}
+    >
+      <Takes recipe={recipe} index={0} check={() => signal} close={() => {}} onClips={vi.fn()} />
+    </MediaContext.Provider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Male' }));
+  fireEvent.change(screen.getByLabelText('Wardrobe'), { target: { value: 'Smart casual' } });
+  fireEvent.click(screen.getByText(/Choose photos/));
+  const later = await screen.findByRole('button', { name: 'Move photo 1 later' });
+  expect(openMedia).toHaveBeenCalledWith(expect.objectContaining({ min: chosen.length, max: chosen.length }));
+  await waitFor(() => expect((later as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(later);
+  fireEvent.click(screen.getByRole('button', { name: 'Review video order' }));
+  await screen.findByText(/server could not confirm/);
+  expect(create).not.toHaveBeenCalled();
+  const [timeline, ids] = validate.mock.calls[0];
+  expect(ids.slice(0, 2)).toEqual(['file:43', 'file:42']);
+  expect(timeline.variants[0].clips.map((c) => c.mediaId)).toEqual(ids);
+  for (const c of timeline.variants[0].clips)
+    expect(c.effect).toMatchObject({ presenter: { mode: 'male', wardrobe: 'Smart casual' } });
+  expect(run).not.toHaveBeenCalled();
 });

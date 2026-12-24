@@ -596,3 +596,54 @@
     animation: none !important;
   }
 }
+
+.pub {
+  --blue: #165dd8;
+  --active: #edf4ff;
+  --stage: #edf1f6;
+  --tint: #f5f7fa;
+}
+.pub button.pub-primary {
+  background: #165dd8;
+}
+.pub .pub-work aside .pub-scroll {
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+.pub .pub-work .pub-item {
+  border-radius: 8px;
+}
+.pub .pub-work .pub-item span {
+  overflow-wrap: anywhere;
+}
+.pub .pub-work aside h2 {
+  letter-spacing: -0.45px;
+}
+.pub .pub-work button,
+.pub .pub-work .pub-upload {
+  border-radius: 8px;
+}
+.pub .pub-work .pub-strip button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+@media (min-width: 1024px) {
+  .pub .pub-work {
+    grid-template-rows: 58px minmax(0, 1fr);
+  }
+  .pub .pub-work header {
+    padding-inline: 18px;
+    gap: 8px;
+  }
+  .pub .pub-work :is(header, aside) button {
+    min-height: 35px;
+  }
+  .pub .pub-work aside h2 {
+    font-size: 17px;
+  }
+  .pub .pub-work aside .pub-scroll {
+    gap: 14px;
+  }
+  .pub .pub-work aside :is(select, input[type='text']) {
+    min-height: 38px;
+  }
+}

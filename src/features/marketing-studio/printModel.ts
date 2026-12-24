@@ -1,3 +1,4 @@
+import { printEditions } from './printEditions';
 import type { Layer } from './layers';
 export const formats = {
   heritage: {
@@ -80,6 +81,7 @@ export const formats = {
     photo: 'hero-after',
     ink: '#0a336e',
   },
+  ...printEditions,
 } as const;
 export type Format = keyof typeof formats;
 export const keys = Object.keys(formats) as Format[];
@@ -114,6 +116,7 @@ export type Artwork = Brand & {
   description: string;
   hero: string;
   second: string;
+  backCrop?: { x: number; y: number; zoom: number };
   x: number;
   y: number;
   zoom: number;
@@ -136,16 +139,19 @@ export type Project = {
 };
 export type Library = { brand: Brand; projects: Project[] };
 export function createArt(format: Format, brand: Brand): Artwork {
+  const spec = formats[format];
   return {
     ...brand,
     format,
     ink: brand.ink || formats[format].ink,
     title:
-      format === 'sign' || format === 'heritage'
-        ? 'Open house'
-        : format === 'sale'
-          ? 'For sale'
-          : 'Just listed',
+      'headline' in spec
+        ? spec.headline
+        : format === 'sign' || format === 'heritage'
+          ? 'Open house'
+          : format === 'sale'
+            ? 'For sale'
+            : 'Just listed',
     address: '11700 Old Georgetown Rd',
     details: '4 beds   /   3 baths   /   2,860 sq ft',
     price: '$895,000',
@@ -155,9 +161,33 @@ export function createArt(format: Format, brand: Brand): Artwork {
     x: 50,
     y: 50,
     zoom: 1,
-    serif: !['modern', 'sale', 'sign'].includes(format),
+    serif: 'serif' in spec ? spec.serif : !['modern', 'sale', 'sign'].includes(format),
     fontScale: 1,
     bleed: false,
+  };
+}
+type PrintSource = { id: string; address?: string; listingId?: string };
+export function withPrintPhotos(
+  art: Artwork,
+  property: { id: string; address: string; city: string; assets: { id: string; mime: string }[] } | undefined,
+  selection: PrintSource[],
+): Artwork {
+  // Use an explicit gallery selection before falling back to the listing order.
+  const listingId = property?.id || selection.find((i) => i.listingId)?.listingId;
+  const chosen = selection.filter((i) => !i.listingId || i.listingId === listingId);
+  if (!property && !chosen.length) return art;
+  const media = chosen.length ? chosen : property!.assets.filter((i) => i.mime.startsWith('image/'));
+  const hero = media[0] ? 'asset:' + media[0].id : '';
+  return {
+    ...art,
+    address: property
+      ? [property.address, property.city].filter(Boolean).join(', ')
+      : chosen.find((item) => item.address)?.address || '',
+    price: '',
+    details: '',
+    description: '',
+    hero,
+    second: media[1] ? 'asset:' + media[1].id : hero,
   };
 }
 export function withFormat(art: Artwork, format: Format): Artwork {

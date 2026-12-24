@@ -21,6 +21,9 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { useStudioMedia } from './media';
+import { isMarketingStaff } from '@/utils/listingStudio';
+import { useAuth } from '@/components/auth/AuthProvider';
 import { StudioSwitcher } from './StudioSwitcher';
 import { studio, type Listing } from './social/studioApi';
 import { MediaThumb } from './social/StudioParts';
@@ -64,14 +67,19 @@ const choices = [
   ['Flyer', 'print?template=heritage', FileText, 'US Letter', 'workflow-photo-enhancement'],
   ['Postcard', 'print?template=postcard', Mail, '6 × 4 in', 'hero-after'],
   ['Carousel', 'social?create=carousel', Images, 'Swipeable post', 'queue-twilight'],
-  ['Reel', 'reel', Film, '12 video templates', 'workflow-reel-generator'],
+  ['Vertical video', 'social?format=vertical-videos', Film, '200 video templates', 'workflow-reel-generator'],
   ['Presentation', 'presentation', Presentation, 'Static slides', 'workflow-listing-video'],
   ['Motion deck', 'presentation?motion=1', GalleryHorizontal, 'Animated slides', 'workflow-twilight'],
   ['Property book', 'book', BookOpen, 'Print or digital', 'selected-shoot'],
+  ['Post', 'social?format=post', Images, 'Square, portrait or custom size', 'hero-after'],
+  ['Story', 'social?format=story', Images, '9:16 portrait', 'workflow-twilight'],
 ] as const;
 
 export function StudioHome({ scope }: { scope: string }) {
   const [params] = useSearchParams();
+  const { user, role } = useAuth();
+  const { selection, openMedia, clearMedia } = useStudioMedia();
+  const pick = selection[0];
   const [selected, select] = useState<Listing>();
   const [search, query] = useState('');
   const [page, showPage] = useState(1);
@@ -102,14 +110,15 @@ export function StudioHome({ scope }: { scope: string }) {
     retry: false,
     gcTime: 0,
   });
-  const requested = params.get('listing');
+  const requested = pick?.listingId || params.get('listing');
   const target = useQuery({
     queryKey: ['social', scope, 'selected', requested],
     queryFn: () => studio.listing(requested!),
-    enabled: !!requested && !selected,
-    gcTime: 0, retry: false,
+    enabled: !!requested && (!selected || !!pick),
+    gcTime: 0,
+    retry: false,
   });
-  const listing = selected ?? (requested ? target.data : listings.data?.listings[0]);
+  const listing = pick ? target.data : (selected ?? (requested ? target.data : listings.data?.listings[0]));
   const local = new Map(prints.data?.projects.map((p) => [p.id, p]));
   const cloud = new Map(projects.data?.projects.map((p) => [p.project_id, p]));
   const rows = [
@@ -170,17 +179,23 @@ export function StudioHome({ scope }: { scope: string }) {
     const [path, options] = route.split('?');
     const values = new URLSearchParams(options);
     if (listing) values.set('listing', listing.id);
-    if (dialog === 'robbie') values.set('robbie', '1');
+    if (dialog === 'robbie') {
+      values.set('robbie', '1');
+      if (values.get('format') === 'vertical-videos') {
+        values.delete('format');
+        return root + '/reel?' + values;
+      }
+    }
     return root + '/' + path + (values.size ? '?' + values : '');
   };
-  const cards = choices.slice(params.has('publications') ? 4 : 0);
+
   const failed = [projects, social, prints].filter((q) => q.isError);
   return (
     <>
       <StudioSwitcher listingId={listing?.id} />
       <section className={css.home}>
         <div className={css.row}>
-          <h1>{params.has('publications') ? 'Slides & books' : 'Create for your listing'}</h1>
+          <h1>Home</h1>
           <label className={css.search}>
             <Search size={15} />
             <input
@@ -194,28 +209,38 @@ export function StudioHome({ scope }: { scope: string }) {
         </div>
         <div className={css.hero}>
           <div className={css.photo}>
-            {listing?.coverId ? (
+            {pick ? (
+              <img src={pick.url} alt="" />
+            ) : listing?.coverId ? (
               <MediaThumb id={listing.coverId} />
             ) : (
               <img alt="" src="/studio-assets/workflow-twilight.webp" />
             )}
           </div>
           <div className={css.copy}>
-            <span>{listing ? 'Selected listing' : 'Marketing Studio'}</span>
-            <h2>{listing?.address || 'Start a new design'}</h2>
+            <span>{pick ? 'Selected media' : listing ? 'Current shoot' : 'Marketing Studio'}</span>
+            <h2>{pick?.address || (pick ? 'Your photos' : listing?.address) || 'Start a new design'}</h2>
             <p>
-              {listing
-                ? [listing.city, listing.state, listing.assetCount + ' files'].filter(Boolean).join('  ·  ')
-                : listings.isLoading
-                  ? 'Loading your listings…'
-                  : 'Start with a template or add your own media.'}
+              {pick
+                ? selection.length + (selection.length === 1 ? ' photo selected' : ' photos selected')
+                : listing
+                  ? [listing.city, listing.state, listing.assetCount + ' files'].filter(Boolean).join('  ·  ')
+                  : listings.isLoading
+                    ? 'Loading your listings…'
+                    : 'Start with a template or add your own media.'}
             </p>
             <div className={css.buttons}>
+              <button onClick={() => openMedia()}>
+                <Images size={15} />
+                {isMarketingStaff(user?.role ?? role) ? 'Select shoot' : 'My shoots'}
+              </button>
               <button onClick={() => open('formats')}>
                 <Plus size={15} /> Create a design
               </button>
               <button
+                className={css.switchProperty}
                 onClick={() => {
+                  if (pick) clearMedia();
                   if (listing) select(listing);
                   open('listing');
                 }}
@@ -232,16 +257,38 @@ export function StudioHome({ scope }: { scope: string }) {
             </div>
           </div>
         </div>
-        <div className={css.tiles}>
-          {cards.map(([title, route, Icon, detail]) => (
-            <Link key={route} to={href(route)}>
-              <Icon size={18} />
-              <div>
-                {title}
-                <small>{detail}</small>
-              </div>
-            </Link>
-          ))}
+        <h2>Choose a studio</h2>
+        <div className={css.studios}>
+          <Link to="/marketing-studio/listing">
+            <figure>
+              <img src="/studio-assets/workflow-twilight.webp" alt="" />
+            </figure>
+            <b>
+              Luxury Listing Studio <span>↗</span>
+            </b>
+            <small>Edit listing photos and create videos.</small>
+          </Link>
+          <Link to={href('social')}>
+            <figure>
+              {[3, 1, 99].map((k) => (
+                <img key={k} src={'/studio-video/verticals/' + k + '.jpg'} alt="" />
+              ))}
+            </figure>
+            <b>
+              Social Studio <span>↗</span>
+            </b>
+            <small>Posts, carousels, stories and vertical videos.</small>
+          </Link>
+          <Link to={href('print')}>
+            <figure>
+              <img src="/studio-assets/hero-after.webp" alt="" />
+              <img src="/studio-assets/selected-shoot.webp" alt="" />
+            </figure>
+            <b>
+              Print Studio <span>↗</span>
+            </b>
+            <small>Flyers, postcards, presentations and books.</small>
+          </Link>
         </div>
         <div className={css.row}>
           <h2>Continue designing</h2>

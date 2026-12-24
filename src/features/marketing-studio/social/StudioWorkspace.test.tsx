@@ -10,10 +10,20 @@ import Workspace from './StudioWorkspace';
 vi.mock('@/services/api', () => ({ apiClient: {} }));
 vi.mock('./StudioReview', () => ({ Review: () => null }));
 vi.mock('./Editor', () => ({
-  Editor: ({ title, onTitleChange, onSave, isSessionCurrent, onUpload }: EditorProps) => (
+  Editor: ({ title, onTitleChange, onSave, isSessionCurrent, onUpload, onImportMedia, onChange }: EditorProps) => (
     <>
       <input aria-label="Title" value={title} onChange={(e) => onTitleChange?.(e.target.value)} />
       <button onClick={() => onSave?.()}>Save</button>
+      {['lane', 'road'].map((listingId) => (
+        <button key={listingId} onClick={async () => {
+          try {
+            const media = await onImportMedia!([{ id: listingId + '-file', listingId, name: 'Photo', url: '', thumbnail: '' }]);
+            onChange(createDesign('image', media));
+          } catch (e) {
+            onTitleChange?.((e as Error).message);
+          }
+        }}>Import {listingId}</button>
+      ))}
       <button
         onClick={() => {
           if (isSessionCurrent?.()) void onUpload(new File(['video'], 'clip.mp4', { type: 'video/mp4' }));
@@ -29,6 +39,7 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 function open() {
   localStorage.setItem('user', JSON.stringify({ id: 'client', role: 'client' }));
@@ -44,6 +55,30 @@ function open() {
     </QueryClientProvider>,
   );
 }
+
+it('recovers the first shoot on a blank draft and rejects a second shoot before loading its assets', async () => {
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL() { return 'blob:photo'; }
+    static revokeObjectURL() {}
+  });
+  const row = { id: 'one', version: 1, updatedAt: '', ...packDesign('Blank', createDesign('image'), null) };
+  vi.spyOn(studio, 'load').mockResolvedValue(row);
+  vi.spyOn(studio, 'listing').mockResolvedValue({ assets: [] } as Awaited<ReturnType<typeof studio.listing>>);
+  const asset = vi.spyOn(studio, 'asset').mockResolvedValue(new Blob(['photo'], { type: 'image/jpeg' }));
+  const save = vi.spyOn(studio, 'save').mockImplementation(async (_id, changes) => ({ ...row, ...changes, version: 2 }));
+  const view = open();
+  fireEvent.click(await screen.findByText('Import lane'));
+  await waitFor(() => expect(sessionStorage.getItem('social-edits:client:one')).toContain('lane-file'));
+  view.unmount();
+  open();
+  fireEvent.click(await screen.findByText('Import road'));
+  await screen.findByDisplayValue(/one shoot per design/);
+  expect(asset.mock.calls.map(([id]) => id)).toEqual(['lane-file','lane-file']);
+  fireEvent.click(screen.getByText('Save'));
+  await waitFor(() => expect(save).toHaveBeenCalledWith('one', expect.objectContaining({
+    listingId: 'lane', assetIds: ['lane-file'],
+  }), 1));
+});
 
 it.each([false, true])(
   'resolves stale drafts explicitly and never copies unpaid edits (pending %s)',

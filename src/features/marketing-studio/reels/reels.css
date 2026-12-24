@@ -946,3 +946,36 @@
     text-align: center;
   }
 }
+
+/* The filmstrip stays dark for image contrast. Studio chrome follows the shared application theme. */
+.rs-ui.rs-dialog:has(.vh-panel){max-width:680px;width:min(680px,95vw);max-height:92dvh;scrollbar-gutter:stable}
+.rs-ui.rs-dialog .vh-panel{border-color:var(--rs-edge);grid-template-columns:minmax(0,1fr)}
+.rs-ui .vh-upload{background:var(--rs-soft);border-color:var(--rs-edge)}
+.rs-ui .vh-upload small,.rs-ui .vh-consent{color:var(--rs-dim)}
+.rs-ui .vh-consent input[type=checkbox]{min-height:17px;padding:0}
+.rs-ui .vh-panel button{font-size:12px}
+.rs-ui .vh-panel [role=alert]{color:#fa978c}
+.rs-ui.rs-dialog .rs-stack{grid-template-columns:minmax(0,1fr)}
+.rs-ui.rs-dialog .rs-box{min-width:0;display:grid;gap:9px}
+.rs-ui.rs-dialog .rs-box .rs-row{flex-wrap:wrap}
+.rs-ui.rs-dialog .rs-box .rs-row>b{min-width:90px;flex:1}
+.rs-ui.rs-dialog .rs-box img{height:49px;width:64px;object-fit:cover;border-radius:6px}
+.rs-ui .rs-box textarea{font-size:13px;line-height:1.55}
+html:not(.dark) .rs-ui{--rs-bg:#edf1f7;--rs-panel:#fff;--rs-soft:#f0f4f9;--rs-edge:#dce4ef;--rs-dim:#53647b;color-scheme:light;color:#14233b}
+html:not(.dark) .rs-ui :is(h1,h2,h3,b){color:#13213a}
+html:not(.dark) .rs-ui :is(input,textarea,select){color:#20314b;background:#fff;border-color:#d5dfec;accent-color:#155bd7}
+html:not(.dark) .rs-ui a{color:#0c58cc}
+html:not(.dark) .rs-ui button:not(:disabled):is(:hover,:focus-visible){background:#e0eaff;color:#0c56cb}
+html:not(.dark) .rs-ui button[aria-pressed=true]{background:#e7f0ff;color:#115cda}
+html:not(.dark) .rs-ui button.rs-primary,html:not(.dark) .rs-ui .vh-options button[aria-pressed=true]{background:#145fd9;color:#fff}
+html:not(.dark) .rs-ui button.rs-primary:hover{background:#0749af}
+html:not(.dark) .rs-ui :is(.rs-box,.rs-callout,.rs-notice){background:#f1f5fa;color:#29425e}
+html:not(.dark) .rs-ui .rs-box p{color:#55667d}
+html:not(.dark) .rs-ui .rs-card{color:white;background:#131d30}
+html:not(.dark) .rs-ui .rs-lines button{background:#dce9ff;color:#214578}
+html:not(.dark) .rs-ui .rs-playbar{background:#fff;color:#14223a;border:1px solid #d8e1ee}
+html:not(.dark) .rs-ui :is([role=alert],.vh-panel [role=alert]){color:#a32527}
+html:not(.dark) .rs-ui .rs-toast{color:white;background:#132139}
+html:not(.dark) .rs-ui .rs-playbar .rs-play{color:#fff;background:#15283c}
+html:not(.dark) .rs-ui :is(button,input,textarea,select,a,summary):focus-visible{outline-color:#1466df}
+@media(max-width:620px){.rs-ui.rs-dialog:has(.vh-panel){padding:15px;gap:11px;max-height:94dvh}.rs-ui .vh-options{gap:4px}.rs-ui .vh-options button{padding-inline:8px}.rs-ui.rs-dialog:has(.vh-panel) .rs-stack{max-height:none;overflow:visible}.rs-ui .vh-settings{grid-template-columns:repeat(2,minmax(0,1fr))}.rs-ui .vh-panel{padding:11px}}

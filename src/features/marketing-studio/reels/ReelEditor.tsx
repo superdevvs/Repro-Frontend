@@ -55,6 +55,9 @@ import { Library } from './Library';
 import { ReelDialog } from './ReelDialog';
 import { RobbieBrief } from './RobbieBrief';
 import { Replace } from './Replace';
+import { defaultHost, verticalById } from './verticals';
+import { recipes } from './recipes';
+import type { Casting } from './PresenterControls';
 import { Takes } from './Takes';
 import { ExportReel } from './ExportReel';
 import { Framing, Thumb, FilmStrip } from './ReelFrame';
@@ -86,12 +89,21 @@ export default function ReelEditor({ onExit, project }: Props) {
   const library = 'reel-templates:v1:' + user.id;
   const [templates, setTemplates] = useState(() => readTemplates(library));
   const [templateName, setName] = useState('');
-  const initial = project?.document?.recipe;
+  const templateKey = params.get('template');
+  const templateId = templateKey && /^\d+$/.test(templateKey) ? Number(templateKey) : -1;
+  const requested = !project
+    ? (verticalById.get(templateId)?.recipe ?? recipes.find((item) => item.id === templateId))
+    : undefined;
+  const initial = project?.document?.recipe ?? requested;
   const initialListing =
     typeof project?.document?.listing === 'string'
       ? project.document.listing
       : params.get('listing') || undefined;
-  const [key] = useState(() => recoveryKey(String(user.id), project?.project_id, initialListing));
+  const [key] = useState(
+    () =>
+      recoveryKey(String(user.id), project?.project_id, initialListing) +
+      (requested ? ':template:' + requested.id : ''),
+  );
   const [resume] = useState(() => readRecovery(key, project?.project_id, project?.version));
   const [revision, setRevision] = useState(project?.version ?? 0);
   const [current, setCurrent] = useState<Snapshot>(
@@ -99,9 +111,12 @@ export default function ReelEditor({ onExit, project }: Props) {
       resume ||
       (validRecipe(initial) ? { recipe: initial, editIds: [], listingId: initialListing } : undefined),
   );
-  const [pristine, setPristine] = useState<Recipe>();
+  const [pristine, setPristine] = useState<Recipe>(requested);
   const r = current?.recipe;
-  const [saved, setSaved] = useState(initial);
+  const [saved, setSaved] = useState(project?.document?.recipe);
+  const [casting, setCasting] = useState<Casting>();
+  const [castRecipe, bindCast] = useState<number>();
+  const castForRecipe = castRecipe === r?.id ? casting : undefined;
   const [listing, setListing] = useState<Listing>();
   const listingId = current ? current.listingId : initialListing;
   const [waiting, wait] = useState(!!listingId);
@@ -112,7 +127,11 @@ export default function ReelEditor({ onExit, project }: Props) {
     onSaved: (receipt) => setRevision(receipt.version),
   });
   const [overlay, open] = useState<Overlay>(() =>
-    !project && !resume && params.get('robbie') === '1' ? 'brief' : undefined,
+    requested && params.get('start') === 'generate'
+      ? 'takes'
+      : !project && !resume && params.get('robbie') === '1'
+        ? 'brief'
+        : undefined,
   );
   const [tab, setTab] = useState<string>('Shots');
   const [wide, expand] = useState(false);
@@ -271,7 +290,7 @@ export default function ReelEditor({ onExit, project }: Props) {
     modal();
     pause();
     writeRecovery(key);
-    if (project || !r || saved) onExit();
+    if (project || !r || saved || requested) onExit();
     else {
       setCurrent(undefined);
       past.current = [];
@@ -301,10 +320,10 @@ export default function ReelEditor({ onExit, project }: Props) {
     return () => document.removeEventListener('keydown', shortcut);
   });
   if (expired) return <p role="alert">{sessionChanged}</p>;
-  if (project && !validRecipe(initial))
+  if ((templateKey !== null && !project && !requested) || (project && !validRecipe(initial)))
     return (
       <div role="alert">
-        This reel could not be restored. <button onClick={onExit}>Return to Marketing</button>
+        This vertical video could not be restored. <button onClick={onExit}>Return to Marketing</button>
       </div>
     );
   const close = () => modal();
@@ -386,7 +405,7 @@ export default function ReelEditor({ onExit, project }: Props) {
               <ArrowLeft />
             </button>
             <input
-              aria-label="Reel name"
+              aria-label="Vertical video name"
               maxLength={100}
               value={r.name}
               onChange={(e) => patch({ name: e.target.value })}
@@ -657,7 +676,7 @@ export default function ReelEditor({ onExit, project }: Props) {
             </div>
             <div className="rs-bottom">
               <button className="rs-primary" onClick={() => modal('takes')}>
-                <WandSparkles /> Generate takes
+                <WandSparkles /> {defaultHost(r.id) ? 'Presenter & takes' : 'Generate takes'}
               </button>
               <button
                 onClick={() => {
@@ -680,7 +699,7 @@ export default function ReelEditor({ onExit, project }: Props) {
                 <small>{listing?.address || 'Replace'}</small>
               </button>
               <div className="rs-frame">
-                <canvas ref={player.canvas} aria-label="Vertical reel preview" />
+                <canvas ref={player.canvas} aria-label="Vertical video preview" />
                 {safe && <div className="rs-safe" />}
               </div>
               {footage.loading ? (
@@ -809,6 +828,11 @@ export default function ReelEditor({ onExit, project }: Props) {
       )}
       {overlay === 'takes' && !studio.pending && (
         <Takes
+          casting={castForRecipe}
+          onCastingChange={(next) => {
+            bindCast(r.id);
+            setCasting(next);
+          }}
           recipe={r}
           index={index}
           check={check}

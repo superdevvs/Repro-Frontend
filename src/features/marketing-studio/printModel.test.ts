@@ -9,8 +9,31 @@ import {
   keys,
   paper,
   withFormat,
+  withPrintPhotos,
 } from './printModel';
 describe('Print Studio', () => {
+  it('prioritizes selected photos over listing order and ignores other properties', () => {
+    const draft = createArt('ribbon', blankBrand);
+    const property = {
+      id: 'B',
+      address: 'New address',
+      city: 'Bethesda',
+      assets: [{ id: 'cover', mime: 'image/webp' }],
+    };
+    const art = withPrintPhotos(draft, property, [
+      { id: 'old', listingId: 'A' },
+      { id: 'picked', listingId: 'B' },
+      { id: 'upload' },
+    ]);
+    expect(art).toMatchObject({
+      address: 'New address, Bethesda',
+      price: '',
+      hero: 'asset:picked',
+      second: 'asset:upload',
+    });
+    expect(withPrintPhotos(draft, property, []).hero).toBe('asset:cover');
+    expect(draft.hero).toContain('/studio-assets/');
+  });
   it('keeps the source intact when producing a matching kit', () => {
     const art = createArt('brochure', { ...blankBrand, agent: 'Kim' });
     const copy = withFormat(art, 'sign');

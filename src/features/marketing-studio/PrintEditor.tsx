@@ -6,8 +6,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
-  Check,
-  Copy,
   Download,
   Eye,
   Image,
@@ -36,6 +34,7 @@ import {
   type Format,
 } from './printModel';
 import { EditFields, TextField } from './PrintFields';
+import { PrintTemplatePanel, PrintReview } from './PrintTools';
 import { PrintPreview } from './PrintPreview';
 import { exportArtwork } from './printExport';
 import { sharePrintAssets } from './printStore';
@@ -200,7 +199,16 @@ export function PrintEditor({
       const previous = await projectApi.open(project.id, undefined, version);
       const old = previous.document.art as Artwork;
       if (!keys.includes(old?.format)) throw Error();
-      update({ ...old, layers: old.layers, reverseLayers: old.reverseLayers, pendingEdits: undefined }, true);
+      update(
+        {
+          ...old,
+          backCrop: old.backCrop,
+          layers: old.layers,
+          reverseLayers: old.reverseLayers,
+          pendingEdits: undefined,
+        },
+        true,
+      );
       flip(false);
       notify('Previous version restored locally. Save to keep a new version.');
     } catch {
@@ -252,7 +260,7 @@ export function PrintEditor({
             <Redo2 size={16} />
           </button>
           <small>{client.pending ? 'Unsaved Robbie edits' : saveStatus}</small>
-          <Link to="/marketing-studio?publications=1">
+          <Link to="/marketing-studio/print?tab=Slides">
             <BookOpen size={15} /> Slides &amp; books
           </Link>
           <button className="pe-draft" onClick={() => saveCloud('draft')}>
@@ -296,13 +304,7 @@ export function PrintEditor({
                 />{' '}
                 Add ⅛ inch bleed
               </label>
-              <small>
-                Check contact details, image quality and margins on each side. Replace any sample content
-                before printing.
-              </small>
-              <div className="ps-note">
-                <Check size={16} /> RGB artwork · 300 pixels per inch at export
-              </div>
+              <PrintReview {...{ art, scope, back, flip, guides, panel }} toggle={() => setGuides(!guides)} />
               {client.pending && <small>Save your Robbie edits before exporting.</small>}
               <button className="ps-blue" disabled={client.pending} onClick={() => download('pdf')}>
                 <Download size={15} />
@@ -385,6 +387,7 @@ export function PrintEditor({
                       {
                         ...a,
                         layers: a.layers,
+                        backCrop: a.backCrop,
                         reverseLayers: a.reverseLayers,
                         pendingEdits: a.pendingEdits,
                       },
@@ -397,16 +400,7 @@ export function PrintEditor({
               ))}
             </div>
           ) : section === 'Templates' ? (
-            <div className="ps-fields">
-              <small>Resize into a new project with your listing, layers and brand.</small>
-              {client.pending && <small>Save new Robbie edits before making a copy.</small>}
-              {keys.map((f) => (
-                <button key={f} disabled={client.pending} onClick={() => copy(f)}>
-                  <Copy size={15} />
-                  {formats[f].title} · {dimensions(f)}
-                </button>
-              ))}
-            </div>
+            <PrintTemplatePanel {...{ art, scope, copy }} pending={client.pending} />
           ) : section === 'Listing' ? (
             <div className="ps-fields">
               <TextField
@@ -469,7 +463,7 @@ export function PrintEditor({
                             onClick={() =>
                               update(
                                 back
-                                  ? { second: 'asset:' + a.id }
+                                  ? { second: 'asset:' + a.id, backCrop: undefined }
                                   : { hero: 'asset:' + a.id, x: 50, y: 50, zoom: 1 },
                               )
                             }
@@ -487,7 +481,7 @@ export function PrintEditor({
             <LayerPanel tools={tools} />
           ) : (
             <div className="ps-fields">
-              <EditFields {...{ art, scope, section }} save={(patch) => update(patch)} />
+              <EditFields {...{ art, scope, section, back }} save={(patch) => update(patch)} />
               <button onClick={() => panel('Elements')}>
                 <Layers size={15} />
                 Add text or elements

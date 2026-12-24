@@ -1,4 +1,5 @@
 import { apiClient } from '@/services/api';
+import type { StudioMediaItem } from '../media';
 import type { SceneCopy, SocialDesign, SocialFormat } from './editorModel';
 export const root = '/marketing-studio/social';
 const prefix = '/social-studio';
@@ -145,6 +146,21 @@ export function describeError(e: unknown) {
     : e instanceof Error
       ? e.message
       : 'Please try again.';
+}
+// Social designs belong to a single shoot and may include private uploads.
+// Validate the complete selection before fetching files or changing a draft.
+export function designListing(items: StudioMediaItem[], current: string | null = null) {
+  let listing = current;
+  for (const item of items) {
+    if (!item.listingId) {
+      if (item.fileId || item.shootId) throw Error('Reselect this listing photo from your shoots.');
+      continue;
+    }
+    if (listing && item.listingId !== listing)
+      throw Error('Choose photos from one shoot per design. You can also include your uploads.');
+    listing = item.listingId;
+  }
+  return listing;
 }
 export function packDesign(title: string, d: SocialDesign, listingId: string | null): Changes {
   const scenes = d.scenes.map((s) => ({

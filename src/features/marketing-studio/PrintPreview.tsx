@@ -1,3 +1,4 @@
+import { loadLayerFonts } from './layers';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { formats, paper, type Artwork } from './printModel';
@@ -34,8 +35,8 @@ export function PrintPreview({
       photoKey.current = key;
       photos.current = getPhotos(scope, art, back ? 'back' : 'front');
     }
-    photos.current
-      .then((photos) => {
+    Promise.all([photos.current, loadLayerFonts(back ? art.reverseLayers : art.layers)])
+      .then(([photos]) => {
         if (!active || !ref.current) return;
         const dpi = (small ? 610 : 1500) / Math.max(sheet.w, sheet.h);
         setProof(drawPage(ref.current, art, photos, back, dpi, guides));

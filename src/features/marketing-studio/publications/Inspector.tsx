@@ -1,3 +1,6 @@
+import { useStudioMedia } from '../media';
+import { placePhotos } from './placePhotos';
+import { PrintRange } from '../PrintRange';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Images, Lock, Search, Sparkles, Upload } from 'lucide-react';
 import { studio, describeError, type Listing, type Asset } from '../social/studioApi';
@@ -223,6 +226,7 @@ export function Photos({
 }) {
   const s = d.sections[index],
     selected = s.photos[slot];
+  const { selection, openMedia } = useStudioMedia();
   const photos = s.photos.slice();
   function put(asset: Asset, assets = d.assets) {
     if (photos[slot]?.assetId === asset.id && assets.length === d.assets.length) return;
@@ -286,8 +290,7 @@ export function Photos({
           {(['x', 'y', 'zoom'] as const).map((key) => (
             <label key={key} className="pub-slider">
               {key === 'x' ? 'Horizontal' : key === 'y' ? 'Vertical' : 'Zoom'}
-              <input
-                type="range"
+              <PrintRange
                 min={key === 'zoom' ? 100 : 0}
                 max={key === 'zoom' ? 220 : 100}
                 value={selected[key]}
@@ -311,6 +314,25 @@ export function Photos({
         </>
       )}
       <div className="pub-row">
+        <button
+          onClick={() =>
+            openMedia({
+              min: 1,
+              max: 1,
+              selected: selection.slice(0, 1),
+              onApply: (items) => {
+                try {
+                  check();
+                  change(placePhotos(d, items, { index, slot }));
+                } catch (error) {
+                  fail(error instanceof Error ? error.message : 'Photo could not be placed.');
+                }
+              },
+            })
+          }
+        >
+          Photo library
+        </button>
         <button onClick={listing}>
           <Search size={14} />
           Listings
@@ -398,21 +420,18 @@ export function Robbie({
       const instruction = one
         ? 'Rewrite only this section and return one page.'
         : 'Create an outline with ' + length + ' sections including a cover and invitation.';
-      const proposal = await controller.studio.generate(
-        [purpose, style, instruction, brief].join('. '),
-        {
-          singlePage: one,
-          pageCount: one ? 1 : length,
-          edition: d.edition,
-          assets: images(d)
-            .slice(0, 100)
-            .map((a) => a.name.slice(0, 55)),
-          address: addressOf(d),
-          outline: one
-            ? [target.title, target.body, target.caption]
-            : d.sections.map((s) => s.title.slice(0, 90)),
-        },
-      );
+      const proposal = await controller.studio.generate([purpose, style, instruction, brief].join('. '), {
+        singlePage: one,
+        pageCount: one ? 1 : length,
+        edition: d.edition,
+        assets: images(d)
+          .slice(0, 100)
+          .map((a) => a.name.slice(0, 55)),
+        address: addressOf(d),
+        outline: one
+          ? [target.title, target.body, target.caption]
+          : d.sections.map((s) => s.title.slice(0, 90)),
+      });
       const doc = planDocument(d, proposal.plan, one ? index : undefined);
       setPreview({ doc, proposal });
       pick(one ? index : 0);
@@ -543,8 +562,7 @@ export function Robbie({
         <p>Unlock a section to revise it.</p>
       )}
       <p>
-        Only accepted changes are included when you save. Check all descriptions and required
-        disclosures.
+        Only accepted changes are included when you save. Check all descriptions and required disclosures.
       </p>
     </>
   );

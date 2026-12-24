@@ -1,0 +1,5865 @@
+[
+  {
+    "id": "p01",
+    "format": "post",
+    "group": "Just listed",
+    "title": "The Willow Lane Edit",
+    "description": "Announce a new listing with the address, price and a full exterior portrait.",
+    "pages": [
+      {
+        "asset": "villa",
+        "kicker": "JUST LISTED",
+        "headline": "18 Willow Lane",
+        "detail": "Bethesda, MD   /   $1,285,000"
+      }
+    ]
+  },
+  {
+    "id": "p02",
+    "format": "post",
+    "group": "Just listed",
+    "title": "Modern Lines",
+    "description": "Introduce a contemporary home with a bold architectural cover and the essentials.",
+    "pages": [
+      {
+        "asset": "modern",
+        "kicker": "NEW TO MARKET",
+        "headline": "A modern classic",
+        "detail": "4 beds  /  3.5 baths  /  3,240 ft²"
+      }
+    ]
+  },
+  {
+    "id": "p03",
+    "format": "post",
+    "group": "Just listed",
+    "title": "Garden Cottage",
+    "description": "Frame a garden entrance with a soft botanical palette and an invitation to visit.",
+    "pages": [
+      {
+        "asset": "cottage",
+        "kicker": "ON THE MARKET",
+        "headline": "Room to bloom",
+        "detail": "18 Willow Lane, Bethesda"
+      }
+    ]
+  },
+  {
+    "id": "p04",
+    "format": "post",
+    "group": "Just listed",
+    "title": "The Price Reveal",
+    "description": "Lead with the asking price and a wide view of the property.",
+    "pages": [
+      {
+        "asset": "manor",
+        "kicker": "NOW OFFERED AT",
+        "headline": "$1,285,000",
+        "detail": "18 Willow Lane   /   Bethesda, MD"
+      }
+    ]
+  },
+  {
+    "id": "p05",
+    "format": "post",
+    "group": "Just listed",
+    "title": "First Look",
+    "description": "Build anticipation with a twilight portrait and a private preview invitation.",
+    "pages": [
+      {
+        "asset": "dusk",
+        "kicker": "COMING SOON",
+        "headline": "After sundown",
+        "detail": "Private previews this week"
+      }
+    ]
+  },
+  {
+    "id": "p06",
+    "format": "post",
+    "group": "Just listed",
+    "title": "The Listing Card",
+    "description": "Give buyers the headline facts alongside a full-width farmhouse view.",
+    "pages": [
+      {
+        "asset": "farmhouse",
+        "kicker": "NEW LISTING",
+        "headline": "Finding home",
+        "detail": "4 bedrooms   /   3,240 sq ft"
+      }
+    ]
+  },
+  {
+    "id": "p07",
+    "format": "post",
+    "group": "Just listed",
+    "title": "At the Water’s Edge",
+    "description": "Introduce a waterfront property with an invitation to see the full tour.",
+    "pages": [
+      {
+        "asset": "ocean",
+        "kicker": "COASTAL LIVING",
+        "headline": "By the water",
+        "detail": "Request the full property tour"
+      }
+    ]
+  },
+  {
+    "id": "p08",
+    "format": "post",
+    "group": "Just listed",
+    "title": "City Frontage",
+    "description": "Pair an architectural street view with an invitation to discover the block.",
+    "pages": [
+      {
+        "asset": "terrace",
+        "kicker": "JUST LISTED",
+        "headline": "In town",
+        "detail": "Explore the neighborhood"
+      }
+    ]
+  },
+  {
+    "id": "p09",
+    "format": "post",
+    "group": "Open houses",
+    "title": "Saturday at Willow",
+    "description": "Give visitors the address and showing window in one clear invitation.",
+    "pages": [
+      {
+        "asset": "day",
+        "kicker": "SATURDAY, JAN 16",
+        "headline": "Open house",
+        "detail": "12–2 PM   /   18 Willow Lane"
+      }
+    ]
+  },
+  {
+    "id": "p10",
+    "format": "post",
+    "group": "Open houses",
+    "title": "An Evening Inside",
+    "description": "Invite buyers to see the garden and living spaces at sunset.",
+    "pages": [
+      {
+        "asset": "patio",
+        "kicker": "SAVE THE DATE",
+        "headline": "Twilight tour",
+        "detail": "Friday   /   5–7 PM"
+      }
+    ]
+  },
+  {
+    "id": "p11",
+    "format": "post",
+    "group": "Open houses",
+    "title": "The Welcome Mat",
+    "description": "Use the front porch as the welcome to a weekend showing.",
+    "pages": [
+      {
+        "asset": "porch",
+        "kicker": "THIS WEEKEND",
+        "headline": "Come on in",
+        "detail": "Sat 12–2 PM   /   18 Willow Lane"
+      }
+    ]
+  },
+  {
+    "id": "p12",
+    "format": "post",
+    "group": "Open houses",
+    "title": "Meet in the Kitchen",
+    "description": "Invite visitors to begin their tour in the heart of the home.",
+    "pages": [
+      {
+        "asset": "kitchen",
+        "kicker": "OPEN HOUSE",
+        "headline": "Coffee is on",
+        "detail": "Sunday   /   10 AM–noon"
+      }
+    ]
+  },
+  {
+    "id": "p13",
+    "format": "post",
+    "group": "Open houses",
+    "title": "The Private Viewing",
+    "description": "Promote one-to-one viewings with a quiet foyer photograph.",
+    "pages": [
+      {
+        "asset": "foyer",
+        "kicker": "BY APPOINTMENT",
+        "headline": "Your own tour",
+        "detail": "Message me to reserve a time"
+      }
+    ]
+  },
+  {
+    "id": "p14",
+    "format": "post",
+    "group": "Open houses",
+    "title": "Courtyard Invitation",
+    "description": "Make the courtyard the meeting point for an afternoon tour.",
+    "pages": [
+      {
+        "asset": "courtyard",
+        "kicker": "SUNDAY, 1–3 PM",
+        "headline": "Meet outside",
+        "detail": "Start in the courtyard"
+      }
+    ]
+  },
+  {
+    "id": "p15",
+    "format": "post",
+    "group": "Open houses",
+    "title": "Last Call to Visit",
+    "description": "Remind buyers of the final public showing without covering the property.",
+    "pages": [
+      {
+        "asset": "facade",
+        "kicker": "FINAL OPEN HOUSE",
+        "headline": "One last look",
+        "detail": "Today   /   Doors close at 2 PM"
+      }
+    ]
+  },
+  {
+    "id": "p16",
+    "format": "post",
+    "group": "Open houses",
+    "title": "Preview by the Pool",
+    "description": "Bring the outdoor entertaining space to the front of an event announcement.",
+    "pages": [
+      {
+        "asset": "pool",
+        "kicker": "SUNSET PREVIEW",
+        "headline": "Poolside",
+        "detail": "Friday at 6 PM   /   RSVP"
+      }
+    ]
+  },
+  {
+    "id": "p17",
+    "format": "post",
+    "group": "Home highlights",
+    "title": "Gather Around",
+    "description": "Show how a generous dining space sets the scene for hosting.",
+    "pages": [
+      {
+        "asset": "dining",
+        "kicker": "INSIDE WILLOW LANE",
+        "headline": "Room to gather",
+        "detail": "The dining room   /   Bethesda"
+      }
+    ]
+  },
+  {
+    "id": "p18",
+    "format": "post",
+    "group": "Home highlights",
+    "title": "The Window Seat",
+    "description": "Pair a quiet architectural detail with a simple lifestyle headline.",
+    "pages": [
+      {
+        "asset": "window",
+        "kicker": "THE READING NOOK",
+        "headline": "Slow mornings",
+        "detail": "A quiet spot in the sun"
+      }
+    ]
+  },
+  {
+    "id": "p19",
+    "format": "post",
+    "group": "Home highlights",
+    "title": "Light and Stone",
+    "description": "Highlight the materials and light in a renovated kitchen.",
+    "pages": [
+      {
+        "asset": "sink",
+        "kicker": "KITCHEN NOTES",
+        "headline": "Light & stone",
+        "detail": "A closer look at the finishes"
+      }
+    ]
+  },
+  {
+    "id": "p20",
+    "format": "post",
+    "group": "Home highlights",
+    "title": "Retreat Upstairs",
+    "description": "Give the primary bedroom its own editorial feature.",
+    "pages": [
+      {
+        "asset": "bedroom",
+        "kicker": "THE PRIMARY SUITE",
+        "headline": "A calmer start",
+        "detail": "Step inside 18 Willow Lane"
+      }
+    ]
+  },
+  {
+    "id": "p21",
+    "format": "post",
+    "group": "Home highlights",
+    "title": "Library Hours",
+    "description": "Show how a library can double as a work space and a reading retreat.",
+    "pages": [
+      {
+        "asset": "study",
+        "kicker": "THE HOME OFFICE",
+        "headline": "Off the clock",
+        "detail": "A little room to think"
+      }
+    ]
+  },
+  {
+    "id": "p22",
+    "format": "post",
+    "group": "Home highlights",
+    "title": "Living in Color",
+    "description": "Show what the living room looks like as the sun moves across the windows.",
+    "pages": [
+      {
+        "asset": "sofa",
+        "kicker": "LIVING SPACES",
+        "headline": "Golden hour",
+        "detail": "See the afternoon light"
+      }
+    ]
+  },
+  {
+    "id": "p23",
+    "format": "post",
+    "group": "Home highlights",
+    "title": "Outdoor Room",
+    "description": "Feature a secluded outdoor space as an extension of the living room.",
+    "pages": [
+      {
+        "asset": "garden",
+        "kicker": "GARDEN NOTES",
+        "headline": "Outside in",
+        "detail": "A garden made for lingering"
+      }
+    ]
+  },
+  {
+    "id": "p24",
+    "format": "post",
+    "group": "Home highlights",
+    "title": "Sunday Reset",
+    "description": "Turn a bright bathroom photograph into a calm design feature.",
+    "pages": [
+      {
+        "asset": "bath",
+        "kicker": "DESIGN DETAILS",
+        "headline": "The daily reset",
+        "detail": "A bath in natural light"
+      }
+    ]
+  },
+  {
+    "id": "p25",
+    "format": "post",
+    "group": "Milestones",
+    "title": "Keys in Hand",
+    "description": "Celebrate the handover with a close view of the keys and a simple address line.",
+    "pages": [
+      {
+        "asset": "keys",
+        "kicker": "CLOSING DAY",
+        "headline": "Just sold",
+        "detail": "18 Willow Lane   /   Bethesda"
+      }
+    ]
+  },
+  {
+    "id": "p26",
+    "format": "post",
+    "group": "Milestones",
+    "title": "A New Chapter",
+    "description": "Announce a contract with the complete rear elevation on display.",
+    "pages": [
+      {
+        "asset": "rear",
+        "kicker": "UNDER CONTRACT",
+        "headline": "One step closer",
+        "detail": "18 Willow Lane, Bethesda"
+      }
+    ]
+  },
+  {
+    "id": "p27",
+    "format": "post",
+    "group": "Milestones",
+    "title": "Welcome Home",
+    "description": "Welcome the new owners with a personal note and a fresh bouquet.",
+    "pages": [
+      {
+        "asset": "flowers",
+        "kicker": "MOVE-IN DAY",
+        "headline": "Welcome home",
+        "detail": "Wishing you a beautiful start"
+      }
+    ]
+  },
+  {
+    "id": "p28",
+    "format": "post",
+    "group": "Milestones",
+    "title": "The Closing Toast",
+    "description": "Thank the clients after closing with a table set for the first celebration.",
+    "pages": [
+      {
+        "asset": "table",
+        "kicker": "JUST CLOSED",
+        "headline": "To new beginnings",
+        "detail": "Thank you for trusting us"
+      }
+    ]
+  },
+  {
+    "id": "p29",
+    "format": "post",
+    "group": "Milestones",
+    "title": "Back on the Market",
+    "description": "Reintroduce a listing with a bird’s-eye view of the grounds.",
+    "pages": [
+      {
+        "asset": "aerial",
+        "kicker": "AVAILABLE AGAIN",
+        "headline": "Take another look",
+        "detail": "18 Willow Lane   /   Book a tour"
+      }
+    ]
+  },
+  {
+    "id": "p30",
+    "format": "post",
+    "group": "Milestones",
+    "title": "An Updated Price",
+    "description": "Share a price change alongside a spacious living area.",
+    "pages": [
+      {
+        "asset": "lounge",
+        "kicker": "PRICE UPDATE",
+        "headline": "$1,285,000",
+        "detail": "Ask about a private viewing"
+      }
+    ]
+  },
+  {
+    "id": "p31",
+    "format": "post",
+    "group": "Milestones",
+    "title": "A Year at Home",
+    "description": "Mark a buyer’s first anniversary with a warm living room portrait.",
+    "pages": [
+      {
+        "asset": "living",
+        "kicker": "ONE YEAR LATER",
+        "headline": "Home anniversary",
+        "detail": "Here’s to the memories ahead"
+      }
+    ]
+  },
+  {
+    "id": "p32",
+    "format": "post",
+    "group": "Milestones",
+    "title": "Sold in Bethesda",
+    "description": "Celebrate a local closing with a recognizable street scene.",
+    "pages": [
+      {
+        "asset": "town",
+        "kicker": "NEIGHBORHOOD NEWS",
+        "headline": "Just sold",
+        "detail": "Bethesda, Maryland"
+      }
+    ]
+  },
+  {
+    "id": "c01",
+    "format": "carousel",
+    "group": "Property tours",
+    "title": "Willow Lane, after hours",
+    "description": "Tour 18 Willow Lane from the twilight entrance to the garden, with the price and property details in view.",
+    "pages": [
+      {
+        "asset": "dusk",
+        "kicker": "Bethesda, MD",
+        "headline": "18 Willow Lane",
+        "detail": "Offered at $1,285,000"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "The arrival",
+        "headline": "Come inside",
+        "detail": "3,240 sq ft across the home"
+      },
+      {
+        "asset": "living",
+        "kicker": "Living room",
+        "headline": "In good company",
+        "detail": "A room made for conversation"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "The kitchen",
+        "headline": "Gather around",
+        "detail": "Start dinner at the island"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "Private rooms",
+        "headline": "4 bedrooms",
+        "detail": "Take a look at the primary suite"
+      },
+      {
+        "asset": "bath",
+        "kicker": "The details",
+        "headline": "3.5 baths",
+        "detail": "Step inside the primary bath"
+      },
+      {
+        "asset": "rear",
+        "kicker": "18 Willow Lane",
+        "headline": "See it in person",
+        "detail": "Ask for a private tour"
+      }
+    ]
+  },
+  {
+    "id": "c02",
+    "format": "carousel",
+    "group": "Property tours",
+    "title": "A courtyard retreat",
+    "description": "Follow a garden courtyard through the rooms that open onto it.",
+    "pages": [
+      {
+        "asset": "courtyard",
+        "kicker": "Behind the gate",
+        "headline": "A green heart",
+        "detail": "The tour starts in the courtyard"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "The entrance",
+        "headline": "A framed view",
+        "detail": "Greenery at the end of the hall"
+      },
+      {
+        "asset": "living",
+        "kicker": "The lounge",
+        "headline": "Look both ways",
+        "detail": "See the garden from the sofa"
+      },
+      {
+        "asset": "dining",
+        "kicker": "Dining room",
+        "headline": "Dinner with a view",
+        "detail": "Set a place beside the glass"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "Private wing",
+        "headline": "A softer outlook",
+        "detail": "Wake to the courtyard canopy"
+      },
+      {
+        "asset": "garden",
+        "kicker": "Back outside",
+        "headline": "Full circle",
+        "detail": "Find the windows we passed"
+      }
+    ]
+  },
+  {
+    "id": "c03",
+    "format": "carousel",
+    "group": "Property tours",
+    "title": "Sea to supper",
+    "description": "Arrive at a coastal villa by the water and follow the evening indoors to dinner.",
+    "pages": [
+      {
+        "asset": "ocean",
+        "kicker": "Coastal tour",
+        "headline": "From the shore",
+        "detail": "Spot the villa above the water"
+      },
+      {
+        "asset": "villa",
+        "kicker": "The approach",
+        "headline": "At the villa",
+        "detail": "See the full front from the path"
+      },
+      {
+        "asset": "terrace",
+        "kicker": "First stop",
+        "headline": "Salt in the air",
+        "detail": "Take a seat facing the horizon"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "Early evening",
+        "headline": "Fresh from the sea",
+        "detail": "Room to prep the catch together"
+      },
+      {
+        "asset": "table",
+        "kicker": "At the table",
+        "headline": "Dinner is served",
+        "detail": "The last light lands on the table"
+      }
+    ]
+  },
+  {
+    "id": "c04",
+    "format": "carousel",
+    "group": "Property tours",
+    "title": "Two sides of modern",
+    "description": "Compare the crisp exterior of a modern home with the warmer rooms behind the front door.",
+    "pages": [
+      {
+        "asset": "modern",
+        "kicker": "The street view",
+        "headline": "Clean lines",
+        "detail": "Start with the shape of the roof"
+      },
+      {
+        "asset": "facade",
+        "kicker": "Closer in",
+        "headline": "A second look",
+        "detail": "Follow the lines to the entrance"
+      },
+      {
+        "asset": "lounge",
+        "kicker": "Living area",
+        "headline": "A softer side",
+        "detail": "Deep seats break up the angles"
+      },
+      {
+        "asset": "dining",
+        "kicker": "Dining area",
+        "headline": "Warm company",
+        "detail": "A table draws the room together"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "End of the tour",
+        "headline": "Quiet geometry",
+        "detail": "Soft bedding, one simple outline"
+      }
+    ]
+  },
+  {
+    "id": "c05",
+    "format": "carousel",
+    "group": "Property tours",
+    "title": "Farmhouse at first light",
+    "description": "Spend a morning moving from the farmhouse porch through breakfast and out to the garden.",
+    "pages": [
+      {
+        "asset": "farmhouse",
+        "kicker": "First light",
+        "headline": "Farmhouse morning",
+        "detail": "Before the first pot of coffee"
+      },
+      {
+        "asset": "porch",
+        "kicker": "The front step",
+        "headline": "Out with the sun",
+        "detail": "A porch seat for the early riser"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "The kitchen",
+        "headline": "Coffee for two",
+        "detail": "Set down the mugs by the sink"
+      },
+      {
+        "asset": "table",
+        "kicker": "Breakfast",
+        "headline": "Take your time",
+        "detail": "A table made for a slow morning"
+      },
+      {
+        "asset": "study",
+        "kicker": "Midmorning",
+        "headline": "Catch up on mail",
+        "detail": "Pull a chair up to the desk"
+      },
+      {
+        "asset": "garden",
+        "kicker": "Before noon",
+        "headline": "One last stop",
+        "detail": "Cut a few stems for the table"
+      }
+    ]
+  },
+  {
+    "id": "c06",
+    "format": "carousel",
+    "group": "Property tours",
+    "title": "From the air to the door",
+    "description": "Zoom from a full aerial view to the entrance, main rooms and garden of one listing.",
+    "pages": [
+      {
+        "asset": "aerial",
+        "kicker": "The big picture",
+        "headline": "Find the front door",
+        "detail": "Trace the walk from above"
+      },
+      {
+        "asset": "day",
+        "kicker": "Street level",
+        "headline": "On the ground",
+        "detail": "The same path from the curb"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "Just inside",
+        "headline": "First impressions",
+        "detail": "See how the entrance opens up"
+      },
+      {
+        "asset": "living",
+        "kicker": "The main room",
+        "headline": "A wider angle",
+        "detail": "Look back toward the front hall"
+      },
+      {
+        "asset": "stairs",
+        "kicker": "Up one level",
+        "headline": "Follow the rail",
+        "detail": "The tour continues upstairs"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "The suite",
+        "headline": "Reverse the view",
+        "detail": "Look out from the bedroom"
+      },
+      {
+        "asset": "rear",
+        "kicker": "From the lawn",
+        "headline": "The other side",
+        "detail": "See the full rear elevation"
+      }
+    ]
+  },
+  {
+    "id": "c07",
+    "format": "carousel",
+    "group": "Property tours",
+    "title": "The cottage guestbook",
+    "description": "Picture a weekend stay in a cottage from the first turn of the key to Sunday on the porch.",
+    "pages": [
+      {
+        "asset": "cottage",
+        "kicker": "Friday evening",
+        "headline": "A weekend away",
+        "detail": "Two nights at the cottage"
+      },
+      {
+        "asset": "keys",
+        "kicker": "Check in",
+        "headline": "Key in hand",
+        "detail": "Leave the bags by the door"
+      },
+      {
+        "asset": "guestBed",
+        "kicker": "The guest room",
+        "headline": "Settle in",
+        "detail": "A place to unpack and unwind"
+      },
+      {
+        "asset": "lounge",
+        "kicker": "Saturday",
+        "headline": "Stay for a chapter",
+        "detail": "The reading chair is yours"
+      },
+      {
+        "asset": "flowers",
+        "kicker": "Saturday evening",
+        "headline": "Bring the garden in",
+        "detail": "Fresh stems for the bedside"
+      },
+      {
+        "asset": "porch",
+        "kicker": "Sunday",
+        "headline": "One more coffee",
+        "detail": "A last slow morning on the porch"
+      }
+    ]
+  },
+  {
+    "id": "c08",
+    "format": "carousel",
+    "group": "Property tours",
+    "title": "A house for a crowd",
+    "description": "Plan a full evening at the manor from the first arrivals to the last overnight guests.",
+    "pages": [
+      {
+        "asset": "manor",
+        "kicker": "An evening tour",
+        "headline": "Host the whole crew",
+        "detail": "Follow the path your guests take"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "The welcome",
+        "headline": "Coats off",
+        "detail": "Greet everyone in the front hall"
+      },
+      {
+        "asset": "lounge",
+        "kicker": "Before dinner",
+        "headline": "Pull up a chair",
+        "detail": "Space for a first round of drinks"
+      },
+      {
+        "asset": "dining",
+        "kicker": "The main event",
+        "headline": "Seats for supper",
+        "detail": "See the table from both ends"
+      },
+      {
+        "asset": "patio",
+        "kicker": "After dinner",
+        "headline": "Out for dessert",
+        "detail": "Take the last course outside"
+      },
+      {
+        "asset": "guestBed",
+        "kicker": "Staying over",
+        "headline": "Turn down the bed",
+        "detail": "A room for the last guests"
+      }
+    ]
+  },
+  {
+    "id": "c09",
+    "format": "carousel",
+    "group": "Room by room",
+    "title": "The kitchen triangle",
+    "description": "Trace one dinner from groceries to cleanup to see how a kitchen works.",
+    "pages": [
+      {
+        "asset": "kitchen",
+        "kicker": "Kitchen test",
+        "headline": "Dinner, start to end",
+        "detail": "Follow a meal through the room"
+      },
+      {
+        "asset": "table",
+        "kicker": "The groceries",
+        "headline": "Bags down",
+        "detail": "Find a clear place to unpack"
+      },
+      {
+        "asset": "sink",
+        "kicker": "Wash and prep",
+        "headline": "Count the steps",
+        "detail": "Trace the sink to the prep space"
+      },
+      {
+        "asset": "dining",
+        "kicker": "Serving time",
+        "headline": "The plate test",
+        "detail": "Walk to the table with arms full"
+      },
+      {
+        "asset": "patio",
+        "kicker": "After dinner",
+        "headline": "Take a second route",
+        "detail": "How far back to the dishwasher?"
+      }
+    ]
+  },
+  {
+    "id": "c10",
+    "format": "carousel",
+    "group": "Room by room",
+    "title": "Your corner office",
+    "description": "Compare four places to put a desk with a different daily routine in mind.",
+    "pages": [
+      {
+        "asset": "office",
+        "kicker": "Work from home",
+        "headline": "Where to work?",
+        "detail": "Four spots for four kinds of days"
+      },
+      {
+        "asset": "study",
+        "kicker": "For deep work",
+        "headline": "Close the door",
+        "detail": "Try the study for quieter tasks"
+      },
+      {
+        "asset": "window",
+        "kicker": "Creative work",
+        "headline": "Face the light",
+        "detail": "Test the glare on your screen"
+      },
+      {
+        "asset": "guestBed",
+        "kicker": "Occasional calls",
+        "headline": "Double duty",
+        "detail": "A small desk can share this room"
+      },
+      {
+        "asset": "living",
+        "kicker": "Shared schedules",
+        "headline": "Stay connected",
+        "detail": "Keep one eye on the main room"
+      }
+    ]
+  },
+  {
+    "id": "c11",
+    "format": "carousel",
+    "group": "Room by room",
+    "title": "The overnight test",
+    "description": "Check how a guest would move between a spare bedroom, bathroom and shared spaces.",
+    "pages": [
+      {
+        "asset": "guestBed",
+        "kicker": "Guest room tour",
+        "headline": "Stay the night",
+        "detail": "See the rooms through guest eyes"
+      },
+      {
+        "asset": "bath",
+        "kicker": "Getting ready",
+        "headline": "Find the bathroom",
+        "detail": "Walk the route from the bed"
+      },
+      {
+        "asset": "stairs",
+        "kicker": "After dark",
+        "headline": "Look for switches",
+        "detail": "Look for a light at each landing"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "Early morning",
+        "headline": "First one up",
+        "detail": "Can you make coffee quietly?"
+      },
+      {
+        "asset": "porch",
+        "kicker": "A little space",
+        "headline": "Step outside",
+        "detail": "A spot to call home before brunch"
+      }
+    ]
+  },
+  {
+    "id": "c12",
+    "format": "carousel",
+    "group": "Room by room",
+    "title": "Two seats or ten?",
+    "description": "Explore how the same home handles a solo breakfast, a small dinner and a much larger gathering.",
+    "pages": [
+      {
+        "asset": "dining",
+        "kicker": "Seats at home",
+        "headline": "Two seats or ten?",
+        "detail": "Three ways to gather for a meal"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "A quick bite",
+        "headline": "Breakfast for one",
+        "detail": "Try a stool at the counter"
+      },
+      {
+        "asset": "table",
+        "kicker": "A small dinner",
+        "headline": "Just the four of us",
+        "detail": "Keep serving dishes within reach"
+      },
+      {
+        "asset": "terrace",
+        "kicker": "The guest list",
+        "headline": "Bring friends",
+        "detail": "Move extra seats to the terrace"
+      },
+      {
+        "asset": "patio",
+        "kicker": "When it grows",
+        "headline": "A second table",
+        "detail": "Leave a clear path between both"
+      }
+    ]
+  },
+  {
+    "id": "c13",
+    "format": "carousel",
+    "group": "Room by room",
+    "title": "A primary suite in detail",
+    "description": "Look past the bed to judge furniture clearance, light and the route to the bath.",
+    "pages": [
+      {
+        "asset": "bedroom",
+        "kicker": "Suite tour",
+        "headline": "Beyond the bed",
+        "detail": "Four things to try in the room"
+      },
+      {
+        "asset": "window",
+        "kicker": "Morning light",
+        "headline": "Face the window",
+        "detail": "Check how the shades meet"
+      },
+      {
+        "asset": "study",
+        "kicker": "The extra corner",
+        "headline": "Room for a desk?",
+        "detail": "Measure before choosing a chair"
+      },
+      {
+        "asset": "bath",
+        "kicker": "Two routines",
+        "headline": "The morning rush",
+        "detail": "Check the space beside the sink"
+      },
+      {
+        "asset": "sink",
+        "kicker": "At the vanity",
+        "headline": "A place for things",
+        "detail": "Find a spot for everyday items"
+      }
+    ]
+  },
+  {
+    "id": "c14",
+    "format": "carousel",
+    "group": "Room by room",
+    "title": "The way in",
+    "description": "Walk the entrance with an armful of groceries and find a landing place for each thing.",
+    "pages": [
+      {
+        "asset": "foyer",
+        "kicker": "Entry tour",
+        "headline": "Coming home",
+        "detail": "Imagine both hands are full"
+      },
+      {
+        "asset": "porch",
+        "kicker": "Outside",
+        "headline": "Before the door",
+        "detail": "Where could a delivery sit?"
+      },
+      {
+        "asset": "keys",
+        "kicker": "First things",
+        "headline": "Drop the keys",
+        "detail": "Look for space near the handle"
+      },
+      {
+        "asset": "stairs",
+        "kicker": "Shoes and coats",
+        "headline": "Keep a clear path",
+        "detail": "Find storage away from the steps"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "Last stop",
+        "headline": "Bags down",
+        "detail": "Trace the trip to the counter"
+      }
+    ]
+  },
+  {
+    "id": "c15",
+    "format": "carousel",
+    "group": "Room by room",
+    "title": "Which seat is yours?",
+    "description": "Compare the best room for conversation, reading, watching a movie or getting a moment alone.",
+    "pages": [
+      {
+        "asset": "sofa",
+        "kicker": "A seat, a mood",
+        "headline": "Take your pick",
+        "detail": "Four ways to use a quiet hour"
+      },
+      {
+        "asset": "living",
+        "kicker": "Catch up",
+        "headline": "Face to face",
+        "detail": "Pick two seats for a long chat"
+      },
+      {
+        "asset": "study",
+        "kicker": "Read",
+        "headline": "One more page",
+        "detail": "Look for a chair beside a lamp"
+      },
+      {
+        "asset": "lounge",
+        "kicker": "Movie night",
+        "headline": "Front row",
+        "detail": "Try the view from each cushion"
+      },
+      {
+        "asset": "garden",
+        "kicker": "A moment alone",
+        "headline": "Farther afield",
+        "detail": "Find a quiet spot near the trees"
+      }
+    ]
+  },
+  {
+    "id": "c16",
+    "format": "carousel",
+    "group": "Room by room",
+    "title": "Beyond the back doors",
+    "description": "Follow the outdoor living spaces from the kitchen threshold to the far edge of the yard.",
+    "pages": [
+      {
+        "asset": "pool",
+        "kicker": "Outdoor rooms",
+        "headline": "Plan a pool day",
+        "detail": "Start inside and follow the sun"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "Packing up",
+        "headline": "Fill the tray",
+        "detail": "Check the route to the back door"
+      },
+      {
+        "asset": "patio",
+        "kicker": "Lunch outside",
+        "headline": "Set it down here",
+        "detail": "A place for drinks by the door"
+      },
+      {
+        "asset": "terrace",
+        "kicker": "Dry off",
+        "headline": "Towels within reach",
+        "detail": "Keep the wet route outdoors"
+      },
+      {
+        "asset": "garden",
+        "kicker": "Take a break",
+        "headline": "Find the shade",
+        "detail": "Look for a spot to read"
+      },
+      {
+        "asset": "rear",
+        "kicker": "The whole yard",
+        "headline": "Look back",
+        "detail": "See how each outside space fits"
+      }
+    ]
+  },
+  {
+    "id": "c17",
+    "format": "carousel",
+    "group": "Neighborhood",
+    "title": "Saturday on foot",
+    "description": "Try a Saturday loop from the front door to breakfast, the market and a quiet park bench.",
+    "pages": [
+      {
+        "asset": "town",
+        "kicker": "Neighborhood walk",
+        "headline": "Saturday on foot",
+        "detail": "Keep the car parked this morning"
+      },
+      {
+        "asset": "porch",
+        "kicker": "Start at home",
+        "headline": "Pick a direction",
+        "detail": "Time the walk from the door"
+      },
+      {
+        "asset": "bakery",
+        "kicker": "First stop",
+        "headline": "Follow the bread",
+        "detail": "Ask when the next batch comes out"
+      },
+      {
+        "asset": "market",
+        "kicker": "Second stop",
+        "headline": "Fill a tote",
+        "detail": "See what’s in season this week"
+      },
+      {
+        "asset": "park",
+        "kicker": "On the way back",
+        "headline": "Find a bench",
+        "detail": "Try the walk home with your bags"
+      }
+    ]
+  },
+  {
+    "id": "c18",
+    "format": "carousel",
+    "group": "Neighborhood",
+    "title": "A reader’s afternoon",
+    "description": "Build a neighborhood reading day around an independent bookstore, a café and a shady place to sit.",
+    "pages": [
+      {
+        "asset": "bookshop",
+        "kicker": "A local afternoon",
+        "headline": "Find your next read",
+        "detail": "Start at the staff picks shelf"
+      },
+      {
+        "asset": "cafe",
+        "kicker": "A table for one",
+        "headline": "First chapter",
+        "detail": "Check the window seats at lunch"
+      },
+      {
+        "asset": "park",
+        "kicker": "Fresh air",
+        "headline": "Change of scene",
+        "detail": "Find a bench beneath the trees"
+      },
+      {
+        "asset": "window",
+        "kicker": "Back home",
+        "headline": "Last few pages",
+        "detail": "Which corner gets evening light?"
+      }
+    ]
+  },
+  {
+    "id": "c19",
+    "format": "carousel",
+    "group": "Neighborhood",
+    "title": "Follow the water",
+    "description": "Use a riverside walk to explore public paths, places to pause and the return route into town.",
+    "pages": [
+      {
+        "asset": "river",
+        "kicker": "Along the water",
+        "headline": "A river walk",
+        "detail": "Start where town meets the water"
+      },
+      {
+        "asset": "trail",
+        "kicker": "Trail entrance",
+        "headline": "Read the map",
+        "detail": "Look for public access points"
+      },
+      {
+        "asset": "park",
+        "kicker": "Halfway stop",
+        "headline": "Leave the path",
+        "detail": "See where you can sit and rest"
+      },
+      {
+        "asset": "town",
+        "kicker": "The return",
+        "headline": "Back through town",
+        "detail": "Try a different street home"
+      },
+      {
+        "asset": "cafe",
+        "kicker": "After the walk",
+        "headline": "Compare routes",
+        "detail": "Which loop would you do again?"
+      }
+    ]
+  },
+  {
+    "id": "c20",
+    "format": "carousel",
+    "group": "Neighborhood",
+    "title": "Your regular order",
+    "description": "Visit the same neighborhood at three different times before choosing a favorite morning stop.",
+    "pages": [
+      {
+        "asset": "cafe",
+        "kicker": "The local test",
+        "headline": "Your usual spot",
+        "detail": "Try the block at different hours"
+      },
+      {
+        "asset": "bakery",
+        "kicker": "Early morning",
+        "headline": "First rush",
+        "detail": "See how quickly the line moves"
+      },
+      {
+        "asset": "town",
+        "kicker": "Lunch break",
+        "headline": "Look down the block",
+        "detail": "Check the midday foot traffic"
+      },
+      {
+        "asset": "market",
+        "kicker": "Late afternoon",
+        "headline": "On the way home",
+        "detail": "Can you pick up dinner nearby?"
+      },
+      {
+        "asset": "porch",
+        "kicker": "At your door",
+        "headline": "Repeat tomorrow?",
+        "detail": "Choose the routine you liked best"
+      }
+    ]
+  },
+  {
+    "id": "c21",
+    "format": "carousel",
+    "group": "Neighborhood",
+    "title": "Flowers to front door",
+    "description": "Follow a bouquet from a neighborhood market into the rooms of a new home.",
+    "pages": [
+      {
+        "asset": "market",
+        "kicker": "A local bouquet",
+        "headline": "Start with a color",
+        "detail": "Choose a stem from the market"
+      },
+      {
+        "asset": "flowers",
+        "kicker": "Build the bunch",
+        "headline": "Add some texture",
+        "detail": "Mix taller stems with greenery"
+      },
+      {
+        "asset": "sink",
+        "kicker": "Back home",
+        "headline": "Trim and arrange",
+        "detail": "Use the kitchen sink for prep"
+      },
+      {
+        "asset": "table",
+        "kicker": "First option",
+        "headline": "Center of attention",
+        "detail": "Keep dinner guests in view"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "Second option",
+        "headline": "A bright welcome",
+        "detail": "Let the flowers greet you instead"
+      }
+    ]
+  },
+  {
+    "id": "c22",
+    "format": "carousel",
+    "group": "Neighborhood",
+    "title": "After the workday",
+    "description": "Compare three ways to spend the hour between finishing work and making dinner.",
+    "pages": [
+      {
+        "asset": "trail",
+        "kicker": "After work",
+        "headline": "An hour to spare",
+        "detail": "Which route suits a weekday?"
+      },
+      {
+        "asset": "park",
+        "kicker": "Option one",
+        "headline": "Stretch your legs",
+        "detail": "Try a loop around the green"
+      },
+      {
+        "asset": "bookshop",
+        "kicker": "Option two",
+        "headline": "Browse the shelves",
+        "detail": "See what stays open after work"
+      },
+      {
+        "asset": "river",
+        "kicker": "Option three",
+        "headline": "Watch the water",
+        "detail": "Find a place to sit along the bank"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "End of the hour",
+        "headline": "Home for dinner",
+        "detail": "Time the return to the kitchen"
+      }
+    ]
+  },
+  {
+    "id": "c23",
+    "format": "carousel",
+    "group": "Neighborhood",
+    "title": "The five-stop check",
+    "description": "Test a neighborhood against the errands you actually run during a typical week.",
+    "pages": [
+      {
+        "asset": "bakery",
+        "kicker": "Daily life",
+        "headline": "Five local stops",
+        "detail": "Bring your real weekly list"
+      },
+      {
+        "asset": "cafe",
+        "kicker": "Stop one",
+        "headline": "Morning coffee",
+        "detail": "Try it at your usual hour"
+      },
+      {
+        "asset": "market",
+        "kicker": "Stop two",
+        "headline": "Groceries",
+        "detail": "Can you carry a full shop home?"
+      },
+      {
+        "asset": "town",
+        "kicker": "Stop three",
+        "headline": "Everyday errands",
+        "detail": "Find a place to post a parcel"
+      },
+      {
+        "asset": "bookshop",
+        "kicker": "Stop four",
+        "headline": "A quick gift",
+        "detail": "Check the shops on your route"
+      },
+      {
+        "asset": "park",
+        "kicker": "Stop five",
+        "headline": "Room to unwind",
+        "detail": "End with your usual evening walk"
+      }
+    ]
+  },
+  {
+    "id": "c24",
+    "format": "carousel",
+    "group": "Neighborhood",
+    "title": "A park in three visits",
+    "description": "Revisit the same green space at different hours to see how the block around it changes.",
+    "pages": [
+      {
+        "asset": "park",
+        "kicker": "Beyond the house",
+        "headline": "Three park visits",
+        "detail": "Choose a path and a bench"
+      },
+      {
+        "asset": "trail",
+        "kicker": "Before work",
+        "headline": "Morning laps",
+        "detail": "Notice who shares the path"
+      },
+      {
+        "asset": "garden",
+        "kicker": "Lunch break",
+        "headline": "Shade at noon",
+        "detail": "Check which seats stay shaded"
+      },
+      {
+        "asset": "flowers",
+        "kicker": "Late afternoon",
+        "headline": "A slower lap",
+        "detail": "See where people gather"
+      },
+      {
+        "asset": "town",
+        "kicker": "On the way home",
+        "headline": "The streets nearby",
+        "detail": "Compare the walk at each hour"
+      }
+    ]
+  },
+  {
+    "id": "c25",
+    "format": "carousel",
+    "group": "Buyer guides",
+    "title": "The second showing",
+    "description": "Use a return visit to test the things a quick first walkthrough rarely settles.",
+    "pages": [
+      {
+        "asset": "keys",
+        "kicker": "Buyer checklist",
+        "headline": "Back for a look",
+        "detail": "Bring your notes from visit one"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "On arrival",
+        "headline": "Switch the hour",
+        "detail": "See the entrance in new light"
+      },
+      {
+        "asset": "living",
+        "kicker": "Inside",
+        "headline": "Listen for a minute",
+        "detail": "Pause between conversations"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "Upstairs",
+        "headline": "Close the door",
+        "detail": "How much sound carries through?"
+      },
+      {
+        "asset": "rear",
+        "kicker": "Outside",
+        "headline": "Walk the edges",
+        "detail": "Look back from each corner"
+      },
+      {
+        "asset": "office",
+        "kicker": "Once home",
+        "headline": "Compare your notes",
+        "detail": "What changed after visit two?"
+      }
+    ]
+  },
+  {
+    "id": "c26",
+    "format": "carousel",
+    "group": "Buyer guides",
+    "title": "Will the sofa fit?",
+    "description": "Plan the sofa’s entire delivery route before worrying about which wall it will face.",
+    "pages": [
+      {
+        "asset": "lounge",
+        "kicker": "Furniture check",
+        "headline": "Will it fit?",
+        "detail": "Start with the widest piece"
+      },
+      {
+        "asset": "sofa",
+        "kicker": "Before the tour",
+        "headline": "Measure at home",
+        "detail": "Note height, depth and width"
+      },
+      {
+        "asset": "facade",
+        "kicker": "At the entrance",
+        "headline": "Mind the frame",
+        "detail": "Measure the clear door opening"
+      },
+      {
+        "asset": "stairs",
+        "kicker": "Around the bend",
+        "headline": "Check the landing",
+        "detail": "Allow room to turn the piece"
+      },
+      {
+        "asset": "living",
+        "kicker": "At the far end",
+        "headline": "Mark its footprint",
+        "detail": "Keep the path to the door clear"
+      }
+    ]
+  },
+  {
+    "id": "c27",
+    "format": "carousel",
+    "group": "Buyer guides",
+    "title": "Read the light",
+    "description": "Track the light that reaches your rooms at the hours you plan to use them.",
+    "pages": [
+      {
+        "asset": "window",
+        "kicker": "Viewing tip",
+        "headline": "Read the light",
+        "detail": "Start with your daily routine"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "First thing",
+        "headline": "Breakfast light",
+        "detail": "Find the sun at the counter"
+      },
+      {
+        "asset": "office",
+        "kicker": "Working hours",
+        "headline": "Watch for glare",
+        "detail": "Face a screen toward the window"
+      },
+      {
+        "asset": "terrace",
+        "kicker": "Afternoon",
+        "headline": "Check the shade",
+        "detail": "Look beyond the roof overhang"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "Evening",
+        "headline": "After sunset",
+        "detail": "Check light from nearby streets"
+      }
+    ]
+  },
+  {
+    "id": "c28",
+    "format": "carousel",
+    "group": "Buyer guides",
+    "title": "Make a shortlist",
+    "description": "Sort two promising listings by testing the same three routines in each one.",
+    "pages": [
+      {
+        "asset": "study",
+        "kicker": "Compare homes",
+        "headline": "Down to two?",
+        "detail": "Give each home the same tests"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "Test one",
+        "headline": "A busy morning",
+        "detail": "Try coffee and breakfast for two"
+      },
+      {
+        "asset": "office",
+        "kicker": "Test two",
+        "headline": "A quiet call",
+        "detail": "Shut the door and listen"
+      },
+      {
+        "asset": "dining",
+        "kicker": "Test three",
+        "headline": "Dinner with guests",
+        "detail": "Count places at your own table"
+      },
+      {
+        "asset": "table",
+        "kicker": "Compare",
+        "headline": "Your deciding vote",
+        "detail": "Which routine matters most?"
+      }
+    ]
+  },
+  {
+    "id": "c29",
+    "format": "carousel",
+    "group": "Buyer guides",
+    "title": "A room that can change",
+    "description": "Test the same spare room as an office, a guest room and a space for making things.",
+    "pages": [
+      {
+        "asset": "table",
+        "kicker": "Planning ahead",
+        "headline": "One room, three jobs",
+        "detail": "Start with its actual dimensions"
+      },
+      {
+        "asset": "office",
+        "kicker": "Weekdays",
+        "headline": "Desk first",
+        "detail": "Mark outlets and the window"
+      },
+      {
+        "asset": "guestBed",
+        "kicker": "Guest visits",
+        "headline": "Make room to sleep",
+        "detail": "Draw the bed with a path around it"
+      },
+      {
+        "asset": "study",
+        "kicker": "Weekends",
+        "headline": "Project space",
+        "detail": "Leave room to open storage"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "Decision time",
+        "headline": "What stays out?",
+        "detail": "List what you’d move each time"
+      }
+    ]
+  },
+  {
+    "id": "c30",
+    "format": "carousel",
+    "group": "Buyer guides",
+    "title": "Walk the lot",
+    "description": "Use five outdoor viewpoints to understand how the yard connects to the house.",
+    "pages": [
+      {
+        "asset": "rear",
+        "kicker": "Outdoor checklist",
+        "headline": "Walk the lot",
+        "detail": "Start where the house meets grass"
+      },
+      {
+        "asset": "patio",
+        "kicker": "From the door",
+        "headline": "Follow the path",
+        "detail": "Trace the route to outdoor seats"
+      },
+      {
+        "asset": "garden",
+        "kicker": "At the far end",
+        "headline": "Look back",
+        "detail": "Check sightlines to the rooms"
+      },
+      {
+        "asset": "pool",
+        "kicker": "From the water",
+        "headline": "Where to dry off?",
+        "detail": "Find the nearest way inside"
+      },
+      {
+        "asset": "aerial",
+        "kicker": "From above",
+        "headline": "Check your bearings",
+        "detail": "Compare your walk with the aerial"
+      }
+    ]
+  },
+  {
+    "id": "c31",
+    "format": "carousel",
+    "group": "Buyer guides",
+    "title": "The morning rehearsal",
+    "description": "Trace a weekday morning from the bedroom to the front door and spot where routines overlap.",
+    "pages": [
+      {
+        "asset": "bath",
+        "kicker": "Before you decide",
+        "headline": "The morning test",
+        "detail": "Try your busiest hour here"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "Getting dressed",
+        "headline": "Open the wardrobe",
+        "detail": "Leave space to pass the bed"
+      },
+      {
+        "asset": "sink",
+        "kicker": "Getting ready",
+        "headline": "Two at the sink?",
+        "detail": "See where the second person fits"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "Breakfast",
+        "headline": "Crossing paths",
+        "detail": "Trace coffee and lunch prep"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "Heading out",
+        "headline": "Bags and shoes",
+        "detail": "Find a spot clear of the doorway"
+      },
+      {
+        "asset": "day",
+        "kicker": "Last step",
+        "headline": "Out the door",
+        "detail": "Would you change the route?"
+      }
+    ]
+  },
+  {
+    "id": "c32",
+    "format": "carousel",
+    "group": "Buyer guides",
+    "title": "Photos worth bringing",
+    "description": "Build a compact photo record of a showing so you can compare the right details later.",
+    "pages": [
+      {
+        "asset": "facade",
+        "kicker": "Tour notes",
+        "headline": "Five useful photos",
+        "detail": "Ask before taking any pictures"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "Photo one",
+        "headline": "The entrance",
+        "detail": "Include the hall beyond the door"
+      },
+      {
+        "asset": "living",
+        "kicker": "Photo two",
+        "headline": "Room connections",
+        "detail": "Frame two spaces in one shot"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "Photo three",
+        "headline": "The working wall",
+        "detail": "Capture counter space and outlets"
+      },
+      {
+        "asset": "stairs",
+        "kicker": "Photo four",
+        "headline": "The tight turn",
+        "detail": "Include both sides of the landing"
+      },
+      {
+        "asset": "garden",
+        "kicker": "Photo five",
+        "headline": "The view back",
+        "detail": "Show the yard against the house"
+      }
+    ]
+  },
+  {
+    "id": "s01",
+    "format": "story",
+    "group": "Open houses",
+    "title": "A Willow Lane invite",
+    "description": "Invite buyers to tour Willow Lane with the time, address and asking price in two frames.",
+    "pages": [
+      {
+        "asset": "dusk",
+        "kicker": "OPEN HOUSE",
+        "headline": "18 Willow Lane",
+        "detail": "Bethesda, MD • Sat Jan 16, 12–2 PM"
+      },
+      {
+        "asset": "living",
+        "kicker": "4 BEDS • 3.5 BATHS",
+        "headline": "$1,285,000",
+        "detail": "Reply for directions to the tour."
+      }
+    ]
+  },
+  {
+    "id": "s02",
+    "format": "story",
+    "group": "Open houses",
+    "title": "Doors open today",
+    "description": "Give nearby buyers everything they need to drop by today.",
+    "pages": [
+      {
+        "asset": "foyer",
+        "kicker": "OPEN HOUSE TODAY",
+        "headline": "Come on in",
+        "detail": "18 Willow Lane • Noon to 2 PM"
+      }
+    ]
+  },
+  {
+    "id": "s03",
+    "format": "story",
+    "group": "Open houses",
+    "title": "Coffee on the porch",
+    "description": "Offer visitors a relaxed start to their Saturday tour.",
+    "pages": [
+      {
+        "asset": "porch",
+        "kicker": "SATURDAY TOUR",
+        "headline": "Coffee at noon",
+        "detail": "Meet me on the front porch."
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "18 WILLOW LANE",
+        "headline": "Take a look",
+        "detail": "Stay for a tour until 2 PM."
+      }
+    ]
+  },
+  {
+    "id": "s04",
+    "format": "story",
+    "group": "Open houses",
+    "title": "A garden gathering",
+    "description": "Put the garden first for buyers who love spending time outside.",
+    "pages": [
+      {
+        "asset": "garden",
+        "kicker": "GARDEN OPEN HOUSE",
+        "headline": "See what grows",
+        "detail": "Saturday • Noon to 2 PM"
+      },
+      {
+        "asset": "patio",
+        "kicker": "18 WILLOW LANE",
+        "headline": "Meet me outside",
+        "detail": "We’ll start on the back patio."
+      }
+    ]
+  },
+  {
+    "id": "s05",
+    "format": "story",
+    "group": "Open houses",
+    "title": "Bring your questions",
+    "description": "Turn an open house into a chance to ask about the buying process.",
+    "pages": [
+      {
+        "asset": "keys",
+        "kicker": "FIRST HOME TOUR",
+        "headline": "Ask me anything",
+        "detail": "Bring your homebuying questions."
+      },
+      {
+        "asset": "table",
+        "kicker": "SATURDAY • 12–2 PM",
+        "headline": "Pull up a chair",
+        "detail": "18 Willow Lane • Bethesda, MD"
+      }
+    ]
+  },
+  {
+    "id": "s06",
+    "format": "story",
+    "group": "Open houses",
+    "title": "One hour left",
+    "description": "Catch last-minute visitors before the open house ends.",
+    "pages": [
+      {
+        "asset": "day",
+        "kicker": "OPEN HOUSE • TODAY",
+        "headline": "One hour left",
+        "detail": "18 Willow Lane • Until 2 PM"
+      }
+    ]
+  },
+  {
+    "id": "s07",
+    "format": "story",
+    "group": "Open houses",
+    "title": "The hosting tour",
+    "description": "Show buyers how a gathering could move from the dining room to the terrace.",
+    "pages": [
+      {
+        "asset": "dining",
+        "kicker": "SAT OPEN HOUSE",
+        "headline": "Dinner for six",
+        "detail": "Picture your friends around it."
+      },
+      {
+        "asset": "terrace",
+        "kicker": "18 WILLOW LANE",
+        "headline": "Dessert outside",
+        "detail": "Tour the terrace from noon to 2."
+      }
+    ]
+  },
+  {
+    "id": "s08",
+    "format": "story",
+    "group": "Open houses",
+    "title": "Missed the tour?",
+    "description": "Help buyers who missed the open house arrange a private viewing.",
+    "pages": [
+      {
+        "asset": "facade",
+        "kicker": "18 WILLOW LANE",
+        "headline": "Missed the tour?",
+        "detail": "Reply with a day that suits you."
+      }
+    ]
+  },
+  {
+    "id": "s09",
+    "format": "story",
+    "group": "Property tours",
+    "title": "From the front door",
+    "description": "Trace the main floor from the staircase to the backyard.",
+    "pages": [
+      {
+        "asset": "stairs",
+        "kicker": "18 WILLOW LANE",
+        "headline": "Step inside",
+        "detail": "A quick look at the main floor."
+      },
+      {
+        "asset": "lounge",
+        "kicker": "PAST THE STAIRS",
+        "headline": "Room to unwind",
+        "detail": "Wide windows frame the garden."
+      },
+      {
+        "asset": "rear",
+        "kicker": "THE BACK VIEW",
+        "headline": "Out to the yard",
+        "detail": "Reply for the full walk-through."
+      }
+    ]
+  },
+  {
+    "id": "s10",
+    "format": "story",
+    "group": "Property tours",
+    "title": "Kitchen close-up",
+    "description": "Show how everyday tasks fit into the kitchen layout.",
+    "pages": [
+      {
+        "asset": "kitchen",
+        "kicker": "KITCHEN TOUR",
+        "headline": "At the island",
+        "detail": "Space to prep and pull up a seat."
+      },
+      {
+        "asset": "sink",
+        "kicker": "A CLOSER LOOK",
+        "headline": "Sink with a view",
+        "detail": "What’s on your kitchen wish list?"
+      }
+    ]
+  },
+  {
+    "id": "s11",
+    "format": "story",
+    "group": "Property tours",
+    "title": "A quiet upstairs",
+    "description": "Tour the sleeping spaces at a slower pace.",
+    "pages": [
+      {
+        "asset": "bedroom",
+        "kicker": "UPSTAIRS TOUR",
+        "headline": "A quiet retreat",
+        "detail": "Take a minute in the main suite."
+      },
+      {
+        "asset": "bath",
+        "kicker": "NEXT DOOR",
+        "headline": "Time to soak",
+        "detail": "Ask me for the suite dimensions."
+      }
+    ]
+  },
+  {
+    "id": "s12",
+    "format": "story",
+    "group": "Property tours",
+    "title": "Work from here",
+    "description": "Lead with a dedicated office and offer a floor plan for desk planning.",
+    "pages": [
+      {
+        "asset": "office",
+        "kicker": "THE HOME OFFICE",
+        "headline": "Your desk here?",
+        "detail": "Reply for a measured floor plan."
+      }
+    ]
+  },
+  {
+    "id": "s13",
+    "format": "story",
+    "group": "Property tours",
+    "title": "From above",
+    "description": "Connect an aerial view of the lot to the view from the back of the home.",
+    "pages": [
+      {
+        "asset": "aerial",
+        "kicker": "PROPERTY TOUR",
+        "headline": "See the whole lot",
+        "detail": "Find the patio behind the house."
+      },
+      {
+        "asset": "patio",
+        "kicker": "AT GROUND LEVEL",
+        "headline": "Here’s the view",
+        "detail": "Ask me for the lot dimensions."
+      }
+    ]
+  },
+  {
+    "id": "s14",
+    "format": "story",
+    "group": "Property tours",
+    "title": "Guest weekend",
+    "description": "Help buyers picture a guest staying overnight.",
+    "pages": [
+      {
+        "asset": "guestBed",
+        "kicker": "GUEST ROOM TOUR",
+        "headline": "Make up the bed",
+        "detail": "There’s room for company."
+      },
+      {
+        "asset": "window",
+        "kicker": "THE NEXT MORNING",
+        "headline": "Wake up slowly",
+        "detail": "Reply to see all four bedrooms."
+      }
+    ]
+  },
+  {
+    "id": "s15",
+    "format": "story",
+    "group": "Property tours",
+    "title": "Poolside preview",
+    "description": "Take buyers from the edge of the pool back toward the house.",
+    "pages": [
+      {
+        "asset": "pool",
+        "kicker": "BACKYARD TOUR",
+        "headline": "A few laps first",
+        "detail": "See the house from the deep end."
+      },
+      {
+        "asset": "rear",
+        "kicker": "LOOKING BACK",
+        "headline": "Now head inside",
+        "detail": "Reply for the full video tour."
+      }
+    ]
+  },
+  {
+    "id": "s16",
+    "format": "story",
+    "group": "Property tours",
+    "title": "Last light",
+    "description": "Use the last light of day to introduce an evening showing.",
+    "pages": [
+      {
+        "asset": "courtyard",
+        "kicker": "EVENING TOUR",
+        "headline": "Last light",
+        "detail": "Watch the courtyard lamps glow."
+      },
+      {
+        "asset": "dusk",
+        "kicker": "18 WILLOW LANE",
+        "headline": "After sunset",
+        "detail": "Ask about an evening showing."
+      }
+    ]
+  },
+  {
+    "id": "s17",
+    "format": "story",
+    "group": "This or that",
+    "title": "Morning rituals",
+    "description": "Invite followers to choose the backdrop for their first cup of coffee.",
+    "pages": [
+      {
+        "asset": "kitchen",
+        "asset2": "porch",
+        "kicker": "FIRST CUP",
+        "headline": "Where to sip?",
+        "detail": "Kitchen island or front porch?"
+      }
+    ]
+  },
+  {
+    "id": "s18",
+    "format": "story",
+    "group": "This or that",
+    "title": "Weekend plans",
+    "description": "Learn which outdoor feature matters most to future buyers.",
+    "pages": [
+      {
+        "asset": "pool",
+        "asset2": "garden",
+        "kicker": "REPLY WITH ONE",
+        "headline": "Saturday plans?",
+        "detail": "Pool or garden?"
+      },
+      {
+        "asset": "patio",
+        "asset2": "courtyard",
+        "kicker": "AFTER SUNSET",
+        "headline": "Dinner where?",
+        "detail": "Open patio or quiet courtyard?"
+      }
+    ]
+  },
+  {
+    "id": "s19",
+    "format": "story",
+    "group": "This or that",
+    "title": "Room for one more",
+    "description": "Find out how buyers would use a spare bedroom.",
+    "pages": [
+      {
+        "asset": "office",
+        "asset2": "guestBed",
+        "kicker": "THE EXTRA ROOM",
+        "headline": "What goes here?",
+        "detail": "Home office or guest room?"
+      }
+    ]
+  },
+  {
+    "id": "s20",
+    "format": "story",
+    "group": "This or that",
+    "title": "The dinner debate",
+    "description": "Gather replies about the spaces buyers prefer for hosting.",
+    "pages": [
+      {
+        "asset": "dining",
+        "asset2": "terrace",
+        "kicker": "DINNER FOR SIX",
+        "headline": "Where to host?",
+        "detail": "Dining room or terrace?"
+      }
+    ]
+  },
+  {
+    "id": "s21",
+    "format": "story",
+    "group": "This or that",
+    "title": "Two reading spots",
+    "description": "Let readers pick their favorite spot to spend a quiet afternoon.",
+    "pages": [
+      {
+        "asset": "study",
+        "asset2": "lounge",
+        "kicker": "BOOK CLUB PICKS",
+        "headline": "Where to read?",
+        "detail": "Private study or sunny lounge?"
+      },
+      {
+        "asset": "window",
+        "asset2": "sofa",
+        "kicker": "ONE MORE CHAPTER",
+        "headline": "Your seat?",
+        "detail": "Window seat or deep sofa?"
+      }
+    ]
+  },
+  {
+    "id": "s22",
+    "format": "story",
+    "group": "This or that",
+    "title": "First impressions",
+    "description": "Ask which entry would make viewers want to see the rest of the home.",
+    "pages": [
+      {
+        "asset": "foyer",
+        "asset2": "stairs",
+        "kicker": "FIRST IMPRESSIONS",
+        "headline": "Which entrance?",
+        "detail": "Airy foyer or grand stairs?"
+      }
+    ]
+  },
+  {
+    "id": "s23",
+    "format": "story",
+    "group": "This or that",
+    "title": "End of the day",
+    "description": "Get a conversation going about the small comforts buyers would prioritize.",
+    "pages": [
+      {
+        "asset": "bath",
+        "asset2": "bedroom",
+        "kicker": "AFTER A LONG DAY",
+        "headline": "What comes first?",
+        "detail": "A long soak or an early night?"
+      }
+    ]
+  },
+  {
+    "id": "s24",
+    "format": "story",
+    "group": "This or that",
+    "title": "Inside or outside",
+    "description": "Ask followers to choose a room for a casual night with friends.",
+    "pages": [
+      {
+        "asset": "living",
+        "asset2": "patio",
+        "kicker": "FRIENDS ARE OVER",
+        "headline": "Where to gather?",
+        "detail": "Living room or covered patio?"
+      }
+    ]
+  },
+  {
+    "id": "s25",
+    "format": "story",
+    "group": "Local favorites",
+    "title": "Coffee around town",
+    "description": "Give house hunters a reason to explore the neighborhood before a showing.",
+    "pages": [
+      {
+        "asset": "cafe",
+        "kicker": "BETHESDA PICKS",
+        "headline": "Coffee first",
+        "detail": "Try a local roast before the tour."
+      },
+      {
+        "asset": "town",
+        "kicker": "NEXT STOP",
+        "headline": "Take a stroll",
+        "detail": "Reply for my downtown coffee map."
+      }
+    ]
+  },
+  {
+    "id": "s26",
+    "format": "story",
+    "group": "Local favorites",
+    "title": "Market morning",
+    "description": "Plan a Saturday outing around a stop at the market and a property visit.",
+    "pages": [
+      {
+        "asset": "market",
+        "kicker": "LOCAL FAVORITES",
+        "headline": "Market morning",
+        "detail": "Pick up something fresh for lunch."
+      },
+      {
+        "asset": "flowers",
+        "kicker": "MY MARKET PICK",
+        "headline": "A little color",
+        "detail": "Look for the flower stalls."
+      },
+      {
+        "asset": "day",
+        "kicker": "OPEN HOUSE",
+        "headline": "Next, the tour",
+        "detail": "18 Willow Lane • Noon to 2 PM"
+      }
+    ]
+  },
+  {
+    "id": "s27",
+    "format": "story",
+    "group": "Local favorites",
+    "title": "The picnic plan",
+    "description": "Pair two local stops for buyers spending the afternoon in town.",
+    "pages": [
+      {
+        "asset": "park",
+        "kicker": "THE WEEKEND LIST",
+        "headline": "A shady spot",
+        "detail": "Bring a blanket to the park."
+      },
+      {
+        "asset": "bakery",
+        "kicker": "PACK A PICNIC",
+        "headline": "Something sweet",
+        "detail": "Ask me for my go-to pastry stop."
+      }
+    ]
+  },
+  {
+    "id": "s28",
+    "format": "story",
+    "group": "Local favorites",
+    "title": "A trail to try",
+    "description": "Encourage weekend walkers to request a local trail recommendation.",
+    "pages": [
+      {
+        "asset": "trail",
+        "kicker": "AROUND BETHESDA",
+        "headline": "Walk with me",
+        "detail": "Reply for my favorite trail loop."
+      }
+    ]
+  },
+  {
+    "id": "s29",
+    "format": "story",
+    "group": "Local favorites",
+    "title": "Bookshop break",
+    "description": "Share a two-stop afternoon route for buyers who love independent shops.",
+    "pages": [
+      {
+        "asset": "bookshop",
+        "kicker": "LOCAL FAVORITES",
+        "headline": "Shelf by shelf",
+        "detail": "Make time for a local bookshop."
+      },
+      {
+        "asset": "cafe",
+        "kicker": "AROUND THE CORNER",
+        "headline": "One more stop",
+        "detail": "Take your new book out for tea."
+      }
+    ]
+  },
+  {
+    "id": "s30",
+    "format": "story",
+    "group": "Local favorites",
+    "title": "A river afternoon",
+    "description": "Invite buyers to ask for a scenic outing after their home tour.",
+    "pages": [
+      {
+        "asset": "river",
+        "kicker": "A LOCAL DAY TRIP",
+        "headline": "Down by the river",
+        "detail": "Reply for my favorite overlook."
+      }
+    ]
+  },
+  {
+    "id": "s31",
+    "format": "story",
+    "group": "Local favorites",
+    "title": "The bakery run",
+    "description": "Offer a personal recommendation to visitors with a sweet tooth.",
+    "pages": [
+      {
+        "asset": "bakery",
+        "kicker": "BETHESDA PICKS",
+        "headline": "Still warm",
+        "detail": "My pick is the almond croissant."
+      },
+      {
+        "asset": "table",
+        "kicker": "YOUR TURN",
+        "headline": "Sweet or savory?",
+        "detail": "Tell me what to try next."
+      }
+    ]
+  },
+  {
+    "id": "s32",
+    "format": "story",
+    "group": "Local favorites",
+    "title": "A day downtown",
+    "description": "Help out-of-town buyers build an itinerary around their interests.",
+    "pages": [
+      {
+        "asset": "town",
+        "kicker": "BETHESDA, MD",
+        "headline": "New in town?",
+        "detail": "Spend a day exploring downtown."
+      },
+      {
+        "asset": "market",
+        "kicker": "CHOOSE A START",
+        "headline": "Food or shops?",
+        "detail": "Tell me what you’d like to see."
+      },
+      {
+        "asset": "park",
+        "kicker": "YOUR VISIT",
+        "headline": "A route for you",
+        "detail": "Reply for a custom walking map."
+      }
+    ]
+  },
+  {
+    "id": "p33",
+    "format": "post",
+    "group": "Coming soon",
+    "title": "Under the porch light",
+    "description": "Introduce a listing with its front porch and collect requests for the first showing.",
+    "pages": [
+      {
+        "asset": "porch",
+        "kicker": "COMING SOON",
+        "headline": "18 Willow Lane",
+        "detail": "Ask for the first tour dates"
+      }
+    ]
+  },
+  {
+    "id": "p34",
+    "format": "post",
+    "group": "Coming soon",
+    "title": "Two looks at Willow",
+    "description": "Pair the home's daylight exterior with a twilight frame and invite early interest.",
+    "pages": [
+      {
+        "asset": "day",
+        "asset2": "dusk",
+        "kicker": "SNEAK PEEK",
+        "headline": "Day into night",
+        "detail": "Full tour coming this Friday"
+      }
+    ]
+  },
+  {
+    "id": "p35",
+    "format": "post",
+    "group": "Coming soon",
+    "title": "A house behind the gate",
+    "description": "Tease a courtyard property with a single view through the garden.",
+    "pages": [
+      {
+        "asset": "courtyard",
+        "kicker": "FIRST LOOK",
+        "headline": "Behind the gate",
+        "detail": "The courtyard opens next week"
+      }
+    ]
+  },
+  {
+    "id": "p36",
+    "format": "post",
+    "group": "Coming soon",
+    "title": "On the horizon",
+    "description": "Lead a coastal listing announcement with the view beyond the house.",
+    "pages": [
+      {
+        "asset": "ocean",
+        "kicker": "COMING SOON",
+        "headline": "A sea of blue",
+        "detail": "Join the coastal preview list"
+      }
+    ]
+  },
+  {
+    "id": "p37",
+    "format": "post",
+    "group": "Coming soon",
+    "title": "A cottage in bloom",
+    "description": "Put the whole cottage and garden on the first announcement.",
+    "pages": [
+      {
+        "asset": "cottage",
+        "kicker": "SPRING PREVIEW",
+        "headline": "Among the blooms",
+        "detail": "Ask for the cottage tour"
+      }
+    ]
+  },
+  {
+    "id": "p38",
+    "format": "post",
+    "group": "Coming soon",
+    "title": "New on the block",
+    "description": "Introduce a townhouse with its full brick facade and a local invitation.",
+    "pages": [
+      {
+        "asset": "terrace",
+        "kicker": "NEXT IN TOWN",
+        "headline": "A front step away",
+        "detail": "Message me for the first look"
+      }
+    ]
+  },
+  {
+    "id": "p39",
+    "format": "post",
+    "group": "Coming soon",
+    "title": "The porch goes on",
+    "description": "Show the farmhouse from the lawn and offer a first look at the floor plan.",
+    "pages": [
+      {
+        "asset": "farmhouse",
+        "kicker": "COMING FRIDAY",
+        "headline": "Porch to porch",
+        "detail": "Ask for the farmhouse plan"
+      }
+    ]
+  },
+  {
+    "id": "p40",
+    "format": "post",
+    "group": "Coming soon",
+    "title": "At the end of the drive",
+    "description": "Build interest in a new country listing with a formal exterior portrait.",
+    "pages": [
+      {
+        "asset": "manor",
+        "kicker": "PREVIEW LIST",
+        "headline": "The long drive",
+        "detail": "Private tours open this week"
+      }
+    ]
+  },
+  {
+    "id": "p41",
+    "format": "post",
+    "group": "Price & offers",
+    "title": "The asking price",
+    "description": "Pair the listing price with the location and size in one shareable card.",
+    "pages": [
+      {
+        "asset": "day",
+        "kicker": "18 WILLOW LANE",
+        "headline": "$1,285,000",
+        "detail": "Bethesda, MD  /  3,240 sq ft"
+      }
+    ]
+  },
+  {
+    "id": "p42",
+    "format": "post",
+    "group": "Price & offers",
+    "title": "An offer reminder",
+    "description": "Remind buyers to check the current offer instructions before sending an offer.",
+    "pages": [
+      {
+        "asset": "dusk",
+        "kicker": "OFFER UPDATE",
+        "headline": "18 Willow Lane",
+        "detail": "Ask for submission details"
+      }
+    ]
+  },
+  {
+    "id": "p43",
+    "format": "post",
+    "group": "Price & offers",
+    "title": "What the price includes",
+    "description": "Invite questions about the fixtures and items included in the sale.",
+    "pages": [
+      {
+        "asset": "sink",
+        "kicker": "BEFORE YOU OFFER",
+        "headline": "What stays?",
+        "detail": "Ask for the inclusions list"
+      }
+    ]
+  },
+  {
+    "id": "p44",
+    "format": "post",
+    "group": "Price & offers",
+    "title": "An offer in hand",
+    "description": "Let prospective buyers know there is an offer and whom to contact about timing.",
+    "pages": [
+      {
+        "asset": "keys",
+        "kicker": "LISTING UPDATE",
+        "headline": "Offer received",
+        "detail": "Contact Morgan Reed for timing"
+      }
+    ]
+  },
+  {
+    "id": "p45",
+    "format": "post",
+    "group": "Price & offers",
+    "title": "A new look at the numbers",
+    "description": "Combine a price announcement with an invitation to see the property again.",
+    "pages": [
+      {
+        "asset": "villa",
+        "kicker": "PRICE UPDATE",
+        "headline": "Take another look",
+        "detail": "Book a return visit this week"
+      }
+    ]
+  },
+  {
+    "id": "p46",
+    "format": "post",
+    "group": "Price & offers",
+    "title": "A tour before the deadline",
+    "description": "Promote a final appointment window ahead of offer review.",
+    "pages": [
+      {
+        "asset": "foyer",
+        "kicker": "OFFER REVIEW",
+        "headline": "One more visit?",
+        "detail": "Ask for a tour before Friday"
+      }
+    ]
+  },
+  {
+    "id": "p47",
+    "format": "post",
+    "group": "Price & offers",
+    "title": "An accepted offer",
+    "description": "Thank everyone who came through the home and invite requests for similar listings.",
+    "pages": [
+      {
+        "asset": "facade",
+        "kicker": "18 WILLOW LANE",
+        "headline": "Under contract",
+        "detail": "Ask about similar homes nearby"
+      }
+    ]
+  },
+  {
+    "id": "p48",
+    "format": "post",
+    "group": "Price & offers",
+    "title": "Four bedrooms in Bethesda",
+    "description": "Present a short property summary for people comparing listings.",
+    "pages": [
+      {
+        "asset": "aerial",
+        "kicker": "BETHESDA, MD",
+        "headline": "4 beds • 3.5 baths",
+        "detail": "18 Willow Lane  /  $1,285,000"
+      }
+    ]
+  },
+  {
+    "id": "p49",
+    "format": "post",
+    "group": "Seller tips",
+    "title": "Thirty minutes to photos",
+    "description": "Give sellers one quick kitchen task before the photography team arrives.",
+    "pages": [
+      {
+        "asset": "kitchen",
+        "kicker": "PHOTO DAY",
+        "headline": "Clear the island",
+        "detail": "Leave one bowl or a single vase"
+      }
+    ]
+  },
+  {
+    "id": "p50",
+    "format": "post",
+    "group": "Seller tips",
+    "title": "A better front door",
+    "description": "Help sellers prepare the entry for a listing portrait.",
+    "pages": [
+      {
+        "asset": "porch",
+        "kicker": "CURB APPEAL",
+        "headline": "Start at the door",
+        "detail": "Sweep the steps and wipe the glass"
+      }
+    ]
+  },
+  {
+    "id": "p51",
+    "format": "post",
+    "group": "Seller tips",
+    "title": "Pack the small things",
+    "description": "Explain how to make the bathroom vanity look ready for a showing.",
+    "pages": [
+      {
+        "asset": "bath",
+        "kicker": "SHOWING PREP",
+        "headline": "A clear counter",
+        "detail": "Put daily toiletries in a basket"
+      }
+    ]
+  },
+  {
+    "id": "p52",
+    "format": "post",
+    "group": "Seller tips",
+    "title": "Window check",
+    "description": "Help sellers manage natural light and window coverings on photo day.",
+    "pages": [
+      {
+        "asset": "window",
+        "kicker": "BEFORE PHOTOS",
+        "headline": "Let the light in",
+        "detail": "Open blinds to the same height"
+      }
+    ]
+  },
+  {
+    "id": "p53",
+    "format": "post",
+    "group": "Seller tips",
+    "title": "A quieter desk",
+    "description": "Offer a practical privacy reminder for home office photos.",
+    "pages": [
+      {
+        "asset": "office",
+        "kicker": "PHOTO DAY",
+        "headline": "Desk check",
+        "detail": "Put papers away and lock screens"
+      }
+    ]
+  },
+  {
+    "id": "p54",
+    "format": "post",
+    "group": "Seller tips",
+    "title": "The garden frame",
+    "description": "Remind homeowners to walk the rear exterior before photographers arrive.",
+    "pages": [
+      {
+        "asset": "garden",
+        "kicker": "SELLER CHECKLIST",
+        "headline": "One last lap",
+        "detail": "Coil hoses and tuck bins away"
+      }
+    ]
+  },
+  {
+    "id": "p55",
+    "format": "post",
+    "group": "Seller tips",
+    "title": "Reset the table",
+    "description": "Show how a light table setting can help buyers picture a dinner at home.",
+    "pages": [
+      {
+        "asset": "table",
+        "kicker": "STYLING TIP",
+        "headline": "Keep it simple",
+        "detail": "Leave room to see the tabletop"
+      }
+    ]
+  },
+  {
+    "id": "p56",
+    "format": "post",
+    "group": "Seller tips",
+    "title": "An easier walk through",
+    "description": "Help sellers prepare a clear path through the living room before tours.",
+    "pages": [
+      {
+        "asset": "sofa",
+        "kicker": "SHOWING PREP",
+        "headline": "Give it space",
+        "detail": "Clear a path around the sofa"
+      }
+    ]
+  },
+  {
+    "id": "p57",
+    "format": "post",
+    "group": "Local notes",
+    "title": "The morning order",
+    "description": "Ask followers to recommend a coffee order near the new listing.",
+    "pages": [
+      {
+        "asset": "cafe",
+        "kicker": "BETHESDA NOTES",
+        "headline": "How do you take it?",
+        "detail": "Share your favorite local order"
+      }
+    ]
+  },
+  {
+    "id": "p58",
+    "format": "post",
+    "group": "Local notes",
+    "title": "A bag for the market",
+    "description": "Introduce a weekend market routine and invite local recommendations.",
+    "pages": [
+      {
+        "asset": "market",
+        "kicker": "SATURDAY MORNING",
+        "headline": "Bring a tote",
+        "detail": "Which stall gets your first stop?"
+      }
+    ]
+  },
+  {
+    "id": "p59",
+    "format": "post",
+    "group": "Local notes",
+    "title": "A chapter nearby",
+    "description": "Introduce a local bookshop with a question about readers' current picks.",
+    "pages": [
+      {
+        "asset": "bookshop",
+        "kicker": "LOCAL SHELVES",
+        "headline": "A page to turn",
+        "detail": "Tell me your latest book find"
+      }
+    ]
+  },
+  {
+    "id": "p60",
+    "format": "post",
+    "group": "Local notes",
+    "title": "A loaf on the way home",
+    "description": "Pair a bakery recommendation with an invitation to tour the neighborhood.",
+    "pages": [
+      {
+        "asset": "bakery",
+        "kicker": "AROUND THE BLOCK",
+        "headline": "Still warm",
+        "detail": "A stop for bread after the tour"
+      }
+    ]
+  },
+  {
+    "id": "p61",
+    "format": "post",
+    "group": "Local notes",
+    "title": "A route by the river",
+    "description": "Offer a suggested outdoor detour after a private showing.",
+    "pages": [
+      {
+        "asset": "river",
+        "kicker": "AFTER THE TOUR",
+        "headline": "By the water",
+        "detail": "Ask for my riverside route"
+      }
+    ]
+  },
+  {
+    "id": "p62",
+    "format": "post",
+    "group": "Local notes",
+    "title": "A second pair of shoes",
+    "description": "Give visitors a reason to stay after the showing and explore a nearby trail.",
+    "pages": [
+      {
+        "asset": "trail",
+        "kicker": "WEEKEND PLAN",
+        "headline": "Take the trail",
+        "detail": "Pack walking shoes for the tour"
+      }
+    ]
+  },
+  {
+    "id": "p63",
+    "format": "post",
+    "group": "Local notes",
+    "title": "A pause in the park",
+    "description": "Collect picnic spot recommendations from neighborhood residents.",
+    "pages": [
+      {
+        "asset": "park",
+        "kicker": "LOCAL FAVORITES",
+        "headline": "Save a spot",
+        "detail": "Where would you spread a blanket?"
+      }
+    ]
+  },
+  {
+    "id": "p64",
+    "format": "post",
+    "group": "Local notes",
+    "title": "The evening walk",
+    "description": "Show a different side of the neighborhood after office hours.",
+    "pages": [
+      {
+        "asset": "town",
+        "kicker": "BETHESDA, MD",
+        "headline": "After five",
+        "detail": "Where should we stop for dinner?"
+      }
+    ]
+  },
+  {
+    "id": "p65",
+    "format": "post",
+    "group": "Seasonal",
+    "title": "The first cut flowers",
+    "description": "Open the spring calendar with an invitation to arrange a garden viewing.",
+    "pages": [
+      {
+        "asset": "flowers",
+        "kicker": "SPRING AT HOME",
+        "headline": "Fresh from outside",
+        "detail": "Ask for a spring garden tour"
+      }
+    ]
+  },
+  {
+    "id": "p66",
+    "format": "post",
+    "group": "Seasonal",
+    "title": "Porch weather",
+    "description": "Invite buyers to a relaxed outdoor showing as the weather warms.",
+    "pages": [
+      {
+        "asset": "porch",
+        "kicker": "SPRING WEEKEND",
+        "headline": "The swing is free",
+        "detail": "Come sit on the porch Saturday"
+      }
+    ]
+  },
+  {
+    "id": "p67",
+    "format": "post",
+    "group": "Seasonal",
+    "title": "Pool season",
+    "description": "Offer buyers a summer viewing that includes the grounds and pool area.",
+    "pages": [
+      {
+        "asset": "pool",
+        "kicker": "SUMMER TOUR",
+        "headline": "By the pool",
+        "detail": "Book an afternoon walkthrough"
+      }
+    ]
+  },
+  {
+    "id": "p68",
+    "format": "post",
+    "group": "Seasonal",
+    "title": "Dinner before sunset",
+    "description": "Show how the house works for long summer evenings outside.",
+    "pages": [
+      {
+        "asset": "patio",
+        "asset2": "table",
+        "kicker": "LATE SUMMER",
+        "headline": "Dinner outside",
+        "detail": "Invite the neighbors over"
+      }
+    ]
+  },
+  {
+    "id": "p69",
+    "format": "post",
+    "group": "Seasonal",
+    "title": "The season for books",
+    "description": "Show how a dedicated library changes the way a home feels in autumn.",
+    "pages": [
+      {
+        "asset": "study",
+        "kicker": "AUTUMN AT HOME",
+        "headline": "Back to the books",
+        "detail": "A reading room for shorter days"
+      }
+    ]
+  },
+  {
+    "id": "p70",
+    "format": "post",
+    "group": "Seasonal",
+    "title": "A longer table",
+    "description": "Promote a fall tour for buyers planning to host gatherings.",
+    "pages": [
+      {
+        "asset": "dining",
+        "kicker": "GATHERING SEASON",
+        "headline": "Bring a chair",
+        "detail": "See the dining room this weekend"
+      }
+    ]
+  },
+  {
+    "id": "p71",
+    "format": "post",
+    "group": "Seasonal",
+    "title": "A light in the window",
+    "description": "Invite visitors to an early evening tour in the winter months.",
+    "pages": [
+      {
+        "asset": "dusk",
+        "kicker": "WINTER SHOWINGS",
+        "headline": "Lights on at four",
+        "detail": "Ask for a twilight appointment"
+      }
+    ]
+  },
+  {
+    "id": "p72",
+    "format": "post",
+    "group": "Seasonal",
+    "title": "Space for the holidays",
+    "description": "Show a guest room as the practical starting point for holiday visits.",
+    "pages": [
+      {
+        "asset": "guestBed",
+        "kicker": "HOLIDAY HOSTING",
+        "headline": "Stay a little longer",
+        "detail": "A room ready for the weekend"
+      }
+    ]
+  },
+  {
+    "id": "p73",
+    "format": "post",
+    "group": "Meet the agent",
+    "title": "A note from Morgan",
+    "description": "Introduce the listing agent and give followers an easy way to start a conversation.",
+    "pages": [
+      {
+        "asset": "town",
+        "kicker": "REED & CO.",
+        "headline": "Morgan Reed",
+        "detail": "Your Bethesda listing contact"
+      }
+    ]
+  },
+  {
+    "id": "p74",
+    "format": "post",
+    "group": "Meet the agent",
+    "title": "The Saturday shortlist",
+    "description": "Offer a small set of private viewings based on the buyer's priorities.",
+    "pages": [
+      {
+        "asset": "keys",
+        "kicker": "TOUR PLANNING",
+        "headline": "Three homes to see",
+        "detail": "Tell me your top two priorities"
+      }
+    ]
+  },
+  {
+    "id": "p75",
+    "format": "post",
+    "group": "Meet the agent",
+    "title": "My first question",
+    "description": "Start a buyer conversation by asking about an everyday routine.",
+    "pages": [
+      {
+        "asset": "kitchen",
+        "kicker": "ASK MORGAN",
+        "headline": "Where do you start?",
+        "detail": "Tell me about your mornings"
+      }
+    ]
+  },
+  {
+    "id": "p76",
+    "format": "post",
+    "group": "Meet the agent",
+    "title": "A seller conversation",
+    "description": "Offer a planning call to sellers who are still deciding when to list.",
+    "pages": [
+      {
+        "asset": "office",
+        "kicker": "PLANNING A MOVE",
+        "headline": "When to list?",
+        "detail": "Let’s work back from move day"
+      }
+    ]
+  },
+  {
+    "id": "p77",
+    "format": "post",
+    "group": "Meet the agent",
+    "title": "Behind the camera",
+    "description": "Explain how the team plans exterior pictures at two times of day.",
+    "pages": [
+      {
+        "asset": "day",
+        "asset2": "dusk",
+        "kicker": "ON LOCATION",
+        "headline": "Two hours of light",
+        "detail": "Which view tells the story best?"
+      }
+    ]
+  },
+  {
+    "id": "p78",
+    "format": "post",
+    "group": "Meet the agent",
+    "title": "The local list",
+    "description": "Invite residents to suggest a neighborhood business for the next feature.",
+    "pages": [
+      {
+        "asset": "market",
+        "kicker": "REED & CO.",
+        "headline": "Who should we meet?",
+        "detail": "Nominate a local business"
+      }
+    ]
+  },
+  {
+    "id": "p79",
+    "format": "post",
+    "group": "Meet the agent",
+    "title": "The showing follow-up",
+    "description": "Ask visitors for one honest observation following a private tour.",
+    "pages": [
+      {
+        "asset": "living",
+        "kicker": "AFTER YOUR VISIT",
+        "headline": "What stood out?",
+        "detail": "Send Morgan your first impression"
+      }
+    ]
+  },
+  {
+    "id": "p80",
+    "format": "post",
+    "group": "Meet the agent",
+    "title": "Door to door",
+    "description": "Share the agent’s direct contact information for calls about Willow Lane.",
+    "pages": [
+      {
+        "asset": "foyer",
+        "kicker": "18 WILLOW LANE",
+        "headline": "Tour with Morgan",
+        "detail": "(301) 555-0184  /  Reed & Co."
+      }
+    ]
+  },
+  {
+    "id": "c33",
+    "format": "carousel",
+    "group": "Whole home tours",
+    "title": "The Willow Lane walkthrough",
+    "description": "Lead buyers from the curb to the rear garden with a complete property tour.",
+    "pages": [
+      {
+        "asset": "day",
+        "kicker": "BETHESDA, MD",
+        "headline": "18 Willow Lane",
+        "detail": "4 beds • 3.5 baths • 3,240 sq ft"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "THE ENTRANCE",
+        "headline": "Step inside",
+        "detail": "Start where the rooms meet"
+      },
+      {
+        "asset": "living",
+        "kicker": "LIVING SPACE",
+        "headline": "A place to pause",
+        "detail": "Look back toward the entry"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "THE KITCHEN",
+        "headline": "At the counter",
+        "detail": "See where dinner begins"
+      },
+      {
+        "asset": "dining",
+        "kicker": "DINING ROOM",
+        "headline": "Pass the plates",
+        "detail": "A table with room for guests"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "UPSTAIRS",
+        "headline": "The main suite",
+        "detail": "One of four bedrooms"
+      },
+      {
+        "asset": "bath",
+        "kicker": "BATHROOMS",
+        "headline": "Room to unwind",
+        "detail": "3.5 baths across the home"
+      },
+      {
+        "asset": "rear",
+        "kicker": "THE FINAL VIEW",
+        "headline": "$1,285,000",
+        "detail": "Ask Morgan for a private tour"
+      }
+    ]
+  },
+  {
+    "id": "c34",
+    "format": "carousel",
+    "group": "Whole home tours",
+    "title": "Through the villa gates",
+    "description": "Connect a villa’s street view, courtyard, common rooms and private spaces in one itinerary.",
+    "pages": [
+      {
+        "asset": "villa",
+        "kicker": "HOUSE TOUR",
+        "headline": "Through the gates",
+        "detail": "An introduction to the villa"
+      },
+      {
+        "asset": "courtyard",
+        "kicker": "THE COURT",
+        "headline": "Under the arches",
+        "detail": "Take in the garden from the shade"
+      },
+      {
+        "asset": "lounge",
+        "kicker": "INSIDE",
+        "headline": "The first sitting",
+        "detail": "Where would you put the sofa?"
+      },
+      {
+        "asset": "dining",
+        "kicker": "AROUND THE TABLE",
+        "headline": "Lunch for friends",
+        "detail": "Imagine the doors open at noon"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "A QUIETER ROOM",
+        "headline": "Behind the door",
+        "detail": "Step into the main bedroom"
+      },
+      {
+        "asset": "pool",
+        "kicker": "BACK OUTSIDE",
+        "headline": "A poolside finish",
+        "detail": "Request the villa tour"
+      }
+    ]
+  },
+  {
+    "id": "c35",
+    "format": "carousel",
+    "group": "Whole home tours",
+    "title": "The townhouse from bottom to top",
+    "description": "Follow a townhouse visit up the stairs and back out to the street.",
+    "pages": [
+      {
+        "asset": "terrace",
+        "kicker": "TOWNHOUSE TOUR",
+        "headline": "Up the front steps",
+        "detail": "Take the house one level at a time"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "ON ARRIVAL",
+        "headline": "Inside the entry",
+        "detail": "A stop for bags and shoes"
+      },
+      {
+        "asset": "living",
+        "kicker": "MAIN FLOOR",
+        "headline": "Room to gather",
+        "detail": "Try the walk to the kitchen"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "MAIN FLOOR",
+        "headline": "Time for lunch",
+        "detail": "Look for space to sit and prep"
+      },
+      {
+        "asset": "stairs",
+        "kicker": "BETWEEN FLOORS",
+        "headline": "Above the bustle",
+        "detail": "Follow the stairs to the bedrooms"
+      },
+      {
+        "asset": "guestBed",
+        "kicker": "UPSTAIRS",
+        "headline": "A room to spare",
+        "detail": "Guest space or a second office?"
+      },
+      {
+        "asset": "town",
+        "kicker": "BACK ON THE STREET",
+        "headline": "One last look",
+        "detail": "Ask me for the full floor plan"
+      }
+    ]
+  },
+  {
+    "id": "c36",
+    "format": "carousel",
+    "group": "Whole home tours",
+    "title": "Where the farmhouse opens up",
+    "description": "Show a farmhouse in a sequence from its broad porch to the bedrooms and lawn.",
+    "pages": [
+      {
+        "asset": "farmhouse",
+        "kicker": "A COUNTRY TOUR",
+        "headline": "Across the lawn",
+        "detail": "Start with the whole house"
+      },
+      {
+        "asset": "porch",
+        "kicker": "THE FRONT PORCH",
+        "headline": "Take a seat",
+        "detail": "Look out from the swing"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "THE KITCHEN",
+        "headline": "Breakfast first",
+        "detail": "A place to lean with your coffee"
+      },
+      {
+        "asset": "dining",
+        "kicker": "AT THE TABLE",
+        "headline": "Stay for lunch",
+        "detail": "Picture the whole table filled"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "THE BEDROOM",
+        "headline": "A little stillness",
+        "detail": "See where the day winds down"
+      },
+      {
+        "asset": "garden",
+        "kicker": "BEYOND THE HOUSE",
+        "headline": "Walk the grounds",
+        "detail": "Ask for a farmhouse visit"
+      }
+    ]
+  },
+  {
+    "id": "c37",
+    "format": "carousel",
+    "group": "Whole home tours",
+    "title": "From glass to garden",
+    "description": "Present modern architecture at full scale, then tour the rooms and rear elevation.",
+    "pages": [
+      {
+        "asset": "modern",
+        "kicker": "MODERN HOUSE TOUR",
+        "headline": "The long view",
+        "detail": "See the lines of the whole house"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "THE THRESHOLD",
+        "headline": "From stone to wood",
+        "detail": "Look for a change in texture"
+      },
+      {
+        "asset": "sofa",
+        "kicker": "MAIN LIVING AREA",
+        "headline": "Curves inside",
+        "detail": "Soft seating meets straight lines"
+      },
+      {
+        "asset": "sink",
+        "kicker": "IN THE KITCHEN",
+        "headline": "Brass and stone",
+        "detail": "Notice the edge of the counter"
+      },
+      {
+        "asset": "office",
+        "kicker": "WORK SPACE",
+        "headline": "Take a quiet call",
+        "detail": "Try the view from the desk"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "THE SUITE",
+        "headline": "At the end of day",
+        "detail": "Look at the light by the bed"
+      },
+      {
+        "asset": "rear",
+        "kicker": "REAR ELEVATION",
+        "headline": "Back to the lines",
+        "detail": "See the house from the garden"
+      }
+    ]
+  },
+  {
+    "id": "c38",
+    "format": "carousel",
+    "group": "Whole home tours",
+    "title": "A coastal weekend in six rooms",
+    "description": "Show the practical side of a waterfront escape from arrival through the last swim.",
+    "pages": [
+      {
+        "asset": "ocean",
+        "kicker": "COASTAL TOUR",
+        "headline": "Facing the sea",
+        "detail": "Arrive for the weekend"
+      },
+      {
+        "asset": "lounge",
+        "kicker": "DROP YOUR BAGS",
+        "headline": "Straight to the view",
+        "detail": "Find a seat by the glass"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "FRIDAY EVENING",
+        "headline": "Dinner for two",
+        "detail": "Unpack the weekend groceries"
+      },
+      {
+        "asset": "guestBed",
+        "kicker": "GUEST ROOM",
+        "headline": "The friends arrive",
+        "detail": "See where everyone can stay"
+      },
+      {
+        "asset": "bath",
+        "kicker": "SATURDAY MORNING",
+        "headline": "A slow start",
+        "detail": "A quiet moment before breakfast"
+      },
+      {
+        "asset": "patio",
+        "kicker": "OUTDOOR LIVING",
+        "headline": "Out to the patio",
+        "detail": "Set up lunch in the shade"
+      },
+      {
+        "asset": "pool",
+        "kicker": "SUNDAY AFTERNOON",
+        "headline": "One last swim",
+        "detail": "Ask for a coastal showing"
+      }
+    ]
+  },
+  {
+    "id": "c39",
+    "format": "carousel",
+    "group": "Whole home tours",
+    "title": "The cottage inside the garden",
+    "description": "Use the garden as the opening and closing view of an intimate whole cottage tour.",
+    "pages": [
+      {
+        "asset": "cottage",
+        "kicker": "COTTAGE TOUR",
+        "headline": "A path to the door",
+        "detail": "Follow the flowers inside"
+      },
+      {
+        "asset": "window",
+        "kicker": "FRONT ROOM",
+        "headline": "A seat in the sun",
+        "detail": "See the garden from the window"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "COOKING SPACE",
+        "headline": "Something simmering",
+        "detail": "Find a place for favorite recipes"
+      },
+      {
+        "asset": "study",
+        "kicker": "A ROOM FOR BOOKS",
+        "headline": "One more chapter",
+        "detail": "Pause under the arched window"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "SLEEPING SPACE",
+        "headline": "Room for a quilt",
+        "detail": "Bring the bedside measurements"
+      },
+      {
+        "asset": "garden",
+        "kicker": "OUT IN THE GARDEN",
+        "headline": "Back to the path",
+        "detail": "Come walk the cottage with me"
+      }
+    ]
+  },
+  {
+    "id": "c40",
+    "format": "carousel",
+    "group": "Whole home tours",
+    "title": "The house on a grand scale",
+    "description": "Move from a wide manor portrait into detailed stops on a private showing.",
+    "pages": [
+      {
+        "asset": "manor",
+        "kicker": "PRIVATE VIEWING",
+        "headline": "A formal arrival",
+        "detail": "Start at the end of the drive"
+      },
+      {
+        "asset": "stairs",
+        "kicker": "THE ENTRY",
+        "headline": "A sweeping welcome",
+        "detail": "See how the stairs frame the hall"
+      },
+      {
+        "asset": "living",
+        "kicker": "RECEPTION ROOMS",
+        "headline": "The first gathering",
+        "detail": "Find a place to greet your guests"
+      },
+      {
+        "asset": "dining",
+        "kicker": "THE DINING ROOM",
+        "headline": "A longer supper",
+        "detail": "Imagine every chair taken"
+      },
+      {
+        "asset": "study",
+        "kicker": "THE LIBRARY",
+        "headline": "A retreat for two",
+        "detail": "Look up at the shelves"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "THE MAIN SUITE",
+        "headline": "A private corner",
+        "detail": "Slow the tour down upstairs"
+      },
+      {
+        "asset": "courtyard",
+        "kicker": "THE GROUNDS",
+        "headline": "A walk after dinner",
+        "detail": "Request a guided visit"
+      }
+    ]
+  },
+  {
+    "id": "c41",
+    "format": "carousel",
+    "group": "Design details",
+    "title": "The brass thread",
+    "description": "Show how one warm finish leads the eye from a kitchen detail to the dining room.",
+    "pages": [
+      {
+        "asset": "sink",
+        "kicker": "DESIGN NOTES",
+        "headline": "A glint of brass",
+        "detail": "Start at the kitchen tap"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "PULL BACK",
+        "headline": "Behind the shine",
+        "detail": "See the grain beside the metal"
+      },
+      {
+        "asset": "table",
+        "kicker": "AT THE TABLE",
+        "headline": "A warmer reflection",
+        "detail": "Compare the light on the cutlery"
+      },
+      {
+        "asset": "dining",
+        "kicker": "THE WIDE VIEW",
+        "headline": "A little goes far",
+        "detail": "Notice where the eye lands"
+      },
+      {
+        "asset": "sofa",
+        "kicker": "YOUR TURN",
+        "headline": "Warm or cool?",
+        "detail": "Which finish would you repeat?"
+      }
+    ]
+  },
+  {
+    "id": "c42",
+    "format": "carousel",
+    "group": "Design details",
+    "title": "One window, three uses",
+    "description": "Help a buyer imagine three different ways to furnish a bright edge of a room.",
+    "pages": [
+      {
+        "asset": "window",
+        "kicker": "ROOM STUDY",
+        "headline": "By the window",
+        "detail": "How would you use this corner?"
+      },
+      {
+        "asset": "study",
+        "kicker": "OPTION ONE",
+        "headline": "A reading nook",
+        "detail": "Plan for a lamp and a low shelf"
+      },
+      {
+        "asset": "office",
+        "kicker": "OPTION TWO",
+        "headline": "A desk for one",
+        "detail": "Angle the screen away from glare"
+      },
+      {
+        "asset": "sofa",
+        "kicker": "OPTION THREE",
+        "headline": "A place to talk",
+        "detail": "Try two chairs facing inward"
+      },
+      {
+        "asset": "window",
+        "kicker": "YOUR PLAN",
+        "headline": "Choose a corner",
+        "detail": "Save a favorite for the showing"
+      }
+    ]
+  },
+  {
+    "id": "c43",
+    "format": "carousel",
+    "group": "Design details",
+    "title": "A doorway worth noticing",
+    "description": "Trace the visual details of an arrival, from the approach through the entry hall.",
+    "pages": [
+      {
+        "asset": "facade",
+        "kicker": "FIRST IMPRESSIONS",
+        "headline": "From the curb",
+        "detail": "Find the front door in the frame"
+      },
+      {
+        "asset": "porch",
+        "kicker": "AT THE STEPS",
+        "headline": "A moment outside",
+        "detail": "Notice the color above the swing"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "THROUGH THE DOOR",
+        "headline": "The first sightline",
+        "detail": "Where does your eye travel?"
+      },
+      {
+        "asset": "stairs",
+        "kicker": "LOOK UP",
+        "headline": "A line to follow",
+        "detail": "Trace the edge of the rail"
+      },
+      {
+        "asset": "living",
+        "kicker": "LOOK BACK",
+        "headline": "The reverse angle",
+        "detail": "See the entry from the sofa"
+      }
+    ]
+  },
+  {
+    "id": "c44",
+    "format": "carousel",
+    "group": "Design details",
+    "title": "A color pulled from the garden",
+    "description": "Turn foliage, painted walls and natural finishes into a short palette guide.",
+    "pages": [
+      {
+        "asset": "garden",
+        "kicker": "PALETTE STUDY",
+        "headline": "A greener room",
+        "detail": "Start with a leaf from outside"
+      },
+      {
+        "asset": "study",
+        "kicker": "DARK GREEN",
+        "headline": "A deeper shade",
+        "detail": "Try the color behind books"
+      },
+      {
+        "asset": "window",
+        "kicker": "SOFT WHITE",
+        "headline": "Leave some light",
+        "detail": "Linen lets the greens stand out"
+      },
+      {
+        "asset": "table",
+        "kicker": "NATURAL WOOD",
+        "headline": "A warmer edge",
+        "detail": "Bring a branch to the table"
+      },
+      {
+        "asset": "flowers",
+        "kicker": "THE FINAL TOUCH",
+        "headline": "A small echo",
+        "detail": "Save this palette for spring"
+      }
+    ]
+  },
+  {
+    "id": "c45",
+    "format": "carousel",
+    "group": "Design details",
+    "title": "How to frame a pool",
+    "description": "Compare the pool as a view, a gathering space and a point of reference from the house.",
+    "pages": [
+      {
+        "asset": "pool",
+        "kicker": "OUTDOOR DESIGN",
+        "headline": "Beyond the water",
+        "detail": "What belongs around a pool?"
+      },
+      {
+        "asset": "patio",
+        "kicker": "THE TABLE",
+        "headline": "A place for lunch",
+        "detail": "Follow the route from the kitchen"
+      },
+      {
+        "asset": "courtyard",
+        "kicker": "THE SHADE",
+        "headline": "Cooler corners",
+        "detail": "Look for shelter in the afternoon"
+      },
+      {
+        "asset": "rear",
+        "kicker": "THE VIEW BACK",
+        "headline": "Face the house",
+        "detail": "Notice what you see from a chair"
+      },
+      {
+        "asset": "pool",
+        "kicker": "YOUR SHORTLIST",
+        "headline": "Swim or sit?",
+        "detail": "Which matters more on your tour?"
+      }
+    ]
+  },
+  {
+    "id": "c46",
+    "format": "carousel",
+    "group": "Design details",
+    "title": "Soft lines in a modern house",
+    "description": "Contrast angular exteriors with furniture and textures that soften the rooms.",
+    "pages": [
+      {
+        "asset": "modern",
+        "kicker": "SHAPE STUDY",
+        "headline": "Straight lines",
+        "detail": "Trace the roof and window frames"
+      },
+      {
+        "asset": "sofa",
+        "kicker": "FIRST CONTRAST",
+        "headline": "A curved seat",
+        "detail": "Follow the shape of the sofa"
+      },
+      {
+        "asset": "window",
+        "kicker": "SECOND CONTRAST",
+        "headline": "Soft at the edges",
+        "detail": "Curtains change a hard corner"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "THIRD CONTRAST",
+        "headline": "Layers of linen",
+        "detail": "Compare fabric against the walls"
+      },
+      {
+        "asset": "modern",
+        "asset2": "sofa",
+        "kicker": "THE PAIRING",
+        "headline": "A softer interior",
+        "detail": "Save these two views together"
+      }
+    ]
+  },
+  {
+    "id": "c47",
+    "format": "carousel",
+    "group": "Design details",
+    "title": "From the shelf to the ceiling",
+    "description": "Offer a closer look at storage and display opportunities in several rooms.",
+    "pages": [
+      {
+        "asset": "study",
+        "kicker": "THE STORAGE TOUR",
+        "headline": "More than shelves",
+        "detail": "Where would the collection go?"
+      },
+      {
+        "asset": "office",
+        "kicker": "WORK SPACE",
+        "headline": "Within reach",
+        "detail": "Make a spot for the things you use"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "IN THE KITCHEN",
+        "headline": "Everyday pieces",
+        "detail": "Count the shelves near the sink"
+      },
+      {
+        "asset": "living",
+        "kicker": "ON DISPLAY",
+        "headline": "Art at eye level",
+        "detail": "Find a wall for the largest piece"
+      },
+      {
+        "asset": "guestBed",
+        "kicker": "OUT OF SIGHT",
+        "headline": "For another season",
+        "detail": "Ask where spare bedding can go"
+      }
+    ]
+  },
+  {
+    "id": "c48",
+    "format": "carousel",
+    "group": "Design details",
+    "title": "Light at the table",
+    "description": "Use daylight, a finished place setting and an evening exterior to tell one design story.",
+    "pages": [
+      {
+        "asset": "table",
+        "kicker": "LIGHT STUDY",
+        "headline": "Set for supper",
+        "detail": "Start with an empty plate"
+      },
+      {
+        "asset": "window",
+        "kicker": "DAYLIGHT",
+        "headline": "From the side",
+        "detail": "See where the soft shadows fall"
+      },
+      {
+        "asset": "dining",
+        "kicker": "OVERHEAD",
+        "headline": "Above the table",
+        "detail": "Picture the light after sunset"
+      },
+      {
+        "asset": "patio",
+        "kicker": "AL FRESCO",
+        "headline": "Move outside",
+        "detail": "Watch the shade reach the chairs"
+      },
+      {
+        "asset": "dusk",
+        "kicker": "AFTER DARK",
+        "headline": "A softer glow",
+        "detail": "Book a second look at twilight"
+      }
+    ]
+  },
+  {
+    "id": "c49",
+    "format": "carousel",
+    "group": "Living here",
+    "title": "A day without the car",
+    "description": "Give buyers a sequence of local stops to try on foot before deciding where to live.",
+    "pages": [
+      {
+        "asset": "town",
+        "kicker": "A DAY ON FOOT",
+        "headline": "Leave the car",
+        "detail": "Pick a route from the front door"
+      },
+      {
+        "asset": "bakery",
+        "kicker": "FIRST STOP",
+        "headline": "A loaf for later",
+        "detail": "Make a note of opening hours"
+      },
+      {
+        "asset": "park",
+        "kicker": "LATE MORNING",
+        "headline": "Find a bench",
+        "detail": "See where the paths lead"
+      },
+      {
+        "asset": "market",
+        "kicker": "AT LUNCH",
+        "headline": "Something in season",
+        "detail": "Try the walk with a full bag"
+      },
+      {
+        "asset": "terrace",
+        "kicker": "ON THE WAY HOME",
+        "headline": "Count the steps",
+        "detail": "Was the route right for you?"
+      }
+    ]
+  },
+  {
+    "id": "c50",
+    "format": "carousel",
+    "group": "Living here",
+    "title": "The grocery run",
+    "description": "Make storage and access tangible with a trial trip from market to kitchen.",
+    "pages": [
+      {
+        "asset": "market",
+        "kicker": "EVERYDAY TEST",
+        "headline": "A bag in each hand",
+        "detail": "Picture a weekly grocery run"
+      },
+      {
+        "asset": "day",
+        "kicker": "BACK AT HOME",
+        "headline": "Where do you park?",
+        "detail": "Find the route to the door"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "IN THE ENTRY",
+        "headline": "Set the bags down",
+        "detail": "Look for a useful landing spot"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "AT THE COUNTER",
+        "headline": "Unpack a week",
+        "detail": "Picture your staples in the room"
+      },
+      {
+        "asset": "table",
+        "kicker": "READY FOR DINNER",
+        "headline": "From bag to table",
+        "detail": "Would this route work for you?"
+      }
+    ]
+  },
+  {
+    "id": "c51",
+    "format": "carousel",
+    "group": "Living here",
+    "title": "When work comes home",
+    "description": "Help buyers compare work areas, breaks and the transition out of office hours.",
+    "pages": [
+      {
+        "asset": "office",
+        "kicker": "WORKING AT HOME",
+        "headline": "Your first call",
+        "detail": "Try the chair facing the room"
+      },
+      {
+        "asset": "study",
+        "kicker": "BETWEEN MEETINGS",
+        "headline": "A door that closes",
+        "detail": "Listen for sound from the hall"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "LUNCH BREAK",
+        "headline": "Five steps away?",
+        "detail": "Follow the walk to the kitchen"
+      },
+      {
+        "asset": "garden",
+        "kicker": "AFTERNOON RESET",
+        "headline": "A short break",
+        "detail": "Take the next call outside"
+      },
+      {
+        "asset": "lounge",
+        "kicker": "END OF THE DAY",
+        "headline": "Close the laptop",
+        "detail": "Where would you switch off?"
+      }
+    ]
+  },
+  {
+    "id": "c52",
+    "format": "carousel",
+    "group": "Living here",
+    "title": "A dog’s first visit",
+    "description": "Prompt pet owners to consider daily routes, cleanup and space for a dog bed.",
+    "pages": [
+      {
+        "asset": "trail",
+        "kicker": "LIFE WITH A DOG",
+        "headline": "The morning loop",
+        "detail": "Find a route you would walk twice"
+      },
+      {
+        "asset": "rear",
+        "kicker": "COMING BACK",
+        "headline": "The muddy entrance",
+        "detail": "Which door would you use?"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "JUST INSIDE",
+        "headline": "Towels and leads",
+        "detail": "Pick a spot beside the door"
+      },
+      {
+        "asset": "sofa",
+        "kicker": "THE LONG NAP",
+        "headline": "In good company",
+        "detail": "Measure a corner for the dog bed"
+      },
+      {
+        "asset": "garden",
+        "kicker": "OUTSIDE AGAIN",
+        "headline": "Walk the boundary",
+        "detail": "Check the gates during your visit"
+      }
+    ]
+  },
+  {
+    "id": "c53",
+    "format": "carousel",
+    "group": "Living here",
+    "title": "Sunday for eight",
+    "description": "Walk through the work of hosting Sunday lunch from buying flowers to saying goodbye.",
+    "pages": [
+      {
+        "asset": "flowers",
+        "kicker": "SUNDAY LUNCH",
+        "headline": "Expecting eight",
+        "detail": "Start with one low arrangement"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "THE PREP",
+        "headline": "Room for two cooks",
+        "detail": "Trace a path around the island"
+      },
+      {
+        "asset": "table",
+        "kicker": "THE SETTINGS",
+        "headline": "Pull out a chair",
+        "detail": "Leave space for guests to pass"
+      },
+      {
+        "asset": "patio",
+        "kicker": "AFTER LUNCH",
+        "headline": "Coffee outdoors",
+        "detail": "Find a spot for the whole group"
+      },
+      {
+        "asset": "porch",
+        "kicker": "GOING HOME",
+        "headline": "A long goodbye",
+        "detail": "Where would your guests linger?"
+      }
+    ]
+  },
+  {
+    "id": "c54",
+    "format": "carousel",
+    "group": "Living here",
+    "title": "Two households, one visit",
+    "description": "Show how a guest can enjoy a stay while a host continues a regular workday.",
+    "pages": [
+      {
+        "asset": "guestBed",
+        "kicker": "A LONGER VISIT",
+        "headline": "Stay for a week",
+        "detail": "See what an overnight guest needs"
+      },
+      {
+        "asset": "bath",
+        "kicker": "THE FIRST MORNING",
+        "headline": "Getting ready",
+        "detail": "Try the route from bed to bath"
+      },
+      {
+        "asset": "office",
+        "kicker": "THE HOST",
+        "headline": "Back to work",
+        "detail": "Check the sound from the kitchen"
+      },
+      {
+        "asset": "bookshop",
+        "kicker": "THE GUEST",
+        "headline": "An outing nearby",
+        "detail": "Find a place to spend an hour"
+      },
+      {
+        "asset": "dining",
+        "kicker": "TOGETHER AGAIN",
+        "headline": "Meet for dinner",
+        "detail": "Could everyone keep a routine?"
+      }
+    ]
+  },
+  {
+    "id": "c55",
+    "format": "carousel",
+    "group": "Living here",
+    "title": "The rainy afternoon plan",
+    "description": "Suggest indoor stops and at-home comforts when an outdoor itinerary falls through.",
+    "pages": [
+      {
+        "asset": "cafe",
+        "kicker": "THE RAIN PLAN",
+        "headline": "Stay a little longer",
+        "detail": "Find a table with a window"
+      },
+      {
+        "asset": "bookshop",
+        "kicker": "SECOND STOP",
+        "headline": "Browse the shelves",
+        "detail": "Choose a book to bring home"
+      },
+      {
+        "asset": "bakery",
+        "kicker": "ONE MORE THING",
+        "headline": "A box to share",
+        "detail": "Pick up something for tea"
+      },
+      {
+        "asset": "window",
+        "kicker": "BACK AT HOME",
+        "headline": "A seat indoors",
+        "detail": "Try the light on the page"
+      },
+      {
+        "asset": "study",
+        "kicker": "AFTER TEA",
+        "headline": "Settle in",
+        "detail": "Ask for my indoor favorites"
+      }
+    ]
+  },
+  {
+    "id": "c56",
+    "format": "carousel",
+    "group": "Living here",
+    "title": "A place for the weekend hobby",
+    "description": "Help buyers test a home for the hobby that usually gets squeezed into a spare corner.",
+    "pages": [
+      {
+        "asset": "garden",
+        "kicker": "THE WEEKEND TEST",
+        "headline": "Room to grow",
+        "detail": "Bring a favorite hobby on tour"
+      },
+      {
+        "asset": "office",
+        "kicker": "AT THE DESK",
+        "headline": "Sketch or sew",
+        "detail": "Find a surface near a window"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "AT THE ISLAND",
+        "headline": "Roll out the dough",
+        "detail": "Check space for a mixer and bowl"
+      },
+      {
+        "asset": "guestBed",
+        "kicker": "A SPARE ROOM",
+        "headline": "Leave it set up",
+        "detail": "Measure for a worktable"
+      },
+      {
+        "asset": "study",
+        "kicker": "ON THE SHELF",
+        "headline": "Pack it away",
+        "detail": "Where will the supplies live?"
+      }
+    ]
+  },
+  {
+    "id": "c57",
+    "format": "carousel",
+    "group": "Getting ready",
+    "title": "A week until photos",
+    "description": "Give sellers an achievable schedule for the final week before listing photography.",
+    "pages": [
+      {
+        "asset": "facade",
+        "kicker": "SELLER CALENDAR",
+        "headline": "Seven days to go",
+        "detail": "Start with a walk around the house"
+      },
+      {
+        "asset": "garden",
+        "kicker": "FIVE DAYS OUT",
+        "headline": "Tidy the borders",
+        "detail": "Put away pots that are empty"
+      },
+      {
+        "asset": "living",
+        "kicker": "THREE DAYS OUT",
+        "headline": "Clear the walkways",
+        "detail": "Move small furniture out of frame"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "THE NIGHT BEFORE",
+        "headline": "Set out the linens",
+        "detail": "Choose bedding for each room"
+      },
+      {
+        "asset": "sink",
+        "kicker": "PHOTO MORNING",
+        "headline": "The last wipe",
+        "detail": "Check glass, taps and counters"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "BEFORE THE KNOCK",
+        "headline": "Ready at the door",
+        "detail": "Walk through once with fresh eyes"
+      }
+    ]
+  },
+  {
+    "id": "c58",
+    "format": "carousel",
+    "group": "Getting ready",
+    "title": "The kitchen photo checklist",
+    "description": "Prepare the kitchen for a wide interior photo and a close detail frame.",
+    "pages": [
+      {
+        "asset": "kitchen",
+        "kicker": "PHOTO DAY",
+        "headline": "Start at the island",
+        "detail": "Take one picture from the doorway"
+      },
+      {
+        "asset": "sink",
+        "kicker": "AT THE SINK",
+        "headline": "A clear edge",
+        "detail": "Stow soap bottles and sponges"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "THE COUNTER",
+        "headline": "Pick one appliance",
+        "detail": "Make room around it"
+      },
+      {
+        "asset": "flowers",
+        "kicker": "THE DETAIL",
+        "headline": "One fresh stem",
+        "detail": "Keep the view across the room"
+      },
+      {
+        "asset": "dining",
+        "kicker": "THE OTHER ANGLE",
+        "headline": "Look back",
+        "detail": "Check what the dining room sees"
+      }
+    ]
+  },
+  {
+    "id": "c59",
+    "format": "carousel",
+    "group": "Getting ready",
+    "title": "An overnight bag for showings",
+    "description": "Suggest a portable kit to make repeated showings easier for sellers.",
+    "pages": [
+      {
+        "asset": "foyer",
+        "kicker": "SELLER ROUTINE",
+        "headline": "A bag by the door",
+        "detail": "What goes with you on tour days?"
+      },
+      {
+        "asset": "bath",
+        "kicker": "THE FIRST POCKET",
+        "headline": "Daily essentials",
+        "detail": "Gather the bathroom basics"
+      },
+      {
+        "asset": "office",
+        "kicker": "THE SECOND POCKET",
+        "headline": "Private papers",
+        "detail": "Take documents out of sight"
+      },
+      {
+        "asset": "living",
+        "kicker": "THE THIRD POCKET",
+        "headline": "Odds and ends",
+        "detail": "Collect cables and remotes"
+      },
+      {
+        "asset": "keys",
+        "kicker": "AT THE DOOR",
+        "headline": "Last check",
+        "detail": "Take your keys and the bag"
+      }
+    ]
+  },
+  {
+    "id": "c60",
+    "format": "carousel",
+    "group": "Getting ready",
+    "title": "The first ten feet",
+    "description": "Plan a focused seller walkthrough of the entry before an open house.",
+    "pages": [
+      {
+        "asset": "porch",
+        "kicker": "OPEN HOUSE PREP",
+        "headline": "Ten feet inside",
+        "detail": "Start on the visitor side"
+      },
+      {
+        "asset": "day",
+        "kicker": "THE APPROACH",
+        "headline": "Can you find it?",
+        "detail": "Check the address from the curb"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "THE DOORWAY",
+        "headline": "Swing the door",
+        "detail": "Move anything that catches"
+      },
+      {
+        "asset": "stairs",
+        "kicker": "THE FIRST VIEW",
+        "headline": "Clear the stairs",
+        "detail": "Take personal items upstairs"
+      },
+      {
+        "asset": "living",
+        "kicker": "FROM THE SOFA",
+        "headline": "Turn around",
+        "detail": "Look back at the guest entrance"
+      }
+    ]
+  },
+  {
+    "id": "c61",
+    "format": "carousel",
+    "group": "Getting ready",
+    "title": "One shelf at a time",
+    "description": "Help homeowners edit a bookcase or display wall while keeping its character.",
+    "pages": [
+      {
+        "asset": "study",
+        "kicker": "HOME STYLING",
+        "headline": "One shelf at a time",
+        "detail": "Take a photo before you start"
+      },
+      {
+        "asset": "bookshop",
+        "kicker": "THE BOOKS",
+        "headline": "Group a few titles",
+        "detail": "Mix standing and stacked books"
+      },
+      {
+        "asset": "flowers",
+        "kicker": "THE OBJECTS",
+        "headline": "Choose one favorite",
+        "detail": "Leave some space around it"
+      },
+      {
+        "asset": "window",
+        "kicker": "THE LIGHT",
+        "headline": "Try another angle",
+        "detail": "Check reflections in glass doors"
+      },
+      {
+        "asset": "study",
+        "kicker": "THE WHOLE ROOM",
+        "headline": "Step back",
+        "detail": "Compare it with the first photo"
+      }
+    ]
+  },
+  {
+    "id": "c62",
+    "format": "carousel",
+    "group": "Getting ready",
+    "title": "A garden ready for company",
+    "description": "Plan an outdoor viewing from the garden entrance through the last seating area.",
+    "pages": [
+      {
+        "asset": "garden",
+        "kicker": "BEFORE THE TOUR",
+        "headline": "A garden walk",
+        "detail": "Check the path from the door"
+      },
+      {
+        "asset": "patio",
+        "kicker": "THE FIRST STOP",
+        "headline": "Bring out cushions",
+        "detail": "Arrange chairs for conversation"
+      },
+      {
+        "asset": "table",
+        "kicker": "THE TABLE",
+        "headline": "Set one place",
+        "detail": "Show the scale of the tabletop"
+      },
+      {
+        "asset": "pool",
+        "kicker": "BY THE WATER",
+        "headline": "Clear the view",
+        "detail": "Gather towels and toys"
+      },
+      {
+        "asset": "rear",
+        "kicker": "THE FINAL ANGLE",
+        "headline": "Face the house",
+        "detail": "See it as your guests will"
+      }
+    ]
+  },
+  {
+    "id": "c63",
+    "format": "carousel",
+    "group": "Getting ready",
+    "title": "The second bedroom reset",
+    "description": "Prepare an adaptable guest room for listing photos without assigning it too many jobs.",
+    "pages": [
+      {
+        "asset": "guestBed",
+        "kicker": "ROOM RESET",
+        "headline": "A place to stay",
+        "detail": "Give the room one clear purpose"
+      },
+      {
+        "asset": "office",
+        "kicker": "THE OVERFLOW",
+        "headline": "Sort the work gear",
+        "detail": "Move loose papers to the desk"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "THE BED",
+        "headline": "Smooth the cover",
+        "detail": "Fold one blanket at the end"
+      },
+      {
+        "asset": "window",
+        "kicker": "AT THE WINDOW",
+        "headline": "Draw the curtains",
+        "detail": "Leave the sill clear"
+      },
+      {
+        "asset": "guestBed",
+        "kicker": "FROM THE DOOR",
+        "headline": "Ready for company",
+        "detail": "Take a test photo at eye level"
+      }
+    ]
+  },
+  {
+    "id": "c64",
+    "format": "carousel",
+    "group": "Getting ready",
+    "title": "A twilight appointment",
+    "description": "Help sellers prepare for a second round of exterior photography at sunset.",
+    "pages": [
+      {
+        "asset": "dusk",
+        "kicker": "TWILIGHT PHOTOS",
+        "headline": "Before the blue hour",
+        "detail": "Check the timing with your agent"
+      },
+      {
+        "asset": "day",
+        "kicker": "IN DAYLIGHT",
+        "headline": "The front view",
+        "detail": "Move cars out of the driveway"
+      },
+      {
+        "asset": "window",
+        "kicker": "AT THE WINDOWS",
+        "headline": "Match the blinds",
+        "detail": "Look at the room from outside"
+      },
+      {
+        "asset": "lounge",
+        "kicker": "INDOORS",
+        "headline": "Switch on the lamps",
+        "detail": "Check the lights in every room"
+      },
+      {
+        "asset": "patio",
+        "kicker": "OUTDOORS",
+        "headline": "One last sweep",
+        "detail": "Set out the patio chairs"
+      },
+      {
+        "asset": "dusk",
+        "kicker": "AT SUNSET",
+        "headline": "Let the light settle",
+        "detail": "Leave the front walk clear"
+      }
+    ]
+  },
+  {
+    "id": "c65",
+    "format": "carousel",
+    "group": "Offer to closing",
+    "title": "Getting the questions down",
+    "description": "Turn a buyer’s favorite showing into a focused list of questions for their agent.",
+    "pages": [
+      {
+        "asset": "villa",
+        "kicker": "AFTER THE TOUR",
+        "headline": "Still on your mind?",
+        "detail": "Write down the address first"
+      },
+      {
+        "asset": "living",
+        "kicker": "FIRST IMPRESSIONS",
+        "headline": "What worked?",
+        "detail": "Note the room you remember best"
+      },
+      {
+        "asset": "office",
+        "kicker": "THE OPEN QUESTION",
+        "headline": "What is missing?",
+        "detail": "List measurements to confirm"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "THE DETAILS",
+        "headline": "What comes with it?",
+        "detail": "Ask about fixtures and appliances"
+      },
+      {
+        "asset": "keys",
+        "kicker": "YOUR AGENT",
+        "headline": "Send the list",
+        "detail": "Choose a time to talk it through"
+      }
+    ]
+  },
+  {
+    "id": "c66",
+    "format": "carousel",
+    "group": "Offer to closing",
+    "title": "The offer conversation",
+    "description": "Organize the practical questions to discuss with a buyer’s own agent before an offer.",
+    "pages": [
+      {
+        "asset": "day",
+        "kicker": "BUYER QUESTIONS",
+        "headline": "Ready to talk?",
+        "detail": "Start with the listing details"
+      },
+      {
+        "asset": "table",
+        "kicker": "THE CALENDAR",
+        "headline": "A date in mind",
+        "detail": "Share your preferred move date"
+      },
+      {
+        "asset": "study",
+        "kicker": "THE PAPERWORK",
+        "headline": "What should I read?",
+        "detail": "Ask for the available documents"
+      },
+      {
+        "asset": "sink",
+        "kicker": "THE FIXTURES",
+        "headline": "Which pieces stay?",
+        "detail": "Point out items you care about"
+      },
+      {
+        "asset": "office",
+        "kicker": "NEXT STEPS",
+        "headline": "Who will follow up?",
+        "detail": "Agree on a time to reconnect"
+      }
+    ]
+  },
+  {
+    "id": "c67",
+    "format": "carousel",
+    "group": "Offer to closing",
+    "title": "A listing update in five frames",
+    "description": "Tell interested buyers where the Willow Lane listing stands and offer a way to stay informed.",
+    "pages": [
+      {
+        "asset": "dusk",
+        "kicker": "LISTING UPDATE",
+        "headline": "18 Willow Lane",
+        "detail": "An update from Morgan Reed"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "SHOWINGS",
+        "headline": "Thank you",
+        "detail": "We loved meeting you at the door"
+      },
+      {
+        "asset": "dining",
+        "kicker": "CURRENT STATUS",
+        "headline": "Offer accepted",
+        "detail": "The home is under contract"
+      },
+      {
+        "asset": "town",
+        "kicker": "STILL LOOKING?",
+        "headline": "Homes nearby",
+        "detail": "Tell me what you liked here"
+      },
+      {
+        "asset": "keys",
+        "kicker": "KEEP IN TOUCH",
+        "headline": "Join the list",
+        "detail": "Ask about the next new listing"
+      }
+    ]
+  },
+  {
+    "id": "c68",
+    "format": "carousel",
+    "group": "Offer to closing",
+    "title": "What we’ll check together",
+    "description": "Help buyers prepare personal notes for a final visit with their agent.",
+    "pages": [
+      {
+        "asset": "foyer",
+        "kicker": "WALKTHROUGH NOTES",
+        "headline": "One last visit",
+        "detail": "Bring the list from your agent"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "IN THE KITCHEN",
+        "headline": "Items to confirm",
+        "detail": "Compare your notes with the room"
+      },
+      {
+        "asset": "bath",
+        "kicker": "IN THE BATH",
+        "headline": "Details to revisit",
+        "detail": "Flag any question for your agent"
+      },
+      {
+        "asset": "garden",
+        "kicker": "OUTSIDE",
+        "headline": "Beyond the door",
+        "detail": "Include the yard in your notes"
+      },
+      {
+        "asset": "office",
+        "kicker": "AFTER THE VISIT",
+        "headline": "Share your notes",
+        "detail": "Ask who will follow up on each"
+      }
+    ]
+  },
+  {
+    "id": "c69",
+    "format": "carousel",
+    "group": "Offer to closing",
+    "title": "A moving calendar",
+    "description": "Help buyers organize the practical work between accepting a date and picking up keys.",
+    "pages": [
+      {
+        "asset": "keys",
+        "kicker": "MOVING WEEK",
+        "headline": "Circle the date",
+        "detail": "Confirm the date with your team"
+      },
+      {
+        "asset": "town",
+        "kicker": "FIRST CALL",
+        "headline": "The moving crew",
+        "detail": "Check the arrival window"
+      },
+      {
+        "asset": "office",
+        "kicker": "SECOND CALL",
+        "headline": "Set up service",
+        "detail": "Ask about installation dates"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "AT THE DOOR",
+        "headline": "Measure the opening",
+        "detail": "Share it with the movers"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "THE FIRST NIGHT",
+        "headline": "One box to find",
+        "detail": "Label the bedding separately"
+      }
+    ]
+  },
+  {
+    "id": "c70",
+    "format": "carousel",
+    "group": "Offer to closing",
+    "title": "The handover list",
+    "description": "Help sellers collect the small information and everyday items that make a handover smoother.",
+    "pages": [
+      {
+        "asset": "keys",
+        "kicker": "SELLER NOTES",
+        "headline": "Before the handoff",
+        "detail": "Gather the extras in one place"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "APPLIANCES",
+        "headline": "Find the manuals",
+        "detail": "Group booklets by room"
+      },
+      {
+        "asset": "garden",
+        "kicker": "THE GARDEN",
+        "headline": "A note on planting",
+        "detail": "Label the herbs and spring bulbs"
+      },
+      {
+        "asset": "office",
+        "kicker": "CONTACTS",
+        "headline": "Useful numbers",
+        "detail": "List service company contacts"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "THE LAST STOP",
+        "headline": "Count the keys",
+        "detail": "Confirm handover with your agent"
+      }
+    ]
+  },
+  {
+    "id": "c71",
+    "format": "carousel",
+    "group": "Offer to closing",
+    "title": "Unpacking night one",
+    "description": "Share a room-by-room plan for making a new home comfortable on the first night.",
+    "pages": [
+      {
+        "asset": "day",
+        "kicker": "MOVE DAY",
+        "headline": "The first evening",
+        "detail": "Begin with the things you need"
+      },
+      {
+        "asset": "bedroom",
+        "kicker": "FIRST BOX",
+        "headline": "Make the bed",
+        "detail": "Pull out sheets before nightfall"
+      },
+      {
+        "asset": "bath",
+        "kicker": "SECOND BOX",
+        "headline": "Hang the towels",
+        "detail": "Find soap and toothbrushes"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "THIRD BOX",
+        "headline": "A morning plan",
+        "detail": "Unpack two mugs and the coffee"
+      },
+      {
+        "asset": "porch",
+        "kicker": "A PAUSE",
+        "headline": "Step outside",
+        "detail": "Take a picture of your first night"
+      }
+    ]
+  },
+  {
+    "id": "c72",
+    "format": "carousel",
+    "group": "Offer to closing",
+    "title": "A closing thank-you",
+    "description": "Share the story of a completed listing from the first photograph to the new owners’ arrival.",
+    "pages": [
+      {
+        "asset": "facade",
+        "kicker": "SOLD IN BETHESDA",
+        "headline": "18 Willow Lane",
+        "detail": "A look back at the sale"
+      },
+      {
+        "asset": "flowers",
+        "kicker": "THE FIRST DAY",
+        "headline": "Ready for pictures",
+        "detail": "A final touch from the sellers"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "THE OPEN HOUSE",
+        "headline": "Around the island",
+        "detail": "Thank you to everyone who came"
+      },
+      {
+        "asset": "keys",
+        "kicker": "CLOSING DAY",
+        "headline": "Keys exchanged",
+        "detail": "A new chapter for both households"
+      },
+      {
+        "asset": "rear",
+        "kicker": "A NOTE FROM MORGAN",
+        "headline": "Thank you",
+        "detail": "It was a pleasure to guide you"
+      }
+    ]
+  },
+  {
+    "id": "s33",
+    "format": "story",
+    "group": "Sneak peeks",
+    "title": "A clue at the sink",
+    "description": "Start with a kitchen detail and reveal the full room in the next frame.",
+    "pages": [
+      {
+        "asset": "sink",
+        "kicker": "ONE SMALL CLUE",
+        "headline": "Brass on stone",
+        "detail": "Can you guess the room?"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "THE REVEAL",
+        "headline": "Around the island",
+        "detail": "Reply for the full kitchen tour"
+      }
+    ]
+  },
+  {
+    "id": "s34",
+    "format": "story",
+    "group": "Sneak peeks",
+    "title": "Guess the front door",
+    "description": "Reveal a brick townhouse after a close view of the entry.",
+    "pages": [
+      {
+        "asset": "foyer",
+        "kicker": "NEW THIS WEEK",
+        "headline": "Where are we?",
+        "detail": "A cottage or a townhouse?"
+      },
+      {
+        "asset": "terrace",
+        "kicker": "THE STREET VIEW",
+        "headline": "Townhouse it is",
+        "detail": "Ask for the first tour times"
+      }
+    ]
+  },
+  {
+    "id": "s35",
+    "format": "story",
+    "group": "Sneak peeks",
+    "title": "Behind the garden wall",
+    "description": "Tease a villa with the view through the courtyard before showing the street elevation.",
+    "pages": [
+      {
+        "asset": "courtyard",
+        "kicker": "A PRIVATE PEEK",
+        "headline": "Under the arches",
+        "detail": "Wait for the view from the street"
+      },
+      {
+        "asset": "villa",
+        "kicker": "THE WHOLE HOUSE",
+        "headline": "A garden villa",
+        "detail": "Want to come inside?"
+      }
+    ]
+  },
+  {
+    "id": "s36",
+    "format": "story",
+    "group": "Sneak peeks",
+    "title": "Where the path leads",
+    "description": "Introduce a cottage by following its garden path to the front of the house.",
+    "pages": [
+      {
+        "asset": "flowers",
+        "kicker": "FIRST CLUE",
+        "headline": "White petals",
+        "detail": "A hint from the front garden"
+      },
+      {
+        "asset": "garden",
+        "kicker": "SECOND CLUE",
+        "headline": "Follow the path",
+        "detail": "The front door is just ahead"
+      },
+      {
+        "asset": "cottage",
+        "kicker": "COMING SOON",
+        "headline": "A stone cottage",
+        "detail": "Reply for the cottage preview"
+      }
+    ]
+  },
+  {
+    "id": "s37",
+    "format": "story",
+    "group": "Sneak peeks",
+    "title": "Two sides of Willow",
+    "description": "Lead with the rear elevation and reveal the address and the front of the house.",
+    "pages": [
+      {
+        "asset": "rear",
+        "kicker": "A DIFFERENT ANGLE",
+        "headline": "Recognize it?",
+        "detail": "Here’s the house from the garden"
+      },
+      {
+        "asset": "day",
+        "kicker": "BETHESDA, MD",
+        "headline": "18 Willow Lane",
+        "detail": "4 beds • 3.5 baths • 3,240 sq ft"
+      }
+    ]
+  },
+  {
+    "id": "s38",
+    "format": "story",
+    "group": "Sneak peeks",
+    "title": "From the sky down",
+    "description": "Move from an aerial perspective to the doorway in a compact preview.",
+    "pages": [
+      {
+        "asset": "aerial",
+        "kicker": "OVERHEAD",
+        "headline": "Find the house",
+        "detail": "Take a look at the whole lot"
+      },
+      {
+        "asset": "facade",
+        "kicker": "AT STREET LEVEL",
+        "headline": "A closer look",
+        "detail": "Start at the front walk"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "YOU’RE IN",
+        "headline": "Welcome inside",
+        "detail": "Ask Morgan for the next room"
+      }
+    ]
+  },
+  {
+    "id": "s39",
+    "format": "story",
+    "group": "Sneak peeks",
+    "title": "The view from here",
+    "description": "Start indoors and reveal the coast as the second frame.",
+    "pages": [
+      {
+        "asset": "lounge",
+        "kicker": "A ROOM WITH A VIEW",
+        "headline": "Beyond the glass",
+        "detail": "What would you like to see?"
+      },
+      {
+        "asset": "ocean",
+        "kicker": "THE REVEAL",
+        "headline": "Blue to the horizon",
+        "detail": "Reply for a tour by the sea"
+      }
+    ]
+  },
+  {
+    "id": "s40",
+    "format": "story",
+    "group": "Sneak peeks",
+    "title": "Before the lights come on",
+    "description": "Capture interest in an evening viewing with paired day and dusk exteriors.",
+    "pages": [
+      {
+        "asset": "day",
+        "kicker": "FIRST LOOK",
+        "headline": "In daylight",
+        "detail": "See the roofline against the sky"
+      },
+      {
+        "asset": "dusk",
+        "kicker": "SECOND LOOK",
+        "headline": "After sunset",
+        "detail": "Want a twilight appointment?"
+      }
+    ]
+  },
+  {
+    "id": "s41",
+    "format": "story",
+    "group": "Tour requests",
+    "title": "Pick a showing time",
+    "description": "Invite a direct reply about two available windows for a private visit.",
+    "pages": [
+      {
+        "asset": "day",
+        "asset2": "dusk",
+        "kicker": "PRIVATE VISITS",
+        "headline": "Early or late?",
+        "detail": "Send a morning or evening pick"
+      },
+      {
+        "asset": "keys",
+        "kicker": "18 WILLOW LANE",
+        "headline": "Choose your time",
+        "detail": "I’ll reply with available slots"
+      }
+    ]
+  },
+  {
+    "id": "s42",
+    "format": "story",
+    "group": "Tour requests",
+    "title": "A room worth returning for",
+    "description": "Invite open house visitors back to see one space in depth.",
+    "pages": [
+      {
+        "asset": "living",
+        "kicker": "SECOND SHOWING",
+        "headline": "One more look?",
+        "detail": "Tell me which room you remember"
+      },
+      {
+        "asset": "window",
+        "kicker": "YOUR NEXT VISIT",
+        "headline": "Take your time",
+        "detail": "Ask to see it in different light"
+      }
+    ]
+  },
+  {
+    "id": "s43",
+    "format": "story",
+    "group": "Tour requests",
+    "title": "Bring the measurements",
+    "description": "Offer a follow-up appointment for buyers deciding what furniture to bring.",
+    "pages": [
+      {
+        "asset": "sofa",
+        "kicker": "WILL IT FIT?",
+        "headline": "Bring the numbers",
+        "detail": "Start with your sofa length"
+      },
+      {
+        "asset": "dining",
+        "kicker": "MEASURE TOGETHER",
+        "headline": "Next, the table",
+        "detail": "Message me for a return visit"
+      }
+    ]
+  },
+  {
+    "id": "s44",
+    "format": "story",
+    "group": "Tour requests",
+    "title": "Tour from a distance",
+    "description": "Plan a personalized remote walkthrough for a buyer out of town.",
+    "pages": [
+      {
+        "asset": "aerial",
+        "kicker": "OUT OF TOWN?",
+        "headline": "A video visit",
+        "detail": "Tell me what you want to see"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "LIVE WALKTHROUGH",
+        "headline": "Start at the door",
+        "detail": "I’ll follow your room list"
+      },
+      {
+        "asset": "garden",
+        "kicker": "YOUR QUESTIONS",
+        "headline": "Stay for the yard",
+        "detail": "Reply with a time and time zone"
+      }
+    ]
+  },
+  {
+    "id": "s45",
+    "format": "story",
+    "group": "Tour requests",
+    "title": "The garden route",
+    "description": "Invite buyers to start an appointment outside before touring the home.",
+    "pages": [
+      {
+        "asset": "garden",
+        "kicker": "PRIVATE TOUR",
+        "headline": "Garden first?",
+        "detail": "Walk the grounds before the house"
+      },
+      {
+        "asset": "rear",
+        "kicker": "FROM THE BACK",
+        "headline": "Let’s go inside",
+        "detail": "Ask for an outdoor first stop"
+      }
+    ]
+  },
+  {
+    "id": "s46",
+    "format": "story",
+    "group": "Tour requests",
+    "title": "A plan before the visit",
+    "description": "Offer buyers a floor plan before they commit to an in-person tour.",
+    "pages": [
+      {
+        "asset": "stairs",
+        "kicker": "BEFORE YOU VISIT",
+        "headline": "Need a floor plan?",
+        "detail": "Reply PLAN for a closer look"
+      },
+      {
+        "asset": "office",
+        "kicker": "NEXT STEP",
+        "headline": "Pick two rooms",
+        "detail": "I’ll plan the tour around them"
+      }
+    ]
+  },
+  {
+    "id": "s47",
+    "format": "story",
+    "group": "Tour requests",
+    "title": "The coffee appointment",
+    "description": "Offer a conversation nearby before a showing.",
+    "pages": [
+      {
+        "asset": "cafe",
+        "kicker": "LET’S MEET",
+        "headline": "Coffee first?",
+        "detail": "Bring your shortlist to the table"
+      },
+      {
+        "asset": "town",
+        "kicker": "AFTER COFFEE",
+        "headline": "Walk the block",
+        "detail": "Ask for my next tour morning"
+      }
+    ]
+  },
+  {
+    "id": "s48",
+    "format": "story",
+    "group": "Tour requests",
+    "title": "Join the preview list",
+    "description": "Collect requests to see the next listing in a preferred home style.",
+    "pages": [
+      {
+        "asset": "modern",
+        "asset2": "cottage",
+        "kicker": "UPCOMING HOMES",
+        "headline": "Which front door?",
+        "detail": "Modern lines or cottage charm?"
+      },
+      {
+        "asset": "keys",
+        "kicker": "PRIVATE PREVIEWS",
+        "headline": "Get the next date",
+        "detail": "Reply with your favorite style"
+      }
+    ]
+  },
+  {
+    "id": "s49",
+    "format": "story",
+    "group": "Ask an agent",
+    "title": "What would you change?",
+    "description": "Invite buyers to ask about a practical detail in the home.",
+    "pages": [
+      {
+        "asset": "kitchen",
+        "kicker": "ASK MORGAN",
+        "headline": "One change?",
+        "detail": "What would you move here?"
+      },
+      {
+        "asset": "sink",
+        "kicker": "DETAIL CHECK",
+        "headline": "Look a little closer",
+        "detail": "Send a question about the kitchen"
+      }
+    ]
+  },
+  {
+    "id": "s50",
+    "format": "story",
+    "group": "Ask an agent",
+    "title": "The room count question",
+    "description": "Follow the bedroom count with an offer to provide more information about the rooms.",
+    "pages": [
+      {
+        "asset": "bedroom",
+        "kicker": "18 WILLOW LANE",
+        "headline": "How many rooms?",
+        "detail": "Start with the bedrooms"
+      },
+      {
+        "asset": "guestBed",
+        "kicker": "THE ANSWER",
+        "headline": "Four bedrooms",
+        "detail": "Ask for individual dimensions"
+      }
+    ]
+  },
+  {
+    "id": "s51",
+    "format": "story",
+    "group": "Ask an agent",
+    "title": "The price question",
+    "description": "Reveal the asking price in a second frame with the address.",
+    "pages": [
+      {
+        "asset": "day",
+        "kicker": "BETHESDA, MD",
+        "headline": "What’s the price?",
+        "detail": "4 beds • 3.5 baths • 3,240 sq ft"
+      },
+      {
+        "asset": "dusk",
+        "kicker": "18 WILLOW LANE",
+        "headline": "$1,285,000",
+        "detail": "Reply for the property sheet"
+      }
+    ]
+  },
+  {
+    "id": "s52",
+    "format": "story",
+    "group": "Ask an agent",
+    "title": "A local question box",
+    "description": "Ask buyers what they want to know about the area and offer a walking route.",
+    "pages": [
+      {
+        "asset": "town",
+        "kicker": "ASK A LOCAL",
+        "headline": "New to Bethesda?",
+        "detail": "What would you like to find?"
+      },
+      {
+        "asset": "market",
+        "asset2": "park",
+        "kicker": "A LOCAL WALK",
+        "headline": "Shops or parks?",
+        "detail": "I’ll send a route for your pick"
+      }
+    ]
+  },
+  {
+    "id": "s53",
+    "format": "story",
+    "group": "Ask an agent",
+    "title": "Which fixtures stay?",
+    "description": "Encourage buyers to ask for the listing’s current inclusions.",
+    "pages": [
+      {
+        "asset": "dining",
+        "kicker": "BUYER QUESTION",
+        "headline": "Does it stay?",
+        "detail": "Have your eye on a light fixture?"
+      },
+      {
+        "asset": "office",
+        "kicker": "LISTING DETAILS",
+        "headline": "Let’s check",
+        "detail": "Ask me for the inclusions list"
+      }
+    ]
+  },
+  {
+    "id": "s54",
+    "format": "story",
+    "group": "Ask an agent",
+    "title": "A seller’s first step",
+    "description": "Start a one-on-one conversation about a seller’s target timeline.",
+    "pages": [
+      {
+        "asset": "porch",
+        "kicker": "READY TO SELL?",
+        "headline": "Where to start?",
+        "detail": "What month would you like to move?"
+      },
+      {
+        "asset": "office",
+        "kicker": "WORKING BACKWARD",
+        "headline": "A plan for photos",
+        "detail": "Ask me to sketch out the dates"
+      }
+    ]
+  },
+  {
+    "id": "s55",
+    "format": "story",
+    "group": "Ask an agent",
+    "title": "The pet question",
+    "description": "Ask what an outdoor space needs for a buyer’s pets.",
+    "pages": [
+      {
+        "asset": "garden",
+        "kicker": "ASK MORGAN",
+        "headline": "What about the dog?",
+        "detail": "What matters most in a yard?"
+      },
+      {
+        "asset": "trail",
+        "kicker": "ON THE NEXT TOUR",
+        "headline": "Bring a question",
+        "detail": "Ask about gates or daily walks"
+      }
+    ]
+  },
+  {
+    "id": "s56",
+    "format": "story",
+    "group": "Ask an agent",
+    "title": "An open question",
+    "description": "Offer a personal answer to a question that didn't come up during the showing.",
+    "pages": [
+      {
+        "asset": "foyer",
+        "kicker": "AFTER THE TOUR",
+        "headline": "Forgot to ask?",
+        "detail": "A question on the way home?"
+      },
+      {
+        "asset": "study",
+        "kicker": "REED & CO.",
+        "headline": "Send it here",
+        "detail": "Morgan Reed  /  (301) 555-0184"
+      }
+    ]
+  },
+  {
+    "id": "s57",
+    "format": "story",
+    "group": "Behind the scenes",
+    "title": "The shot list",
+    "description": "Show how an agent prepares the photographer’s route through the home.",
+    "pages": [
+      {
+        "asset": "office",
+        "kicker": "BEFORE PHOTOS",
+        "headline": "The shot list",
+        "detail": "Choose three views to lead with"
+      },
+      {
+        "asset": "day",
+        "kicker": "FIRST FRAME",
+        "headline": "The full house",
+        "detail": "Leave space around the roofline"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "SECOND FRAME",
+        "headline": "Where we gather",
+        "detail": "What should the third shot be?"
+      }
+    ]
+  },
+  {
+    "id": "s58",
+    "format": "story",
+    "group": "Behind the scenes",
+    "title": "A single stem",
+    "description": "Demonstrate how a simple arrangement can finish a dining table.",
+    "pages": [
+      {
+        "asset": "flowers",
+        "kicker": "STYLING DAY",
+        "headline": "Just a few stems",
+        "detail": "Trim the tallest flowers first"
+      },
+      {
+        "asset": "table",
+        "kicker": "THE WIDE VIEW",
+        "headline": "Across the table",
+        "detail": "Can everyone still see across?"
+      }
+    ]
+  },
+  {
+    "id": "s59",
+    "format": "story",
+    "group": "Behind the scenes",
+    "title": "The light check",
+    "description": "Share the process of selecting an appointment for interior photography.",
+    "pages": [
+      {
+        "asset": "window",
+        "kicker": "ON LOCATION",
+        "headline": "Follow the light",
+        "detail": "Which room gets the first sun?"
+      },
+      {
+        "asset": "living",
+        "kicker": "PHOTO PLANNING",
+        "headline": "Watch the shadows",
+        "detail": "I’m picking a time for this room"
+      }
+    ]
+  },
+  {
+    "id": "s60",
+    "format": "story",
+    "group": "Behind the scenes",
+    "title": "The last five minutes",
+    "description": "Show visitors how the agent gets ready to open the doors.",
+    "pages": [
+      {
+        "asset": "porch",
+        "kicker": "FIVE MINUTES LEFT",
+        "headline": "Sweep the steps",
+        "detail": "One last look at the entrance"
+      },
+      {
+        "asset": "foyer",
+        "kicker": "TWO MINUTES LEFT",
+        "headline": "Clear the hall",
+        "detail": "Leave space for arriving guests"
+      },
+      {
+        "asset": "keys",
+        "kicker": "OPEN HOUSE",
+        "headline": "Doors open",
+        "detail": "Come say hello to Morgan"
+      }
+    ]
+  },
+  {
+    "id": "s61",
+    "format": "story",
+    "group": "Behind the scenes",
+    "title": "Two cover contenders",
+    "description": "Invite followers to choose the lead photo for the property listing.",
+    "pages": [
+      {
+        "asset": "kitchen",
+        "asset2": "garden",
+        "kicker": "PICK THE COVER",
+        "headline": "Inside or outside?",
+        "detail": "Would you lead with the garden?"
+      },
+      {
+        "asset": "day",
+        "kicker": "THE CLASSIC SHOT",
+        "headline": "Or the whole house?",
+        "detail": "Reply with your cover choice"
+      }
+    ]
+  },
+  {
+    "id": "s62",
+    "format": "story",
+    "group": "Behind the scenes",
+    "title": "The twilight wait",
+    "description": "Show how a house changes in the minutes before an evening exterior photograph.",
+    "pages": [
+      {
+        "asset": "patio",
+        "kicker": "ON LOCATION",
+        "headline": "The light is fading",
+        "detail": "Time to switch on the lamps"
+      },
+      {
+        "asset": "dusk",
+        "kicker": "THE FINAL FRAME",
+        "headline": "There it is",
+        "detail": "Save this view for the tour"
+      }
+    ]
+  },
+  {
+    "id": "s63",
+    "format": "story",
+    "group": "Behind the scenes",
+    "title": "A neighborhood scout",
+    "description": "Show how the team checks a route for a neighborhood guide.",
+    "pages": [
+      {
+        "asset": "town",
+        "kicker": "REED & CO.",
+        "headline": "Route scouting",
+        "detail": "We’re walking the next guide"
+      },
+      {
+        "asset": "bakery",
+        "kicker": "THE FIRST STOP",
+        "headline": "Follow the scent",
+        "detail": "Where should we stop for lunch?"
+      }
+    ]
+  },
+  {
+    "id": "s64",
+    "format": "story",
+    "group": "Behind the scenes",
+    "title": "Before the keys change hands",
+    "description": "Share a small handover ritual with new homeowners.",
+    "pages": [
+      {
+        "asset": "keys",
+        "kicker": "CLOSING WEEK",
+        "headline": "The spare set",
+        "detail": "Gathering keys for the new owners"
+      },
+      {
+        "asset": "flowers",
+        "kicker": "ONE LAST TOUCH",
+        "headline": "A welcome bouquet",
+        "detail": "Which flowers say welcome home?"
+      }
+    ]
+  },
+  {
+    "id": "s65",
+    "format": "story",
+    "group": "Seasonal stories",
+    "title": "First signs of spring",
+    "description": "Use a flower detail and a garden view to open the spring viewing calendar.",
+    "pages": [
+      {
+        "asset": "flowers",
+        "kicker": "THE FIRST BLOOMS",
+        "headline": "Spring is here",
+        "detail": "A fresh cutting for the table"
+      },
+      {
+        "asset": "garden",
+        "kicker": "THIS WEEKEND",
+        "headline": "Walk the garden",
+        "detail": "Ask for a spring appointment"
+      }
+    ]
+  },
+  {
+    "id": "s66",
+    "format": "story",
+    "group": "Seasonal stories",
+    "title": "The longer evening",
+    "description": "Invite viewers to arrange a later visit as the days get longer.",
+    "pages": [
+      {
+        "asset": "day",
+        "kicker": "SPRING HOURS",
+        "headline": "More daylight",
+        "detail": "There’s time after work"
+      },
+      {
+        "asset": "patio",
+        "kicker": "AFTER FIVE",
+        "headline": "Meet on the patio",
+        "detail": "Reply for an evening tour"
+      }
+    ]
+  },
+  {
+    "id": "s67",
+    "format": "story",
+    "group": "Seasonal stories",
+    "title": "A summer invitation",
+    "description": "Show buyers two places to spend a warm weekend afternoon.",
+    "pages": [
+      {
+        "asset": "pool",
+        "asset2": "porch",
+        "kicker": "SUMMER PLANS",
+        "headline": "Swim or swing?",
+        "detail": "Pick your afternoon spot"
+      },
+      {
+        "asset": "rear",
+        "kicker": "WEEKEND TOUR",
+        "headline": "See both outside",
+        "detail": "Ask for a walk around the house"
+      }
+    ]
+  },
+  {
+    "id": "s68",
+    "format": "story",
+    "group": "Seasonal stories",
+    "title": "Market to table",
+    "description": "Use a three-frame summer itinerary to connect local shopping to a meal at home.",
+    "pages": [
+      {
+        "asset": "market",
+        "kicker": "SUMMER MORNING",
+        "headline": "Choose what’s ripe",
+        "detail": "A bag of fruit for the table"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "BACK AT HOME",
+        "headline": "Slice and share",
+        "detail": "Set a plate out on the island"
+      },
+      {
+        "asset": "table",
+        "kicker": "BY EVENING",
+        "headline": "Dinner is served",
+        "detail": "What would you bring?"
+      }
+    ]
+  },
+  {
+    "id": "s69",
+    "format": "story",
+    "group": "Seasonal stories",
+    "title": "The autumn reading list",
+    "description": "Pair a local bookstore visit with the home's reading room.",
+    "pages": [
+      {
+        "asset": "bookshop",
+        "kicker": "AUTUMN IN TOWN",
+        "headline": "One new book",
+        "detail": "What’s on your reading list?"
+      },
+      {
+        "asset": "study",
+        "kicker": "AUTUMN AT HOME",
+        "headline": "One quiet hour",
+        "detail": "Ask for a look at the library"
+      }
+    ]
+  },
+  {
+    "id": "s70",
+    "format": "story",
+    "group": "Seasonal stories",
+    "title": "A place at the table",
+    "description": "Invite viewers to think about the size of a holiday gathering.",
+    "pages": [
+      {
+        "asset": "dining",
+        "kicker": "HOLIDAY PLANS",
+        "headline": "How many guests?",
+        "detail": "Count the chairs you’ll need"
+      },
+      {
+        "asset": "table",
+        "kicker": "HOSTING CHECK",
+        "headline": "One extra seat",
+        "detail": "Ask for dining room dimensions"
+      }
+    ]
+  },
+  {
+    "id": "s71",
+    "format": "story",
+    "group": "Seasonal stories",
+    "title": "An overnight forecast",
+    "description": "Help viewers picture hosting guests in the winter months.",
+    "pages": [
+      {
+        "asset": "guestBed",
+        "kicker": "WINTER VISIT",
+        "headline": "Company coming?",
+        "detail": "Start with the spare room"
+      },
+      {
+        "asset": "kitchen",
+        "kicker": "THE NEXT MORNING",
+        "headline": "Coffee for all",
+        "detail": "Who gets up first at your house?"
+      }
+    ]
+  },
+  {
+    "id": "s72",
+    "format": "story",
+    "group": "Seasonal stories",
+    "title": "A fresh start in January",
+    "description": "Use a new-year planning prompt to gather buyer priorities.",
+    "pages": [
+      {
+        "asset": "town",
+        "kicker": "A NEW YEAR",
+        "headline": "A new address?",
+        "detail": "Name one thing you want nearby"
+      },
+      {
+        "asset": "day",
+        "kicker": "YOUR FIRST TOUR",
+        "headline": "Start a shortlist",
+        "detail": "Send your top three priorities"
+      }
+    ]
+  },
+  {
+    "id": "s73",
+    "format": "story",
+    "group": "Offer updates",
+    "title": "Before you make an offer",
+    "description": "Offer to send listing materials before a buyer’s next conversation.",
+    "pages": [
+      {
+        "asset": "day",
+        "kicker": "18 WILLOW LANE",
+        "headline": "Thinking it over?",
+        "detail": "I can send the property details"
+      },
+      {
+        "asset": "office",
+        "kicker": "BUYER QUESTIONS",
+        "headline": "What do you need?",
+        "detail": "Reply for the listing packet"
+      }
+    ]
+  },
+  {
+    "id": "s74",
+    "format": "story",
+    "group": "Offer updates",
+    "title": "An offer on the table",
+    "description": "Update prospective buyers with a way to ask about current timing.",
+    "pages": [
+      {
+        "asset": "table",
+        "kicker": "LISTING NEWS",
+        "headline": "Offer received",
+        "detail": "An update on 18 Willow Lane"
+      },
+      {
+        "asset": "keys",
+        "kicker": "REED & CO.",
+        "headline": "Need the timing?",
+        "detail": "Contact Morgan for details"
+      }
+    ]
+  },
+  {
+    "id": "s75",
+    "format": "story",
+    "group": "Offer updates",
+    "title": "The review reminder",
+    "description": "Share an editable reminder for buyers following an upcoming review.",
+    "pages": [
+      {
+        "asset": "dusk",
+        "kicker": "OFFER REMINDER",
+        "headline": "Review on Friday",
+        "detail": "18 Willow Lane • Bethesda, MD"
+      },
+      {
+        "asset": "study",
+        "kicker": "NEXT STEP",
+        "headline": "Check the time",
+        "detail": "Ask for current instructions"
+      }
+    ]
+  },
+  {
+    "id": "s76",
+    "format": "story",
+    "group": "Offer updates",
+    "title": "Under contract at Willow",
+    "description": "Thank visitors after an offer is accepted and invite requests for similar homes.",
+    "pages": [
+      {
+        "asset": "facade",
+        "kicker": "JUST IN",
+        "headline": "Under contract",
+        "detail": "Thank you for touring Willow Lane"
+      },
+      {
+        "asset": "town",
+        "kicker": "STILL LOOKING?",
+        "headline": "Nearby listings",
+        "detail": "Tell me what caught your eye"
+      }
+    ]
+  },
+  {
+    "id": "s77",
+    "format": "story",
+    "group": "Offer updates",
+    "title": "A return to market",
+    "description": "Tell interested viewers that appointments have reopened.",
+    "pages": [
+      {
+        "asset": "porch",
+        "kicker": "LISTING NEWS",
+        "headline": "Back on the market",
+        "detail": "Showing times have reopened"
+      },
+      {
+        "asset": "living",
+        "kicker": "COME INSIDE",
+        "headline": "Take a fresh look",
+        "detail": "Ask for the latest tour slots"
+      }
+    ]
+  },
+  {
+    "id": "s78",
+    "format": "story",
+    "group": "Offer updates",
+    "title": "An updated asking price",
+    "description": "Pair an editable price announcement with a return visit invitation.",
+    "pages": [
+      {
+        "asset": "villa",
+        "kicker": "PRICE UPDATE",
+        "headline": "A new asking price",
+        "detail": "Reply for the latest listing sheet"
+      },
+      {
+        "asset": "courtyard",
+        "kicker": "PRIVATE SHOWING",
+        "headline": "Visit the villa",
+        "detail": "Let’s find time for another look"
+      }
+    ]
+  },
+  {
+    "id": "s79",
+    "format": "story",
+    "group": "Offer updates",
+    "title": "One more appointment",
+    "description": "Offer a return visit focused on outstanding questions before a decision.",
+    "pages": [
+      {
+        "asset": "kitchen",
+        "kicker": "SECOND VISIT",
+        "headline": "Still on your list?",
+        "detail": "What would you check again?"
+      },
+      {
+        "asset": "stairs",
+        "kicker": "BEFORE YOU DECIDE",
+        "headline": "Bring your questions",
+        "detail": "Book a focused return tour"
+      }
+    ]
+  },
+  {
+    "id": "s80",
+    "format": "story",
+    "group": "Offer updates",
+    "title": "A handover in three frames",
+    "description": "Celebrate a closed sale with a short visual thank-you from the agent.",
+    "pages": [
+      {
+        "asset": "day",
+        "kicker": "SOLD",
+        "headline": "18 Willow Lane",
+        "detail": "A last look from the street"
+      },
+      {
+        "asset": "keys",
+        "kicker": "HANDOVER DAY",
+        "headline": "A new set of keys",
+        "detail": "Congratulations to the new owners"
+      },
+      {
+        "asset": "flowers",
+        "kicker": "FROM MORGAN REED",
+        "headline": "With thanks",
+        "detail": "Thank you for trusting our team"
+      }
+    ]
+  }
+]

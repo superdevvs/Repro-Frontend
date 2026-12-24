@@ -1,5 +1,8 @@
 import { styleAccent } from '../studioProject';
 import { useLayers } from '../useLayers';
+import { useStudioMedia, type StudioMediaItem } from '../media';
+import { accept, clock, seconds, observeCanvas, clipDuration, withPages, replaceMedia } from './sceneTools';
+import { samplePhoto } from './templateArt';
 import { LayerHandles, LayerPanel } from '../LayerEditor';
 import { RobbiePanel } from '../RobbiePanel';
 import { Sparkles, Shapes } from 'lucide-react';
@@ -52,6 +55,7 @@ import { EditorControls, type Panel } from './EditorControls';
 import { EditorExport } from './EditorExport';
 import { usePlayback } from './editorPlayback';
 import './editor.css';
+import './socialEditor.css';
 
 const tools = [
   ['Templates', LayoutTemplate],
@@ -64,11 +68,6 @@ const tools = [
   ['Design', SlidersHorizontal],
   ['Pages', Layers],
 ] as const;
-const accept = 'image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime';
-const clock = (sec: number) =>
-  [Math.floor(sec / 60), Math.floor(sec) % 60].map((n) => String(n).padStart(2, '0')).join(':');
-const seconds = (n: number) => Math.round(n * 10) / 10;
-
 function Thumb({ media }: { media?: SocialMedia }) {
   if (!media) return <Type />;
   if (!media.url) return <ImageOff aria-label="Missing media" />;
@@ -79,47 +78,6 @@ function Thumb({ media }: { media?: SocialMedia }) {
   );
 }
 
-function clipDuration(file: File): Promise<number> {
-  const source = document.createElement('video');
-  const url = URL.createObjectURL(file);
-  return new Promise<number>((resolve, reject) => {
-    const timer = setTimeout(fail, 12000);
-    function fail() {
-      reject(Error('This clip cannot be read. Try an H.264 MP4 video.'));
-    }
-    source.preload = 'metadata';
-    source.onloadedmetadata = () => {
-      clearTimeout(timer);
-      if (source.videoWidth && Number.isFinite(source.duration) && source.duration > 0)
-        resolve(source.duration);
-      else fail();
-    };
-    source.onerror = () => {
-      clearTimeout(timer);
-      fail();
-    };
-    source.src = url;
-  }).finally(() => URL.revokeObjectURL(url));
-}
-
-function withPages(d: SocialDesign, scenes: SocialScene[]): SocialDesign {
-  const cover = scenes.findIndex((s) => s.id === d.scenes[d.cover]?.id);
-  const format = d.format === 'image' && scenes.length > 1 ? 'carousel' : d.format;
-  return { ...d, format, scenes, cover: Math.max(0, cover) };
-}
-function replaceMedia(s: SocialScene, media: SocialMedia): SocialScene {
-  return {
-    ...s,
-    media,
-    trim: 0,
-    x: 0.5,
-    y: 0.5,
-    zoom: 1,
-    alt: '',
-    duration: media.kind === 'video' && media.duration ? Math.min(15, media.duration) : s.duration,
-  };
-}
-
 export function Editor({
   design: d,
   media = [],
@@ -128,6 +86,7 @@ export function Editor({
   onChange,
   onBack,
   onUpload,
+  onImportMedia,
   isSessionCurrent = () => true,
   onSave,
   generate,
@@ -140,11 +99,14 @@ export function Editor({
   loadingMore,
   remaining,
 }: EditorProps) {
+  const { openMedia, selection } = useStudioMedia();
   const [current, select] = useState(0);
   const index = Math.min(current, d.scenes.length - 1);
   const s = d.scenes[index];
   const missing = !!s.media && !s.media.url;
   const blocked = unavailable || d.scenes.some((scene) => scene.media && !scene.media.url);
+  const stageRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => observeCanvas(stageRef.current, d.width, d.height), [d.width, d.height]);
   const latest = useRef(d);
   useLayoutEffect(() => {
     latest.current = d;
@@ -296,7 +258,7 @@ export function Editor({
     const target = scenes.findIndex((scene) => scene.id === targetId);
     if (target < 0) return notify('The original page was removed. Choose the uploaded file from Photos.');
     const scene = scenes[target];
-    const replace = !insert || !scene.media;
+    const replace = !insert || !(scene.media || scene.art?.sample);
     const at = replace ? target : target + 1;
     if (scenes.length + items.length - Number(replace) > 20)
       return notify('A design can have up to 20 pages or scenes.');
@@ -319,7 +281,7 @@ export function Editor({
     if (files.some((f) => !accept.split(',').includes(f.type) || f.size > 150 * 1024 * 1024)) {
       return notify('Use JPEG, PNG, WebP, MP4, WebM or MOV files up to 150 MB each.');
     }
-    if (files.length + d.scenes.length - Number(!insert || !target.media) > 20) {
+    if (files.length + d.scenes.length - Number(!insert || !(target.media || target.art?.sample)) > 20) {
       return notify('Select fewer files. A design can have up to 20 pages or scenes.');
     }
     player.pause();
@@ -348,18 +310,36 @@ export function Editor({
       }
     }
   }
+  async function addFromLibrary(items: StudioMediaItem[], insert: boolean, targetId = s.id) {
+    if (!onImportMedia || !items.length || disabled || !mounted.current || !isSessionCurrent()) return;
+    busy(true);
+    notify('');
+    player.pause();
+    try {
+      const loaded = await onImportMedia(items);
+      if (mounted.current && isSessionCurrent()) insertMedia(loaded, insert, targetId);
+    } catch (e) {
+      if (mounted.current && isSessionCurrent())
+        notify(e instanceof Error ? e.message : 'These photos could not be opened.');
+    } finally {
+      if (mounted.current && isSessionCurrent()) busy(false);
+    }
+  }
   function drop(e: DragEvent, to: number) {
     e.preventDefault();
     if (disabled || !d.scenes[to]) return;
     const targetId = d.scenes[to].id;
     const from = e.dataTransfer.getData('application/x-studio-scene');
     if (from) return move(Number(from), to);
-    const item = allMedia.find((m) => m.id === e.dataTransfer.getData('application/x-studio-asset'));
+    const id = e.dataTransfer.getData('application/x-studio-asset');
+    const picked = selection.find((a) => a.id === id);
+    const item = allMedia.find((m) => m.id === id);
     if (item) insertMedia([item], false, targetId);
+    else if (picked) void addFromLibrary([picked], false, targetId);
     else if (e.dataTransfer.files.length) void upload(Array.from(e.dataTransfer.files), false, targetId);
   }
   function dragPhoto(e: PointerEvent<HTMLCanvasElement>) {
-    if (!s.media || player.playing) return;
+    if ((!s.media && !s.art?.sample) || player.playing) return;
     const origin = drag.current;
     if (!origin) return;
     edit({
@@ -380,7 +360,7 @@ export function Editor({
       className="se-page"
       style={{ background: scene.background ?? '#0a393c' }}
     >
-      <Thumb media={scene.media} />
+      <Thumb media={scene.media ?? samplePhoto(scene.art?.sample)} />
       <span>{i + 1}</span>
     </button>
   ));
@@ -394,7 +374,41 @@ export function Editor({
           Insert
         </button>
       </div>
-      <button className="se-blue" onClick={() => input.current.click()}>
+      {onImportMedia && (
+        <>
+          <button
+            className="se-blue"
+            disabled={disabled}
+            onClick={() =>
+              openMedia({
+                max: Math.max(1, 20 - d.scenes.length + Number(!append || !(s.media || s.art?.sample))),
+                onApply: (items) => void addFromLibrary(items, append),
+              })
+            }
+          >
+            <Images />
+            Choose photos
+          </button>
+          {selection.length > 0 && (
+            <div className="se-photos">
+              {selection
+                .filter((p) => !allMedia.some((m) => m.id === p.id))
+                .map((item) => (
+                  <button
+                    key={item.id}
+                    draggable
+                    aria-label={'Add ' + item.name}
+                    onDragStart={(e) => e.dataTransfer.setData('application/x-studio-asset', item.id)}
+                    onClick={() => void addFromLibrary([item], append)}
+                  >
+                    <img src={item.thumbnail || item.url} draggable={false} alt="" />
+                  </button>
+                ))}
+            </div>
+          )}
+        </>
+      )}
+      <button className={onImportMedia ? 'se-outline' : 'se-blue'} onClick={() => input.current.click()}>
         <Upload />
         Upload media
       </button>
@@ -454,7 +468,12 @@ export function Editor({
           <strong>{title}</strong>
         )}
         <small>
-          {d.format[0].toUpperCase() + d.format.slice(1)} / {d.width} × {d.height} px
+          {d.format === 'reel'
+            ? 'Vertical video'
+            : d.format === 'image'
+              ? 'Post'
+              : d.format[0].toUpperCase() + d.format.slice(1)}{' '}
+          / {d.width} × {d.height} px
           {vertical && ' / ' + seconds(player.duration) + ' sec'}
         </small>
       </div>
@@ -515,7 +534,7 @@ export function Editor({
           onReview();
         }}
       >
-        Review {d.format === 'reel' ? 'reel' : 'post'}
+        Review {d.format === 'reel' ? 'video' : 'post'}
       </button>
     </header>
   );
@@ -573,11 +592,14 @@ export function Editor({
             }}
           >
             <span>
-              <Thumb media={scene.media} />
+              <Thumb media={scene.media ?? samplePhoto(scene.art?.sample)} />
             </span>
             <span>
               <strong title={scene.headline || scene.media?.name}>
-                {scene.headline || scene.media?.name || 'Untitled'}
+                {scene.headline ||
+                  scene.layers?.filter((l) => l.kind === 'text')[1]?.text ||
+                  scene.media?.name ||
+                  'Untitled'}
               </strong>
               <small>
                 Scene {i + 1} · {seconds(scene.duration)} sec
@@ -616,7 +638,7 @@ export function Editor({
       </button>
       <button onClick={() => open('Design')}>
         <SlidersHorizontal />
-        Adjust
+        Resize
       </button>
       <button onClick={() => open('Pages')}>
         <Layers />
@@ -691,7 +713,7 @@ export function Editor({
       </div>
       <button className="se-track" onClick={() => open('Text')}>
         <Type />
-        <span>{s.headline || 'Add scene title'}</span>
+        <span>{s.headline || s.layers?.filter((l) => l.kind === 'text')[1]?.text || 'Add scene title'}</span>
       </button>
       <button className="se-track" onClick={() => open('Music')}>
         <Music2 />
@@ -750,7 +772,12 @@ export function Editor({
               ) : (
                 toolbar
               )}
-              <div className="se-fit" onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(e, index)}>
+              <div
+                className="se-fit"
+                ref={stageRef}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => drop(e, index)}
+              >
                 {missing && (
                   <div className="se-busy se-missing" role="alert">
                     <ImageOff />
@@ -770,7 +797,7 @@ export function Editor({
                   className="se-art"
                   style={{
                     aspectRatio: d.width + '/' + d.height,
-                    width: 'min(100cqw, ' + (100 * d.width) / d.height + 'cqh)',
+                    width: 'var(--art-width, 100%)',
                     transform: 'scale(' + (vertical ? 1 : zoom) + ')',
                   }}
                 >
@@ -941,7 +968,7 @@ export function Editor({
               onReview();
             }}
           >
-            Review {d.format === 'reel' ? 'reel' : 'post'}
+            Review {d.format === 'reel' ? 'video' : 'post'}
           </button>
         </div>
       </fieldset>

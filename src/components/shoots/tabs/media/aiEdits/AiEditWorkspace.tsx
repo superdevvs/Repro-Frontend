@@ -78,9 +78,11 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
   const { select, setSettings, selection } = session;
   useEffect(() => {
     if (!path || openedPreset.current === path || selection || typeof model.openAiEdits !== 'string') return;
-    if (!catalog?.scene.tools.includes('holiday') || !catalog.tools.some(tool => tool.id === 'holiday')) return;
+    const requested = model.openAiEdits;
+    const toolId = requested === 'holiday-image' || requested === 'holiday-video' ? 'holiday' : requested;
+    if (!catalog?.scene.tools.includes(toolId) || !catalog.tools.some(tool => tool.id === toolId)) return;
     openedPreset.current = path;
-    select('holiday');
+    select(toolId);
     if (model.openAiEdits === 'holiday-video') setSettings(current => ({ ...current, video: true }));
   }, [path, model.openAiEdits, catalog, select, setSettings, selection]);
   const showReview = (selected: EditJob, trigger?: HTMLButtonElement) => {

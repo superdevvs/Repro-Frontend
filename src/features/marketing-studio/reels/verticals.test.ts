@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { readRecovery, writeRecovery } from './reelRecovery';
+import { afterAll, describe, expect, it } from 'vitest';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { defaultHost, allRecipes, presenterMotion, verticalById, verticalCards } from './verticals';
+import {
+  asTemplate,
+  duration,
+  indexAt,
+  samplePath,
+  sourceWindow,
+  startAt,
+  takeTimeline,
+  validRecipe,
+} from './reelModel';
+import plans from './storyboards.json';
+
+const stills = new Set<number>();
+const orders: { id: number; title: string; timeline: ReturnType<typeof takeTimeline> }[] = [];
+describe('Vertical video production catalog', () => {
+  it('keeps identifiers stable across both libraries', () => {
+    expect(verticalCards).toHaveLength(188);
+    expect(allRecipes).toHaveLength(200);
+    expect(new Set(allRecipes.map((r) => r.id)).size).toBe(200);
+    expect(verticalCards.filter((c) => c.host)).toHaveLength(53);
+    expect(verticalCards.filter((c) => c.group === 'House')).toHaveLength(50);
+    expect(verticalCards.filter((c) => c.group === 'Drone')).toHaveLength(10);
+    expect(verticalCards.filter((c) => c.group === 'Camera')).toHaveLength(20);
+  });
+  it.each(allRecipes)('$id $name loads, validates, orders all shots and reopens', (r) => {
+    const restored = JSON.parse(JSON.stringify(r));
+    expect(validRecipe(restored)).toBe(true);
+    const key = 'restore:' + r.id;
+    const projectId = crypto.randomUUID();
+    expect(writeRecovery(key, { recipe: r, editIds: [], version: 2, projectId })).toBe(true);
+    expect(readRecovery(key, projectId, 2)?.recipe).toEqual(restored);
+    expect(readRecovery(key, projectId, 3)).toBeUndefined();
+    writeRecovery(key);
+    expect(validRecipe(asTemplate(r, 'Layout'))).toBe(true);
+    const card = verticalById.get(r.id);
+    if (card) {
+      const plan = plans.find((p) => p.id === r.id - 1000);
+      expect(duration(r)).toBe(plan.seconds);
+      expect(card.recipe.shots.length).toBe(plan.beats.length);
+      const jpg = readFileSync(join('public', card.cover));
+      expect(jpg.readUInt16BE()).toBe(0xffd8);
+      expect(jpg.readUInt16BE(jpg.length - 2)).toBe(0xffd9);
+    }
+    const host = defaultHost(r.id);
+    const choices = r.shots.map((shot, i) => {
+      expect(indexAt(r, startAt(r, i))).toBe(i);
+      expect(indexAt(r, startAt(r, i + 1) - 0.01)).toBe(i);
+      for (const rate of [0.25, 1, 4]) {
+        const w = sourceWindow({ ...shot, speed: rate }, 5);
+        expect(w.span).toBeGreaterThan(0);
+        expect(w.trim + w.span).toBeLessThan(5);
+      }
+      if (!stills.has(shot.clip)) {
+        expect(
+          readFileSync(join('public', samplePath(shot.clip, 'mp4')))
+            .subarray(4, 8)
+            .toString(),
+        ).toBe('ftyp');
+        expect(readFileSync(join('public', samplePath(shot.clip))).readUInt16BE()).toBe(0xffd8);
+        stills.add(shot.clip);
+      }
+      if (card) {
+        expect(shot.motion).toBeTruthy();
+        expect(shot.motion).not.toMatch(/undefined|null/);
+      }
+      return {
+        mediaId: 'm' + (i + 1),
+        motion:
+          shot.motion ||
+          'Move slowly toward the focal point. Keep the structure, dimensions and furnishings unchanged.',
+        presenter: host,
+      };
+    });
+    const timeline = takeTimeline(choices);
+    const clips = timeline.variants[0].clips;
+    expect(clips.map((c) => c.mediaId)).toEqual(choices.map((c) => c.mediaId));
+    expect(new Set(clips.map((c) => c.id)).size).toBe(r.shots.length);
+    expect(clips.every((c) => c.duration === 5 && !!c.effect)).toBe(true);
+    if (card?.host) {
+      for (const mode of ['male', 'female', 'portrait'] as const) {
+        const presenter = mode === 'portrait' ? { mode, assetId: 'private', consent: true } : { mode };
+        const adapted = takeTimeline(
+          choices.map((v, i) => ({ ...v, motion: presenterMotion(v.motion, presenter, r, i), presenter })),
+        );
+        expect(
+          adapted.variants[0].clips.every(
+            (c) => c.effect && 'prompt' in c.effect && c.effect.presenter?.mode === mode,
+          ),
+        ).toBe(true);
+      }
+    }
+    orders.push({ id: r.id, title: r.name, timeline });
+  });
+  it('rejects incomplete or conflicting takes', () => {
+    expect(() => takeTimeline([{ mediaId: 'p', motion: ' ' }])).toThrow();
+    expect(() => takeTimeline([{ mediaId: 'p', motion: 'walk', presenter: { mode: 'portrait' } }])).toThrow();
+    expect(() =>
+      takeTimeline([{ mediaId: 'p', motion: 'walk', preset: 'slow-glide', presenter: { mode: 'male' } }]),
+    ).toThrow();
+  });
+});
+afterAll(() => {
+  if (process.env.STUDIO_TEST_ORDERS) writeFileSync(process.env.STUDIO_TEST_ORDERS, JSON.stringify(orders));
+});

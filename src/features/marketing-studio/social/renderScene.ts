@@ -1,4 +1,5 @@
-import { drawLayers } from '../layers';
+import { drawLayers, loadLayerFonts } from '../layers';
+import { samplePhoto } from './templateArt';
 import { clamp, isVertical, type SocialDesign, type SocialMedia, type SocialScene } from './editorModel';
 
 type Source = HTMLImageElement | HTMLVideoElement;
@@ -60,7 +61,7 @@ export class SceneSources {
   private lifecycle = new AbortController();
 
   async get(scene: SocialScene, elapsed: number, signal?: AbortSignal) {
-    const media = scene.media;
+    const media = scene.media ?? samplePhoto(scene.art?.sample);
     if (!media) return;
     const key = media.kind === 'video' ? scene.id + ':' + media.url : media.url;
     let item = this.items.get(key);
@@ -126,7 +127,7 @@ function photo(
 ) {
   const width = source instanceof HTMLImageElement ? source.naturalWidth : source.videoWidth;
   const height = source instanceof HTMLImageElement ? source.naturalHeight : source.videoHeight;
-  const motion = !animated ? 'still' : (scene.motion ?? (scene.media.kind === 'video' ? 'still' : 'zoom'));
+  const motion = !animated ? 'still' : (scene.motion ?? (scene.media?.kind === 'video' ? 'still' : 'zoom'));
   const move = motion === 'zoom' ? progress : motion === 'out' ? 1 - progress : 0;
   const scale =
     Math.max(w / width, h / height) * (scene.zoom ?? 1) * (1 + move * 0.13 + (motion === 'pan' ? 0.1 : 0));
@@ -166,7 +167,14 @@ function wrap(ctx: Context, text: string, width: number) {
 }
 
 /** The editor, downloaded files and publishing previews use the same scene layout. */
-function paint(ctx: Context, d: SocialDesign, index: number, source: Source | undefined, time: number) {
+function paint(
+  ctx: Context,
+  d: SocialDesign,
+  index: number,
+  source: Source | undefined,
+  time: number,
+  second?: Source,
+) {
   const s = d.scenes[index];
   const mode = s.template ?? d.template;
   const vertical = isVertical(d.format);
@@ -188,8 +196,19 @@ function paint(ctx: Context, d: SocialDesign, index: number, source: Source | un
   ctx.fillStyle = paper;
   ctx.fillRect(0, 0, w, h);
   if (source) {
-    photo(ctx, source, s, w, photoHeight, time / s.duration, vertical);
-    if (s.eyebrow || d.format === 'carousel') gradient(ctx, w, 0, photoHeight * 0.25, 0.52);
+    const box = s.art?.frame;
+    const pw = box ? w * box.w : w;
+    const ph = second ? h / 2 : box ? h * box.h : photoHeight;
+    ctx.save();
+    if (box) ctx.translate(box.x * w, box.y * h);
+    photo(ctx, source, s, pw, ph, time / s.duration, vertical);
+    if (s.art?.shade) gradient(ctx, pw, ph, ph * 0.44, s.art.shade);
+    if (second) {
+      ctx.translate(0, ph);
+      photo(ctx, second, s, pw, ph, time / s.duration, vertical);
+    }
+    ctx.restore();
+    if (s.eyebrow || (!s.art && d.format === 'carousel')) gradient(ctx, w, 0, photoHeight * 0.25, 0.52);
     if (mode === 'classic' && (s.headline || s.subtitle || s.caption)) gradient(ctx, w, h, 0.28 * h, 0.86);
   }
   ctx.textBaseline = 'middle';
@@ -197,7 +216,7 @@ function paint(ctx: Context, d: SocialDesign, index: number, source: Source | un
   ctx.font = '700 ' + unit * 0.031 + 'px Inter, sans-serif';
   const top = h * (vertical ? 0.146 : 0.065);
   ctx.fillText(Array.from(s.eyebrow.toUpperCase()).join('\u2009'), margin, top, w * 0.68);
-  if (d.format === 'carousel') {
+  if (d.format === 'carousel' && !s.art) {
     ctx.textAlign = 'right';
     ctx.font = '500 ' + unit * 0.03 + 'px Inter, sans-serif';
     ctx.fillText(
@@ -289,21 +308,29 @@ export async function drawScene(
     transitions && index && scene.transition !== 'cut' && elapsed < dissolveTime(scene)
       ? design.scenes[index - 1]
       : undefined;
-  const [source, previous] = await Promise.all([
+  const pair = (s?: SocialScene) =>
+    s?.art?.second && !s.media
+      ? sources.get({ ...s, media: samplePhoto(s.art.second) }, 0, signal)
+      : undefined;
+  const [source, previous, second, previousSecond] = await Promise.all([
     sources.get(scene, elapsed, signal),
     prior && sources.get(prior, prior.duration, signal),
+    pair(scene),
+    pair(prior),
     loadFonts(),
+    loadLayerFonts(scene.layers),
+    prior && loadLayerFonts(prior.layers),
   ]);
   signal?.throwIfAborted();
   const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) throw Error('Canvas is unavailable. Please reopen the editor.');
-  paint(ctx, design, index, source, elapsed);
+  paint(ctx, design, index, source, elapsed, second);
   if (prior) {
     // Composite a completed scene rather than blending each layer separately.
     const overlay = document.createElement('canvas');
     overlay.width = canvas.width;
     overlay.height = canvas.height;
-    paint(overlay.getContext('2d'), design, index - 1, previous, prior.duration);
+    paint(overlay.getContext('2d'), design, index - 1, previous, prior.duration, previousSecond);
     ctx.globalAlpha = 1 - elapsed / dissolveTime(scene);
     ctx.drawImage(overlay, 0, 0);
     ctx.globalAlpha = 1;

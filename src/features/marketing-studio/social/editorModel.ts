@@ -1,4 +1,5 @@
 import type { Layer } from '../layers';
+import type { StudioMediaItem } from '../media';
 import type { Proposal } from '../studioProject';
 export interface SocialMedia {
   id: string;
@@ -19,6 +20,13 @@ export interface SceneCopy {
 }
 export interface SocialScene extends Required<SceneCopy> {
   layers?: Layer[];
+  /** Only local template asset keys are resolved. User photos always use private media IDs. */
+  art?: {
+    sample?: string;
+    second?: string;
+    shade?: number;
+    frame?: Pick<Layer, 'x' | 'y' | 'w' | 'h'>;
+  };
   id: string;
   media?: SocialMedia;
   /** Seconds */
@@ -60,6 +68,7 @@ export interface EditorProps {
   media?: SocialMedia[];
   onChange: (design: SocialDesign) => void;
   onUpload: (file: File) => Promise<SocialMedia>;
+  onImportMedia?: (items: StudioMediaItem[]) => Promise<SocialMedia[]>;
   isSessionCurrent?: () => boolean;
   onBack: () => void;
   onSave: (mode?: 'save' | 'draft') => void;
@@ -120,6 +129,32 @@ export function createDesign(
     cover: 0,
     scenes: sources.map((m, i) => createScene(m, i ? { eyebrow: text.eyebrow } : text)),
   };
+}
+
+/**
+ * Scene positions and frame boundaries are relative to the page. Keep those anchors in
+ * place while scaling lettering and freehand strokes by the limiting side. Circles and
+ * paths keep their proportions and their position within the available space.
+ */
+export function resizeDesign(design: SocialDesign, width: number, height: number) {
+  const scale = Math.min(width, height) / Math.min(design.width, design.height);
+  const horizontal = (scale * design.width) / width,
+    vertical = (scale * design.height) / height;
+  const scenes = design.scenes.map((scene) => ({
+    ...scene,
+    layers: scene.layers?.map((layer) => {
+      const next = { ...layer };
+      if (layer.size !== undefined) next.size = layer.size * horizontal;
+      if (layer.kind === 'ellipse' || layer.kind === 'path') {
+        next.w = Math.min(1, layer.w * horizontal);
+        next.h = Math.min(1, layer.h * vertical);
+        next.x = (1 - next.w) * (layer.w >= 1 ? 0.5 : clamp(layer.x / (1 - layer.w), 0, 1));
+        next.y = (1 - next.h) * (layer.h >= 1 ? 0.5 : clamp(layer.y / (1 - layer.h), 0, 1));
+      }
+      return next;
+    }),
+  }));
+  return { ...design, width, height, scenes };
 }
 
 export function moveScene(design: SocialDesign, from: number, to: number) {

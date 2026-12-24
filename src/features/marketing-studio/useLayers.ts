@@ -14,7 +14,7 @@ export function useLayers(layers: Layer[] = [], change: (layers: Layer[], group?
     // Group a continuous drag, slider or typing gesture, never separate structural actions.
     const fields = Object.keys(props);
     const group = fields.every((key) =>
-      ['text', 'x', 'y', 'w', 'h', 'size', 'opacity', 'angle', 'color', 'fill'].includes(key),
+      ['text', 'x', 'y', 'w', 'h', 'size', 'tracking', 'opacity', 'angle', 'color', 'fill'].includes(key),
     )
       ? id + ':' + fields.join(',')
       : undefined;
@@ -24,16 +24,45 @@ export function useLayers(layers: Layer[] = [], change: (layers: Layer[], group?
     );
   }
   function remove() {
-    if (!item?.locked) {
+    if (item && !item.locked) {
       change(layers.filter((l) => l !== item));
       select('');
     }
   }
-  function move(step: number) {
+  function reorder(id: string, to: number) {
+    const from = layers.findIndex((l) => l.id === id);
+    if (from < 0 || from === to || to < 0 || to >= layers.length || layers[from].locked) return;
     const next = layers.slice();
-    next.splice(index, 1);
-    next.splice(index + step, 0, item);
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    select(id);
     change(next);
   }
-  return { layers, selected, select, drawing, draw, index, item, add, edit, remove, move };
+  function move(step: number) {
+    if (item) reorder(item.id, index + step);
+  }
+  function duplicate() {
+    if (item && !item.locked)
+      add({
+        ...item,
+        id: crypto.randomUUID(),
+        x: Math.min(1 - item.w, item.x + 0.03),
+        y: Math.min(1 - item.h, item.y + 0.03),
+      });
+  }
+  return {
+    layers,
+    selected,
+    select,
+    drawing,
+    draw,
+    index,
+    item,
+    add,
+    edit,
+    remove,
+    move,
+    reorder,
+    duplicate,
+  };
 }

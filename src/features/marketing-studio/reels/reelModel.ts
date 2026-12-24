@@ -1,5 +1,6 @@
 import type { StudioPlan } from '../studioProject';
-import type { VideoTimeline } from '@/features/studio-video/types';
+import { verticalById } from './verticals';
+import type { VideoHost, VideoTimeline } from '@/features/studio-video/types';
 import { newId } from '@/features/studio-video/timeline';
 import { recipes, samples } from './recipes';
 
@@ -16,6 +17,7 @@ export type Shot = {
   line: string;
   source?: Source;
   motion?: string;
+  room?: string;
   trim?: number;
   speed?: number;
   audio?: string;
@@ -73,7 +75,7 @@ export function validRecipe(value: unknown): value is Recipe {
   return (
     !!r &&
     Number.isInteger(r.id) &&
-    !!recipes[r.id] &&
+    (!!recipes[r.id] || verticalById.has(r.id)) &&
     text(r.name, 120) &&
     text(r.category, 64) &&
     text(r.brief, 2000) &&
@@ -95,6 +97,7 @@ export function validRecipe(value: unknown): value is Recipe {
         effects.includes(s.fx) &&
         (s.source === undefined || validSource(s.source)) &&
         (s.motion === undefined || text(s.motion, 300)) &&
+        (s.room === undefined || text(s.room, 60)) &&
         valid(s.zoom ?? 1, 1, 2.5) &&
         valid(s.focalX ?? 0.5, 0, 1) &&
         valid(s.focalY ?? 0.5, 0, 1) &&
@@ -164,8 +167,20 @@ export function fromPlan(plan: StudioPlan, assets: Shot[], base: Recipe): Recipe
 
 // Generate the actual raw takes. The editable overlay and mix are rendered exactly once, in the reel editor.
 // A full five-second take keeps the entire motion available to trim, even for a one-second beat.
-export function takeTimeline(choices: { mediaId: string; motion: string; preset?: string }[]): VideoTimeline {
+export function takeTimeline(
+  choices: { mediaId: string; motion: string; preset?: string; presenter?: VideoHost }[],
+): VideoTimeline {
   if (!choices.length || choices.length > maxShots) throw Error('Choose a photo for each take.');
+  if (
+    choices.some(
+      (c) =>
+        !c.mediaId?.trim() ||
+        (!c.preset && (!c.motion?.trim() || c.motion.trim().length > 300)) ||
+        (c.presenter &&
+          (c.preset || (c.presenter.mode === 'portrait' && (!c.presenter.assetId || !c.presenter.consent)))),
+    )
+  )
+    throw Error('Check the photo, presenter and motion for each shot.');
   return {
     version: 2,
     format: 'portrait',
@@ -175,11 +190,11 @@ export function takeTimeline(choices: { mediaId: string; motion: string; preset?
     variants: [
       {
         name: 'Reel takes',
-        clips: choices.map(({ mediaId, motion, preset }) => ({
+        clips: choices.map(({ mediaId, motion, preset, presenter }) => ({
           id: newId('take'),
           mediaId,
           duration: 5,
-          effect: preset ? { preset } : { prompt: motion.trim().slice(0, 300) },
+          effect: preset ? { preset } : { prompt: motion.trim(), ...(presenter ? { presenter } : {}) },
         })),
         text: [],
         audio: null,

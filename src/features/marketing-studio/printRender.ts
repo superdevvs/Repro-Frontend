@@ -1,3 +1,5 @@
+import { composeEdition } from './printCompositions';
+import { printEditions, type PrintEdition } from './printEditions';
 import { drawLayers } from './layers';
 import { formats, inkText, paper, type Artwork } from './printModel';
 import { readImage } from './printStore';
@@ -12,8 +14,7 @@ export async function getPhotos(
   const front = side !== 'back';
   const back = side !== 'front' && formats[art.format].sides === 2;
   const textOnly = art.format === 'sign' || art.format === 'sale';
-  const usesLogo =
-    art.format === 'card' ? back : !textOnly && art.format !== 'postcard' && art.format !== 'signature';
+  const usesLogo = art.format === 'card' ? back : !textOnly && formats[art.format].kind !== 'Postcard';
   const [hero, second, logo] = await Promise.all([
     front && !textOnly ? readImage(scope, art.hero) : undefined,
     back && art.format !== 'card' ? readImage(scope, art.second) : undefined,
@@ -57,8 +58,8 @@ export function drawPage(
   function photo(x: number, y: number, width: number, height: number, source: 'hero' | 'second' = 'hero') {
     const img = images[source];
     if (!img) throw new Error('Missing local photo. Choose a replacement to continue.');
-    const primary = source === 'hero';
-    const scale = Math.max(width / img.width, height / img.height) * (primary ? art.zoom : 1);
+    const crop = source === 'hero' ? art : art.backCrop;
+    const scale = Math.max(width / img.width, height / img.height) * (crop?.zoom ?? 1);
     resolution = Math.min(resolution, Math.floor(1000 / inchW / scale));
     c.save();
     c.beginPath();
@@ -66,8 +67,8 @@ export function drawPage(
     c.clip();
     c.drawImage(
       img,
-      x - ((scale * img.width - width) * (primary ? art.x : 50)) / 100,
-      y - ((scale * img.height - height) * (primary ? art.y : 50)) / 100,
+      x - ((scale * img.width - width) * (crop?.x ?? 50)) / 100,
+      y - ((scale * img.height - height) * (crop?.y ?? 50)) / 100,
       img.width * scale,
       img.height * scale,
     );
@@ -177,6 +178,18 @@ export function drawPage(
     line(art.details, 500, h * 0.63, 40, 880, black, '400 Arial', true);
     line(art.phone, 500, h * 0.76, 76, 870, black, '700 Arial', true);
     line(credit, 500, h * 0.91, 30, 850, black, '500 Arial', true);
+  } else if (Object.hasOwn(printEditions, art.format)) {
+    composeEdition(art.format as PrintEdition, art, {
+      rect,
+      photo,
+      paragraph,
+      footer,
+      line,
+      contrast,
+      headline,
+      edge,
+      h,
+    });
   } else if (art.format === 'postcard') {
     photo(-edge, -edge, w + edge * 2, h + edge * 2);
     rect(43, 345, 605, 274, ink);

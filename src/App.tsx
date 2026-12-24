@@ -82,6 +82,7 @@ const MlsPublishingQueue = lazy(() => import('./pages/MlsPublishingQueue'));
 const PrivateListingPortal = lazy(() => import('./pages/PrivateListingPortal'));
 const ListingStudioFreeEdits = lazy(() => import('./pages/ListingStudioFreeEdits'));
 const ListingStudioClaim = lazy(() => import('./pages/ListingStudioClaim'));
+const MarketingMediaLayout = lazy(() => import('./features/marketing-studio/MarketingMediaLayout'));
 const MarketingStudio = lazy(() => import('./features/marketing-studio/MarketingStudio'));
 const MarketingListing = lazy(() => import('./features/marketing-studio/MarketingListing'));
 const SocialStudio = lazy(() => import('./features/marketing-studio/social/SocialStudio'));
@@ -571,11 +572,13 @@ const AppRoutes = () => {
       }>
       <Route path="/search" element={<ProtectedRoute loadingFallback={<DashboardRouteFallback />}><SearchPage /></ProtectedRoute>} />
       <Route path="/listing-studio/free-edits" element={<PermissionRoute resource="support"><ListingStudioFreeEdits /></PermissionRoute>} />
+      <Route element={<MarketingMediaLayout />}>
       <Route path="/marketing-studio/:format?/:projectId?" element={<MarketingStudio />} />
       <Route path="/marketing-studio/listing" element={<MarketingListing />} />
       <Route path="/marketing-studio/listing/manage/:clientId?" element={<MarketingListing manage />} />
       <Route path="/listing-studio" element={<LegacyListingRoute />} />
       <Route path="/marketing-studio/social/*" element={<SocialStudio />} />
+      </Route>
       <Route path="/listing-studio/manage/:clientId?" element={<LegacyListingRoute manage />} />
       <Route path="/listing-studio/payment-requests/:requestId" element={<ListingStudioPaymentRequest />} />
       <Route path="/listing-studio/revisions" element={<ListingStudioRevisions />} />

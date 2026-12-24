@@ -6,6 +6,8 @@ import { CalendarDays, Link2, SquarePen, Zap } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { createDesign, type SocialFormat } from './editorModel';
+import { SocialFormats, SocialGallery } from './SocialGallery';
+import { socialFormats } from './templateArt';
 import { Icon, MediaThumb } from './StudioParts';
 import {
   root,
@@ -103,12 +105,25 @@ export function StudioShell({ scope }: { scope: string }) {
 
 function Home({ scope, posts }: { scope: string; posts: Post[] }) {
   const nav = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const format =
+    socialFormats.find((k) => k === params.get('format')) ??
+    (params.get('create') === 'carousel' ? 'carousel' : 'post');
+  const screen =
+    params.get('view') ||
+    (params.has('create') || (params.has('listing') && !params.has('format')) ? 'listing' : 'ideas');
+  function showView(view: string) {
+    const next = new URLSearchParams(params);
+    next.set('format', format);
+    next.set('view', view);
+    next.delete('create');
+    setParams(next);
+  }
   const requested = params.get('listing');
   const target = useQuery({
     queryKey: ['social', scope, 'selected', requested],
     queryFn: () => studio.listing(requested!),
-    enabled: !!requested,
+    enabled: !!requested && screen === 'listing',
     gcTime: 0,
     retry: false,
   });
@@ -125,6 +140,7 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
   const results = useQuery({
     queryKey: ['social', scope, 'listings', q, page],
     queryFn: ({ signal }) => studio.listings(q, page, signal),
+    enabled: screen === 'listing',
     retry: 1,
     gcTime: 0,
   });
@@ -132,6 +148,7 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
   const drafts = useQuery({
     queryKey: ['social', scope, 'drafts', draftPage],
     queryFn: () => studio.designs(draftPage),
+    enabled: screen === 'recent' || screen === 'listing',
     retry: 1,
     gcTime: 0,
   });
@@ -182,183 +199,215 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
     }
   }
   return (
-    <div className="ss-page">
-      <div className="ss-lead">
-        <div>
-          <h1>Create a post</h1>
-          {params.get('create') === 'carousel' && (
-            <button
-              className="ss-btn primary"
-              disabled={saving || target.isFetching}
-              onClick={() => start('carousel', !!sources.length)}
-            >
-              {params.has('robbie') ? 'Create carousel with Robbie' : 'Start carousel'}
-            </button>
-          )}
-          <p>Turn a listing into a social post, or make something of your own.</p>
-        </div>
-        <div className="ss-flex ss-actions">
-          <button
-            className="ss-btn ink"
-            disabled={saving}
-            onClick={() =>
-              nav('/marketing-studio/reel' + (listing ? '?listing=' + encodeURIComponent(listing.id) : ''))
-            }
-          >
-            <Icon name="Clapperboard" />
-            Create reel
-          </button>
-          <button disabled={saving} className="ss-btn" onClick={() => openBlank(true)}>
-            <Icon name="Plus1" />
-            Start from scratch
-          </button>
-        </div>
-      </div>
+    <div className={format === 'vertical-videos' ? 'sg-video-page' : 'ss-page sg-page'}>
+      <SocialFormats format={format} />
+      {format !== 'vertical-videos' && screen !== 'listing' && screen !== 'recent' && (
+        <SocialGallery
+          key={format}
+          scope={scope}
+          format={format}
+          recent={() => showView('recent')}
+          listing={() => showView('listing')}
+          blank={() => openBlank(true)}
+        />
+      )}
+      {format !== 'vertical-videos' && (screen === 'listing' || screen === 'recent') && (
+        <button className="ss-btn sg-back" onClick={() => showView('ideas')}>
+          <Icon name="ArrowLeft" />
+          Back to ideas
+        </button>
+      )}
       {error && (
         <p className="ss-error" role="alert">
           {error}
         </p>
       )}
-      <div className="ss-card ss-hero">
-        <div className="ss-photo">
-          {sources[index] ? (
-            <>
-              <MediaThumb key={sources[index].id} id={sources[index].id} alt={address} />
-              <span className="ss-count">
-                <Icon name="Images" />
-                {sources.length} listing photos
-              </span>
-              <div className="ss-poster">
-                <strong>{headline}</strong>
-                <small>{brief.slice(0, 60)}</small>
-                <span>{address}</span>
-              </div>
-              <div className="ss-arrows">
-                {[-1, 1].map((n) => (
-                  <button
-                    key={n}
-                    aria-label={n === 1 ? 'Next photo' : 'Previous photo'}
-                    onClick={() => move((index + n + sources.length) % sources.length)}
-                  >
-                    <Icon name={n === 1 ? 'ChevronRight1' : 'ChevronLeft'} />
+      {format !== 'vertical-videos' && screen === 'listing' && (
+        <>
+          <div className="ss-lead">
+            <div>
+              <h1>Create a post</h1>
+              {params.get('create') === 'carousel' && (
+                <button
+                  className="ss-btn primary"
+                  disabled={saving || target.isFetching}
+                  onClick={() => start('carousel', !!sources.length)}
+                >
+                  {params.has('robbie') ? 'Create carousel with Robbie' : 'Start carousel'}
+                </button>
+              )}
+              <p>Turn a listing into a social post, or make something of your own.</p>
+            </div>
+            <div className="ss-flex ss-actions">
+              <button disabled={saving} className="ss-btn" onClick={() => openBlank(true)}>
+                <Icon name="Plus1" />
+                Start from scratch
+              </button>
+            </div>
+          </div>
+          <div className="ss-card ss-hero">
+            <div className="ss-photo">
+              {sources[index] ? (
+                <>
+                  <MediaThumb key={sources[index].id} id={sources[index].id} alt={address} />
+                  <span className="ss-count">
+                    <Icon name="Images" />
+                    {sources.length} listing photos
+                  </span>
+                  <div className="ss-poster">
+                    <strong>{headline}</strong>
+                    <small>{brief.slice(0, 60)}</small>
+                    <span>{address}</span>
+                  </div>
+                  <div className="ss-arrows">
+                    {[-1, 1].map((n) => (
+                      <button
+                        key={n}
+                        aria-label={n === 1 ? 'Next photo' : 'Previous photo'}
+                        onClick={() => move((index + n + sources.length) % sources.length)}
+                      >
+                        <Icon name={n === 1 ? 'ChevronRight1' : 'ChevronLeft'} />
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="ss-empty">
+                  <Icon name="Images" />
+                  <h2>{results.isLoading ? 'Loading photos…' : 'Start with your own media'}</h2>
+                  <p>Choose a blank canvas and add photos, video or text.</p>
+                  <button className="ss-btn" disabled={saving} onClick={() => openBlank(true)}>
+                    Choose a format
                   </button>
-                ))}
+                </div>
+              )}
+            </div>
+            <div className="ss-form">
+              <div>
+                <strong>Listing</strong>
+                <button
+                  className="ss-listing"
+                  onClick={() => {
+                    if (listing) choose(listing);
+                    openPicker(true);
+                  }}
+                >
+                  <span className="ss-tile">
+                    <MediaThumb id={sources[index]?.id} />
+                  </span>
+                  <span>
+                    {listing?.address || 'Choose a listing'}
+                    <small>
+                      {listing
+                        ? [listing.city, listing.state, listing.zip].filter(Boolean).join(' ')
+                        : 'Delivered photos'}
+                    </small>
+                  </span>
+                  <Icon name="ChevronsUpDown" />
+                </button>
+                {results.error && (
+                  <button className="ss-error" onClick={() => results.refetch()}>
+                    Listings unavailable. Retry
+                  </button>
+                )}
               </div>
-            </>
+              <div>
+                <strong>What are you sharing?</strong>
+                <div className="ss-kinds">
+                  {['Just listed', 'Open house', 'Sold', 'Custom'].map((s) => (
+                    <button key={s} aria-pressed={kind === s} onClick={() => setKind(s)}>
+                      {kind === s && <Icon name="Check" />}
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label>
+                What should the post highlight?
+                <textarea
+                  maxLength={500}
+                  rows={3}
+                  placeholder="Add details for the caption, such as an open house date and time."
+                  value={brief}
+                  onChange={(e) => write(e.target.value)}
+                />
+                <small>{brief.length} / 500</small>
+              </label>
+              <div>
+                <button
+                  className="ss-btn primary wide"
+                  disabled={saving}
+                  onClick={() =>
+                    start(
+                      format === 'story'
+                        ? 'story'
+                        : format === 'carousel' || (!params.has('format') && sources.length > 1)
+                          ? 'carousel'
+                          : 'image',
+                      !!sources.length,
+                    )
+                  }
+                >
+                  <Icon name="Sparkles" />
+                  {saving
+                    ? 'Preparing design…'
+                    : sources.length
+                      ? 'Create from listing'
+                      : 'Create blank post'}
+                </button>
+                <small className="ss-center">Review the design and caption before anything goes live.</small>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+      {format !== 'vertical-videos' && (screen === 'listing' || screen === 'recent') && (
+        <>
+          <div className="ss-between">
+            <h2>Recent designs</h2>
+            <Link to={root + '/calendar'}>
+              <Icon name="CalendarDays" />
+              View calendar
+            </Link>
+          </div>
+          {drafts.isLoading ? (
+            <p>Loading designs…</p>
+          ) : drafts.error ? (
+            <button className="ss-btn" onClick={() => drafts.refetch()}>
+              Retry loading designs
+            </button>
+          ) : drafts.data?.length ? (
+            <div className="ss-grid">
+              {drafts.data.map((d) => (
+                <DesignCard
+                  key={d.id}
+                  draft={d}
+                  post={posts.find((p) => p.designId === d.id && p.version === d.version)}
+                />
+              ))}
+            </div>
           ) : (
-            <div className="ss-empty">
-              <Icon name="Images" />
-              <h2>{results.isLoading ? 'Loading photos…' : 'Start with your own media'}</h2>
-              <p>Choose a blank canvas and add photos, video or text.</p>
-              <button className="ss-btn" disabled={saving} onClick={() => openBlank(true)}>
-                Choose a format
+            <p>Your saved designs and automated drafts will appear here.</p>
+          )}
+          {(draftPage > 1 || drafts.data?.length === 30) && (
+            <div className="ss-flex">
+              <button
+                className="ss-btn"
+                disabled={draftPage === 1}
+                onClick={() => setDraftPage(draftPage - 1)}
+              >
+                Newer designs
+              </button>
+              <button
+                className="ss-btn"
+                disabled={drafts.data?.length !== 30}
+                onClick={() => setDraftPage(draftPage + 1)}
+              >
+                Older designs
               </button>
             </div>
           )}
-        </div>
-        <div className="ss-form">
-          <div>
-            <strong>Listing</strong>
-            <button
-              className="ss-listing"
-              onClick={() => {
-                if (listing) choose(listing);
-                openPicker(true);
-              }}
-            >
-              <span className="ss-tile">
-                <MediaThumb id={sources[index]?.id} />
-              </span>
-              <span>
-                {listing?.address || 'Choose a listing'}
-                <small>
-                  {listing
-                    ? [listing.city, listing.state, listing.zip].filter(Boolean).join(' ')
-                    : 'Delivered photos'}
-                </small>
-              </span>
-              <Icon name="ChevronsUpDown" />
-            </button>
-            {results.error && (
-              <button className="ss-error" onClick={() => results.refetch()}>
-                Listings unavailable. Retry
-              </button>
-            )}
-          </div>
-          <div>
-            <strong>What are you sharing?</strong>
-            <div className="ss-kinds">
-              {['Just listed', 'Open house', 'Sold', 'Custom'].map((s) => (
-                <button key={s} aria-pressed={kind === s} onClick={() => setKind(s)}>
-                  {kind === s && <Icon name="Check" />}
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-          <label>
-            What should the post highlight?
-            <textarea
-              maxLength={500}
-              rows={3}
-              placeholder="Add details for the caption, such as an open house date and time."
-              value={brief}
-              onChange={(e) => write(e.target.value)}
-            />
-            <small>{brief.length} / 500</small>
-          </label>
-          <div>
-            <button
-              className="ss-btn primary wide"
-              disabled={saving}
-              onClick={() => start(sources.length > 1 ? 'carousel' : 'image', !!sources.length)}
-            >
-              <Icon name="Sparkles" />
-              {saving ? 'Preparing design…' : sources.length ? 'Create from listing' : 'Create blank post'}
-            </button>
-            <small className="ss-center">Review the design and caption before anything goes live.</small>
-          </div>
-        </div>
-      </div>
-      <div className="ss-between">
-        <h2>Recent designs</h2>
-        <Link to={root + '/calendar'}>
-          <Icon name="CalendarDays" />
-          View calendar
-        </Link>
-      </div>
-      {drafts.isLoading ? (
-        <p>Loading designs…</p>
-      ) : drafts.error ? (
-        <button className="ss-btn" onClick={() => drafts.refetch()}>
-          Retry loading designs
-        </button>
-      ) : drafts.data?.length ? (
-        <div className="ss-grid">
-          {drafts.data.map((d) => (
-            <DesignCard
-              key={d.id}
-              draft={d}
-              post={posts.find((p) => p.designId === d.id && p.version === d.version)}
-            />
-          ))}
-        </div>
-      ) : (
-        <p>Your saved designs and automated drafts will appear here.</p>
-      )}
-      {(draftPage > 1 || drafts.data?.length === 30) && (
-        <div className="ss-flex">
-          <button className="ss-btn" disabled={draftPage === 1} onClick={() => setDraftPage(draftPage - 1)}>
-            Newer designs
-          </button>
-          <button
-            className="ss-btn"
-            disabled={drafts.data?.length !== 30}
-            onClick={() => setDraftPage(draftPage + 1)}
-          >
-            Older designs
-          </button>
-        </div>
+        </>
       )}
       <Dialog open={blank} onOpenChange={openBlank}>
         <DialogContent className="ss-shell">
@@ -369,7 +418,7 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
               image: 'Square post · 1080 × 1080',
               carousel: 'Carousel · 1080 × 1350',
               story: 'Story · 1080 × 1920',
-              reel: 'Reel or Short · 1080 × 1920',
+              reel: 'Vertical video · 1080 × 1920',
               custom: 'Custom design',
             }).map(([key, label]) => (
               <button className="ss-btn" key={key} onClick={() => start(key as SocialFormat)}>

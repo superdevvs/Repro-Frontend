@@ -1,0 +1,431 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  LayoutGrid,
+  List,
+  PanelsTopLeft,
+  Pause,
+  Play,
+  Search,
+} from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { createArt, formats, dimensions, keys, type Brand, type Format, type Project } from './printModel';
+import { useStudioMedia } from './media';
+import { PrintPreview } from './PrintPreview';
+import Artboard from './publications/Artboard';
+import { collections, editionFromCollection, samplePhoto, type Collection } from './publications/collections';
+import { countLeaves, photo } from './publications/publication';
+import { pagesFor } from './publications/layout';
+import './publications/publication.css';
+import './PrintGallery.css';
+
+type Choice = {
+  group: string;
+  title: string;
+  sub: string;
+  key?: Format;
+  collection?: Collection;
+  pages: number;
+};
+const labels = ['Flyers', 'Postcards', 'Slides', 'Motion decks', 'Property books'];
+const printChoices: Choice[] = keys.map((key) => {
+  const item = formats[key],
+    group =
+      item.kind === 'Flyer' || item.kind === 'Brochure'
+        ? 'Flyers'
+        : item.kind === 'Postcard'
+          ? 'Postcards'
+          : 'More print';
+  return {
+    key,
+    title: item.title,
+    group,
+    sub: [item.kind, dimensions(key), item.sides === 2 ? '2 sides' : ''].filter(Boolean).join(' · '),
+    pages: item.sides,
+  };
+});
+function catalog(): Choice[] {
+  return [
+    ...printChoices,
+    ...labels.slice(2).flatMap((group) =>
+      collections.map((collection) => {
+        const book = group === 'Property books',
+          motion = group === 'Motion decks';
+        const doc = editionFromCollection(book ? 'book' : 'presentation', motion, '', collection.id);
+        const seconds = doc.sections.reduce((n, s) => n + s.seconds, 0);
+        const sub = book
+          ? countLeaves(doc) + ' pages · ' + doc.trim
+          : doc.sections.length + (motion ? ' scenes · ' + seconds + 's' : ' slides · 16∶9');
+        const title = motion ? collection.title + ' in motion' : collection.title;
+        return { group, title, sub, collection, pages: doc.sections.length };
+      }),
+    ),
+  ];
+}
+function sampleBrand(brand: Brand) {
+  return {
+    ...brand,
+    agent: brand.agent || 'Alex Morgan',
+    firm: brand.firm || 'Westfield Realty',
+    website: brand.website || 'example.com',
+    phone: brand.phone || '202 555 0148',
+  };
+}
+function Preview({
+  choice,
+  scope,
+  brand,
+  page = 0,
+  large = false,
+  animated = false,
+}: {
+  choice: Choice;
+  scope: string;
+  brand: Brand;
+  page?: number;
+  large?: boolean;
+  animated?: boolean;
+}) {
+  const sample = useMemo(() => {
+    if (!choice.collection) return;
+    const doc = editionFromCollection(
+      choice.group === 'Property books' ? 'book' : 'presentation',
+      choice.group === 'Motion decks',
+      brand.agent,
+      choice.collection.id,
+    );
+    const source = '/studio-assets/' + samplePhoto(choice.collection, page) + '.webp';
+    const section = doc.sections[page];
+    section.photos = [photo(source)];
+    const spread = pagesFor(doc)[page];
+    return { section, spread, sources: { [source]: { url: source, width: 1536, height: 1024 } } };
+  }, [choice, brand.agent, page]);
+  return (
+    <div className="pg-art">
+      {choice.key ? (
+        <PrintPreview
+          small={!large}
+          art={createArt(choice.key, sampleBrand(brand))}
+          back={page === 1}
+          scope={scope}
+        />
+      ) : (
+        sample && <Artboard key={page} {...sample} animate={animated} />
+      )}
+    </div>
+  );
+}
+function Card({
+  children,
+  title,
+  sub,
+  click,
+  peek,
+  aria,
+}: {
+  aria?: string;
+  children: ReactNode;
+  title: string;
+  sub: string;
+  click: () => void;
+  peek?: () => void;
+}) {
+  return (
+    <article className="pg-item">
+      <button onClick={click} aria-label={aria} className="pg-tile">
+        {children}
+        <span>
+          <strong>{title}</strong>
+          <small>{sub}</small>
+        </span>
+        {!peek && <ArrowRight size={16} />}
+      </button>
+      {peek && (
+        <button className="pg-peek" onClick={peek} aria-label={'Preview ' + title} title="Preview">
+          <Eye size={17} />
+        </button>
+      )}
+    </article>
+  );
+}
+
+type Props = {
+  scope: string;
+  brand: Brand;
+  projects: Project[];
+  tab: string;
+  navigate: (to: string) => void;
+  start: (key: Format) => void;
+  edit: (id: string) => void;
+};
+export function PrintGallery({ scope, brand, projects, tab, navigate, start, edit }: Props) {
+  const { openMedia, selection } = useStudioMedia();
+  const [params] = useSearchParams(),
+    go = useNavigate();
+  const [preview, setPreview] = useState<Choice>(),
+    [page, show] = useState(0),
+    [playing, play] = useState(false);
+  const [query, search] = useState(''),
+    [filter, setFilter] = useState('All'),
+    [order, sort] = useState('Featured'),
+    [compact, setCompact] = useState(false);
+  const all = useMemo(() => catalog(), []);
+  const home = tab === 'Overview';
+  const recent = projects
+    .filter((p) => !p.archived)
+    .sort((a, b) => b.modified - a.modified)
+    .slice(0, 6);
+  const featured = ['folio', 'opening', 'residence', 'dusk', 'rooms'].map(
+    (id, i) => all.find((o) => o.group === labels[i] && (o.key === id || o.collection?.id === id))!,
+  );
+  const active = tab === 'Templates' ? filter : tab;
+  const list = all.filter(
+    (o) =>
+      (active === 'All' || o.group === active) &&
+      [o.title, o.group, o.sub, o.collection?.line, o.collection?.style]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  if (order === 'Name') list.sort((a, b) => a.title.localeCompare(b.title));
+  if (order === 'Pages') list.sort((a, b) => b.pages - a.pages);
+  const choose = (o: Choice) => {
+    if (o.key) {
+      setPreview(undefined);
+      start(o.key);
+      return;
+    }
+    const url = new URLSearchParams();
+    if (o.collection) url.set('design', o.collection.id);
+    if (o.group === 'Motion decks') url.set('motion', '1');
+    const listing = selection[0]?.listingId || params.get('listing');
+    if (listing) url.set('listing', listing);
+    go('/marketing-studio/' + (o.group === 'Property books' ? 'book' : 'presentation') + '?' + url);
+  };
+  const peek = (o: Choice) => {
+    show(0);
+    play(false);
+    setPreview(o);
+  };
+  const render = (o: Choice) => (
+    <Card key={o.group + o.title} title={o.title} sub={o.sub} click={() => choose(o)} peek={() => peek(o)}>
+      <Preview choice={o} {...{ scope, brand }} />
+    </Card>
+  );
+  useEffect(() => {
+    if (!playing || !preview?.collection) return;
+    const timer = setTimeout(
+      () => {
+        if (page === preview.pages - 1) play(false);
+        else show(page + 1);
+      },
+      1000 * (preview.collection.tempo + (page === 0 || page === preview.pages - 1 ? 2 : page % 2)),
+    );
+    return () => clearTimeout(timer);
+  }, [playing, page, preview]);
+  const mode = (
+    <div className="pg-mode" role="group" aria-label="View">
+      <button aria-label="Grid view" aria-pressed={!compact} onClick={() => setCompact(false)}>
+        <LayoutGrid size={16} />
+      </button>
+      <button aria-label="List view" aria-pressed={compact} onClick={() => setCompact(true)}>
+        <List size={17} />
+      </button>
+    </div>
+  );
+  return (
+    <div className="pg">
+      <header className="pg-head">
+        <div>
+          <h1>{home ? 'Print Studio' : tab === 'Templates' ? 'All templates' : tab}</h1>
+          <p>
+            {home
+              ? 'Choose a format to start a design.'
+              : 'Preview a design or open it to customize your own copy.'}
+          </p>
+        </div>
+        <div className="ps-flex">
+          <button onClick={() => openMedia({ min: 1, max: 40 })}>
+            {selection.length
+              ? selection.length + ' selected ' + (selection.length === 1 ? 'photo' : 'photos')
+              : 'Choose photos'}
+          </button>
+          {home && (
+            <button className="ps-blue" onClick={() => navigate('Templates')}>
+              <PanelsTopLeft size={16} />
+              Browse templates
+            </button>
+          )}
+        </div>
+      </header>
+      {home ? (
+        <>
+          <div className="pg-grid pg-formats">
+            {featured.map((o) => (
+              <Card
+                key={o.group}
+                title={o.group}
+                sub={all.filter((c) => c.group === o.group).length + ' designs'}
+                click={() => navigate(o.group)}
+              >
+                <Preview choice={o} {...{ scope, brand }} />
+              </Card>
+            ))}
+          </div>
+          <div className="pg-head pg-divider">
+            <h2>{recent.length ? 'Recent designs' : 'Featured designs'}</h2>
+            <button onClick={() => navigate(recent.length ? 'Projects' : 'Templates')}>
+              {recent.length ? 'All projects' : 'All designs'}
+              <ArrowRight size={15} />
+            </button>
+          </div>
+          <div className="pg-grid pg-compact">
+            {recent.length
+              ? recent.map((p) => (
+                  <Card
+                    key={p.id}
+                    aria={'Open ' + p.name}
+                    title={p.name || 'Untitled'}
+                    sub={formats[p.art.format].kind + ' · ' + new Date(p.modified).toLocaleDateString()}
+                    click={() => edit(p.id)}
+                  >
+                    <div className="pg-art">
+                      <PrintPreview small art={p.art} scope={scope} />
+                    </div>
+                  </Card>
+                ))
+              : [
+                  printChoices.find((o) => o.key === 'terrace')!,
+                  printChoices.find((o) => o.key === 'weekend')!,
+                  all.find((o) => o.collection?.id === 'architecture')!,
+                  printChoices.find((o) => o.key === 'brochure')!,
+                  printChoices.find((o) => o.key === 'card')!,
+                  all.find((o) => o.group === 'Property books' && o.collection?.id === 'table')!,
+                ].map(render)}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="pg-tools">
+            <label className="ps-search">
+              <Search size={17} />
+              <input
+                type="search"
+                aria-label="Search designs"
+                placeholder="Search designs"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+            {tab === 'Templates' && (
+              <select aria-label="Format" value={filter} onChange={(e) => setFilter(e.target.value)}>
+                {['All', ...labels, 'More print'].map((t) => (
+                  <option key={t} value={t}>
+                    {t === 'All' ? 'All formats' : t}
+                  </option>
+                ))}
+              </select>
+            )}
+            <small role="status">
+              {list.length} {list.length === 1 ? 'design' : 'designs'}
+            </small>
+            <select aria-label="Sort designs" onChange={(e) => sort(e.target.value)} value={order}>
+              <option>Featured</option>
+              <option value="Name">Name A–Z</option>
+              <option value="Pages">Most pages</option>
+            </select>
+            {mode}
+          </div>
+          <div className={'pg-grid' + (compact ? ' pg-compact' : '')}>{list.map(render)}</div>
+          {!list.length && (
+            <div className="ps-empty">
+              <h2>No matching designs</h2>
+              <button
+                onClick={() => {
+                  search('');
+                  setFilter('All');
+                }}
+              >
+                Clear filters
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      <Dialog
+        open={!!preview}
+        onOpenChange={(v) => {
+          if (!v) {
+            play(false);
+            setPreview(undefined);
+          }
+        }}
+      >
+        {preview && (
+          <DialogContent
+            className="pg-modal"
+            onKeyDown={(e) => {
+              if (['ArrowRight', 'ArrowLeft'].includes(e.key)) {
+                e.preventDefault();
+                play(false);
+                show(Math.max(0, Math.min(preview.pages - 1, page + (e.key === 'ArrowRight' ? 1 : -1))));
+              }
+            }}
+          >
+            <DialogTitle>{preview.title}</DialogTitle>
+            <DialogDescription>{preview.sub} · Sample photos</DialogDescription>
+            <Preview {...{ scope, brand, page }} choice={preview} large animated={playing} />
+            <div className="pg-controls">
+              {preview.pages > 1 && (
+                <>
+                  <button
+                    aria-label="Previous page"
+                    disabled={!page}
+                    onClick={() => {
+                      play(false);
+                      show(page - 1);
+                    }}
+                  >
+                    <ChevronLeft size={17} />
+                  </button>
+                  <span aria-live="polite">
+                    {preview.key ? (page ? 'Back' : 'Front') : page + 1 + ' / ' + preview.pages}
+                  </span>
+                  <button
+                    aria-label="Next page"
+                    disabled={page === preview.pages - 1}
+                    onClick={() => {
+                      play(false);
+                      show(page + 1);
+                    }}
+                  >
+                    <ChevronRight size={17} />
+                  </button>
+                  {preview.group === 'Motion decks' && (
+                    <button
+                      aria-label={playing ? 'Pause' : 'Play'}
+                      onClick={() => {
+                        if (page === preview.pages - 1) show(0);
+                        play(!playing);
+                      }}
+                    >
+                      {playing ? <Pause size={16} /> : <Play size={16} />}
+                    </button>
+                  )}
+                </>
+              )}
+              <button onClick={() => choose(preview)}>
+                Use design
+                <ArrowRight size={16} />
+              </button>
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
+    </div>
+  );
+}

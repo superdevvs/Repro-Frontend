@@ -17,9 +17,13 @@ export default function MarketingStudio() {
   if (!user?.id || !canOpenMarketing(user.role ?? role, isImpersonating, user.isActive))
     return <Navigate to="/dashboard" replace />;
   if (pathname.replace(/\/$/, '') === '/marketing-studio/insights') {
-    return isMarketingStaff(user.role ?? role)
-      ? <Suspense fallback={<p role="status">Loading insights…</p>}><Insights key={user.id} scope={String(user.id)} /></Suspense>
-      : <Navigate to="/marketing-studio" replace />;
+    return isMarketingStaff(user.role ?? role) ? (
+      <Suspense fallback={<p role="status">Loading insights…</p>}>
+        <Insights key={user.id} scope={String(user.id)} />
+      </Suspense>
+    ) : (
+      <Navigate to="/marketing-studio" replace />
+    );
   }
   return <StudioRoute scope={String(user.id)} agent={user.name || ''} key={user.id + pathname} />;
 }
@@ -44,7 +48,28 @@ function StudioRoute({ scope, agent }: { scope: string; agent: string }) {
     retry: false,
     gcTime: 0,
   });
-  const onExit = () => nav('/marketing-studio');
+  const videos =
+    '/marketing-studio/social?format=vertical-videos' +
+    (params.get('listing') ? '&listing=' + encodeURIComponent(params.get('listing')!) : '');
+  const onExit = () => nav(format === 'reel' ? videos : '/marketing-studio');
+  if (
+    format === 'reel' &&
+    !projectId &&
+    !params.has('template') &&
+    !params.has('library') &&
+    !params.has('robbie')
+  )
+    return <Navigate to={videos} replace />;
+  if (!format && params.has('publications'))
+    return (
+      <Navigate
+        to={
+          '/marketing-studio/print?tab=Slides' +
+          (params.get('listing') ? '&listing=' + encodeURIComponent(params.get('listing')!) : '')
+        }
+        replace
+      />
+    );
   if (projectId && (error || (project && project.format !== format)))
     return (
       <div className="p-6 space-y-4">

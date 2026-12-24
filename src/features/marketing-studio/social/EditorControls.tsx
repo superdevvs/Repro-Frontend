@@ -1,3 +1,4 @@
+import { resizeDesign } from './editorModel';
 import { useState } from 'react';
 import {
   ArrowDown,
@@ -65,13 +66,20 @@ function Range({
   onChange: (n: number) => void;
 }) {
   return (
-    <label>
+    <label className="se-fill">
       <span className="se-between">
         {label}
         <small>{Math.round(value * 100)}%</small>
       </span>
       <input
         type="range"
+        aria-label={label}
+        style={{
+          background:
+            'linear-gradient(to right,rgba(45,122,231,.16) ' +
+            (100 * (value - min)) / (max - min) +
+            '%,transparent 0)',
+        }}
         min={min}
         max={max}
         step={0.01}
@@ -251,11 +259,12 @@ export function EditorControls(props: Controls) {
           onChange={(e) => {
             if (e.target.value === 'custom') return change({ format: 'custom' });
             const [width, height] = e.target.value.split('x').map(Number);
-            change({ width, height, format: d.scenes.length > 1 ? 'carousel' : 'image' });
+            change({ ...resizeDesign(d, width, height), format: d.scenes.length > 1 ? 'carousel' : 'image' });
           }}
         >
           <option value="1080x1350">{d.scenes.length > 1 ? 'Carousel' : 'Portrait'} · 4:5</option>
-          <option value="1080x1080">Square · 1:1</option>
+          <option value="1080x1080">Square · 1080 × 1080</option>
+          <option value="1360x1080">Landscape · 1360 × 1080</option>
           <option value="1080x1920">Vertical · 9:16</option>
           <option value="1920x1080">Landscape · 16:9</option>
           <option value="custom">Custom size</option>
@@ -268,19 +277,62 @@ export function EditorControls(props: Controls) {
             value={d.width}
             min={128}
             max={4096}
-            onChange={(width) => change({ width })}
+            onChange={(width) => change(resizeDesign(d, width, d.height))}
           />
           <Numeric
             label="Height (px)"
             value={d.height}
             min={128}
             max={4096}
-            onChange={(height) => change({ height })}
+            onChange={(height) => change(resizeDesign(d, d.width, height))}
           />
         </div>
       )}
     </>
   );
+
+  const artText = s.art && (
+    <>
+      <h3>Template text</h3>
+      {s.layers
+        ?.filter((l) => l.kind === 'text' || l.kind === 'badge')
+        .map((layer, i) => (
+          <label key={layer.id}>
+            {i === 0 ? 'Label' : i === 1 ? 'Headline' : i === 2 ? 'Details' : 'Text ' + (i + 1)}
+            <textarea
+              rows={2}
+              disabled={layer.locked}
+              maxLength={450}
+              value={layer.text || ''}
+              onChange={(e) =>
+                edit({
+                  layers: s.layers.map((l) => (l.id === layer.id ? { ...l, text: e.target.value } : l)),
+                })
+              }
+            />
+          </label>
+        ))}
+      <button className="se-outline" onClick={() => open('Elements')}>
+        <Layers />
+        Edit layers and fonts
+      </button>
+    </>
+  );
+  if (s.art && panel === 'Text')
+    return (
+      <div className="se-group">
+        {artText}
+        <label>
+          Alt text
+          <textarea
+            rows={3}
+            value={s.alt ?? ''}
+            maxLength={500}
+            onChange={(e) => edit({ alt: e.target.value })}
+          />
+        </label>
+      </div>
+    );
 
   if (panel === 'Pages')
     return (
@@ -323,7 +375,7 @@ export function EditorControls(props: Controls) {
   if (panel === 'Crop')
     return (
       <div className="se-group">
-        {s.media ? (
+        {s.media || s.art?.sample ? (
           <>
             <Range label="Zoom" min={1} max={3} value={s.zoom ?? 1} onChange={(zoom) => edit({ zoom })} />
             <Range label="Horizontal position" value={s.x ?? 0.5} onChange={(x) => edit({ x })} />
@@ -333,7 +385,16 @@ export function EditorControls(props: Controls) {
             <button className="se-outline" onClick={() => edit({ x: 0.5, y: 0.5, zoom: 1, shade: 0 })}>
               Reset adjustments
             </button>
-            <button className="se-outline" onClick={() => edit({ media: undefined, trim: 0 })}>
+            <button
+              className="se-outline"
+              onClick={() =>
+                edit({
+                  media: undefined,
+                  art: s.art ? { ...s.art, sample: undefined, second: undefined } : undefined,
+                  trim: 0,
+                })
+              }
+            >
               <Trash2 />
               Remove media
             </button>
@@ -343,6 +404,32 @@ export function EditorControls(props: Controls) {
             Choose media
           </button>
         )}
+      </div>
+    );
+  if (panel === 'Templates' && s.art)
+    return (
+      <div className="se-group">
+        <h3>Photo layout</h3>
+        {(
+          [
+            ['Full bleed', undefined],
+            ['Inset', { x: 0.055, y: 0.055, w: 0.89, h: 0.89 }],
+            ['Top image', { x: 0, y: 0, w: 1, h: 0.64 }],
+            ['Center image', { x: 0, y: 0.22, w: 1, h: 0.56 }],
+          ] as const
+        ).map(([name, frame]) => (
+          <button key={name} className="se-outline" onClick={() => edit({ art: { ...s.art, frame } })}>
+            {name}
+          </button>
+        ))}
+        <h3>Page color</h3>
+        {colors}
+        <Range
+          label="Bottom shade"
+          value={s.art.shade || 0}
+          onChange={(shade) => edit({ art: { ...s.art, shade } })}
+        />
+        <p>Text and shapes stay in place. Drag them on the canvas to adjust their position.</p>
       </div>
     );
   if (panel === 'Templates')
@@ -551,7 +638,13 @@ export function EditorControls(props: Controls) {
         </label>
         <p>Keep text clear of controls and captions.</p>
         <hr />
-        {layouts}
+        {s.art ? (
+          <button className="se-outline" onClick={() => open('Templates')}>
+            Photo layout
+          </button>
+        ) : (
+          layouts
+        )}
         <button className="se-outline" onClick={() => open('Crop')}>
           <Crop />
           Adjust crop
@@ -567,6 +660,23 @@ export function EditorControls(props: Controls) {
         <button className="se-outline" onClick={() => open('Pages')}>
           <Layers />
           Arrange scenes
+        </button>
+      </div>
+    );
+  if (s.art)
+    return (
+      <div className="se-group">
+        {dimensions}
+        <button className="se-outline" onClick={() => open('Photos')}>
+          <ImageIcon />
+          {s.media ? 'Replace photo' : 'Choose your photo'}
+        </button>
+        <hr />
+        {artText}
+        <h3>Page color</h3>
+        {colors}
+        <button className="se-outline" onClick={() => open('Templates')}>
+          Photo layout
         </button>
       </div>
     );

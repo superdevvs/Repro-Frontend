@@ -1,3 +1,6 @@
+import { useStudioMedia } from '../media';
+import { placePhotos } from './placePhotos';
+import { PrintRange } from '../PrintRange';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -13,7 +16,6 @@ import {
   Film,
   Images,
   LayoutGrid,
-  ListChecks,
   Lock,
   Monitor,
   Palette,
@@ -21,7 +23,6 @@ import {
   Plus,
   Printer,
   Redo2,
-  Share2,
   Sparkles,
   Trash2,
   Type,
@@ -58,24 +59,11 @@ import MotionTrack from './MotionTrack';
 import RecoveryComparison from './RecoveryComparison';
 import { BindingSettings } from './BindingSettings';
 import { usePublicationShortcuts } from './usePublicationShortcuts';
+import { treatments } from './collections';
+import { PublicationNav } from './PublicationNav';
+import { panels, type Panel } from './publicationPanels';
 import './publication.css';
 
-const panels = {
-  main: '',
-  outline: 'Campaign outline',
-  text: 'Heading and text',
-  photos: 'Listing photos',
-  notes: 'Presenter notes',
-  brand: 'Colors and type',
-  listing: 'Linked facts',
-  motion: 'Slide timing',
-  binding: 'Binding and size',
-  proof: 'Print proof',
-  export: 'Share and export',
-  robbie: 'Create with Robbie',
-  social: 'Create a carousel',
-};
-type Panel = keyof typeof panels;
 type Props = {
   onExit: () => void;
   project?: StudioProject;
@@ -95,9 +83,14 @@ export default function PublicationEditor(props: Props) {
   }
   return (
     <Workspace
-      key={[user.id, props.format, props.project?.project_id, params.get('listing'), props.animated].join(
-        ':',
-      )}
+      key={[
+        user.id,
+        props.format,
+        props.project?.project_id,
+        params.get('listing'),
+        params.get('design'),
+        props.animated,
+      ].join(':')}
       {...props}
       scope={String(user.id)}
       name={user.name || ''}
@@ -115,8 +108,17 @@ function Workspace({
 }: Props & { scope: string; name: string }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const { selection, openMedia } = useStudioMedia();
   const { expired, check } = useStudioSession(scope);
-  const controller = usePublication(scope, project, format, !!animated, name, params.get('listing') || '');
+  const controller = usePublication(
+    scope,
+    project,
+    format,
+    !!animated,
+    name,
+    params.get('listing') || '',
+    params.get('design') || '',
+  );
   const {
     doc: d,
     studio,
@@ -192,9 +194,22 @@ function Workspace({
     : 'Presentation';
   const locked = s.locked && ['text', 'notes', 'photos', 'motion'].includes(panel);
   const initial = useRef(d);
+  const templateSelection = useRef(!project && !hasRecovery && params.has('design') ? selection : []);
+  const placed = useRef(false);
   const applyInitial = useRef(change);
   useEffect(() => {
-    if (!listingId) return;
+    if (!listingId) {
+      if (!placed.current && templateSelection.current.length) {
+        placed.current = true;
+        try {
+          check();
+          applyInitial.current(placePhotos(initial.current, templateSelection.current));
+        } catch (error) {
+          fail(error instanceof Error ? error.message : 'Choose photos for this design.');
+        }
+      }
+      return;
+    }
     let disposed = false;
     async function init() {
       try {
@@ -202,7 +217,13 @@ function Workspace({
         const listing = await library.listing(listingId!);
         if (disposed) return;
         check();
-        applyInitial.current(linkListing(initial.current, listing));
+        const doc = linkListing(initial.current, listing);
+        const picks = templateSelection.current.filter((m) => !m.listingId || m.listingId === listing.id);
+        applyInitial.current(
+          picks.length
+            ? placePhotos({ ...doc, sections: doc.sections.map((s) => ({ ...s, photos: [] })) }, picks)
+            : doc,
+        );
       } catch (e) {
         if (!disposed) fail(describeError(e));
       } finally {
@@ -457,6 +478,7 @@ function Workspace({
       {s.locked ? 'Unlock section' : 'Lock section'}
     </button>
   );
+  const vacant = d.sections.filter((s) => !s.locked && !s.photos.length).length;
   const main = (
     <>
       {!book && mode}
@@ -464,6 +486,28 @@ function Workspace({
         <button className="pub-primary" onClick={() => open('listing')}>
           <Images size={16} />
           Choose listing
+        </button>
+      )}
+      {vacant > 0 && (
+        <button
+          onClick={() =>
+            openMedia({
+              min: 1,
+              max: vacant,
+              selected: selection.slice(0, vacant),
+              onApply: (items) => {
+                try {
+                  check();
+                  change(placePhotos(d, items));
+                } catch (error) {
+                  fail(error instanceof Error ? error.message : 'Photos could not be placed.');
+                }
+              },
+            })
+          }
+        >
+          <Images size={16} />
+          Fill {vacant} empty {vacant === 1 ? 'section' : 'sections'}
         </button>
       )}
       {book && item(BookOpen, 'Binding and size', d.binding + ' · ' + d.trim, () => open('binding'))}
@@ -500,18 +544,11 @@ function Workspace({
       {mode}
       <label>
         Slide length · {s.seconds} seconds
-        <input
-          type="range"
-          min={2}
-          max={30}
-          value={s.seconds}
-          onChange={(e) => edit({ seconds: +e.target.value })}
-        />
+        <PrintRange min={2} max={30} value={s.seconds} onChange={(e) => edit({ seconds: +e.target.value })} />
       </label>
       <label>
         Text reveal · {s.reveal ? s.reveal + ' s' : 'Instant'}
-        <input
-          type="range"
+        <PrintRange
           min={0}
           max={1.5}
           step={0.1}
@@ -631,6 +668,17 @@ function Workspace({
           value={d.contact}
           onChange={(e) => patch({ contact: e.target.value })}
         />
+      </label>
+      <label>
+        Page style
+        <select
+          value={d.style || 'Classic'}
+          onChange={(e) => patch({ style: e.target.value as Publication['style'] })}
+        >
+          {treatments.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
       </label>
       <label>
         Heading font
@@ -809,7 +857,7 @@ function Workspace({
           </button>
           <button className="pub-wide" onClick={() => leave('/marketing-studio/reel')}>
             <Film size={14} />
-            Reel Studio
+            Vertical videos
           </button>
           <button className="pub-rob" aria-label="Robbie" onClick={() => open('robbie')}>
             <Sparkles size={15} />
@@ -853,32 +901,7 @@ function Workspace({
           </div>
         </aside>
         <main>
-          <nav className="pub-row">
-            <button className="pub-mobile" onClick={() => show(!mobile)}>
-              Edit
-            </button>
-            <button aria-pressed={panel === 'outline'} onClick={() => open('outline')}>
-              <ListChecks size={15} />
-              Outline
-            </button>
-            <button aria-pressed={panel !== 'outline' && !book} onClick={() => switchTo('presentation')}>
-              <Monitor size={15} />
-              Slides
-            </button>
-            <button aria-pressed={panel !== 'outline' && book} onClick={() => switchTo('book')}>
-              <BookOpen size={15} />
-              Book
-            </button>
-            <span className="pub-grow" />
-            <button aria-label="Brand" aria-pressed={panel === 'brand'} onClick={() => open('brand')}>
-              <Palette size={15} />
-              <span>Brand</span>
-            </button>
-            <button aria-label="Share" aria-pressed={panel === 'export'} onClick={() => open('export')}>
-              <Share2 size={15} />
-              <span>Share</span>
-            </button>
-          </nav>
+          <PublicationNav {...{ panel, book, open, switchTo }} toggleEditor={() => show(!mobile)} />
           <div className="pub-stage">
             <Artboard
               key={viewed.sections[active].id}

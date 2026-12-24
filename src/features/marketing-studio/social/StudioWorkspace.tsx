@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Editor } from './Editor';
 import { createDesign, type SocialDesign, type SocialMedia } from './editorModel';
-import { describeError, root, studio, packDesign, type Saved, type Asset } from './studioApi';
+import { describeError, designListing, root, studio, packDesign, type Saved, type Asset } from './studioApi';
 import { Review } from './StudioReview';
 import { sessionChanged, useStudioSession } from './useStudioSession';
 
@@ -16,6 +16,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
   const { expired, current, check, run } = useStudioSession(scope);
   const recoveryKey = 'social-edits:' + scope + ':' + id;
   const [saved, setSaved] = useState<Saved>(),
+    [listingId, setListingId] = useState<string | null>(null),
     [design, change] = useState<SocialDesign>(),
     [title, rename] = useState('');
   const [media, library] = useState<SocialMedia[]>([]),
@@ -60,9 +61,12 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       if (signal.aborted || !current()) return;
       let restored: Saved | undefined;
       try {
-        const cached = JSON.parse(sessionStorage.getItem(recoveryKey) || 'null') as Saved | null;
+        const cached = JSON.parse(sessionStorage.getItem(recoveryKey) || 'null') as
+          | (Saved & { baseListingId?: string | null })
+          | null;
         if (cached?.id === row.id && cached.document && Array.isArray(cached.assetIds)) {
-          if (cached.version === row.version && cached.listingId === row.listingId) restored = cached;
+          const base = 'baseListingId' in cached ? cached.baseListingId : cached.listingId;
+          if (cached.version === row.version && base === row.listingId) restored = cached;
           else if (cached.version < row.version) setConflict(cached);
         }
       } catch {
@@ -71,8 +75,8 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       const source = restored ?? row,
         doc = source.document;
       let removed = false;
-      const listing = row.listingId
-        ? await studio.listing(row.listingId).catch((e: unknown) => {
+      const listing = source.listingId
+        ? await studio.listing(source.listingId).catch((e: unknown) => {
             const status = (e as { response?: { status?: number } } | null)?.response?.status;
             removed = status === 404 || status === 403;
             return null;
@@ -118,9 +122,10 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
                 };
               }),
             };
-      // The recovery record must always match the persisted listing, even offline.
+      // An originally blank design may have acquired its first shoot in the local draft.
       listingRemoved.current = removed;
       setSaved(row);
+      setListingId(source.listingId);
       change(d);
       rename(source.title);
       library(hydrated.filter((m) => !!m.url));
@@ -150,13 +155,13 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       try {
         sessionStorage.setItem(
           recoveryKey,
-          JSON.stringify({ ...saved, ...packDesign(title, design, saved.listingId) }),
+          JSON.stringify({ ...saved, ...packDesign(title, design, listingId), baseListingId: saved.listingId }),
         );
       } catch {
         fail('Save before leaving the editor. This browser could not keep a recovery copy.');
       }
     }
-  }, [title, saved, design, recoveryKey, current, conflict]);
+  }, [title, saved, listingId, design, recoveryKey, current, conflict]);
   async function resolveConflict(copy: boolean) {
     if (!conflict || savingNow.current || !current()) return;
     const { document, format, listingId, assetIds, title } = conflict;
@@ -217,7 +222,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
         try {
           sessionStorage.setItem(
             recoveryKey,
-            JSON.stringify({ ...saved, ...packDesign(title, updated, saved.listingId) }),
+            JSON.stringify({ ...saved, ...packDesign(title, updated, listingId), baseListingId: saved.listingId }),
           );
           nav(root);
         } catch {
@@ -233,7 +238,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
     try {
       if (dirty.current || updated !== design) {
         const clean = { ...updated, pendingEdits: undefined };
-        const changes = packDesign(title, clean, saved.listingId);
+        const changes = packDesign(title, clean, listingId);
         // A removed source may be detached only after replacing all listing media.
         if (listingRemoved.current && changes.assetIds.every((key) => /^[a-f\d-]{36}$/i.test(key)))
           changes.listingId = null;
@@ -244,6 +249,8 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
         } else s = await studio.save(saved.id, changes, saved.version);
         check();
         setSaved(s);
+        setListingId(s.listingId);
+        if (!s.listingId) listingRemoved.current = false;
         change(clean);
         dirty.current = false;
         try {
@@ -254,7 +261,12 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
         await queries.invalidateQueries({ queryKey: ['social', scope, 'drafts'] });
         check();
       }
-      if (next === 'back') nav(root);
+      if (next === 'back')
+        nav(
+          root +
+            '?view=recent&format=' +
+            (updated.format === 'carousel' || updated.format === 'story' ? updated.format : 'post'),
+        );
       else if (next === 'review') show(true);
       else notify('Saved to drafts');
     } catch (e) {
@@ -365,6 +377,21 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
               }}
               onReview={() => save('review')}
               isSessionCurrent={current}
+              onImportMedia={async (items) => {
+                const listing = designListing(items, listingId);
+                const available = new Map(media.filter((item) => item.url).map((item) => [item.id, item]));
+                const added: SocialMedia[] = [];
+                for (const { id, name } of items) {
+                  if (available.has(id)) continue;
+                  const item = attach(id, await run((signal) => studio.asset(id, signal)), name);
+                  available.set(id, item);
+                  added.push(item);
+                }
+                check();
+                setListingId(listing);
+                if (added.length) library((prev) => [...added, ...prev]);
+                return items.map(({ id }) => available.get(id)!);
+              }}
               onUpload={async (file) => {
                 const a = await run((signal) => studio.upload(file, signal));
                 const m = attach(a.id, file, file.name);

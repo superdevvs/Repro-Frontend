@@ -189,7 +189,7 @@ describe('Editor media recovery', () => {
     expect(download().disabled).toBe(true);
     expect((screen.getByLabelText('Play') as HTMLButtonElement).disabled).toBe(true);
     expect(
-      screen.getAllByRole('button', { name: 'Review reel' }).every((b) => (b as HTMLButtonElement).disabled),
+      screen.getAllByRole('button', { name: 'Review video' }).every((b) => (b as HTMLButtonElement).disabled),
     ).toBe(true);
     const incomplete = {
       ...design,

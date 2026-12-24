@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { Eye, Loader2, History, Images, Upload, Wallet } from 'lucide-react';
+import { Eye, Loader2, History, Images, House, Wallet } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -16,6 +16,7 @@ import type { StudioOrder, StudioService } from '@/types/listingStudioClient';
 import { useStudioAccount } from '@/hooks/useStudioAccount';
 import { studioClientScope } from '@/lib/studioBillingAccess';
 import { StudioSwitcher } from '@/features/marketing-studio/StudioSwitcher';
+import type { StudioMediaItem } from '@/features/marketing-studio/media';
 import { ListingGallery } from '@/features/marketing-studio/ListingGallery';
 import studioStyles from '@/features/marketing-studio/StudioSwitcher.module.css';
 import '@/components/listing-studio/client/studioClient.css';
@@ -73,6 +74,16 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
     setParams(current => { const next = new URLSearchParams(current); next.set('tab', tab); next.delete('edit'); if (orderId) next.set('order', orderId); else next.delete('order'); return next; });
   };
   useEffect(() => { const editing = activeTab === 'new' && Boolean(file) && !revision; if ((params.get('edit') === '1') !== editing) setParams(current => { const next = new URLSearchParams(current); if (editing) next.set('edit', '1'); else next.delete('edit'); return next; }, { replace: true }); }, [activeTab, file, revision, params, setParams]);
+  const openListing = (photo: StudioMediaItem, preset: StudioService) => {
+    if (readOnly || !photo.fileId || !photo.listingId) return;
+    const tool = { staging: 'virtual-staging', grass: 'green-grass', decluttering: 'declutter', twilight: 'twilight', holiday: 'holiday' }[preset];
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      next.set('tab', 'listing'); next.set('listing', photo.listingId!); next.set('file', String(photo.fileId)); next.set('preset', tool);
+      next.delete('output'); next.delete('order'); next.delete('edit');
+      return next;
+    });
+  };
   const beginRevision = (source: StudioRevisionSource) => { setRevision(source); changeTab('new'); };
   const checkout = async (order: StudioOrder) => {
     if (readOnly || checkoutLock.current) return; checkoutLock.current = true; setCheckoutBusy(true); setError(''); setPaymentNotice('');
@@ -122,15 +133,15 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
       <Tabs value={activeTab} onValueChange={tab => changeTab(tab)} className={canvas ? 'flex min-h-0 flex-1 flex-col' : 'studio-client-tabs flex flex-auto flex-col'}>
         {!canvas && (
           <TabsList aria-label="Listing Studio" className="studio-client-dock">
-            <TabsTrigger value="new"><Upload />Upload photo</TabsTrigger>
-            {!readOnly && <TabsTrigger value="listing"><Images />Listing photos</TabsTrigger>}
+            <TabsTrigger value="new"><House />Studio home</TabsTrigger>
+            {!readOnly && <TabsTrigger value="listing"><Images />Photo ideas</TabsTrigger>}
             <TabsTrigger value="photos"><History />My edits</TabsTrigger>
             <TabsTrigger value="billing"><Wallet />Credits &amp; plans</TabsTrigger>
           </TabsList>
         )}
         {!readOnly && <TabsContent value="listing" className="m-0"><ListingGallery scope={accountId} /></TabsContent>}
         <TabsContent value="photos" className={canvas ? 'm-0 flex min-h-0 flex-1 flex-col' : 'm-0'}><StudioPhotos readOnly={readOnly} accountId={accountId} catalog={catalog.data} selectedOrderId={selectedOrderId} onSelectOrder={id => changeTab('photos', id)} onBack={() => changeTab('photos')} onRevision={beginRevision} onNewEdit={newEdit} onCheckout={order => void checkout(order)} checkoutBusy={checkoutBusy} /></TabsContent>
-        <TabsContent value="new" className={canvas ? 'm-0 flex min-h-0 flex-1 flex-col' : 'm-0'}>{!readOnly && (file || revision || recovering) ? <StudioNewEdit key={revision ? `${revision.source.kind}:${revision.source.id}` : file ? `${file.name}:${file.lastModified}` : 'recover'} accountId={accountId} account={account.data} catalog={catalog.data} revision={revision} presentation={canvas ? 'canvas' : 'default'} initialFile={file ?? undefined} initialService={service} onBack={() => { setFile(null); changeTab('photos'); }} onCancelRevision={newEdit} onCreated={created} /> : <StudioClientHome generations={account.data.generationCredits?.sharedRemaining} readOnly={readOnly} accountId={accountId} catalog={catalog.data} name={user?.name?.split(' ')[0] || 'there'} onFile={(photo, preset) => { setService(preset); setFile(photo); setParams(current => { const next = new URLSearchParams(current); next.set('tab', 'new'); next.set('edit', '1'); next.delete('order'); return next; }); }} onHistory={() => changeTab('photos')} onOrder={id => changeTab('photos', id)} />}</TabsContent>
+        <TabsContent value="new" className={canvas ? 'm-0 flex min-h-0 flex-1 flex-col' : 'm-0'}>{!readOnly && (file || revision || recovering) ? <StudioNewEdit key={revision ? `${revision.source.kind}:${revision.source.id}` : file ? `${file.name}:${file.lastModified}` : 'recover'} accountId={accountId} account={account.data} catalog={catalog.data} revision={revision} presentation={canvas ? 'canvas' : 'default'} initialFile={file ?? undefined} initialService={service} onBack={() => { setFile(null); changeTab('photos'); }} onCancelRevision={newEdit} onCreated={created} /> : <StudioClientHome onListing={openListing} generations={account.data.generationCredits?.sharedRemaining} readOnly={readOnly} accountId={accountId} catalog={catalog.data} name={user?.name?.split(' ')[0] || 'there'} onFile={(photo, preset) => { setService(preset); setFile(photo); setParams(current => { const next = new URLSearchParams(current); next.set('tab', 'new'); next.set('edit', '1'); next.delete('order'); return next; }); }} onHistory={() => changeTab('photos')} onOrder={id => changeTab('photos', id)} />}</TabsContent>
         <TabsContent value="billing" className="m-0"><StudioBilling readOnly={readOnly} onNewEdit={newEdit} accountId={accountId} account={account.data} catalog={catalog.data} lightbox={params.get('source') === 'lightbox'} initialPlanCode={params.get('plan')} onPlanConsumed={() => setParams(current => { const next = new URLSearchParams(current); next.delete('plan'); return next; }, { replace: true })} /></TabsContent>
       </Tabs>
     </>}

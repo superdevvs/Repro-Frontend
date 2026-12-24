@@ -1,3 +1,5 @@
+import families from './social/googleFamilies.json';
+
 export type LayerKind = 'text' | 'rectangle' | 'ellipse' | 'line' | 'path' | 'badge';
 export type Layer = {
   id: string;
@@ -14,6 +16,7 @@ export type Layer = {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  tracking?: number;
   align?: 'left' | 'center' | 'right';
   size?: number;
   shadow?: boolean;
@@ -31,7 +34,65 @@ export const fonts = [
   'Courier New',
   'Times New Roman',
   'Impact',
+  'SocialSerif',
 ];
+export const googleFamilies = families as [string, string][];
+const allowed = new Set([...fonts, ...googleFamilies.map(([family]) => family)]);
+const fontRequests = new Map<string, Promise<void>>();
+
+export function fontFamily(name?: string) {
+  return name && allowed.has(name) ? name : 'Inter';
+}
+
+// Request only the selected families. Avoid an HTTP request per entry in the picker.
+export function ensureFamily(value: string): Promise<void> {
+  const name = fontFamily(value);
+  if (fonts.includes(name) || !document.fonts?.load) return Promise.resolve();
+  const existing = fontRequests.get(name);
+  if (existing) return existing;
+  const loading = new Promise<void>((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href =
+      'https://fonts.googleapis.com/css2?family=' +
+      encodeURIComponent(name).replace(/%20/g, '+') +
+      '&display=swap';
+    const expired = window.setTimeout(fail, 12000);
+    function fail() {
+      window.clearTimeout(expired);
+      link.remove();
+      fontRequests.delete(name);
+      reject(Error('Could not load ' + name + '. Check your connection or choose a local font.'));
+    }
+    link.onerror = fail;
+    link.onload = () => {
+      document.fonts.load('400 32px "' + name + '"').then(() => {
+        window.clearTimeout(expired);
+        resolve();
+      }, fail);
+    };
+    document.head.appendChild(link);
+  });
+  fontRequests.set(name, loading);
+  return loading;
+}
+
+export async function loadLayerFonts(layers: Layer[] = []) {
+  const families = [...new Set(layers.map((l) => fontFamily(l.font)))];
+  await Promise.all(families.map(ensureFamily));
+  if (document.fonts?.load) {
+    await Promise.all(
+      layers
+        .filter((l) => l.font && l.text)
+        .map((l) =>
+          document.fonts.load(
+            (l.italic ? 'italic ' : '') + (l.bold ? '700 ' : '400 ') + '32px "' + fontFamily(l.font) + '"',
+            l.text,
+          ),
+        ),
+    );
+  }
+}
 export const bound = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 export function makeLayer(kind: LayerKind, patch: Partial<Layer> = {}): Layer {
   const text = kind === 'text' || kind === 'badge';
@@ -119,9 +180,10 @@ export function drawLayers(
       }
       const lines = (l.text || '').split('\n');
       const size = Math.min((l.size ?? 0.05) * width, h / (1.15 * lines.length));
-      const family = fonts.find((f) => f === l.font) || 'Inter';
+      const family = fontFamily(l.font);
       ctx.font =
         (l.italic ? 'italic ' : '') + (l.bold ? '700 ' : '400 ') + size + 'px "' + family + '", sans-serif';
+      if (l.tracking && 'letterSpacing' in ctx) ctx.letterSpacing = l.tracking * size + 'px';
       ctx.textAlign = l.align || 'center';
       ctx.textBaseline = 'middle';
       const x = l.align === 'left' ? pad : l.align === 'right' ? w - pad : w / 2;

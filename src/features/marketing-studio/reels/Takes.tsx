@@ -1,16 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Check, ChevronLeft, ImagePlus, LoaderCircle, Sparkles } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Camera,
+  Check,
+  ChevronLeft,
+  ImagePlus,
+  LoaderCircle,
+  Sparkles,
+} from 'lucide-react';
 import { MediaPicker } from '@/components/studio/v4/MediaPicker';
 import { StudioImage } from '@/components/studio/v4/StudioImage';
 import { findPreset, initialConfig } from '@/components/studio/v4/presets';
 import type { V4Media, V4Workspace } from '@/components/studio/v4/types';
 import {
   studioWorkspaceService as work,
+  workspaceSources,
   type StudioWorkspaceSummary,
 } from '@/services/studioWorkspaceService';
 import { studioVideoService as video } from '@/features/studio-video/studioVideoService';
 import type { VideoCatalog, VideoPrice, VideoFunding } from '@/features/studio-video/types';
 import { describeError } from '../social/studioApi';
+import { useStudioMedia } from '../media';
+import { resolveHost } from './presenterPhoto';
+import { PresenterControls, type Casting } from './PresenterControls';
+import { defaultHost, presenterMotion, verticalById } from './verticals';
+import './presenter.css';
 import { samples } from './recipes';
 import { takeTimeline, type Recipe, type Source } from './reelModel';
 import { ReelDialog } from './ReelDialog';
@@ -25,8 +40,31 @@ type Props = {
   close: () => void;
   onClips: (start: number, clips: Source[]) => void;
   check: () => AbortSignal;
+  casting?: Casting;
+  onCastingChange?: (cast: Casting) => void;
 };
-export function Takes({ recipe, index, close, onClips, check }: Props) {
+export function Takes({ recipe, index, close, onClips, check, casting, onCastingChange }: Props) {
+  const card = verticalById.get(recipe.id);
+  const { selection, openMedia, provided } = useStudioMedia();
+  const original = defaultHost(recipe.id);
+  const [localCast, setLocalCast] = useState<Casting>(() => ({ host: original }));
+  const cast = casting ?? localCast;
+  const setCast = (value: Casting) => {
+    setLocalCast(value);
+    onCastingChange?.(value);
+  };
+  const editCast = (value: Casting) => {
+    if (value.host?.mode !== cast.host?.mode) {
+      setPrompts(
+        recipe.shots.map((s, i) =>
+          presenterMotion(s.motion || 'Glide gently through the property.', value.host, recipe, i),
+        ),
+      );
+      if (value.host) setSelected(recipe.shots.map(() => ''));
+    }
+    setCast(value);
+    request.current = crypto.randomUUID();
+  };
   const [catalog, setCatalog] = useState<VideoCatalog | null>();
   const [jobs, setJobs] = useState<StudioWorkspaceSummary[]>([]);
   const [job, setJob] = useState<V4Workspace>();
@@ -36,13 +74,17 @@ export function Takes({ recipe, index, close, onClips, check }: Props) {
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, fail] = useState('');
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(!!card);
   const [selected, setSelected] = useState<string[]>([]);
   const [prompts, setPrompts] = useState(() =>
-    recipe.shots.map(
-      (s) =>
+    recipe.shots.map((s, i) =>
+      presenterMotion(
         s.motion ||
-        'Move slowly toward the focal point. Keep the structure, dimensions and furnishings unchanged.',
+          'Move slowly toward the focal point. Keep the structure, dimensions and furnishings unchanged.',
+        cast.host,
+        recipe,
+        i,
+      ),
     ),
   );
   const request = useRef(crypto.randomUUID());
@@ -70,7 +112,10 @@ export function Takes({ recipe, index, close, onClips, check }: Props) {
         ('prompt' in effect ? !!effect.prompt.trim() : ai.some((item) => item.slug === effect.preset)),
     );
   const clips =
-    job?.config.timeline?.variants.flatMap((v) => v.clips).filter((c) => job.videoFiles?.clips?.[c.id]) || [];
+    job?.status === 'completed'
+      ? job.config.timeline?.variants.flatMap((v) => v.clips).filter((c) => job.videoFiles?.clips?.[c.id]) ||
+        []
+      : [];
 
   useEffect(() => {
     let alive = true;
@@ -107,15 +152,26 @@ export function Takes({ recipe, index, close, onClips, check }: Props) {
   useEffect(() => {
     if (!active || busy) return;
     let alive = true;
-    const timer = setTimeout(async () => {
+    let timer: ReturnType<typeof setTimeout>;
+    let failures = 0;
+    const poll = async () => {
       try {
         check();
         const fresh = await work.get(job.id);
-        if (alive) setJob(fresh);
+        if (alive) {
+          setJob(fresh);
+          fail('');
+        }
       } catch {
-        if (alive) fail('We could not check this job. Refresh its status before starting another.');
+        if (!alive) return;
+        failures++;
+        if (failures <= 3) {
+          fail('Connection interrupted. Checking this order again…');
+          timer = setTimeout(poll, 5000 * failures);
+        } else fail('We could not check this job. Refresh its status before starting another.');
       }
-    }, 5000);
+    };
+    timer = setTimeout(poll, 5000);
     return () => {
       alive = false;
       clearTimeout(timer);
@@ -144,15 +200,85 @@ export function Takes({ recipe, index, close, onClips, check }: Props) {
     setPayment(undefined);
     setJob(next);
   }
+  async function applySelection(input = selection) {
+    const items =
+      input.length === indices.length ? input : all ? [] : [input[index] || input[0]].filter(Boolean);
+    if (items.length !== indices.length) throw Error('Choose one listing photo for each shot.');
+    const media: V4Media[] = [];
+    for (const item of items) {
+      if (item.fileId) {
+        media.push({
+          id: 'file:' + item.fileId,
+          fileId: item.fileId,
+          shootId: item.shootId,
+          name: item.name,
+          url: item.url,
+          thumbnailUrl: item.thumbnail,
+          kind: 'image',
+        });
+      } else if (item.file) {
+        const result = await workspaceSources.upload([item.file], preset.workflow);
+        check();
+        const m = result.accepted[0];
+        if (!m || m.mediaType !== 'image')
+          throw Error('The selected upload could not be added. Choose another photo.');
+        media.push({
+          id: 'upload:' + m.id,
+          mediaRef: m.mediaRef,
+          name: m.filename,
+          kind: 'image',
+          url: m.previewUrl || m.url,
+          thumbnailUrl: m.previewUrl || m.url,
+        });
+      } else throw Error('Choose another photo or upload the original file.');
+    }
+    setPhotos(media);
+    request.current = crypto.randomUUID();
+  }
+  function movePhoto(i: number, delta: number) {
+    const next = [...photos];
+    [next[i], next[i + delta]] = [next[i + delta], next[i]];
+    setPhotos(next);
+    request.current = crypto.randomUUID();
+  }
   async function review() {
+    if (photos.length !== indices.length || new Set(photos.map((p) => p.id)).size !== photos.length)
+      throw Error('Choose a different listing photo for each shot.');
+    const host = await resolveHost(cast, check());
+    if (host !== cast.host) setCast({ ...cast, host });
     const input = takeTimeline(
-      indices.map((i, j) => ({ mediaId: photos[j].id, motion: prompts[i], preset: selected[i] })),
+      indices.map((i, j) => ({
+        mediaId: photos[j].id,
+        motion: prompts[i],
+        preset: host ? undefined : selected[i],
+        presenter: host,
+      })),
     );
     const timeline = await video.validateTimeline(
       input,
       photos.map((p) => p.id),
     );
     check();
+    const validated = timeline.variants[0]?.clips;
+    if (
+      !validated ||
+      validated.length !== indices.length ||
+      validated.some((clip, j) => {
+        if (clip.mediaId !== photos[j].id || !clip.effect) return true;
+        if (!host) return false;
+        const accepted = 'prompt' in clip.effect && clip.effect.presenter;
+        return (
+          !accepted ||
+          accepted.mode !== host.mode ||
+          accepted.assetId !== host.assetId ||
+          accepted.character !== host.character ||
+          (Object.keys(host) as (keyof typeof host)[]).some(
+            (key) => host[key] !== undefined && accepted[key] !== host[key],
+          )
+        );
+      })
+    )
+      throw Error('The server could not confirm every shot and presenter. Nothing was ordered.');
     const config = {
       ...initialConfig(preset, photos),
       ratio: '9:16' as const,
@@ -183,7 +309,12 @@ export function Takes({ recipe, index, close, onClips, check }: Props) {
       : undefined;
     let result: V4Workspace;
     try {
-      result = await work.run(job.id, 'generate', { billing });
+      result = await work.run(job.id, 'generate', {
+        billing,
+        ...(job.version != null
+          ? { version: job.version, requestId: 'takes-' + job.id + '-' + job.version }
+          : {}),
+      });
     } catch (err) {
       // Reconcile the saved job before allowing another checkout.
       check();
@@ -212,7 +343,7 @@ export function Takes({ recipe, index, close, onClips, check }: Props) {
     return (
       <MediaPicker
         open
-        selected={empty}
+        selected={photos.length ? photos : empty}
         preset={preset}
         onClose={() => setPicker(false)}
         onSelect={(items) => {
@@ -231,7 +362,8 @@ export function Takes({ recipe, index, close, onClips, check }: Props) {
       {!job ? (
         <>
           <p>
-            Create moving footage from your own listing photos or use a finished take from Listing Studio.
+            {recipe.name} · Choose a property photo for each shot in order. You can also reopen an earlier
+            take below.
           </p>
           {catalog === undefined ? (
             <p>Checking video tools…</p>
@@ -241,8 +373,17 @@ export function Takes({ recipe, index, close, onClips, check }: Props) {
             </p>
           ) : (
             <>
+              <PresenterControls
+                disabled={busy}
+                value={cast}
+                change={editCast}
+                original={original}
+                tag={card?.tag}
+                cover={card?.cover}
+              />
               <div className="rs-row">
                 <button
+                  disabled={busy}
                   aria-pressed={!all}
                   onClick={() => {
                     setAll(false);
@@ -252,6 +393,7 @@ export function Takes({ recipe, index, close, onClips, check }: Props) {
                   Shot {index + 1}
                 </button>
                 <button
+                  disabled={busy}
                   aria-pressed={all}
                   onClick={() => {
                     setAll(true);
@@ -260,7 +402,27 @@ export function Takes({ recipe, index, close, onClips, check }: Props) {
                 >
                   All {recipe.shots.length} shots
                 </button>
-                <button className="rs-primary" onClick={() => setPicker(true)}>
+                {selection.length > 0 && (!all || selection.length === indices.length) && (
+                  <button disabled={busy} onClick={() => void run(applySelection)}>
+                    Use selected media
+                  </button>
+                )}
+                <button
+                  disabled={busy}
+                  className="rs-primary"
+                  onClick={() => {
+                    if (!provided) {
+                      setPicker(true);
+                      return;
+                    }
+                    openMedia({
+                      min: indices.length,
+                      max: indices.length,
+                      selected: all ? selection : selection.slice(index, index + 1),
+                      onApply: (items) => void run(() => applySelection(items)),
+                    });
+                  }}
+                >
                   <ImagePlus /> {photos.length ? 'Change' : 'Choose'} photos
                 </button>
               </div>
@@ -275,21 +437,46 @@ export function Takes({ recipe, index, close, onClips, check }: Props) {
                         )}
                         <b>
                           {i + 1} · {recipe.shots[i].line || 'Untitled shot'}
+                          {recipe.shots[i].room ? ' · ' + recipe.shots[i].room : ''}
                         </b>
+                        {photos.length > 1 && (
+                          <span className="rs-take-order">
+                            <button
+                              aria-label={'Move photo ' + (j + 1) + ' earlier'}
+                              disabled={busy || !j}
+                              onClick={() => movePhoto(j, -1)}
+                            >
+                              <ArrowUp size={15} />
+                            </button>
+                            <button
+                              aria-label={'Move photo ' + (j + 1) + ' later'}
+                              disabled={busy || j === photos.length - 1}
+                              onClick={() => movePhoto(j, 1)}
+                            >
+                              <ArrowDown size={15} />
+                            </button>
+                          </span>
+                        )}
                       </div>
-                      <select
-                        aria-label={'Motion for shot ' + (i + 1)}
-                        value={selected[i] || ''}
-                        onChange={(e) => setSelected((x) => x.map((s, k) => (i === k ? e.target.value : s)))}
-                      >
-                        <option value="">Custom camera direction</option>
-                        {ai.map((e) => (
-                          <option key={e.slug} value={e.slug}>
-                            {e.name}
-                          </option>
-                        ))}
-                      </select>
-                      {fx ? (
+                      {!cast.host && (
+                        <select
+                          disabled={busy}
+                          aria-label={'Motion for shot ' + (i + 1)}
+                          value={selected[i] || ''}
+                          onChange={(e) => {
+                            request.current = crypto.randomUUID();
+                            setSelected((x) => x.map((s, k) => (i === k ? e.target.value : s)));
+                          }}
+                        >
+                          <option value="">Custom camera direction</option>
+                          {ai.map((e) => (
+                            <option key={e.slug} value={e.slug}>
+                              {e.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      {fx && !cast.host ? (
                         <p>
                           {fx.sourceHint || fx.description}{' '}
                           {fx.illustrative ? 'Label as a visualization.' : ''}
@@ -297,10 +484,14 @@ export function Takes({ recipe, index, close, onClips, check }: Props) {
                       ) : (
                         <textarea
                           aria-label={'Direction for shot ' + (i + 1)}
+                          disabled={busy}
                           value={prompts[i]}
                           maxLength={300}
                           rows={2}
-                          onChange={(e) => setPrompts((p) => p.map((x, k) => (k === i ? e.target.value : x)))}
+                          onChange={(e) => {
+                            request.current = crypto.randomUUID();
+                            setPrompts((p) => p.map((x, k) => (k === i ? e.target.value : x)));
+                          }}
                         />
                       )}
                     </div>
@@ -315,8 +506,9 @@ export function Takes({ recipe, index, close, onClips, check }: Props) {
                 className="rs-primary"
                 disabled={
                   busy ||
+                  (cast.host?.mode === 'portrait' && (!cast.file || !cast.host.consent)) ||
                   photos.length !== indices.length ||
-                  indices.some((i) => !selected[i] && !prompts[i]?.trim())
+                  indices.some((i) => (cast.host || !selected[i]) && !prompts[i]?.trim())
                 }
                 onClick={() => void run(review)}
               >

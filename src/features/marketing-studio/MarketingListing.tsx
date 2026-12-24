@@ -30,14 +30,14 @@ export default function MarketingListing({ manage = false }: { manage?: boolean 
     <div className={styles.page}>
       {staff ? (
         <StudioSwitcher label="Listing tools">
-          <NavLink end to={LISTING_STUDIO_CLIENT_PATH + search}><Images size={16} />Listing photos</NavLink>
+          <NavLink end to={LISTING_STUDIO_CLIENT_PATH + search}><Images size={16} />Photo studio</NavLink>
           <NavLink to={listingStudioManageHref({ search })}><ReceiptText size={16} />Plans &amp; accounts</NavLink>
           {permission.can('dashboard', 'view') && (
             <Link to={studioRevisionsDashboardHref('')}><FileCheck2 size={16} />Studio revisions</Link>
           )}
         </StudioSwitcher>
       ) : <h1 className="pt-5 font-semibold">Marketing Studio</h1>}
-      {manage ? <ListingStudioManage clientId={clientId} /> : <ListingGallery key={user.id} scope={String(user.id)} />}
+      {manage ? <ListingStudioManage clientId={clientId} /> : <ListingGallery key={user.id + ':' + user.role} scope={String(user.id)} />}
     </div>
   );
 }

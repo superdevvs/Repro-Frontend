@@ -1,3 +1,4 @@
+import { loadLayerFonts } from './layers';
 import { tagPrintPng } from './printPng';
 import { formats, paper, type Artwork } from './printModel';
 import { drawPage, getPhotos } from './printRender';
@@ -7,9 +8,11 @@ export async function exportArtwork(
   art: Artwork,
   name: string,
   kind: 'png' | 'pdf',
-  back: boolean
+  back: boolean,
 ) {
   const sheet = paper(art);
+  if (kind === 'pdf' || !back) await loadLayerFonts(art.layers);
+  if (kind === 'pdf' ? formats[art.format].sides === 2 : back) await loadLayerFonts(art.reverseLayers);
   const images = await getPhotos(scope, art, kind === 'pdf' ? 'both' : back ? 'back' : 'front');
   const canvas = document.createElement('canvas');
   const filename =
@@ -27,8 +30,8 @@ export async function exportArtwork(
       const blob = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob(
           (b) => (b ? resolve(b) : reject(new Error('This page is too large for the browser.'))),
-          'image/png'
-        )
+          'image/png',
+        ),
       );
       const url = URL.createObjectURL(await tagPrintPng(blob));
       const link = document.createElement('a');

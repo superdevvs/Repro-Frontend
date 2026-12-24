@@ -1,0 +1,394 @@
+/* Print library. The primary navigation and account header are shared with the rest of Studio. */
+.ps-root .pg {
+  --pg-ink: #142235;
+  --pg-muted: #53647c;
+  --pg-blue: #165dd8;
+  --pg-rule: #e4e9f0;
+  --pg-panel: #f5f7fa;
+  color: var(--pg-ink);
+  margin: 8px 0 32px;
+}
+.dark .ps-root .pg {
+  --pg-ink: var(--ink);
+  --pg-muted: var(--ps-muted);
+  --pg-rule: var(--edge);
+  --pg-panel: #202c3a;
+  --pg-blue: #8dbeff;
+}
+.pg .pg-head,
+.pg .pg-tools,
+.pg-modal .pg-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pg .pg-head {
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+.pg .pg-head h1 {
+  font-size: clamp(26px, 3.2cqw, 30px);
+  font-weight: 620;
+  letter-spacing: -1px;
+}
+.pg .pg-head h2 {
+  font-size: 20px;
+  font-weight: 620;
+  letter-spacing: -0.6px;
+}
+.pg .pg-head p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--pg-muted);
+}
+.ps-root .pg :where(button, input[type='search'], select) {
+  min-height: 38px;
+  padding: 7px 12px;
+  font-size: 13px;
+  border-radius: 8px;
+  border-color: var(--pg-rule);
+}
+.ps-root .pg button.ps-blue {
+  background: var(--pg-blue);
+  border-color: transparent;
+  color: white;
+}
+.dark .ps-root .pg button.ps-blue {
+  color: #081624;
+}
+.pg .pg-divider {
+  margin-top: 32px;
+  border-top: 1px solid var(--pg-rule);
+  padding-top: 24px;
+}
+.pg-tools {
+  margin-bottom: 22px;
+}
+.pg-tools small {
+  margin-right: auto;
+  color: var(--pg-muted);
+}
+.pg-tools .ps-search {
+  width: min(270px, 34cqw);
+}
+.pg-mode {
+  display: flex;
+  background: var(--pg-panel);
+  padding: 3px;
+  border-radius: 8px;
+}
+.ps-root .pg-mode button {
+  background: transparent;
+  color: var(--pg-muted);
+  padding: 0;
+  min-height: 32px;
+  width: 34px;
+  border-radius: 6px;
+  border: 0;
+}
+.ps-root .pg-mode button[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: 0 1px 4px #13233a18;
+  color: var(--pg-blue);
+}
+.pg-grid {
+  display: grid;
+  gap: 24px 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.pg-formats {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.pg-item {
+  min-width: 0;
+  position: relative;
+  --pg-height: clamp(175px, 18cqw, 270px);
+}
+.pg-formats .pg-item {
+  --pg-height: clamp(122px, 16cqw, 226px);
+}
+.ps-root .pg button.pg-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  gap: 12px 4px;
+  border: 0;
+  background: none;
+  padding: 0;
+  width: 100%;
+  text-align: left;
+  align-items: center;
+  justify-content: start;
+  color: inherit;
+}
+.pg-tile strong,
+.pg-tile small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.pg-tile strong {
+  font-size: 15px;
+  letter-spacing: -0.25px;
+  font-weight: 600;
+  line-height: 1.37;
+}
+.pg .pg-tile small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--pg-muted);
+}
+.pg-tile > svg {
+  justify-self: end;
+  color: var(--pg-muted);
+}
+.pg-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  grid-column: 1/-1;
+  overflow: hidden;
+  width: 100%;
+  background: #edf1f5;
+  height: var(--pg-height);
+  padding: calc(var(--pg-height) * 0.095);
+  border-radius: 12px;
+}
+.pg-item:nth-child(4n + 1) .pg-art {
+  background: #eaf0ee;
+}
+.pg-item:nth-child(4n + 2) .pg-art {
+  background: #f3eee8;
+}
+.pg-item:nth-child(4n + 3) .pg-art {
+  background: #edf1f8;
+}
+.pg-item:nth-child(4n + 4) .pg-art {
+  background: #eeeef0;
+}
+.dark .pg-item .pg-art,
+.dark .pg-modal .pg-art {
+  background: #263345;
+}
+.pg-art .ps-proof,
+.pg-art .ps-paper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
+}
+.pg-art .ps-paper canvas,
+.pg-art .pub-art {
+  height: auto;
+  width: auto;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 1px;
+  filter: drop-shadow(0 2px 4px #14223521);
+  box-shadow: none;
+  transition: transform 0.2s ease;
+}
+.pg-art .pub-art {
+  height: 100%;
+}
+.pg-art .ps-proof:has(p) .ps-paper {
+  display: none;
+}
+.pg-art .ps-proof p {
+  font-size: 12px;
+  line-height: 1.25;
+  margin: 0;
+}
+.ps-root .pg button.pg-peek {
+  position: absolute;
+  right: 0;
+  top: calc(var(--pg-height) + 14px);
+  padding: 0;
+  min-height: 32px;
+  width: 32px;
+  color: var(--pg-muted);
+  border: 0;
+  background: transparent;
+}
+.ps-root .pg button.pg-peek:hover {
+  background: var(--pg-panel);
+  color: var(--pg-blue);
+}
+.pg-item .pg-tile:is(:hover, :focus-visible) strong {
+  color: var(--pg-blue);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pg-tile:hover :is(canvas, .pub-art) {
+    transform: translateY(-2px) scale(1.025);
+  }
+}
+.pg-compact {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 28px;
+}
+.pg-compact .pg-item {
+  --pg-height: 76px;
+}
+.pg-compact .pg-art {
+  grid-column: auto;
+  width: 94px;
+  border-radius: 9px;
+}
+.ps-root .pg-compact button.pg-tile {
+  grid-template-columns: auto minmax(0, 1fr) 32px;
+  column-gap: 12px;
+}
+.ps-root .pg-compact button.pg-peek {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.pg-modal[role='dialog'] {
+  padding: 24px;
+  width: min(780px, 94vw);
+  max-width: none;
+  max-height: 94dvh;
+  overflow-y: auto;
+  border-radius: 16px;
+}
+.pg-modal .pg-art {
+  --pg-height: min(57dvh, 540px);
+  padding: 16px;
+}
+.pg-modal .pg-controls {
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.pg-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 6px;
+  min-width: 36px;
+  height: 38px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+}
+.pg-controls button:last-child {
+  margin-left: auto;
+  color: white;
+  background: #165dd8;
+  border: none;
+  padding: 0 14px;
+}
+.pg-controls button:disabled {
+  opacity: 0.4;
+}
+.pg-controls button:hover:not(:disabled) {
+  border-color: #165dd8;
+}
+.pg-controls button:last-child:hover {
+  background: #134eaf;
+}
+@container (max-width:1010px) {
+  .pg-grid:not(.pg-formats, .pg-compact) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pg-grid.pg-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pg-formats {
+    gap: 12px;
+  }
+  .ps-root .pg-formats button.pg-tile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pg-formats .pg-tile > svg {
+    display: none;
+  }
+  .pg-tile strong {
+    font-size: 14px;
+  }
+}
+@container (max-width:710px) {
+  .pg .pg-head {
+    margin-bottom: 18px;
+  }
+  .pg-grid:not(.pg-formats, .pg-compact) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+  }
+  .pg-grid.pg-compact {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .pg-compact .pg-item {
+    --pg-height: 68px;
+  }
+  .pg-compact .pg-art {
+    width: 84px;
+  }
+  .pg-formats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 18px 10px;
+  }
+  .pg-formats .pg-item {
+    grid-column: span 2;
+    --pg-height: clamp(98px, 30cqw, 165px);
+  }
+  .pg-formats .pg-item:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .pg-grid:not(.pg-formats, .pg-compact) .pg-item {
+    --pg-height: clamp(130px, 38cqw, 196px);
+  }
+  .pg-tools .ps-search {
+    width: 100%;
+  }
+  .pg .pg-tools {
+    gap: 8px;
+  }
+  .ps-root .pg-tools select {
+    flex: 1;
+    padding-inline: 6px;
+  }
+  .pg-tools:has(select + small + select) small {
+    display: none;
+  }
+}
+@container (max-width:390px) {
+  .pg .pg-head p {
+    font-size: 13px;
+  }
+  .pg .pg-head h2 {
+    font-size: 17px;
+  }
+  .pg .pg-head.pg-divider {
+    padding-top: 18px;
+    margin: 22px 0 14px;
+  }
+  .pg .pg-head.pg-divider button {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .pg-tile strong {
+    font-size: 13px;
+  }
+  .pg .pg-tile small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 430px) {
+  .pg-modal[role='dialog'] {
+    padding: 18px 12px;
+  }
+  .pg-modal .pg-art {
+    --pg-height: min(52dvh, 108vw);
+  }
+  .pg-controls button {
+    min-width: 32px;
+  }
+  .pg-controls button:last-child {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+}

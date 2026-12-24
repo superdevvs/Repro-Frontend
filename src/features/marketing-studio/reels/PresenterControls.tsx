@@ -1,0 +1,171 @@
+import { useEffect, useRef, useState } from 'react';
+import { Camera, Check, Upload, X } from 'lucide-react';
+import type { VideoHost } from '@/features/studio-video/types';
+import { checkPortrait } from './presenterPhoto';
+
+export type Casting = { host?: VideoHost; file?: File };
+const features = {
+  wardrobe: ['As pictured', 'Tailored suit', 'Smart casual', 'Linen', 'Evening wear', 'Outdoor'],
+  delivery: ['Warm', 'Understated', 'Enthusiastic', 'Playful', 'Dramatic'],
+  framing: ['Waist up', 'Full length', 'Close up'],
+  age: ['Adult', 'Young adult', 'Middle aged', 'Older adult'],
+  hair: ['Natural', 'Short', 'Wavy', 'Curly', 'Long', 'Shaved'],
+  skin: ['Natural', 'Fair', 'Light', 'Medium', 'Olive', 'Brown', 'Deep'],
+};
+export function PresenterControls({
+  value,
+  change,
+  original,
+  tag,
+  cover,
+  disabled,
+}: {
+  value: Casting;
+  change: (next: Casting) => void;
+  original?: VideoHost;
+  tag?: string;
+  cover?: string;
+  disabled: boolean;
+}) {
+  const { host, file } = value;
+  const [preview, setPreview] = useState(''),
+    [error, setError] = useState(''),
+    [loading, setLoading] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!file) {
+      setPreview('');
+      return;
+    }
+    const src = URL.createObjectURL(file);
+    setPreview(src);
+    return () => URL.revokeObjectURL(src);
+  }, [file]);
+  const choose = async (f?: File) => {
+    if (!f) return;
+    setError('');
+    setLoading(true);
+    change({ host: { ...host, mode: 'portrait', assetId: undefined, consent: false } });
+    try {
+      await checkPortrait(f);
+      change({ host: { ...host, mode: 'portrait', assetId: undefined, consent: false }, file: f });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+  const modes: [string, VideoHost | undefined][] = [['No host', undefined]];
+  if (original?.mode === 'character') modes.push([tag || 'Character', original]);
+  modes.push(['Male', { mode: 'male' }], ['Female', { mode: 'female' }], ['My photo', { mode: 'portrait' }]);
+  const update = (patch: Partial<VideoHost>) =>
+    change({ ...value, host: { ...host, ...patch } as VideoHost });
+  return (
+    <fieldset disabled={disabled || loading} className="vh-panel">
+      <legend>Presenter</legend>
+      <div className="vh-options">
+        {modes.map(([label, c]) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={host?.mode === c?.mode}
+            onClick={() => {
+              if (host?.mode !== c?.mode) {
+                setError('');
+                change({ host: c });
+              }
+            }}
+          >
+            {host?.mode === c?.mode && <Check size={14} />}
+            {label}
+          </button>
+        ))}
+      </div>
+      {host?.mode === 'portrait' && (
+        <>
+          <input
+            ref={input}
+            type="file"
+            hidden
+            aria-label="Presenter photo"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => {
+              void choose(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          <div
+            className="vh-upload"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (!disabled && !loading) void choose(e.dataTransfer.files[0]);
+            }}
+          >
+            {preview ? <img src={preview} alt="Presenter preview" /> : <Camera aria-hidden />}
+            <div>
+              <b>{file?.name || 'One adult, facing the camera'}</b>
+              <small>JPG, PNG or WebP · 10 MB max</small>
+            </div>
+            <button type="button" onClick={() => input.current?.click()}>
+              <Upload size={16} />
+              {loading ? 'Checking…' : file ? 'Change' : 'Upload'}
+            </button>
+            {file && (
+              <button aria-label="Remove portrait" onClick={() => change({ host: { mode: 'portrait' } })}>
+                <X size={16} />
+              </button>
+            )}
+          </div>
+          {error && <p role="alert">{error}</p>}
+          {file && (
+            <label className="vh-consent">
+              <input
+                type="checkbox"
+                checked={!!host.consent}
+                onChange={(e) => update({ consent: e.target.checked })}
+              />
+              I have permission to use this adult’s likeness. Review will save this photo privately in Social
+              Studio. Generation sends the reference to the video service.
+            </label>
+          )}
+        </>
+      )}
+      {host?.mode === 'character' && cover && (
+        <div className="vh-upload">
+          <img src={cover} alt="Character inspiration" />
+          <div>
+            <b>{tag}</b>
+            <small>Use the original character, or choose a human presenter.</small>
+          </div>
+        </div>
+      )}
+      {host && (
+        <div className="vh-settings">
+          {Object.entries(features)
+            .filter(([k]) => ['male', 'female'].includes(host.mode) || !['age', 'hair', 'skin'].includes(k))
+            .map(([k, options]) => (
+              <label key={k}>
+                {k === 'skin'
+                  ? 'Skin tone'
+                  : k === 'delivery'
+                    ? 'Expression'
+                    : k[0].toUpperCase() + k.slice(1)}
+                <select value={host[k] || options[0]} onChange={(e) => update({ [k]: e.target.value })}>
+                  {options.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+        </div>
+      )}
+      {host && (
+        <p>
+          Applied to the selected shots. The presenter appears in generated footage. Appearance may vary
+          between takes.
+        </p>
+      )}
+    </fieldset>
+  );
+}

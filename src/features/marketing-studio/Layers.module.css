@@ -109,3 +109,166 @@
   color: hsl(var(--accent-foreground));
   border-color: #2477ee;
 }
+
+.panel .order {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  background: hsl(var(--muted));
+  padding: 3px;
+  border-radius: 8px;
+}
+.panel .order button {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 2px;
+  gap: 3px;
+  font-size: 11px !important;
+  background: none;
+  border: 0;
+}
+.panel .order button:last-child:hover {
+  background: #fff0f1;
+  color: #be2739;
+}
+.panel .order button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.panel .bar[draggable='true'],
+.panel .bar[draggable='true'] .name {
+  cursor: grab;
+}
+.panel .bar[data-over='true'] {
+  box-shadow: 0 -2px #165dd8;
+}
+.panel .font {
+  justify-content: space-between;
+  padding: 7px 10px;
+}
+.panel .font span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.panel .fields .meter {
+  --layer-fill: rgba(41, 125, 237, 0.17);
+  position: relative;
+  isolation: isolate;
+  border-radius: 7px;
+  overflow: hidden;
+  background: hsl(var(--muted));
+  height: 34px;
+  padding: 0 10px;
+  font-size: 12px;
+  cursor: ew-resize;
+}
+.panel .fields .meter :is(output, span) {
+  z-index: 1;
+  pointer-events: none;
+}
+.panel .fields .meter output {
+  font-variant-numeric: tabular-nums;
+}
+.panel .fields .meter input[type='range'] {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  cursor: ew-resize;
+  margin: 0;
+}
+.meter input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 34px;
+  background: #508ce4;
+}
+.meter input::-moz-range-thumb {
+  width: 1px;
+  border: none;
+  height: 34px;
+  background: #508ce4;
+}
+.meter:focus-within {
+  outline: 2px solid #165dd8;
+  outline-offset: 1px;
+}
+.fontDialog {
+  max-width: min(95vw, 490px);
+  max-height: 92dvh;
+  overflow: auto;
+}
+.filters {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.filters label,
+.filters select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 7px;
+  padding: 0 8px;
+  min-width: 0;
+  height: 38px;
+  font-size: 13px;
+}
+.filters label {
+  flex: 1;
+}
+.filters input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  outline: 0;
+}
+.filters label:focus-within {
+  outline: 2px solid #165dd8;
+}
+.fontList {
+  height: min(50dvh, 450px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.fontList button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 7px;
+  text-align: left;
+  font-size: 14px;
+  min-height: 42px;
+}
+.fontList button:is(:hover, [aria-pressed='true']) {
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+.fontList small {
+  margin-left: auto;
+  opacity: 0.74;
+}
+
+.fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.panel .tools button,
+.panel .fields .bar button {
+  border: 1px solid hsl(var(--border));
+}
+.panel .tools button:hover,
+.panel .fields .bar button:hover {
+  border-color: #165dd8;
+}

@@ -1,8 +1,9 @@
+import type { EditTool } from '@/services/lightboxAiEdits';
 import type { ShootData } from '@/types/shoots';
 import type { MediaFile } from '@/hooks/useShootFiles';
 
 export interface MediaViewerProps {
-  openAiEdits?: boolean | 'holiday-image' | 'holiday-video';
+  openAiEdits?: boolean | EditTool | 'holiday-image' | 'holiday-video';
   sourceTab?: 'uploaded' | 'edited';
   stackFileIds?: number[];
   stacksByFile?: ReadonlyMap<string, number[]>;

@@ -18,7 +18,19 @@ export interface PresetClipEffect {
   label?: string;
 }
 
-export type ClipEffect = PresetClipEffect | { prompt: string };
+export type VideoHost = {
+  mode: 'character' | 'male' | 'female' | 'portrait';
+  character?: number;
+  assetId?: string;
+  consent?: boolean;
+  wardrobe?: string;
+  age?: string;
+  hair?: string;
+  skin?: string;
+  delivery?: string;
+  framing?: string;
+};
+export type ClipEffect = PresetClipEffect | { prompt: string; presenter?: VideoHost };
 
 export interface ClipCrop { x: number; y: number; width: number; height: number }
 

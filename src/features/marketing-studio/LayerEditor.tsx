@@ -1,5 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import {
+  GripVertical,
   ArrowDown,
   ArrowUp,
   Copy,
@@ -22,7 +23,8 @@ import {
   AlignRight,
 } from 'lucide-react';
 import type { useLayers } from './useLayers';
-import { bound, fonts, makeLayer, stroke, type Layer } from './layers';
+import { LayerFontPicker } from './LayerFontPicker';
+import { bound, makeLayer, stroke, type Layer } from './layers';
 import css from './Layers.module.css';
 
 type Controls = ReturnType<typeof useLayers>;
@@ -84,6 +86,17 @@ export function LayerHandles({
             onLostPointerCapture={() => (drag.current = undefined)}
             onFocus={() => select(l.id)}
             onKeyDown={(e) => {
+              if (['[', ']', '{', '}'].includes(e.key)) {
+                e.preventDefault();
+                const up = e.key === ']' || e.key === '}';
+                tools.move(e.shiftKey ? (up ? layers.length - 1 : 0) - tools.index : up ? 1 : -1);
+                return;
+              }
+              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+                e.preventDefault();
+                tools.duplicate();
+                return;
+              }
               if (e.key === 'Delete' || e.key === 'Backspace') {
                 e.preventDefault();
                 remove();
@@ -176,6 +189,39 @@ export function LayerPanel({ tools }: { tools: Controls }) {
       </small>
       {l && (
         <fieldset disabled={l.locked} className={css.fields}>
+          <div className={css.order}>
+            <button
+              aria-label="Bring forward"
+              title="Move layer up · ]"
+              disabled={index === layers.length - 1}
+              onClick={() => move(1)}
+            >
+              <ArrowUp size={15} />
+              Up
+            </button>
+            <button
+              aria-label="Send backward"
+              title="Move layer down · ["
+              disabled={!index}
+              onClick={() => move(-1)}
+            >
+              <ArrowDown size={15} />
+              Down
+            </button>
+            <button
+              aria-label="Duplicate layer"
+              title="Duplicate layer"
+              disabled={layers.length >= 60}
+              onClick={tools.duplicate}
+            >
+              <Copy size={15} />
+              Copy
+            </button>
+            <button aria-label="Delete layer" title="Delete layer" onClick={remove}>
+              <Trash2 size={15} />
+              Delete
+            </button>
+          </div>
           {l.text !== undefined && (
             <>
               <textarea
@@ -185,15 +231,7 @@ export function LayerPanel({ tools }: { tools: Controls }) {
                 value={l.text}
                 onChange={(e) => patch({ text: e.target.value })}
               />
-              <select
-                aria-label="Font family"
-                value={l.font}
-                onChange={(e) => patch({ font: e.target.value })}
-              >
-                {fonts.map((f) => (
-                  <option key={f}>{f}</option>
-                ))}
-              </select>
+              <LayerFontPicker key={l.id} value={l.font} onChange={(font) => patch({ font })} />
               <div className={css.bar}>
                 {(
                   [
@@ -248,21 +286,34 @@ export function LayerPanel({ tools }: { tools: Controls }) {
           {(
             [
               ['size', l.kind === 'path' ? 'Stroke' : 'Type size', 0.002, 0.2, 0.002],
+              ['tracking', 'Letter spacing', -0.05, 0.35, 0.005],
               ['angle', 'Rotate', -180, 180, 1],
               ['opacity', 'Opacity', 0, 1, 0.01],
               ['w', 'Width', 0.02, 1 - l.x, 0.005],
               ['h', 'Height', 0.005, 1 - l.y, 0.005],
             ] as const
           ).map(([key, label, min, max, step]) =>
-            l[key] === undefined ? null : (
-              <label key={key}>
-                {label}
+            l[key] === undefined && !(key === 'tracking' && l.text !== undefined) ? null : (
+              <label className={css.meter} key={key}>
+                <span>{label}</span>
+                <output>
+                  {key === 'angle'
+                    ? Math.round(l[key]) + '°'
+                    : Number(((l[key] ?? 0) * 100).toFixed(1)) + '%'}
+                </output>
                 <input
                   type="range"
+                  aria-label={label}
+                  style={{
+                    background:
+                      'linear-gradient(to right, var(--layer-fill) ' +
+                      (100 * ((l[key] ?? 0) - min)) / (max - min) +
+                      '%, transparent 0)',
+                  }}
                   min={min}
                   max={max}
                   step={step}
-                  value={l[key]}
+                  value={l[key] ?? 0}
                   onChange={(e) => patch({ [key]: Number(e.target.value) })}
                 />
               </label>
@@ -270,27 +321,11 @@ export function LayerPanel({ tools }: { tools: Controls }) {
           )}
           <div className={css.bar}>
             <button onClick={() => patch({ x: (1 - l.w) / 2, y: (1 - l.h) / 2 })}>Center</button>
-            <button aria-label="Bring forward" disabled={index === layers.length - 1} onClick={() => move(1)}>
-              <ArrowUp size={15} />
+            <button disabled={!index} onClick={() => move(-index)}>
+              To back
             </button>
-            <button aria-label="Send backward" disabled={!index} onClick={() => move(-1)}>
-              <ArrowDown size={15} />
-            </button>
-            <button
-              aria-label="Duplicate layer"
-              onClick={() =>
-                add({
-                  ...l,
-                  id: crypto.randomUUID(),
-                  x: Math.min(1 - l.w, l.x + 0.03),
-                  y: Math.min(1 - l.h, l.y + 0.03),
-                })
-              }
-            >
-              <Copy size={15} />
-            </button>
-            <button aria-label="Delete layer" onClick={remove}>
-              <Trash2 size={15} />
+            <button disabled={index === layers.length - 1} onClick={() => move(layers.length - 1 - index)}>
+              To front
             </button>
           </div>
         </fieldset>
@@ -300,7 +335,34 @@ export function LayerPanel({ tools }: { tools: Controls }) {
         .slice()
         .reverse()
         .map((a) => (
-          <div className={css.bar} key={a.id}>
+          <div
+            className={css.bar}
+            key={a.id}
+            draggable={!a.locked}
+            onDragStart={(e) => {
+              e.stopPropagation();
+              e.dataTransfer.setData('application/x-studio-layer', a.id);
+              e.dataTransfer.effectAllowed = 'move';
+            }}
+            onDragOver={(e) => {
+              if (e.dataTransfer.types.includes('application/x-studio-layer')) {
+                e.preventDefault();
+                e.currentTarget.dataset.over = 'true';
+              }
+            }}
+            onDragLeave={(e) => {
+              delete e.currentTarget.dataset.over;
+            }}
+            onDrop={(e) => {
+              delete e.currentTarget.dataset.over;
+              const id = e.dataTransfer.getData('application/x-studio-layer');
+              if (!id) return;
+              e.preventDefault();
+              e.stopPropagation();
+              tools.reorder(id, layers.indexOf(a));
+            }}
+          >
+            <GripVertical size={14} aria-hidden="true" />
             <button className={css.name} aria-pressed={l === a} onClick={() => select(a.id)}>
               {a.text || a.kind}
             </button>

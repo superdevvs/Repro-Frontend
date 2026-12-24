@@ -1,0 +1,38 @@
+.ps-root input[type='range'].ps-fill,
+.pub input[type='range'].ps-fill {
+  appearance: none;
+  cursor: pointer;
+  inline-size: 100%;
+  height: 28px;
+  margin: 0;
+  background-image: linear-gradient(#165dd8, #165dd8), linear-gradient(#dce5f0, #dce5f0);
+  background-position: left center;
+  background-repeat: no-repeat;
+  border-radius: 4px;
+}
+.ps-fill::-webkit-slider-thumb {
+  appearance: none;
+  background: #fff;
+  width: 15px;
+  height: 15px;
+  border: 2px solid #165dd8;
+  box-shadow: 0 1px 3px #2030412e;
+  border-radius: 50%;
+}
+.ps-fill::-moz-range-thumb {
+  background: #fff;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #165dd8;
+  border-radius: 50%;
+}
+.ps-fill:focus-visible {
+  outline: 2px solid #165dd8;
+  outline-offset: 1px;
+}
+@media (forced-colors: active) {
+  .ps-root input[type='range'].ps-fill,
+  .pub input[type='range'].ps-fill {
+    appearance: auto;
+  }
+}
