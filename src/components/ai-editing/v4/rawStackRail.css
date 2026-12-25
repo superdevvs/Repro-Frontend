@@ -191,5 +191,6 @@
 @media (prefers-reduced-motion: reduce) {
   .v4-raw-rail *,.v4-raw-rail *::before { transition: none !important }
 }
-.v4-exposure-caption { display: flex; align-items: center; gap: 10px; max-width: calc(100% - 30px); overflow-wrap: anywhere }
+/* Keep the result control above the full-frame comparison slider. */
+.v4-exposure-caption { z-index: 30; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 30px); overflow-wrap: anywhere }
 .v4-exposure-caption button { font-weight: 600; padding: 4px 7px; border-radius: 5px; background: #244369; color: #fff }
