@@ -53,15 +53,35 @@ async function webCodecs(job: EncodeJob) {
   }
 }
 
-/** Real-time native MP4 path for Windows installations without usable WebCodecs encoders. */
-async function record(job: EncodeJob) {
-  const { canvas, frame, duration, audio, signal, onProgress } = job;
+function recorderType(audio: boolean) {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return;
+  if (audio && typeof AudioContext !== 'function') return;
   const suffix = audio ? ',mp4a.40.2' : '';
-  const mimeType = [
+  return [
     'video/mp4;codecs=avc1.420028' + suffix,
     'video/mp4;codecs=avc1' + suffix,
     'video/mp4',
-  ].find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m));
+  ].find((m) => MediaRecorder.isTypeSupported(m));
+}
+
+async function supportsCodecs(width: number, height: number, bitrate: number, audio: boolean) {
+  return (
+    (await canEncodeVideo('avc', { width, height, bitrate, frameRate: fps })) &&
+    (!audio || (await canEncodeAudio('aac', { sampleRate: 48000, numberOfChannels: 2, bitrate: 128000 })))
+  );
+}
+
+/** Check both export paths without opening a stream or rendering the soundtrack. */
+export async function canExportReel(audio: boolean, bitrate = defaultBitrate) {
+  if (audio && typeof OfflineAudioContext !== 'function') return false;
+  if (await supportsCodecs(1080, 1920, bitrate, audio).catch(() => false)) return true;
+  return typeof HTMLCanvasElement.prototype.captureStream === 'function' && !!recorderType(audio);
+}
+
+/** Real-time native MP4 path for Windows installations without usable WebCodecs encoders. */
+async function record(job: EncodeJob) {
+  const { canvas, frame, duration, audio, signal, onProgress } = job;
+  const mimeType = recorderType(!!audio);
   if (!mimeType || !canvas.captureStream) {
     throw Error(
       'MP4 export is unavailable in this browser. Open the draft in Chrome or Edge with hardware acceleration enabled.',
@@ -140,11 +160,7 @@ export async function encodeReel(job: EncodeJob) {
   const bitrate = job.bitrate ?? defaultBitrate;
   job.signal?.throwIfAborted();
   try {
-    if (
-      (await canEncodeVideo('avc', { width, height, bitrate, frameRate: fps })) &&
-      (!job.audio ||
-        (await canEncodeAudio('aac', { sampleRate: 48000, numberOfChannels: 2, bitrate: 128000 })))
-    ) {
+    if (await supportsCodecs(width, height, bitrate, !!job.audio)) {
       return await webCodecs(job);
     }
   } catch (error) {

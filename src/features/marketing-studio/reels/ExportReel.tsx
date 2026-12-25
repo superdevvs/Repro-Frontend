@@ -5,7 +5,7 @@ import { createDesign } from '../social/editorModel';
 import { studio, packDesign, describeError, root } from '../social/studioApi';
 import { createMotion } from './motion';
 import { mix } from './sound';
-import { deliveryBitrate, duration, stamp, type Recipe } from './reelModel';
+import { deliveryBitrate, duration, hasReelAudio, stamp, type Recipe } from './reelModel';
 import { ReelDialog } from './ReelDialog';
 
 type Output = 'movie' | 'cover' | 'social';
@@ -15,6 +15,7 @@ type Props = {
   time: number;
   close: () => void;
   replace: () => void;
+  saveDraft: () => void;
   check: () => AbortSignal;
 };
 async function exportReel(
@@ -74,7 +75,7 @@ async function exportReel(
   }
 }
 
-export function ExportReel({ recipe, urls, time, check, close, replace }: Props) {
+export function ExportReel({ recipe, urls, time, check, close, replace, saveDraft }: Props) {
   const [progress, update] = useState<number>();
   const [post, setPost] = useState('');
   const [caption, setCaption] = useState('');
@@ -85,6 +86,30 @@ export function ExportReel({ recipe, urls, time, check, close, replace }: Props)
   const count = recipe.shots.filter((s) => !s.source).length;
   const mixed = count > 0 && count < recipe.shots.length;
   const busy = progress !== undefined;
+  const audio = hasReelAudio(recipe);
+  const socialRate = count ? 8_000_000 : deliveryBitrate(duration(recipe));
+  const [support, setSupport] = useState<{ movie: boolean; social: boolean } | 'error'>();
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    if (mixed) return;
+    let active = true;
+    setSupport(undefined);
+    void import('../social/reelEncode')
+      .then(async ({ canExportReel }) => {
+        const movie = await canExportReel(audio);
+        const social = socialRate === 8_000_000 ? movie : await canExportReel(audio, socialRate);
+        if (active) setSupport({ movie, social });
+      })
+      .catch(() => {
+        if (active) setSupport('error');
+      });
+    return () => {
+      active = false;
+    };
+  }, [audio, socialRate, mixed, attempt]);
+  const canDownload = !!support && support !== 'error' && support.movie;
+  const canShare = !!support && support !== 'error' && support.social;
+  const unsupported = support && support !== 'error' && (!canDownload || (!count && !canShare));
   useEffect(() => () => controller.current?.abort(), []);
   async function render(target: Output) {
     if (controller.current) return;
@@ -115,14 +140,19 @@ export function ExportReel({ recipe, urls, time, check, close, replace }: Props)
         signal.throwIfAborted();
         const length = duration(recipe);
         const design = createDesign('reel', [
-          { id: asset.id, name: asset.name, kind: 'video', url: '', duration: length },
+          {
+            id: asset.id,
+            name: asset.name,
+            kind: 'video',
+            url: '',
+            duration: length,
+          },
         ]);
         design.template = 'blank';
         design.scenes[0].duration = length;
         design.scenes[0].motion = 'still';
         design.scenes[0].shade = 0;
-        design.muteClips =
-          (recipe.sound === 'off' || recipe.volume === 0) && !recipe.shots.some((s) => s.clipVolume);
+        design.muteClips = !hasReelAudio(recipe);
         design.postCaption = caption;
         const saved = await studio.create(packDesign(recipe.name, design, null));
         check();
@@ -154,17 +184,16 @@ export function ExportReel({ recipe, urls, time, check, close, replace }: Props)
         </p>
       ) : count ? (
         <p className="rs-notice">
-          Sample footage from different homes. Download a labeled preview or replace all shots to create a
-          listing reel.
+          This sample uses footage from different homes. Replace every shot to create your listing video.
         </p>
       ) : (
         <p>
-          Review the property details and disclose any virtual staging. Your Social draft includes a rendered
-          copy. Keep this project to edit the original shots.
+          Review the property details and disclose any virtual staging. Save an editable draft to keep your
+          original shots.
         </p>
       )}
       {!!count && !busy && (
-        <button className="rs-primary" onClick={replace}>
+        <button className={unsupported ? undefined : 'rs-primary'} onClick={replace}>
           Use my footage
         </button>
       )}
@@ -179,8 +208,33 @@ export function ExportReel({ recipe, urls, time, check, close, replace }: Props)
       ) : (
         !mixed && (
           <>
+            {!support ? (
+              <p role="status">Checking video export…</p>
+            ) : support === 'error' ? (
+              <div className="rs-row">
+                <p role="alert">Couldn’t load the video exporter.</p>
+                <button onClick={() => retry((n) => n + 1)}>Try again</button>
+              </div>
+            ) : unsupported ? (
+              <>
+                <p role="status" className="rs-notice">
+                  {!canDownload && !canShare
+                    ? 'MP4 export isn’t supported here. Save your draft to open it in Chrome or Edge, or download the cover now.'
+                    : !canDownload
+                      ? 'This browser supports the smaller Social draft only. Save your project to export the full MP4 elsewhere.'
+                      : 'This browser can download the full MP4 but can’t prepare a smaller Social draft.'}
+                </p>
+                <button className="rs-primary" onClick={saveDraft}>
+                  Save editable draft
+                </button>
+              </>
+            ) : null}
             <div className="rs-row">
-              <button className="rs-primary" onClick={() => void render('movie')}>
+              <button
+                disabled={!canDownload}
+                className={canDownload ? 'rs-primary' : undefined}
+                onClick={() => void render('movie')}
+              >
                 <Download /> Download {count ? 'sample ' : ''}MP4
               </button>
               <button onClick={() => void render('cover')}>
@@ -192,24 +246,28 @@ export function ExportReel({ recipe, urls, time, check, close, replace }: Props)
                 <Link to={root + '/designs/' + post}>Open saved Social draft ↗</Link>
               ) : (
                 <>
-                  <label>
-                    Social caption
-                    <textarea
-                      rows={3}
-                      value={caption}
-                      maxLength={2200}
-                      onChange={(e) => setCaption(e.target.value)}
-                    />
-                  </label>
-                  <button onClick={() => void render('social')}>
+                  {canShare && (
+                    <label>
+                      Social caption
+                      <textarea
+                        rows={3}
+                        value={caption}
+                        maxLength={2200}
+                        onChange={(e) => setCaption(e.target.value)}
+                      />
+                    </label>
+                  )}
+                  <button disabled={!canShare} onClick={() => void render('social')}>
                     <Share2 /> Create Social draft
                   </button>
-                  <p>
-                    Choose TikTok or another destination during review. Creating a draft doesn’t publish it.
-                    {deliveryBitrate(duration(recipe)) < 8_000_000
-                      ? ' A smaller copy will be prepared for Social. The MP4 download keeps its full quality.'
-                      : ''}
-                  </p>
+                  {canShare && (
+                    <p>
+                      Choose TikTok or another destination during review. Creating a draft doesn’t publish it.
+                      {deliveryBitrate(duration(recipe)) < 8_000_000
+                        ? ' A smaller copy will be prepared for Social. The MP4 download keeps its full quality.'
+                        : ''}
+                    </p>
+                  )}
                 </>
               ))}
           </>

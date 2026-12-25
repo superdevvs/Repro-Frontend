@@ -270,6 +270,10 @@ export function cameras(shots: Shot[], index: number): Shot[] {
   return [shot];
 }
 
+export function hasReelAudio(recipe: Recipe) {
+  return (recipe.sound !== 'off' && recipe.volume !== 0) || recipe.shots.some((s) => !!s.clipVolume);
+}
+
 export function deliveryBitrate(length: number) {
   // Leave room for AAC audio, MP4 headers and the encoder's variable-rate overshoot.
   return clamp(Math.floor((26_000_000 * 8) / length - 128_000), 600_000, 8_000_000);

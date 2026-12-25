@@ -1,4 +1,4 @@
-import { duration, startAt, sourceKey, sourceWindow, type Recipe } from './reelModel';
+import { duration, hasReelAudio, startAt, sourceKey, sourceWindow, type Recipe } from './reelModel';
 // Original score for the Reel Studio. Nothing is fetched or sampled from a record.
 // Write eight bars of stereo PCM once. Seeking starts at the right point in the phrase,
 // including the tails of earlier notes. The audio clock drives both music and cut accents.
@@ -403,7 +403,7 @@ function scheduleSources(ctx: BaseAudioContext, out: AudioNode, r: Recipe, offse
 }
 
 export async function mix(r: Recipe, urls: Record<string, string>) {
-  if ((r.sound === 'off' || r.volume === 0) && !r.shots.some((s) => s.clipVolume)) return;
+  if (!hasReelAudio(r)) return;
   if (typeof OfflineAudioContext !== 'function')
     throw Error('This browser cannot export audio. Use a browser with Web Audio support or turn off music and clip audio.');
   const context = new OfflineAudioContext(2, Math.ceil(duration(r) * 48000), 48000);

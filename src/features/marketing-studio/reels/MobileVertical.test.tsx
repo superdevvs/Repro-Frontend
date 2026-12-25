@@ -8,12 +8,15 @@ import { PresenterControls, type Casting } from './PresenterControls';
 import { useState } from 'react';
 import { verticalById, allRecipes } from './verticals';
 import { duration, deliveryBitrate, sourceWindow, validRecipe } from './reelModel';
+import { recoveryKey, writeRecovery } from './reelRecovery';
+import { studio } from '../social/studioApi';
 
 vi.mock('@/services/api', () => ({ apiClient: {} }));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 7 } }) }));
-vi.mock('../social/useStudioSession', () => ({
-  useStudioSession: () => ({ expired: false, check: () => new AbortController().signal }),
-}));
+vi.mock('../social/useStudioSession', () => {
+  const check = () => new AbortController().signal;
+  return { useStudioSession: () => ({ expired: false, check }) };
+});
 vi.mock('./motion', () => ({
   createMotion: () => ({ ready: vi.fn(async () => true), draw: vi.fn(), stop: vi.fn(), dispose: vi.fn() }),
 }));
@@ -108,6 +111,65 @@ it('edits, reorders, duplicates, deletes and reviews from the phone tools', () =
   expect(button('Download sample MP4')).toBeTruthy();
   expect(screen.queryByText('Create Social draft')).toBeNull();
 });
+
+function reviewRecoveredVideo(editIds: string[] = []) {
+  const recipe = verticalById.get(1001).recipe;
+  const source = { kind: 'social' as const, id: '123', name: 'Kitchen', duration: 6 };
+  writeRecovery(recoveryKey('7'), {
+    projectId: crypto.randomUUID(),
+    version: 0,
+    editIds,
+    recipe: { ...recipe, shots: recipe.shots.map((s, i) => (i === 1 ? { ...s, source } : s)) },
+  });
+  render(
+    <MemoryRouter>
+      <ReelEditor onExit={vi.fn()} />
+    </MemoryRouter>,
+  );
+  fireEvent.click(button('Review and export'));
+}
+
+it('waits for footage, identifies failed shots and resumes review after a successful retry', async () => {
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static createObjectURL = () => 'blob:kitchen';
+      static revokeObjectURL = vi.fn();
+    },
+  );
+  const asset = vi
+    .spyOn(studio, 'asset')
+    .mockRejectedValueOnce(Error('Offline'))
+    .mockResolvedValue(new Blob());
+  reviewRecoveredVideo();
+  const review = within(screen.getByRole('dialog'));
+  expect(review.getByRole('status').textContent).toContain('Opening footage');
+  expect(review.queryByText('Save draft')).toBeNull();
+  expect((await review.findByRole('alert')).textContent).toContain('Shot 2');
+  fireEvent.click(review.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('1080 × 1920')).toBeTruthy();
+  expect(asset).toHaveBeenCalledTimes(2);
+});
+
+it('targets the missing shot for replacement and omits its broken source from the picker', async () => {
+  vi.spyOn(studio, 'asset').mockRejectedValue(Error('Offline'));
+  reviewRecoveredVideo();
+  const review = within(screen.getByRole('dialog'));
+  fireEvent.click(await review.findByRole('button', { name: 'Replace shot 2' }));
+  expect(screen.getByRole('dialog', { name: 'Replace footage' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Kitchen' })).toBeNull();
+  fireEvent.click(button('Close'));
+  expect(button('Shot 2').getAttribute('aria-pressed')).toBe('true');
+});
+
+it('keeps the Robbie save requirement ahead of footage loading and retry', async () => {
+  vi.spyOn(studio, 'asset').mockRejectedValue(Error('Offline'));
+  reviewRecoveredVideo(['pending-edit']);
+  const dialog = within(screen.getByRole('dialog'));
+  expect(await dialog.findByText('Save the new Robbie work before exporting.')).toBeTruthy();
+  expect(dialog.queryByText('Retry')).toBeNull();
+});
+
 function Hosts() {
   const [value, change] = useState<Casting>({ host: { mode: 'male' } });
   const [step, setStep] = useState<'choose' | 'style' | 'scenes'>('choose');

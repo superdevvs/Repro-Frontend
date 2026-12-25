@@ -350,9 +350,14 @@ export default function ReelEditor({ onExit, project }: Props) {
     );
   const close = () => modal();
   const brief = () => modal('brief');
-  const available = r
-    ? [...new Map(r.shots.filter((s) => s.source).map((s) => [sourceKey(s), s])).values()]
-    : [];
+  const missingShot = r?.shots.findIndex((s) => footage.errors.includes(sourceKey(s))) ?? -1;
+  function replaceMissing() {
+    if (missingShot < 0) return;
+    player.moveToShot(r, missingShot);
+    modal('replace');
+  }
+  const loaded = r?.shots.filter((s) => s.source && urls[sourceKey(s)]) ?? [];
+  const available = [...new Map(loaded.map((s) => [sourceKey(s), s])).values()];
   const lock = studio.busy;
   const transport = r && (
     <div className="rs-playbar">
@@ -554,7 +559,8 @@ export default function ReelEditor({ onExit, project }: Props) {
                 </p>
               ) : footage.errors.length ? (
                 <div className="rs-warning" role="alert">
-                  A video is unavailable. <button onClick={footage.retry}>Retry</button> or replace it.
+                  Shot {missingShot + 1} is unavailable. <button onClick={footage.retry}>Retry</button>{' '}
+                  <button onClick={replaceMissing}>Replace shot {missingShot + 1}</button>
                 </div>
               ) : player.error ? (
                 <p className="rs-warning" role="alert">
@@ -804,6 +810,27 @@ export default function ReelEditor({ onExit, project }: Props) {
           importVideo={footage.importVideo}
         />
       )}
+      {overlay === 'export' && !studio.pending && unavailable && (
+        <ReelDialog title="Review & export" close={close}>
+          {footage.loading ? (
+            <>
+              <p role="status">Opening footage… Your review will open automatically.</p>
+              <button onClick={close}>Keep editing</button>
+            </>
+          ) : (
+            <>
+              <p role="alert">Shot {missingShot + 1} couldn’t load. Retry or replace it to continue.</p>
+              <div className="rs-row">
+                <button className="rs-primary" onClick={footage.retry}>
+                  Retry
+                </button>
+                <button onClick={replaceMissing}>Replace shot {missingShot + 1}</button>
+              </div>
+              <button onClick={() => void save('draft')}>Save draft</button>
+            </>
+          )}
+        </ReelDialog>
+      )}
       {overlay === 'export' && !studio.pending && !unavailable && (
         <ExportReel
           recipe={r}
@@ -811,6 +838,7 @@ export default function ReelEditor({ onExit, project }: Props) {
           time={time}
           close={close}
           check={check}
+          saveDraft={() => void save('draft')}
           replace={() => {
             const first = r.shots.findIndex((s) => !s.source);
             if (first >= 0) void select(first);
@@ -819,7 +847,7 @@ export default function ReelEditor({ onExit, project }: Props) {
         />
       )}
       {(overlay === 'save' ||
-        (overlay === 'export' && (studio.pending || unavailable)) ||
+        (overlay === 'export' && studio.pending) ||
         (takes && studio.pending) ||
         overlay === 'leave') && (
         <ReelDialog title={overlay === 'leave' ? 'Leave this reel?' : 'Save your reel'} close={close}>
@@ -827,9 +855,7 @@ export default function ReelEditor({ onExit, project }: Props) {
             {takes
               ? 'Save the Robbie directions before opening the separate video order.'
               : overlay === 'export'
-                ? studio.pending
-                  ? 'Save the new Robbie work before exporting.'
-                  : 'Replace unavailable footage before exporting.'
+                ? 'Save the new Robbie work before exporting.'
                 : overlay === 'leave'
                   ? 'Unsaved changes will be lost.'
                   : 'Reopen your editable shots, titles and sound in Marketing Studio.'}
