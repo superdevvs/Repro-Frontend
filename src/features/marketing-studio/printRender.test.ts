@@ -72,6 +72,10 @@ function mockPaint() {
     fillRect: vi.fn(),
     save: vi.fn(),
     beginPath: vi.fn(),
+    createLinearGradient: () => ({ addColorStop: vi.fn() }),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    arc: vi.fn(),
     clip: vi.fn(),
     drawImage: vi.fn(),
     restore: vi.fn(),
@@ -181,4 +185,73 @@ describe('Print Studio trim and bleed', () => {
       );
     },
   );
+});
+
+describe('Editable print layouts', () => {
+  it.each(keys)('keeps essential text visible for a fresh %s shoot without price or details', (format) => {
+    const ctx = mockPaint();
+    const canvas = Object.assign(document.createElement('canvas'), { getContext: () => ctx });
+    const image = new Image(3000, 2000);
+    const artwork = {
+      ...art(format),
+      agent: 'Morgan Reed',
+      firm: 'Reed & Co.',
+      phone: '202 555 0135',
+      address: '4082 Cedar Ridge Parkway, West Bethesda',
+      fontScale: 1.18,
+      price: '',
+      details: '',
+      description: '',
+    };
+    expect(artwork.layoutVersion).toBe(2);
+    for (let i = 0; i < formats[format].sides; i++) {
+      ctx.fillText.mockClear();
+      const targets: PrintHit[] = [];
+      const proof = drawPage(
+        canvas,
+        artwork,
+        { hero: image, second: image, logo: image },
+        i === 1,
+        300,
+        false,
+        targets,
+      );
+      expect(proof.warnings).toEqual([]);
+      const text = ctx.fillText.mock.calls.map(([v]) => v).join(' ');
+      if (format === 'card') expect(text).toContain(i === 1 ? artwork.firm.toUpperCase() : artwork.agent);
+      else {
+        expect(text).toContain(artwork.address);
+        expect(targets.filter((t) => t.address)).toHaveLength(1);
+        // Adding maxWidth here can make an entire line disappear in WebKit.
+        expect(ctx.fillText.mock.calls.every((args) => args.length === 3)).toBe(true);
+      }
+      expect(text).not.toContain('$895,000');
+      expect(text).not.toContain('beds');
+    }
+  });
+  it('keeps an earlier proof aligned with its custom layers when reopened', () => {
+    const ctx = mockPaint();
+    const canvas = Object.assign(document.createElement('canvas'), { getContext: () => ctx });
+    const image = new Image(3000, 2000);
+    const draft = art('frame');
+    drawPage(canvas, { ...draft, layoutVersion: undefined }, { hero: image });
+    expect(ctx.rect).toHaveBeenCalledWith(59, 58, 882, 680);
+    expect(ctx.arc).not.toHaveBeenCalled();
+    drawPage(canvas, draft, { hero: image });
+    expect(ctx.arc).toHaveBeenCalledOnce();
+  });
+  it('reflows copy around the image and preserves unstructured listing details verbatim', () => {
+    const ctx = mockPaint();
+    const canvas = Object.assign(document.createElement('canvas'), { getContext: () => ctx });
+    const image = new Image(3000, 2000);
+    const draft = { ...art('heritage'), details: '5 acres overlooking the lake / 2 guest cottages' };
+    drawPage(canvas, draft, { hero: image });
+    const shortHeight = ctx.rect.mock.calls.at(-1)![3];
+    expect(ctx.fillText.mock.calls.some(([s]) => s === draft.details)).toBe(true);
+    const long = { ...draft, description: 'More property information. '.repeat(8) };
+    drawPage(canvas, long, { hero: image });
+    expect(ctx.rect.mock.calls.at(-1)![3]).toBeLessThan(shortHeight);
+    drawPage(canvas, { ...draft, description: '' }, { hero: image });
+    expect(ctx.rect.mock.calls.at(-1)![3]).toBeGreaterThan(shortHeight);
+  });
 });

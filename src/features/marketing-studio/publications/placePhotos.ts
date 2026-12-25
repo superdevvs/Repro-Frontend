@@ -1,6 +1,6 @@
 import type { StudioMediaItem } from '../media';
 import type { Listing } from '../social/studioApi';
-import { photo, type Publication } from './publication';
+import { fillCollectionDetails, photo, type Publication } from './publication';
 
 // Dashboard media IDs are opaque and belong to one listing. Private upload IDs can be mixed in.
 export function placePhotos(
@@ -24,10 +24,7 @@ export function placePhotos(
           city: source.city || '',
           state: source.state || '',
           zip: source.zip || '',
-        } satisfies Pick<
-          Listing,
-          'id' | 'address' | 'city' | 'state' | 'zip'
-        >)
+        } satisfies Pick<Listing, 'id' | 'address' | 'city' | 'state' | 'zip'>)
       : null);
   const assets = doc.assets.slice();
   let next = 0;
@@ -43,5 +40,18 @@ export function placePhotos(
     return { ...s, photos };
   });
   if (!next) return doc;
-  return { ...doc, assets, listing, sections };
+  if (target || next === items.length || !doc.designId) return { ...doc, assets, listing, sections };
+  const surplus = items.slice(next);
+  const filled = fillCollectionDetails(
+    doc,
+    sections,
+    surplus.map((item) => item.id),
+  );
+  const used = new Set(filled.flatMap((s) => s.photos.map((p) => p.assetId)));
+  for (const item of surplus) {
+    if (used.has(item.id) && !assets.some((a) => a.id === item.id)) {
+      assets.push({ id: item.id, name: item.name, mime: item.mime || item.file?.type || 'image/jpeg' });
+    }
+  }
+  return { ...doc, assets, listing, sections: filled };
 }

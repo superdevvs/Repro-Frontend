@@ -54,7 +54,7 @@ export const formats = {
     kind: 'Poster',
     size: [297 / 25.4, 420 / 25.4],
     sides: 1,
-    photo: 'queue-photo-enhancement',
+    photo: 'listing-studio/staging-bedroom-v2',
     ink: '#6f4838',
   },
   sign: {
@@ -123,6 +123,7 @@ export type Brand = {
 };
 export const blankBrand: Brand = { agent: '', firm: '', phone: '', website: '', ink: '', logo: '' };
 export type Artwork = Brand & {
+  layoutVersion?: 2;
   format: Format;
   title: string;
   address: string;
@@ -157,6 +158,7 @@ export function createArt(format: Format, brand: Brand): Artwork {
   const spec = formats[format];
   return {
     ...brand,
+    layoutVersion: 2,
     format,
     ink: brand.ink || formats[format].ink,
     title:
@@ -172,7 +174,10 @@ export function createArt(format: Format, brand: Brand): Artwork {
     price: '$895,000',
     description: 'Light-filled rooms open onto a private terrace. Call to arrange a tour.',
     hero: photoUrl(format),
-    second: '/studio-assets/workflow-photo-enhancement.webp',
+    second:
+      spec.photo === 'workflow-photo-enhancement'
+        ? '/studio-assets/workflow-video-cleanup.webp'
+        : '/studio-assets/workflow-photo-enhancement.webp',
     x: 50,
     y: 50,
     zoom: 1,

@@ -759,3 +759,36 @@
 .pb-brand h2 {
   overflow-wrap: anywhere;
 }
+
+/* Show the artwork at its actual ratio and keep the eye beside its own label in mixed rows. */
+.pg-grid:not(.pg-formats, .pg-compact) .pg-art:is([data-edition='slide'], [data-edition='postcard']) {
+  padding: 0;
+  background: transparent;
+  height: auto;
+  aspect-ratio: 16/9;
+  border-radius: 9px;
+  box-shadow: 0 1px 5px #17232b1a;
+}
+.pg-grid:not(.pg-formats, .pg-compact) .pg-art[data-edition='postcard'] {
+  aspect-ratio: 3/2;
+}
+.pg-grid:not(.pg-formats, .pg-compact) .pg-art[data-edition='slide'] .pub-art {
+  width: 100%;
+  height: 100%;
+  filter: none;
+}
+@container (min-width:711px) {
+  .pg-grid:not(.pg-formats, .pg-compact) .pg-art[data-edition='sheet'] {
+    aspect-ratio: 10/11;
+    height: auto;
+    min-height: 0;
+    padding: 5.5%;
+  }
+}
+.pg-grid:not(.pg-formats, .pg-compact) .pg-item:has([data-edition]) {
+  align-self: start;
+}
+.ps-root .pg-grid:not(.pg-formats, .pg-compact) .pg-item:has([data-edition]) .pg-peek {
+  top: auto;
+  bottom: 6px;
+}

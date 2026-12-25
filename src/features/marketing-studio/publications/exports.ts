@@ -1,3 +1,5 @@
+import { paintPhoto } from './photoEffects';
+import { textAnchorX } from './typography';
 import { createScene, type SocialDesign } from '../social/editorModel';
 import { studio } from '../social/studioApi';
 import { face, pagesFor, photoPosition, type Leaf, type Picture } from './layout';
@@ -6,11 +8,7 @@ import { openOriginal } from './photos';
 
 export type OutputKind = 'pdf' | 'handout' | 'pptx' | 'mp4' | 'srt' | 'reader' | 'interior' | 'wrap';
 export const extension = (kind: OutputKind) =>
-  kind === 'reader'
-    ? 'html'
-    : kind === 'handout' || kind === 'interior' || kind === 'wrap'
-      ? 'pdf'
-      : kind;
+  kind === 'reader' ? 'html' : kind === 'handout' || kind === 'interior' || kind === 'wrap' ? 'pdf' : kind;
 export type Job = { d: Publication; signal: AbortSignal; progress: (n: number) => void };
 
 export async function verifyListing(d: Publication, signal: AbortSignal) {
@@ -34,13 +32,9 @@ async function jpeg(l: Picture, dpi: number, signal: AbortSignal) {
     if (!ctx) throw Error('Photo export unavailable.');
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(
-      source,
-      (crop.x - l.x) * scale,
-      (crop.y - l.y) * scale,
-      crop.width * scale,
-      crop.height * scale,
-    );
+    ctx.scale(c.width / l.width, c.height / l.height);
+    ctx.translate(-l.x, -l.y);
+    paintPhoto(ctx, l, () => ctx.drawImage(source, crop.x, crop.y, crop.width, crop.height));
     const data = c.toDataURL('image/jpeg', 0.94);
     if (!data.startsWith('data:image/jpeg;')) throw Error('The photo could not be exported.');
     return data;
@@ -53,8 +47,7 @@ async function encodedFont(file: string, signal: AbortSignal) {
   if (!response.ok) throw Error('The document fonts did not load. Try again.');
   const bytes = new Uint8Array(await response.arrayBuffer());
   let binary = '';
-  for (let n = 0; n < bytes.length; n += 8192)
-    binary += String.fromCharCode(...bytes.subarray(n, n + 8192));
+  for (let n = 0; n < bytes.length; n += 8192) binary += String.fromCharCode(...bytes.subarray(n, n + 8192));
   return btoa(binary);
 }
 type Placed = { leaf: Leaf; offsetX: number; offsetY: number; scale: number; page: number };
@@ -100,10 +93,11 @@ export function sheets(d: Publication, kind: OutputKind) {
 
 async function pdf(job: Job, kind: OutputKind) {
   const { d, signal, progress } = job;
-  const [{ jsPDF }, serif, sans] = await Promise.all([
+  const [{ jsPDF }, serif, sans, semi] = await Promise.all([
     import('jspdf'),
     encodedFont('marcellus', signal),
     encodedFont('jost-regular', signal),
+    d.designId ? encodedFont('jost-semibold', signal) : null,
   ]);
   const { width, height, placements, spine } = sheets(d, kind);
   const doc = new jsPDF({
@@ -115,7 +109,9 @@ async function pdf(job: Job, kind: OutputKind) {
   for (const [face, bytes] of [
     ['PubSerif', serif],
     ['PubSans', sans],
+    ['PubSemi', semi],
   ]) {
+    if (!face || !bytes) continue;
     doc.addFileToVFS(face + '.ttf', bytes);
     doc.addFont(face + '.ttf', face, 'normal');
   }
@@ -140,12 +136,16 @@ async function pdf(job: Job, kind: OutputKind) {
         h = l.height * scale;
       if (l.kind === 'box') doc.setFillColor(l.color).rect(x, y, w, h, 'F');
       else if (l.kind === 'text') {
-        doc.setFont(l.serif ? 'PubSerif' : 'PubSans', 'normal');
+        doc.setFont(l.serif ? 'PubSerif' : l.bold ? 'PubSemi' : 'PubSans', 'normal');
         doc.setTextColor(l.color);
         doc.setFontSize(l.size * scale);
+        const charSpace = (l.tracking || 0) * scale;
+        const extra = Math.max(0, Array.from(l.value).length - 1) * charSpace;
         const length = doc.getTextWidth(l.value);
-        if (length > w) doc.setFontSize((l.size * scale * w) / length);
-        doc.text(l.value, x, y + l.size * 0.9 * scale);
+        if (length + extra > w && length) doc.setFontSize((l.size * scale * (w - extra)) / length);
+        const slack = w - doc.getTextWidth(l.value) - extra;
+        const dx = l.align === 'center' ? slack / 2 : l.align === 'right' ? slack : 0;
+        doc.text(l.value, x + dx, y + l.size * 0.9 * scale, { charSpace });
       } else if (l.photo)
         doc.addImage(await jpeg(l, d.edition === 'book' ? 300 : 150, signal), 'JPEG', x, y, w, h);
     }
@@ -180,6 +180,9 @@ async function powerPoint({ d, signal, progress }: Job) {
           fontFace: l.serif ? 'Georgia' : 'Arial',
           fontSize: l.size * 0.94,
           italic: l.italic,
+          bold: l.bold,
+          align: l.align,
+          charSpacing: l.tracking,
           margin: 0,
           wrap: false,
           fit: 'shrink',
@@ -280,9 +283,7 @@ async function movie({ d, signal, progress }: Job) {
           }
           if (l.kind === 'image' && l.photo) {
             const clip =
-              l.slot === 0 && s.clipMode !== 'voice'
-                ? await clips.get(track.scenes[n], time, signal)
-                : null;
+              l.slot === 0 && s.clipMode !== 'voice' ? await clips.get(track.scenes[n], time, signal) : null;
             const source = clip instanceof HTMLVideoElement ? clip : bitmaps.get(l.photo.assetId)!;
             const dimensions =
               source instanceof HTMLVideoElement
@@ -293,19 +294,16 @@ async function movie({ d, signal, progress }: Job) {
               dimensions,
               !clip && d.motion && s.push ? 1 + (time / s.seconds) * 0.06 : 1,
             );
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(l.x, l.y, l.width, l.height);
-            ctx.clip();
-            ctx.drawImage(source, crop.x, crop.y, crop.width, crop.height);
-            ctx.restore();
+            paintPhoto(ctx, l, () => ctx.drawImage(source, crop.x, crop.y, crop.width, crop.height));
           }
           if (l.kind === 'text') {
             ctx.save();
             ctx.globalAlpha = d.motion && s.reveal ? Math.min(1, time / s.reveal) : 1;
             ctx.font = (l.italic ? 'italic ' : '') + l.size + 'px ' + face(l);
             ctx.fillStyle = l.color;
-            ctx.fillText(l.value, l.x, l.y + l.size * 0.9, l.width);
+            ctx.textAlign = l.align || 'left';
+            ctx.letterSpacing = (l.tracking || 0) + 'px';
+            ctx.fillText(l.value, textAnchorX(l), l.y + l.size * 0.9, l.width);
             ctx.restore();
           }
         }

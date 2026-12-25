@@ -23,7 +23,8 @@ import { PrintPreview } from './PrintPreview';
 import Artboard from './publications/Artboard';
 import { collections, editionFromCollection, samplePhoto, type Collection } from './publications/collections';
 import { countLeaves, photo } from './publications/publication';
-import { pagesFor } from './publications/layout';
+import { spreadFor } from './publications/layout';
+import { publicationFonts } from './publications/typography';
 import './publications/publication.css';
 import './PrintGallery.css';
 
@@ -127,6 +128,7 @@ function Preview({
   page = 0,
   large = false,
   animated = false,
+  typeReady,
 }: {
   choice: Choice;
   scope: string;
@@ -134,23 +136,59 @@ function Preview({
   page?: number;
   large?: boolean;
   animated?: boolean;
+  typeReady: boolean;
 }) {
   const sample = useMemo(() => {
-    if (!choice.collection) return;
+    if (!choice.collection || !typeReady) return;
     const doc = editionFromCollection(
       choice.group === 'Property books' ? 'book' : 'presentation',
       choice.group === 'Motion decks',
-      brand.agent,
+      [brand.agent || 'Alex Morgan', brand.firm || 'Westfield Realty'].join('  ·  '),
       choice.collection.id,
     );
-    const source = '/studio-assets/' + samplePhoto(choice.collection, page) + '.webp';
+    doc.listing = {
+      id: 'preview',
+      address: '11700 Old Georgetown Rd',
+      city: 'Bethesda',
+      state: 'MD',
+      zip: '',
+    };
     const section = doc.sections[page];
-    section.photos = [photo(source)];
-    const spread = pagesFor(doc)[page];
-    return { section, spread, sources: { [source]: { url: source, width: 1536, height: 1024 } } };
-  }, [choice, brand.agent, page]);
+    const lead = samplePhoto(choice.collection, page, doc.edition === 'book');
+    const extra =
+      section.layout === 'gallery'
+        ? ['workflow-video-cleanup', 'workflow-photo-enhancement', 'queue-twilight']
+            .filter((v) => v !== lead)
+            .slice(0, 2)
+        : page === 0 && doc.edition !== 'book' && choice.collection.id === 'day'
+          ? ['hero-after']
+          : page === 0 && choice.collection.id === 'return'
+            ? ['workflow-video-cleanup', 'hero-before']
+            : [];
+    // Preserve the true source aspect ratio. Sample photos and details stay inside this preview.
+    const urls = [lead, ...extra].map((id) => '/studio-assets/' + id + '.webp');
+    section.photos = urls.map(photo);
+    const sources = Object.fromEntries(
+      urls.map((url) => [
+        url,
+        url.includes('/listing-studio/')
+          ? { url, width: 1440, height: 960 }
+          : { url, width: 1280, height: 720 },
+      ]),
+    );
+    return { section, spread: spreadFor(doc, page), sources };
+  }, [choice, brand.agent, brand.firm, page, typeReady]);
+  const edition = choice.collection
+    ? choice.group === 'Property books'
+      ? 'sheet'
+      : 'slide'
+    : choice.group === 'Postcards'
+      ? 'postcard'
+      : choice.group === 'Flyers'
+        ? 'sheet'
+        : undefined;
   return (
-    <div className="pg-art">
+    <div className="pg-art" data-edition={edition}>
       {choice.key ? (
         <PrintPreview
           small={!large}
@@ -209,6 +247,17 @@ type Props = {
 };
 export function PrintGallery({ scope, brand, projects, tab, navigate, start, edit }: Props) {
   const phone = useIsMobile();
+  const [typeReady, setTypeReady] = useState(!document.fonts);
+  useEffect(() => {
+    if (!document.fonts) return;
+    let active = true;
+    void Promise.allSettled(publicationFonts.map((font) => document.fonts.load(font))).then(() => {
+      if (active) setTypeReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [searchOpen, setSearchOpen] = useState(tab === 'Templates');
   const [style, setStyle] = useState('Featured');
   const { openMedia, selection } = useStudioMedia();
@@ -277,7 +326,7 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
       click={() => choose(o)}
       peek={() => peek(o)}
     >
-      <Preview choice={o} {...{ scope, brand }} />
+      <Preview choice={o} {...{ scope, brand, typeReady }} />
     </Card>
   );
   useEffect(() => {
@@ -379,12 +428,12 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
                     <Preview
                       choice={o.key && i === 0 ? printChoices.find((c) => c.key === 'terrace')! : o}
                       page={i === 0 ? 0 : 1}
-                      {...{ scope, brand }}
+                      {...{ scope, brand, typeReady }}
                     />
-                    <Preview choice={o} {...{ scope, brand }} />
+                    <Preview choice={o} {...{ scope, brand, typeReady }} />
                   </div>
                 ) : (
-                  <Preview choice={o} {...{ scope, brand }} />
+                  <Preview choice={o} {...{ scope, brand, typeReady }} />
                 )}
               </Card>
             ))}
@@ -521,7 +570,7 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
           >
             <DialogTitle>{preview.title}</DialogTitle>
             <DialogDescription>{preview.sub} · Sample photos</DialogDescription>
-            <Preview {...{ scope, brand, page }} choice={preview} large animated={playing} />
+            <Preview {...{ scope, brand, page, typeReady }} choice={preview} large animated={playing} />
             <div className="pg-controls">
               {preview.pages > 1 && (
                 <>

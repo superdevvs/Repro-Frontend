@@ -1,4 +1,9 @@
 @font-face {
+  font-family: PubJostSemi;
+  src: url('/fonts/homeify/jost-semibold.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
   font-family: PubMarcellus;
   src: url('/fonts/homeify/marcellus.ttf') format('truetype');
   font-display: swap;
@@ -713,4 +718,17 @@
   background: var(--paper);
   color: var(--blue);
   border: 1px solid var(--line);
+}
+
+.pub .pub-add[data-shade] {
+  background: #223746;
+  color: #faf6ed;
+  outline-color: #ffffff52;
+  justify-content: flex-start;
+  padding-top: 60px;
+}
+.pub .pub-add[data-shade="side"] {
+  padding-left: 58%;
+  justify-content: center;
+  padding-top: 0;
 }

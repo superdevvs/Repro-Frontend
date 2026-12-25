@@ -26,6 +26,7 @@ export const trims = {
   '8 × 8': [576, 576],
 } as const;
 export type Publication = {
+  designId?: string;
   style?: import('./collections').Treatment;
   schema: 1;
   title: string;
@@ -88,6 +89,7 @@ export function isPublication(raw: unknown): raw is Publication {
   const d = raw as Publication;
   return (
     d?.schema === 1 &&
+    (d.designId === undefined || typeof d.designId === 'string') &&
     ['book', 'presentation'].includes(d.edition) &&
     Object.hasOwn(trims, d.trim) &&
     ['serif', 'sans'].includes(d.font) &&
@@ -141,6 +143,28 @@ export function isPublication(raw: unknown): raw is Publication {
     )
   );
 }
+// Place the main shots first. Only newly filled sections receive surplus shots,
+// so adding a batch never touches a previous crop or a locked section.
+export function fillCollectionDetails(d: Publication, sections: Section[], ids: string[]): Section[] {
+  if (!d.designId || !ids.length) return sections;
+  const used = new Set(sections.flatMap((s) => s.photos.map((p) => p.assetId)));
+  const more = [...new Set(ids)].filter((id) => !used.has(id));
+  return sections.map((s, i) => {
+    if (s.locked || !more.length || !s.photos.length || d.sections[i] === s) return s;
+    const capacity =
+      s.layout === 'gallery'
+        ? 3
+        : s.layout !== 'cover'
+          ? 1
+          : d.designId === 'day' && d.edition === 'presentation'
+            ? 2
+            : d.designId === 'return'
+              ? 3
+              : 1;
+    if (s.photos.length >= capacity) return s;
+    return { ...s, photos: [...s.photos, ...more.splice(0, capacity - s.photos.length).map(photo)] };
+  });
+}
 export function linkListing(d: Publication, l: Listing): Publication {
   const { id, address, city, state, zip } = l;
   const assets = l.assets.map(({ id, mime, name }) => ({ id, mime, name }));
@@ -167,12 +191,16 @@ export function linkListing(d: Publication, l: Listing): Publication {
     listing: linked,
     assets,
     title: address || d.title,
-    sections: d.sections.map((s, i) => ({
-      ...s,
-      clipId: undefined,
-      clipMode: undefined,
-      photos: photos[i] ? [photo(photos[i].id)] : [],
-    })),
+    sections: fillCollectionDetails(
+      d,
+      d.sections.map((s, i) => ({
+        ...s,
+        clipId: undefined,
+        clipMode: undefined,
+        photos: photos[i] ? [photo(photos[i].id)] : [],
+      })),
+      photos.slice(d.sections.length).map((a) => a.id),
+    ),
   };
 }
 

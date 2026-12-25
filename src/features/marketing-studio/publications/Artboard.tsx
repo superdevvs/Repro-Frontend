@@ -1,3 +1,5 @@
+import { gradientStops, maskPath } from './photoEffects';
+import { textAnchorX } from './typography';
 import { useId, type ReactNode } from 'react';
 import { Images } from 'lucide-react';
 import { face, photoPosition, type Spread } from './layout';
@@ -36,14 +38,28 @@ export default function Artboard({
     >
       {spread.map((leaf, i) => (
         <g key={i} transform={'translate(' + i * width + ',0)'}>
-          {leaf.layers.map((l, n) => {
+          {Array.from({ length: leaf.layers.length + (leaf.placeholder && onPick ? 1 : 0) }, (_, n) => {
+            const insert =
+              leaf.placeholder && onPick ? (leaf.placeholderIndex ?? leaf.layers.length) : Infinity;
+            if (n === insert && leaf.placeholder && onPick)
+              return (
+                <foreignObject key="add" {...leaf.placeholder}>
+                  <button className="pub-add" data-shade={leaf.placeholderShade} onClick={() => onPick(0)}>
+                    <Images size={40} />
+                    Add a photo
+                  </button>
+                </foreignObject>
+              );
+            const l = leaf.layers[n > insert ? n - 1 : n];
             if (l.kind === 'box')
               return <rect key={n} x={l.x} y={l.y} width={l.width} height={l.height} fill={l.color} />;
             if (l.kind === 'text')
               return (
                 <text
                   key={n}
-                  x={l.x}
+                  x={textAnchorX(l)}
+                  textAnchor={l.align === 'center' ? 'middle' : l.align === 'right' ? 'end' : 'start'}
+                  letterSpacing={l.tracking}
                   y={l.y + l.size * 0.9}
                   fontSize={l.size}
                   fontFamily={face(l)}
@@ -51,9 +67,7 @@ export default function Artboard({
                   fontStyle={l.italic ? 'italic' : 'normal'}
                   style={{
                     animation:
-                      animate && section.reveal
-                        ? 'pub-reveal ' + section.reveal + 's ease both'
-                        : undefined,
+                      animate && section.reveal ? 'pub-reveal ' + section.reveal + 's ease both' : undefined,
                     cursor: onPick ? 'text' : undefined,
                   }}
                   onClick={() => onPick?.()}
@@ -64,16 +78,16 @@ export default function Artboard({
             const image = l.photo ? sources[l.photo.assetId] : undefined;
             const clipKey = id + '-' + i + '-' + n;
             return (
-              <g
-                key={n}
-                style={{ cursor: onPick ? 'pointer' : undefined }}
-                onClick={() => onPick?.(l.slot)}
-              >
+              <g key={n} style={{ cursor: onPick ? 'pointer' : undefined }} onClick={() => onPick?.(l.slot)}>
                 <clipPath id={clipKey}>
-                  <rect x={l.x} y={l.y} width={l.width} height={l.height} />
+                  {l.mask ? (
+                    <path d={maskPath(l)} />
+                  ) : (
+                    <rect x={l.x} y={l.y} width={l.width} height={l.height} />
+                  )}
                 </clipPath>
-                {image ? (
-                  <g clipPath={'url(#' + clipKey + ')'}>
+                <g clipPath={'url(#' + clipKey + ')'}>
+                  {image ? (
                     <image
                       href={image.url}
                       {...photoPosition(l, image)}
@@ -91,43 +105,56 @@ export default function Artboard({
                             : undefined,
                       }}
                     />
-                  </g>
-                ) : (
-                  <>
-                    <rect x={l.x} y={l.y} width={l.width} height={l.height} fill="#e1e7ed" />
-                    <text
-                      x={l.x + l.width / 2}
-                      y={l.y + l.height / 2}
-                      fill="#395575"
-                      textAnchor="middle"
-                      fontSize={l.width * 0.054}
+                  ) : (
+                    <>
+                      <rect x={l.x} y={l.y} width={l.width} height={l.height} fill="#e1e7ed" />
+                      <text
+                        x={l.x + l.width / 2}
+                        y={l.y + l.height / 2}
+                        fill="#395575"
+                        textAnchor="middle"
+                        fontSize={l.width * 0.054}
+                      >
+                        {image === null ? 'Photo unavailable' : 'Loading photo…'}
+                      </text>
+                    </>
+                  )}
+                  {l.slot === 0 && clip && (
+                    <foreignObject
+                      x={l.x}
+                      y={l.y}
+                      width={l.width}
+                      height={l.height}
+                      style={{ overflow: 'hidden' }}
                     >
-                      {image === null ? 'Photo unavailable' : 'Loading photo…'}
-                    </text>
-                  </>
-                )}
-                {l.slot === 0 && clip && (
-                  <foreignObject
-                    x={l.x}
-                    y={l.y}
-                    width={l.width}
-                    height={l.height}
-                    style={{ overflow: 'hidden' }}
-                  >
-                    {clip}
-                  </foreignObject>
-                )}
+                      {clip}
+                    </foreignObject>
+                  )}
+                  {l.shade && (
+                    <>
+                      <linearGradient
+                        id={clipKey + '-shade'}
+                        x2={l.shade === 'side' ? '100%' : '0%'}
+                        y2={l.shade === 'side' ? '0%' : '100%'}
+                      >
+                        {gradientStops[l.shade].map(([offset, alpha]) => (
+                          <stop key={offset} offset={offset} stopOpacity={alpha} stopColor="#0a141b" />
+                        ))}
+                      </linearGradient>
+                      <rect
+                        x={l.x}
+                        y={l.y}
+                        width={l.width}
+                        height={l.height}
+                        fill={'url(#' + clipKey + '-shade)'}
+                        pointerEvents="none"
+                      />
+                    </>
+                  )}
+                </g>
               </g>
             );
           })}
-          {leaf.placeholder && onPick && (
-            <foreignObject {...leaf.placeholder}>
-              <button className="pub-add" onClick={() => onPick(0)}>
-                <Images size={40} />
-                Add a photo
-              </button>
-            </foreignObject>
-          )}
           {proof && (
             <rect
               x={20}

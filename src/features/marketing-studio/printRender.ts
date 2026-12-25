@@ -1,13 +1,37 @@
-import { composeEdition } from './printCompositions';
+import { composeEdition, composePress, type PressText } from './printCompositions';
 import { printEditions, type PrintEdition } from './printEditions';
 import { drawLayers, ensureFamily, fontFamily } from './layers';
 import { formats, inkOnPaper, inkText, paper, type Artwork } from './printModel';
 import { readImage } from './printStore';
 
+// Keep gallery cards, proofs and PDF text metrics identical even when the browser
+// has no access to Google Fonts. A brand font always takes precedence.
+let pressFonts: Promise<void> | undefined;
+function loadPressFonts() {
+  if (typeof FontFace === 'undefined' || !document.fonts?.add) return;
+  pressFonts ??= Promise.all(
+    [
+      new FontFace('PrintJost', 'url(/fonts/homeify/jost-regular.ttf)'),
+      new FontFace('PrintJost', 'url(/fonts/homeify/jost-semibold.ttf)', { weight: '600' }),
+      new FontFace('PrintMarcellus', 'url(/fonts/homeify/marcellus.ttf)'),
+      new FontFace('PrintItalic', 'url(/fonts/maison/fraunces-latin-opsz-italic.woff2)', { style: 'italic' }),
+    ].map(async (font) => document.fonts.add(await font.load())),
+  )
+    .then(() => undefined)
+    .catch(() => {
+      pressFonts = undefined;
+      throw new Error('Could not load the print fonts. Please retry.');
+    });
+  return pressFonts;
+}
+
 export async function loadPrintFonts(art: Artwork) {
-  await Promise.all(
-    [art.headingFont, art.bodyFont, art.accentFont].filter(Boolean).map((f) => ensureFamily(fontFamily(f))),
-  );
+  await Promise.all([
+    art.layoutVersion === 2 ? loadPressFonts() : undefined,
+    ...[art.headingFont, art.bodyFont, art.accentFont]
+      .filter(Boolean)
+      .map((f) => ensureFamily(fontFamily(f))),
+  ]);
 }
 
 export type Proof = { dpi: number; warnings: string[] };
@@ -64,7 +88,11 @@ export function drawPage(
     white = '#ffffff',
     black = '#182327';
   const family = art.serif ? 'Georgia, serif' : 'Arial, sans-serif';
-  const body = art.bodyFont ? '"' + fontFamily(art.bodyFont) + '", sans-serif' : 'Arial';
+  const body = art.bodyFont
+    ? '"' + fontFamily(art.bodyFont) + '", sans-serif'
+    : art.layoutVersion === 2
+      ? 'PrintJost, Arial'
+      : 'Arial';
   const warnings: string[] = [];
   let resolution = Infinity;
   function target(
@@ -165,15 +193,33 @@ export function drawPage(
     );
     resolution = Math.min(resolution, Math.floor(1000 / inchW / s));
   }
-  function paragraph(x: number, y: number, width: number, rows: number, size: number) {
+  function paragraphLines(width: number, size: number) {
     c.font = '400 ' + size + 'px ' + body;
-    const words = art.description.trim().split(/\s+/);
-    for (let i = 0; i < rows && words.length; i++) {
-      let row = words.shift()!;
-      while (words.length && c.measureText(row + ' ' + words[0]).width <= width) row += ' ' + words.shift();
-      line(row, x, y + i * size * 1.4, size, width, black, '400 Arial');
+    const lines: string[] = [];
+    for (const word of art.description.trim().split(/\s+/)) {
+      const last = lines.length - 1;
+      if (last < 0 || c.measureText(lines[last] + ' ' + word).width > width) lines.push(word);
+      else lines[last] += ' ' + word;
     }
-    if (words.length) warnings.push('The description is too long for this page. Shorten it before export.');
+    return lines;
+  }
+  function paragraph(x: number, y: number, width: number, rows: number, size: number) {
+    const lines = paragraphLines(width, size);
+    lines
+      .slice(0, rows)
+      .forEach((row, i) =>
+        line(
+          row,
+          x,
+          y + i * size * 1.4,
+          size,
+          width,
+          black,
+          art.layoutVersion === 2 ? '400 PrintJost, Arial' : '400 Arial',
+        ),
+      );
+    if (lines.length > rows)
+      warnings.push('The description is too long for this page. Shorten it before export.');
   }
   const headline = '400 ' + family,
     contact = [art.phone, art.website].filter(Boolean).join('   /   ');
@@ -196,7 +242,117 @@ export function drawPage(
     );
   }
   rect(-edge, -edge, w + 2 * edge, h + 2 * edge, white);
-  if (art.format === 'card') {
+  // Use the same layout for every preview and export. Earlier projects keep their
+  // original geometry so freehand annotations and custom layers stay registered.
+  if (art.layoutVersion === 2) {
+    const text: PressText = (
+      value,
+      x,
+      y,
+      max,
+      size,
+      color,
+      face,
+      align = 'left',
+      tracking = 0,
+      wrap = false,
+    ) => {
+      if (!value.trim()) return;
+      const title = face === 'display' || face === 'italic' || face === 'label';
+      const brandFont = face === 'heading' ? art.headingFont : title ? art.accentFont : art.bodyFont;
+      const familyName = brandFont
+        ? '"' + fontFamily(brandFont) + '", sans-serif'
+        : face === 'heading'
+          ? family
+          : face === 'display'
+            ? 'PrintMarcellus, Georgia, serif'
+            : face === 'italic'
+              ? 'PrintItalic, Georgia, serif'
+              : 'PrintJost, Arial, sans-serif';
+      const weight = face === 'label' || face === 'bold' ? '600' : face === 'italic' ? 'italic' : '400';
+      const setSize = (factor: number) => {
+        c.font = weight + ' ' + size * factor + 'px ' + familyName;
+        c.letterSpacing = tracking * factor + 'px';
+      };
+      c.save();
+      setSize(1);
+      const measure = (s: string) => c.measureText(s).width;
+      let rows = [value];
+      // Balance long addresses by their optical width. Keep each word intact.
+      const original = measure(value);
+      let widest = original;
+      if (wrap && original > max * 1.15) {
+        for (let i = 1; i < value.length - 1; i++) {
+          if (value[i] !== ' ') continue;
+          const left = value.slice(0, i).trim(),
+            right = value.slice(i + 1).trim();
+          const candidate = Math.max(measure(left), measure(right));
+          if (candidate < widest) {
+            widest = candidate;
+            rows = [left, right];
+          }
+        }
+      }
+      // WebKit can drop the whole line when fillText also receives a maxWidth.
+      // Shrink once here, leaving room for subpixel rounding.
+      const factor = Math.min(1, (max - 1) / widest);
+      const fontSize = size * factor;
+      if (fontSize < Math.min(size * 0.58, 22))
+        warnings.push('Shorten “' + value.slice(0, 23) + '…” to improve legibility.');
+      setSize(factor);
+      c.fillStyle = color;
+      c.textBaseline = 'middle';
+      c.textAlign = align;
+      const leading = fontSize * 1.08;
+      rows.forEach((s, i) => c.fillText(s, x, y + (i - (rows.length - 1) / 2) * leading));
+      c.restore();
+      if (!targets) return;
+      const width = Math.min(max, widest * factor + 20),
+        height = Math.max(50, rows.length * leading);
+      const brand =
+        art.format === 'card' ||
+        [art.agent, art.firm, art.website, art.phone].some(
+          (field) => field && value.toLowerCase().includes(field.toLowerCase()),
+        );
+      target(
+        brand ? 'Brand' : 'Text',
+        align === 'center' ? x - width / 2 : align === 'right' ? x - width : x - 8,
+        y - height / 2,
+        width,
+        height,
+        value === art.address,
+      );
+    };
+    composePress(art, back, {
+      photo,
+      rect,
+      text,
+      logo: images.logo ? logo : undefined,
+      paragraph,
+      paragraphLines,
+      edge,
+      h,
+      shade(x, y, width, height, reverse = false) {
+        const fade = c.createLinearGradient(x, reverse ? y : y + height, x, reverse ? y + height : y);
+        fade.addColorStop(0, 'rgba(8,13,17,0.94)');
+        fade.addColorStop(0.55, 'rgba(8,13,17,0.68)');
+        fade.addColorStop(1, 'rgba(8,13,17,0)');
+        c.fillStyle = fade;
+        c.fillRect(x, y, width, height);
+      },
+      arch(x, y, width, height) {
+        c.save();
+        c.beginPath();
+        c.moveTo(x, y + height);
+        c.lineTo(x, y + width / 2);
+        c.arc(x + width / 2, y + width / 2, width / 2, Math.PI, 2 * Math.PI);
+        c.lineTo(x + width, y + height);
+        c.clip();
+        photo(x, y, width, height);
+        c.restore();
+      },
+    });
+  } else if (art.format === 'card') {
     if (back) {
       rect(-edge, -edge, w + edge * 2, h + edge * 2, ink);
       logo(350, 68, 300, 155);
@@ -277,7 +433,16 @@ export function drawPage(
       rect(51, 134, 302, 68, '#f6e6b5');
       line(art.title.toUpperCase(), 202, 169, 26, 259, '#103d34', '700 Arial', true);
     }
-    line(art.address, 500, 730 + extra + (!facts && !copy ? 16 : 0), 87 * large, 895, lettering, headline, true);
+    line(
+      art.address,
+      500,
+      730 + extra + (!facts && !copy ? 16 : 0),
+      87 * large,
+      895,
+      lettering,
+      headline,
+      true,
+    );
     if (facts || copy) rect(58, 803 + extra, 884, 2, '#d5d0c4');
     if (facts) {
       line(
@@ -290,7 +455,16 @@ export function drawPage(
         '400 Arial',
         true,
       );
-      line(art.price, art.details ? 792 : 500, 862 + extra, 42, art.details ? 289 : 875, lettering, headline, true);
+      line(
+        art.price,
+        art.details ? 792 : 500,
+        862 + extra,
+        42,
+        art.details ? 289 : 875,
+        lettering,
+        headline,
+        true,
+      );
     }
     if (copy) paragraph(65, facts ? 942 : 874, 870, facts ? 5 : 6, 28);
     footer();

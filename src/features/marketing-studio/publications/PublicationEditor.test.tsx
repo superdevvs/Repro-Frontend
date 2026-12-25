@@ -290,3 +290,24 @@ it('keeps the book ink and contact when the saved color lacks contrast or the co
   const saved = JSON.parse(sessionStorage.getItem('publication:v1:42:presentation:test')!);
   expect(saved.doc).toMatchObject({ ink: d.ink, contact: d.contact, brand: 'Walker Homes' });
 });
+
+it('switches an existing draft between collection and classic layouts without replacing edits', async () => {
+  vi.spyOn(printStore, 'loadLibrary').mockResolvedValue({ projects: [], brand: blankBrand });
+  const d = initialDocument('presentation', false, 'Original contact');
+  d.sections[0].title = 'The house on Hill Street';
+  open(d);
+  press('Brand');
+  const select = screen.getByLabelText('Page style');
+  expect(select).toHaveValue('Classic');
+  fireEvent.change(select, { target: { value: 'table' } });
+  const saved = () => JSON.parse(sessionStorage.getItem('publication:v1:42:presentation:test')!).doc;
+  await waitFor(() => expect(saved().designId).toBe('table'));
+  expect(saved().style).toBe('Offset');
+  expect(saved().sections).toEqual(d.sections);
+  fireEvent.change(select, { target: { value: 'Framed' } });
+  expect(saved().designId).toBeUndefined();
+  expect(saved().style).toBe('Framed');
+  press('Undo');
+  expect(select).toHaveValue('table');
+  expect(saved().contact).toBe('Original contact');
+});

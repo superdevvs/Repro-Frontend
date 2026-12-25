@@ -48,6 +48,7 @@ import {
   isPublication,
   carousel,
 } from './publication';
+import { publicationFonts } from './typography';
 import { pagesFor, inspectPages } from './layout';
 import { type OutputKind } from './exports';
 import { usePublication } from './usePublication';
@@ -59,7 +60,7 @@ import MotionTrack from './MotionTrack';
 import RecoveryComparison from './RecoveryComparison';
 import { BindingSettings } from './BindingSettings';
 import { usePublicationShortcuts } from './usePublicationShortcuts';
-import { treatments } from './collections';
+import { collections, treatments } from './collections';
 import { PublicationNav } from './PublicationNav';
 import { panels, type Panel } from './publicationPanels';
 import './publication.css';
@@ -88,9 +89,15 @@ function TimedExport({
     setSupported(undefined);
     void import('../social/reelEncode')
       .then(({ canExportReel }) => canExportReel(audio, undefined, { width: 1920, height: 1080 }))
-      .then((ok) => { if (active) setSupported(ok); })
-      .catch(() => { if (active) setSupported(false); });
-    return () => { active = false; };
+      .then((ok) => {
+        if (active) setSupported(ok);
+      })
+      .catch(() => {
+        if (active) setSupported(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [audio, tooLong]);
   if (tooLong) return <p role="status">Shorten this deck to three minutes or less to export MP4.</p>;
   if (supported === undefined) return <p role="status">Checking MP4 support…</p>;
@@ -285,7 +292,7 @@ function Workspace({
   }, [listingId, check, templateSelection]);
   useEffect(() => {
     if (document.fonts)
-      void Promise.all([document.fonts.load('18px PubMarcellus'), document.fonts.load('16px PubJost')])
+      void Promise.all(publicationFonts.map((font) => document.fonts.load(font)))
         .then(() => fonts(true))
         .catch(() => fail('Document fonts did not load. Reload before exporting.'));
     return () => cancel.current?.abort();
@@ -711,12 +718,27 @@ function Workspace({
       <label>
         Page style
         <select
-          value={d.style || 'Classic'}
-          onChange={(e) => patch({ style: e.target.value as Publication['style'] })}
+          value={d.designId || d.style || 'Classic'}
+          onChange={(e) => {
+            const selected = collections.find((c) => c.id === e.target.value);
+            patch({
+              designId: selected?.id,
+              style: selected?.style ?? (e.target.value as Publication['style']),
+            });
+          }}
         >
-          {treatments.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
+          <optgroup label="Collections">
+            {collections.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Simple layouts">
+            {treatments.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </optgroup>
         </select>
       </label>
       <label>
@@ -872,11 +894,15 @@ function Workspace({
           {recovery ? (
             <>
               <h2 role="alert">{recovery.message}</h2>
-              <button className="pub-primary" onClick={recovery.retry}>Retry photos</button>
+              <button className="pub-primary" onClick={recovery.retry}>
+                Retry photos
+              </button>
               <button onClick={() => openMedia({ min: 1, max: 40 })}>Review selection</button>
               <button onClick={clearMedia}>Clear photo selection</button>
             </>
-          ) : <p role="status">Opening selected photos…</p>}
+          ) : (
+            <p role="status">Opening selected photos…</p>
+          )}
           <button onClick={onExit}>Back to Print Studio</button>
         </section>
       </div>

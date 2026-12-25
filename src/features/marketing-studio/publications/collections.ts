@@ -2,8 +2,12 @@ import { initialDocument, section, type Publication, type Layout } from './publi
 export const treatments = ['Classic', 'Framed', 'Reverse', 'Gallery', 'Offset', 'Monograph'] as const;
 export type Treatment = (typeof treatments)[number];
 const chapters = {
-  arrival: ['The approach', 'Start at the street and follow the path to the front door.', 'hero-before'],
-  entry: ['Step inside', 'Take a moment at the threshold to see how the rooms connect.', 'selected-shoot'],
+  arrival: [
+    'The approach',
+    'The first glimpse from the street sets the tone for the rooms inside.',
+    'hero-before',
+  ],
+  entry: ['Step inside', 'Through the front door, the home begins to unfold.', 'selected-shoot'],
   living: [
     'Room to gather',
     'Picture a quiet evening here, or a full house on the weekend.',
@@ -11,29 +15,29 @@ const chapters = {
   ],
   kitchen: [
     'In the kitchen',
-    'Follow the route from prep to table. Notice what is within reach.',
+    'From the first coffee to the last course, the day revolves around the kitchen.',
     'workflow-video-cleanup',
   ],
   suite: [
     'A quieter corner',
-    'Pause in the private rooms and listen for the sounds of the house.',
-    'queue-video-cleanup',
+    'A room for slow mornings and a little quiet at the end of the day.',
+    'listing-studio/staging-bedroom-v2',
   ],
   design: [
     'Closer details',
-    'Look at how the materials meet, from the floors to the window frames.',
+    'The character of a room is often in the details, from the floor to the window trim.',
     'queue-photo-enhancement',
   ],
   outside: ['Beyond the door', 'Come outside for another perspective on the home.', 'workflow-listing-video'],
   time: ['At twilight', 'See how the light changes at the end of the day.', 'workflow-twilight'],
   gathering: [
     'A place at the table',
-    'Follow the conversation from the kitchen into the dining space.',
+    'A long lunch, a family supper, a few more chairs pulled up for friends.',
     'queue-photo-enhancement',
   ],
   walk: [
     'Your daily route',
-    'Trace the route from the front door to the places you visit most.',
+    'Picture an ordinary morning here, from the first cup of coffee to heading out the door.',
     'queue-twilight',
   ],
   office: [
@@ -46,16 +50,8 @@ const chapters = {
     'Consider the everyday routes between shared and private spaces.',
     'hero-before',
   ],
-  welcome: [
-    'Come in',
-    'Explore at your own pace. Keep the questions you want to return to.',
-    'queue-twilight',
-  ],
-  revisit: [
-    'A second look',
-    'Revisit your favorite space and notice what changed the second time.',
-    'queue-video-cleanup',
-  ],
+  welcome: ['Come in', 'Take a look around. We’ll start where everyone gathers.', 'queue-twilight'],
+  revisit: ['A second look', 'A second visit brings the little details into focus.', 'queue-video-cleanup'],
   invite: ['Visit in person', 'Get in touch to arrange a private tour.', 'hero-after'],
   questions: [
     'What would you like to see?',
@@ -141,7 +137,7 @@ export const collections: Collection[] = [
     id: 'weekend',
     title: 'An open house',
     line: 'Weekend edition',
-    photo: 'selected-shoot',
+    photo: 'listing-studio/grass-farmhouse-v2',
     ink: '#334533',
     style: 'Gallery',
     trim: 'A4',
@@ -165,7 +161,7 @@ export const collections: Collection[] = [
     id: 'day',
     title: 'From dawn to dusk',
     line: 'A day at home',
-    photo: 'queue-twilight',
+    photo: 'hero-before',
     ink: '#174350',
     style: 'Gallery',
     trim: '8 × 8',
@@ -200,7 +196,7 @@ export const collections: Collection[] = [
     id: 'quiet',
     title: 'A slower pace',
     line: 'Private spaces',
-    photo: 'queue-video-cleanup',
+    photo: 'listing-studio/staging-bedroom-v2',
     ink: '#594437',
     style: 'Reverse',
     trim: '8 × 8',
@@ -224,7 +220,7 @@ export const collections: Collection[] = [
     id: 'architecture',
     title: 'Inside the design',
     line: 'Architecture',
-    photo: 'hero-before',
+    photo: 'listing-studio/declutter-kitchen-v2',
     ink: '#5a2935',
     style: 'Offset',
     trim: '6 × 9',
@@ -242,9 +238,7 @@ export function editionFromCollection(
   const doc = initialDocument(edition, motion, contact);
   const spec = collections.find((c) => c.id === id);
   if (!spec) return doc;
-  const order = [...spec.order];
-  // A saddle-stitched book has two covers plus an integral number of folded sheets.
-  if (edition === 'book' && order.length % 2) order.splice(-1, 0, 'revisit');
+  const order = chapterOrder(spec, edition === 'book');
   const sections = [
     section(spec.title, 'cover'),
     ...order.map((key, n) => {
@@ -261,6 +255,7 @@ export function editionFromCollection(
   }));
   return {
     ...doc,
+    designId: spec.id,
     title: spec.title,
     style: spec.style,
     brand: spec.line,
@@ -270,6 +265,13 @@ export function editionFromCollection(
     sections,
   };
 }
-export function samplePhoto(c: Collection, i: number) {
-  return i === 0 ? c.photo : chapters[c.order[Math.min(i - 1, c.order.length - 1)]][2];
+function chapterOrder(spec: Collection, book: boolean) {
+  const order = [...spec.order];
+  // A saddle-stitched book has two covers plus an integral number of folded sheets.
+  if (book && order.length % 2) order.splice(-1, 0, order.includes('revisit') ? 'entry' : 'revisit');
+  return order;
+}
+export function samplePhoto(c: Collection, i: number, book = false) {
+  const order = chapterOrder(c, book);
+  return i === 0 ? c.photo : chapters[order[Math.min(i - 1, order.length - 1)]][2];
 }
