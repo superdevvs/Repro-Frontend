@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fillSampleScenes, listingIdea, sampleDraftTitle } from './listingTemplate';
 import { designFromIdea, ideas, postSizes, samplePhoto } from './templateArt';
-import { bindTemplateText, resizeDesign, templateTextFields, type SocialMedia } from './editorModel';
+import { bindTemplateText, resizeDesign, templateTextFields, verticalSafeArea, type SocialMedia } from './editorModel';
 import { fontFamily, googleFamilies, makeLayer } from '../layers';
 
 describe('Social templates', () => {
@@ -44,6 +44,38 @@ describe('Social templates', () => {
           const after = templateTextFields({ ...page, layers: [makeLayer('text'), ...remaining] });
           expect(after.map(({ label }) => label)).toEqual(['Label', 'Details', 'Text 1']);
           expect(after[1].layer.text).toBe(idea.pages[i].detail);
+        }
+      }
+    }
+  });
+
+  it('keeps all editable story copy inside the same guides shown by the editor', () => {
+    const { top, right, bottom, left } = verticalSafeArea;
+    const photo: SocialMedia = { id: 'shoot', name: 'Home', kind: 'image', url: '' };
+    const stories = ideas.filter((idea) => idea.format === 'story');
+    expect(stories).toHaveLength(80);
+    for (const original of stories) {
+      const draft = listingIdea(original, { address: '5903 West Garden Place', city: 'Georgetown' });
+      for (const design of [designFromIdea(original), designFromIdea(draft, [photo])]) {
+        expect(design).toMatchObject({ width: 1080, height: 1920 });
+        for (const scene of design.scenes) {
+          const fields = templateTextFields(scene);
+          expect(fields).toHaveLength(3);
+          for (const { layer } of fields) {
+            expect(layer.x).toBeGreaterThan(left);
+            expect(layer.y).toBeGreaterThan(top);
+            expect(layer.x + layer.w).toBeLessThan(1 - right);
+            expect(layer.y + layer.h).toBeLessThan(1 - bottom);
+            expect(layer.size).toBeGreaterThan(0);
+          }
+          for (const [i, { layer }] of fields.slice(1).entries()) {
+            const previous = fields[i].layer;
+            expect(previous.y + previous.h).toBeLessThan(layer.y);
+          }
+          if (scene.art.frame) {
+            expect(scene.art.frame.h).toBeGreaterThan(0.5);
+            expect(scene.art.frame.y + scene.art.frame.h).toBeLessThan(1);
+          }
         }
       }
     }

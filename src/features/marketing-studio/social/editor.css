@@ -117,7 +117,7 @@
 .se-vertical .se-stage {padding:34px 24px 16px;gap:12px}
 .se-vertical .se-art {overflow:hidden;border-radius:12px}
 .se-vertical-label {position:absolute;top:28px;left:24px;display:flex;align-items:center;gap:7px}
-.se-guides {position:absolute;inset:10.6% 18% 15% 5.5%;color:white;border:1px dashed #fff9;border-radius:5px;pointer-events:none;font-size:11px}
+.se-guides {position:absolute;color:white;border:1px dashed #fff9;border-radius:5px;pointer-events:none;font-size:11px}
 .se-guides span {position:absolute;top:-22px;left:0;text-shadow:0 1px 3px #000}
 .se-player {display:flex;align-items:center;gap:9px;font-variant-numeric:tabular-nums;flex:none}
 .se-editor .se-play {border-radius:50%;width:42px;height:42px;background:var(--panel);color:var(--text)}

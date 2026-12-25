@@ -96,6 +96,9 @@ export interface RenderOptions {
   signal?: AbortSignal;
 }
 
+/** Fractional page insets shared by vertical editor guides and newly authored artwork. */
+export const verticalSafeArea = { top: 0.106, right: 0.18, bottom: 0.15, left: 0.055 } as const;
+
 export const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
 export const newId = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
 export const isVertical = (format: SocialFormat) => format === 'story' || format === 'reel';

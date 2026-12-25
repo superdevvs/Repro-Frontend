@@ -2,6 +2,7 @@ import type { Layer } from '../layers';
 import {
   createScene,
   resizeDesign,
+  verticalSafeArea,
   type SocialDesign,
   type SocialScene,
   type SocialMedia,
@@ -97,7 +98,8 @@ function layout(idea: SocialIdea, index: number, media?: SocialMedia): SocialSce
   const tall = idea.format === 'story',
     portrait = idea.format === 'carousel';
   const h = tall ? 1778 : portrait ? 1250 : 1000,
-    bottom = tall ? 185 : portrait ? 66 : 46;
+    bottom = tall ? Math.ceil(h * verticalSafeArea.bottom) + 24 : portrait ? 66 : 46;
+  const storyTop = Math.ceil(h * verticalSafeArea.top) + 24;
   const style = page.asset2
     ? 8
     : (number + Math.floor(number / 8) * 3 + (tall ? 2 : portrait ? 1 : 0) + index) % 8;
@@ -142,6 +144,13 @@ function layout(idea: SocialIdea, index: number, media?: SocialMedia): SocialSce
     align: Layer['align'] = 'center',
     italic = false,
   ) {
+    if (tall) {
+      // Keep centered type aligned with the page and its decorative rules. The
+      // right action rail needs more room than the left edge of the artwork.
+      const right = 1000 * (1 - verticalSafeArea.right) - 15;
+      x = Math.max(x, align === 'center' ? 1000 - right : 1000 * verticalSafeArea.left + 15);
+      w = Math.min(w, right - x);
+    }
     const serif = kind === 'title';
     const content = kind === 'kicker' ? value.toUpperCase() : value;
     const metric = Array.from(content).reduce(
@@ -195,7 +204,7 @@ function layout(idea: SocialIdea, index: number, media?: SocialMedia): SocialSce
       trio(h - bottom - 267, 52, 896, '#fffdf4');
       break;
     case 1: {
-      const y = h - (tall ? 530 : 340);
+      const y = h - (tall ? bottom + 315 : 340);
       frame(0, 0, 1000, y);
       text(kicker, 42, y + 36, 916, 30, ink, 'kicker');
       text(headline, 44, y + 84, 912, 122, ink, 'title');
@@ -213,7 +222,7 @@ function layout(idea: SocialIdea, index: number, media?: SocialMedia): SocialSce
       break;
     }
     case 3: {
-      const y = tall ? 153 : 51;
+      const y = tall ? storyTop : 51;
       frame(48, y + 211, 904, h - y - 211 - bottom - 86);
       text(kicker, 57, y, 818, 30, ink, 'kicker', 'left');
       text(headline, 48, y + 54, 900, 110, ink, 'title', 'left');
@@ -229,7 +238,7 @@ function layout(idea: SocialIdea, index: number, media?: SocialMedia): SocialSce
       break;
     }
     case 5: {
-      const top = tall ? 130 : 46,
+      const top = tall ? storyTop : 46,
         y = top + 210;
       frame(0, y, 1000, h - y - bottom - 74);
       text(kicker, 40, top, 920, 30, ink, 'kicker');

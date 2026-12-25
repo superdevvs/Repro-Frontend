@@ -1,5 +1,6 @@
-import { ensureFamily, makeLayer } from '../layers';
-import type { Brand } from '../printModel';
+import { ensureFamily } from '../layers';
+import { inkText, type Brand } from '../printModel';
+import { brandContactLayer } from './brandPlacement';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
   MobileActions,
@@ -42,6 +43,7 @@ import {
 import {
   clamp,
   createScene,
+  verticalSafeArea,
   isVertical,
   moveScene,
   newId,
@@ -57,6 +59,9 @@ import './editor.css';
 import './socialEditor.css';
 import './mobileEditor.css';
 
+const guideInset = [verticalSafeArea.top, verticalSafeArea.right, verticalSafeArea.bottom, verticalSafeArea.left]
+  .map((inset) => inset * 100 + '%')
+  .join(' ');
 const brandType = { headingFont: 'Heading', bodyFont: 'Body', accentFont: 'Accent' } as const;
 const typeKeys = Object.keys(brandType) as (keyof typeof brandType)[];
 
@@ -709,7 +714,7 @@ export function Editor({
                     />
                   )}
                   {vertical && safe && !missing && (
-                    <div className="se-guides">
+                    <div className="se-guides" style={{ inset: guideInset }}>
                       <span>Safe area</span>
                     </div>
                   )}
@@ -915,7 +920,14 @@ export function Editor({
                         {activeLayer && !activeLayer.locked && (
                           <button
                             className="se-outline"
-                            onClick={() => toolsForScene.edit(activeLayer.id, { color: brand.ink })}
+                            onClick={() =>
+                              toolsForScene.edit(
+                                activeLayer.id,
+                                activeLayer.kind === 'badge'
+                                  ? { fill: brand.ink, color: inkText(brand.ink) }
+                                  : { color: brand.ink },
+                              )
+                            }
                           >
                             Use brand color on selected layer
                           </button>
@@ -940,7 +952,9 @@ export function Editor({
                         className="se-outline"
                         disabled={toolsForScene.layers.length >= 60}
                         onClick={() => {
-                          toolsForScene.add(makeLayer('text', { text: text.slice(0, 450) }));
+                          const contact = brandContactLayer(d, s, text, brand.ink);
+                          if (contact) toolsForScene.add(contact);
+                          else notify('Move some text to make room for this contact.');
                           close();
                         }}
                       >
