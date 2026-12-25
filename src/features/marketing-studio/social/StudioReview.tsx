@@ -42,13 +42,14 @@ type ReviewProps = {
   scope: string;
   design: SocialDesign;
   row: Saved;
+  takeDownloadedVideo?: () => Blob | undefined;
   onBack: () => void;
 };
 export function Review(props: ReviewProps) {
   const { scope, row } = props;
   return <Approval key={scope + ':' + row.id + ':' + row.version} {...props} />;
 }
-function Approval({ scope, design, row, onBack }: ReviewProps) {
+function Approval({ scope, design, row, takeDownloadedVideo, onBack }: ReviewProps) {
   const mobile = useIsMobile();
   const [publishing, showPublishing] = useState(false);
   const { expired, current, check, run } = useStudioSession(scope);
@@ -192,12 +193,15 @@ function Approval({ scope, design, row, onBack }: ReviewProps) {
         const assetIds: string[] = transferred ? [transferred] : [];
         const count = video ? 1 : design.scenes.length;
         for (let i = assetIds.length; i < count; i++) {
-          setProgress('Rendering ' + (i + 1) + ' of ' + count);
-          const blob = await renderBlob(design, {
-            index: i,
-            signal,
-            onProgress: (v) => setProgress('Rendering ' + Math.round(((i + v) / count) * 100) + '%'),
-          });
+          let blob = video ? takeDownloadedVideo?.() : undefined;
+          if (!blob) {
+            setProgress('Rendering ' + (i + 1) + ' of ' + count);
+            blob = await renderBlob(design, {
+              index: i,
+              signal,
+              onProgress: (v) => setProgress('Rendering ' + Math.round(((i + v) / count) * 100) + '%'),
+            });
+          }
           verify();
           if (blob.size > (direct.length ? 30000000 : 150 * 1024 * 1024))
             throw Error(

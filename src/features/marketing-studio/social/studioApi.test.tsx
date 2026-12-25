@@ -316,7 +316,12 @@ it('keeps all sixteen manual channels available when connections are disabled', 
   expect(apiClient.post).not.toHaveBeenCalled();
 });
 
-function openReview(links: LinkState, format: SocialFormat = 'image', direct = links.channels) {
+function openReview(
+  links: LinkState,
+  format: SocialFormat = 'image',
+  direct = links.channels,
+  takeDownloadedVideo?: () => Blob | undefined,
+) {
   vi.spyOn(studio, 'connections').mockResolvedValue(links);
   vi.spyOn(studio, 'channels').mockResolvedValue(
     links.channels.map((code) => ({
@@ -333,6 +338,7 @@ function openReview(links: LinkState, format: SocialFormat = 'image', direct = l
     <Review
       scope={scope}
       design={design}
+      takeDownloadedVideo={takeDownloadedVideo}
       row={{ ...packDesign('Home', design, null), id: 'a', version: 1, updatedAt: '' }}
       onBack={() => {}}
     />
@@ -404,6 +410,37 @@ it.each([
     ]);
   },
 );
+it.each([false, true])('keeps direct approval and size checks on a downloaded MP4 (oversize %s)', async (large) => {
+  const cached = large
+    ? { size: 30_000_001, type: 'video/mp4' } as Blob
+    : new Blob(['exact download'], { type: 'video/mp4' });
+  const take = vi.fn(() => cached);
+  const { send } = openReview({
+    ...linkedin,
+    accounts: [{ ...linkedin.accounts[0], formats: ['reel'] }],
+  }, 'reel', ['linkedin'], take);
+  fireEvent.click(await screen.findByRole('button', { name: 'LinkedIn' }));
+  fireEvent.change(screen.getByLabelText('LinkedIn delivery'), { target: { value: 'p1' } });
+  expect(take).not.toHaveBeenCalled();
+  expect(studio.upload).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByText('Approve and schedule'));
+  if (large) {
+    await screen.findByText(/files over 30 MB/);
+    expect(studio.upload).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  } else {
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(studio.upload).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(studio.upload).mock.calls[0][0]).toMatchObject({
+      name: 'post-0.mp4', type: 'video/mp4', size: cached.size,
+    });
+    expect(send.mock.calls[0][0]).toMatchObject({
+      version: 1, approved: true, destinations: [{ assetIds: ['asset'], connectionId: 'p1' }],
+    });
+  }
+  expect(take).toHaveBeenCalledTimes(1);
+});
 it('blocks direct uploads over 30 MB before calling the server', async () => {
   const { send } = openReview(linkedin);
   fireEvent.click(await screen.findByRole('button', { name: 'LinkedIn' }));

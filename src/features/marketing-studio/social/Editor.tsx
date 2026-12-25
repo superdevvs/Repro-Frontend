@@ -131,6 +131,7 @@ export function Editor({
   onSave,
   generate,
   onReview,
+  onVideoDownload,
   saving,
   savedVersion,
   unavailable,
@@ -1011,7 +1012,10 @@ export function Editor({
         </div>
       )}
       {!blocked && exporting && (
-        <EditorExport {...{ design: d, index, title }} onClose={() => download(false)} />
+        <EditorExport
+          {...{ design: d, index, title, isSessionCurrent, onVideoDownload }}
+          onClose={() => download(false)}
+        />
       )}
     </section>
   );

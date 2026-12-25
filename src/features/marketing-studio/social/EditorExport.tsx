@@ -29,11 +29,15 @@ export function EditorExport({
   design,
   index,
   title,
+  isSessionCurrent,
+  onVideoDownload,
   onClose,
 }: {
   design: SocialDesign;
   index: number;
   title: string;
+  isSessionCurrent: () => boolean;
+  onVideoDownload?: (file: Blob) => void;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -42,6 +46,30 @@ export function EditorExport({
   const [error, report] = useState('');
   const video = isVideoDesign(design);
   const pages = !video && design.scenes.length > 1;
+  const [mp4, setMp4] = useState<'checking' | 'available' | 'unavailable' | 'unknown'>('checking');
+  const withAudio =
+    (!!design.soundtrack && design.soundtrack !== 'none') ||
+    (design.muteClips === false && design.scenes.some((s) => s.media?.kind === 'video'));
+
+  useEffect(() => {
+    if (!video) return;
+    let active = true;
+    setMp4('checking');
+    void import('./reelEncode')
+      .then(({ canExportReel }) =>
+        canExportReel(withAudio, undefined, { width: design.width, height: design.height }),
+      )
+      .then((available) => {
+        if (active) setMp4(available ? 'available' : 'unavailable');
+      })
+      .catch(() => {
+        // A failed capability probe must not block a potentially working export.
+        if (active) setMp4('unknown');
+      });
+    return () => {
+      active = false;
+    };
+  }, [video, withAudio, design.width, design.height]);
 
   useEffect(() => {
     const el = dialog.current;
@@ -59,12 +87,14 @@ export function EditorExport({
     try {
       const file = await createFile(design, video ? design.cover : index, type, controller.signal, set);
       controller.signal.throwIfAborted();
+      if (!isSessionCurrent()) return;
       const name = title.trim().replace(/[<>:"/\\|?*]/g, '-') || 'Social design';
       const detail = type.startsWith('image') ? (video ? '-cover' : pages ? '-page-' + (index + 1) : '') : '';
       const link = document.createElement('a');
       link.href = URL.createObjectURL(file);
       link.download = name + detail + '.' + suffix[type];
       link.click();
+      if (type === 'video/mp4') onVideoDownload?.(file);
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
       onClose();
     } catch (e) {
@@ -99,10 +129,31 @@ export function EditorExport({
               {video ? ' · Cover from scene ' + (design.cover + 1) : pages ? ' · Page ' + (index + 1) : ''}
             </p>
             {video && (
-              <button className="se-primary" onClick={() => download('video/mp4')}>
-                <Film />
-                Download MP4
-              </button>
+              <>
+                <button
+                  className="se-primary"
+                  disabled={mp4 === 'checking' || mp4 === 'unavailable'}
+                  onClick={() => download('video/mp4')}
+                >
+                  <Film />
+                  Download MP4
+                </button>
+                {mp4 === 'checking' && <p role="status">Checking MP4 support…</p>}
+                {mp4 === 'unavailable' && (
+                  <>
+                    <p role="status">
+                      MP4 export is unavailable in this browser. For motion and sound, open your saved draft
+                      in Chrome or Edge with hardware acceleration enabled.
+                    </p>
+                    {design.scenes.length > 1 && (
+                      <button className="se-outline" onClick={() => download('zip')}>
+                        <Images />
+                        All scenes as stills · PNG ZIP
+                      </button>
+                    )}
+                  </>
+                )}
+              </>
             )}
             {pages && (
               <button className="se-primary" onClick={() => download('zip')}>

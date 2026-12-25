@@ -79,6 +79,7 @@ export interface EditorProps {
   onSave: (mode?: 'save' | 'draft') => void;
   generate?: (brief: string, context: Record<string, unknown>) => Promise<Proposal>;
   onReview: () => void;
+  onVideoDownload?: (file: Blob) => void;
   onTitleChange?: (title: string) => void;
   saving?: boolean;
   savedVersion?: number;

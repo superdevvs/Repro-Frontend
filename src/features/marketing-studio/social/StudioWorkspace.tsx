@@ -6,6 +6,7 @@ import { Editor } from './Editor';
 import { bindTemplateText, createDesign, type SocialDesign, type SocialMedia } from './editorModel';
 import { describeError, designListing, root, studio, packDesign, type Saved, type Asset } from './studioApi';
 import { Review } from './StudioReview';
+import { useVideoDownload } from './useVideoDownload';
 import { sessionChanged, useStudioSession } from './useStudioSession';
 
 type SaveTarget = 'back' | 'review' | 'stay';
@@ -47,6 +48,11 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       socialVersion.current = r.social_version!;
     },
   });
+  const videoDownload = useVideoDownload(
+    design,
+    expired || dirty.current || robbie.pending ? undefined : saved?.version,
+    current,
+  );
   const attach = (id: string, file: Blob, name: string): SocialMedia => {
     if (!/^(image\/(jpeg|webp|png)|video\/(mp4|webm|quicktime))$/.test(file.type.split(';')[0]))
       throw Error('One of these media files could not be opened.');
@@ -373,7 +379,13 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
         </p>
       )}
       {review ? (
-        <Review scope={scope} design={design} row={saved} onBack={() => show(false)} />
+        <Review
+          scope={scope}
+          design={design}
+          row={saved}
+          takeDownloadedVideo={videoDownload?.take}
+          onBack={() => show(false)}
+        />
       ) : (
         <>
           <div
@@ -390,6 +402,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
               media={media}
               saving={saving}
               savedVersion={saved.version}
+              onVideoDownload={videoDownload?.remember}
               status={saving ? 'Saving…' : notice || (dirty.current ? 'Unsaved changes' : '')}
               loadMore={loadMore}
               loadingMore={loading}
