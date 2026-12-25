@@ -3,7 +3,7 @@
   width: 100%;
   max-width: 1400px;
   margin-inline: auto;
-  padding: 0 clamp(0px, 3vw - 20px, 32px) 40px;
+  padding: 0 clamp(12px, 3vw - 20px, 32px) 40px;
   color: hsl(var(--foreground));
 }
 

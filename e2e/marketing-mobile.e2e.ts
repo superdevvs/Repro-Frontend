@@ -94,13 +94,14 @@ for (const [role, width, height] of [
   ['client', 390, 844],
   ['editing_manager', 320, 740],
   ['admin', 844, 390],
+  ['editing_manager', 768, 1024],
   ['admin', 1440, 900],
 ] as const) {
   test('standalone studio ' + role + ' ' + width, async ({ page, baseURL }) => {
     const { errors, drafts } = await setup(page, baseURL, role);
     await page.setViewportSize({ width, height });
     await page.goto('/marketing-studio');
-    const mobile = width < 1025;
+    const mobile = width < 768 || (width <= 1024 && height <= 500);
     const nav = page.getByRole('navigation', { name: 'Marketing Studio', exact: true });
     await expect(page.getByTestId('application-sidebar')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Back to dashboard' })).toHaveAttribute('href', '/dashboard');
@@ -135,9 +136,10 @@ for (const [role, width, height] of [
       await check(page, 'resume-' + width);
     }
     await nav.getByRole('link', { name: 'Listings' }).tap();
+    if (mobile) await expect(page.getByRole('heading', { name: 'Luxury Listing Studio' })).toBeVisible();
+    else await expect(page.getByRole('heading', { name: 'Edit listing photos' })).toBeVisible();
+    await check(page, 'listing-' + width);
     if (mobile) {
-      await expect(page.getByRole('heading', { name: 'Luxury Listing Studio' })).toBeVisible();
-      await check(page, 'listing-' + width);
       await page.getByRole('link', { name: 'See all', exact: true }).tap();
       await expect(page.getByRole('heading', { name: 'Photo ideas' })).toBeVisible();
       await check(page, 'ideas-' + width);

@@ -32,10 +32,10 @@
 .idea{position:relative;container-type:inline-size}
 .card{text-align:left;width:100%;display:grid;gap:6px}
 .card img{display:block;aspect-ratio:1.78;object-fit:cover;width:100%;border-radius:12px;margin-bottom:4px}
-.card strong{font-size:15px;line-height:1.4;font-weight:600;margin-right:28px}
+.card strong{font-size:15px;line-height:1.4;font-weight:600;margin-right:34px}
 .card>span{font-size:13px}
 .card:hover strong,.save[aria-pressed=true],.save:hover{color:var(--blue)}
-.save{position:absolute;top:calc(56.18cqw + 4px);right:-5px;width:32px;height:32px;display:grid;place-items:center;color:var(--sub)}
+.save{position:absolute;top:calc(56.18cqw + 4px);right:0;width:32px;height:32px;display:grid;place-items:center;color:var(--sub)}
 .listing :is(button,a,select):focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 @container(max-width:968px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.launch{gap:18px;grid-template-columns:minmax(0,1.9fr) minmax(195px,1fr)}.composer{padding:18px}}
 @container(max-width:750px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.launch{grid-template-columns:1fr}.feature{display:none}.filters{flex-wrap:nowrap;overflow-x:auto;padding:3px 2px}.actions select{flex:1}.listing h1{font-size:22px}.listing h2{font-size:18px}.search{width:100%}.composer{padding:15px}.card strong{font-size:14px}.card>span{font-size:12px}}
