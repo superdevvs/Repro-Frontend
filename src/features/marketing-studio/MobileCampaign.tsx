@@ -24,7 +24,15 @@ const items = [
   ['flyer', 'Flyer', 'US Letter · on this device', 'selected-shoot'],
 ] as const;
 
-export function MobileCampaign({ scope, listing }: { scope: string; listing?: Listing }) {
+export function MobileCampaign({
+  scope,
+  listing,
+  projectsPath,
+}: {
+  scope: string;
+  listing?: Listing;
+  projectsPath: string;
+}) {
   const { selection, openMedia, restoring } = useStudioMedia();
   const { user } = useAuth();
   const { check, expired } = useStudioSession(scope);
@@ -39,7 +47,7 @@ export function MobileCampaign({ scope, listing }: { scope: string; listing?: Li
   const remaining = items.filter(([key]) => included.includes(key) && !links[key]);
   const started = Object.keys(links).length > 0;
   async function build() {
-    if (lock.current || restoring) return;
+    if (lock.current || restoring || !remaining.length) return;
     if (!selection.length) {
       openMedia();
       return;
@@ -123,7 +131,7 @@ export function MobileCampaign({ scope, listing }: { scope: string; listing?: Li
           </button>
         ))}
       </div>
-      <h2 className={s.subtitle}>{remaining.length ? 'Include in campaign' : 'Review your designs'}</h2>
+      <h2 className={s.subtitle}>{started && !remaining.length ? 'Review your designs' : 'Include in campaign'}</h2>
       <div className={s.list}>
         {items.map(([key, label, detail, asset]) => {
           if (started && !included.includes(key)) return null;
@@ -171,7 +179,9 @@ export function MobileCampaign({ scope, listing }: { scope: string; listing?: Li
           disabled={busy || restoring || !included.length}
           onClick={() => void build()}
         >
-          {selection.length ? (
+          {!included.length ? (
+            'Select at least one design'
+          ) : selection.length ? (
             <>
               <Sparkles size={18} />
               {busy
@@ -186,7 +196,7 @@ export function MobileCampaign({ scope, listing }: { scope: string; listing?: Li
           )}
         </button>
       ) : (
-        <Link className={s.primary} to="/marketing-studio?view=projects">
+        <Link className={s.primary} to={projectsPath}>
           View projects
         </Link>
       )}

@@ -74,7 +74,7 @@ async function setup(page: Page, baseURL: string | undefined, role: 'client' | '
       drafts.push(entry);
       return data(entry);
     }
-    return data(path.endsWith('/designs') ? drafts : []);
+    return data(path.endsWith('/designs') ? drafts.map((draft) => ({ isDraft: true, ...draft })) : []);
   });
   return { errors, drafts };
 }
@@ -166,5 +166,81 @@ test('old studio links redirect to listing without losing workspace or hash', as
   await expect(page.getByRole('textbox', { name: 'Describe your edit' })).toHaveValue(
     'Keep the existing roof',
   );
+  expect(errors).toEqual([]);
+});
+
+test('mobile campaign drafts survive an old page, filters, a partial retry and reload', async ({
+  page,
+  baseURL,
+}) => {
+  const { errors, drafts } = await setup(page, baseURL, 'client');
+  await page.setViewportSize({ width: 320, height: 640 });
+  const button = (name: string | RegExp) =>
+    page.getByRole('button', { name, exact: typeof name === 'string' });
+  const link = (name: string) => page.getByRole('link', { name, exact: true });
+  const created = page.getByRole('link', { name: /8704 Margaret Lane/ });
+  await page.route('**/api/marketing-studio/robbie/projects*', (route) => {
+    const page = new URL(route.request().url()).searchParams.get('page');
+    return route.fulfill({ json: { projects: [], has_more: page === '1' } });
+  });
+  let failStory = true;
+  await page.route('**/api/social-studio/designs', (route) => {
+    if (
+      route.request().method() === 'POST' &&
+      failStory &&
+      route.request().postDataJSON().format === 'story'
+    ) {
+      failStory = false;
+      return route.fulfill({ status: 503, json: { message: 'Try again' } });
+    }
+    return route.fallback();
+  });
+  await page.goto('/marketing-studio');
+  await button('6 photos').tap();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /8704 Margaret Lane/ }).tap();
+  for (const i of [0, 1, 2]) await button('Select Photo ' + i).tap();
+  await button('Use selected photos').tap();
+  await link('Search projects').tap();
+  await button('Older').tap();
+  await expect(button('Newer')).toBeEnabled();
+  await button('Print').tap();
+  await page.getByRole('searchbox', { name: 'Search projects' }).fill('Old campaign');
+  await link('Back to Marketing Studio').tap();
+  await link('Campaign').tap();
+  const formats = [/^Post /, /^Story /, /^Carousel /, /^Flyer /];
+  for (const format of formats) await button(format).tap();
+  await expect(button('Select at least one design')).toBeDisabled();
+  await expect(page.getByText('Review your designs')).toHaveCount(0);
+  for (const format of formats) await button(format).tap();
+  await button('Create 4 designs').tap();
+  await expect(page.getByRole('alert')).toContainText('Could not finish');
+  expect(drafts).toHaveLength(1);
+  await button('Create 3 designs').tap();
+  await link('View projects').tap();
+  expect(drafts.map((d) => d.format)).toEqual(['image', 'story', 'carousel']);
+  await expect(page.getByRole('searchbox', { name: 'Search projects' })).toHaveValue('');
+  await expect(button('All')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('Newer')).toBeDisabled();
+  await expect(created).toHaveCount(4);
+  const filters = page.getByRole('group', { name: 'Project filters' });
+  expect(await filters.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  for (const [name, count] of [
+    ['Drafts', 4],
+    ['Social', 3],
+    ['Print', 1],
+  ] as const) {
+    await button(name).tap();
+    await expect(created).toHaveCount(count);
+  }
+  await page.getByRole('searchbox', { name: 'Search projects' }).fill('Old campaign');
+  await button('Show all projects').tap();
+  await expect(created).toHaveCount(4);
+  await expect(created.locator('img')).toHaveCount(3);
+  drafts[1].isDraft = false;
+  await page.reload();
+  await button('Drafts').tap();
+  await expect(created).toHaveCount(3);
+  await expect(page.getByRole('link', { name: /8704 Margaret Lane · Story/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

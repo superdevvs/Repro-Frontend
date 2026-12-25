@@ -85,7 +85,16 @@ export function StudioHome({ scope }: { scope: string }) {
   const pick = selection[0];
   const [selected, select] = useState<Listing>();
   const [search, query] = useState('');
-  const [page, showPage] = useState(1);
+  const [projectPage, showPage] = useState(1);
+  const browsing = !mobile || params.get('view') === 'projects';
+  const page = browsing ? projectPage : 1;
+  // Home and Campaign share this route. Never reopen new designs under an old search or page.
+  useEffect(() => {
+    if (!browsing) {
+      showPage(1);
+      query('');
+    }
+  }, [browsing]);
   const [propertyPage, setPropertyPage] = useState(1);
   const [q, filter] = useState('');
   const [dialog, open] = useState<'listing' | 'formats' | 'robbie'>();
@@ -138,6 +147,7 @@ export function StudioHome({ scope }: { scope: string }) {
             ? local.get(p.project_id)?.art
             : undefined,
         photo: p.preview_mime?.startsWith('image/') ? p.preview_asset_id : undefined,
+        draft: p.mode === 'draft',
         subtitle: p.mode === 'draft' ? 'Draft' : 'Saved',
       })),
     ...(social.data ?? []).map((d) => ({
@@ -151,6 +161,7 @@ export function StudioHome({ scope }: { scope: string }) {
         'scenes' in d.document && d.document.scenes[d.document.cover]?.media?.kind === 'image'
           ? d.document.scenes[d.document.cover].media?.id
           : undefined,
+      draft: d.isDraft === true,
       subtitle: d.format,
     })),
     ...(page === 1 ? (prints.data?.projects ?? []) : [])
@@ -169,11 +180,12 @@ export function StudioHome({ scope }: { scope: string }) {
         id: p.id,
         art: p.art,
         photo: undefined,
+        draft: true,
         subtitle: p.unsynced && p.version ? 'Local changes' : 'On this device',
       })),
   ].sort((a, b) => b.modified - a.modified);
   const hasOlder = !!projects.data?.has_more || social.data?.length === 30;
-  const term = mobile && params.get('view') !== 'projects' ? '' : search;
+  const term = browsing ? search.trim() : '';
   const visible = rows.filter(
     (p, i) =>
       rows.findIndex((r) => r.kind === p.kind && p.id === r.id) === i &&
@@ -197,6 +209,7 @@ export function StudioHome({ scope }: { scope: string }) {
   if (mobile)
     return (
       <MobileHome
+        key={browsing ? 'projects' : 'home'}
         scope={scope}
         listing={listing}
         href={href}

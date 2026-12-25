@@ -292,6 +292,13 @@
   margin-top: 5px;
   line-height: 1.5;
 }
+.clear {
+  display: block;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 580;
+  color: var(--blue);
+}
 .list a,
 .list button {
   display: flex;
@@ -340,6 +347,15 @@
   border-radius: 25px;
   padding: 12px 18px;
   font-weight: 530;
+}
+.filters[role='group'] {
+  gap: clamp(6px, 3vw - 4px, 12px);
+}
+.filters[role='group'] button {
+  flex: 1 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 8px;
 }
 .filters button[aria-pressed='true'] {
   background: #0e203e;

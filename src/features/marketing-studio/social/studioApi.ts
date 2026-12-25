@@ -92,7 +92,7 @@ export const studio = {
       '/listings?q=' + encodeURIComponent(q) + '&page=' + page,
       signal,
     ),
-  designs: (page = 1) => get<Saved[]>('/designs?page=' + page),
+  designs: (page = 1) => get<(Saved & { isDraft?: boolean })[]>('/designs?page=' + page),
   load: (id: string) => get<Saved>('/designs/' + safeId(id)),
   create: (d: Changes) => post<Saved>('/designs', d),
   save: (id: string, d: Changes, version: number) =>

@@ -46,6 +46,7 @@ type Card = {
   kind: string;
   link: string;
   subtitle: string;
+  draft: boolean;
   modified: number;
   cover: ReactNode;
 };
@@ -88,9 +89,10 @@ export function MobileHome({
   const label = photo?.address || (photo ? 'Your photos' : listing?.address);
   const count = selection.length || listing?.assetCount || 0;
   const sub = projects || all || view === 'campaign';
+  const listingId = photo?.listingId || listing?.id;
   const go = (key: string) => {
     const values = new URLSearchParams({
-      ...(listing && { listing: listing.id }),
+      ...(listingId && { listing: listingId }),
       ...(key && { view: key }),
     });
     return root + (values.size ? '?' + values : '');
@@ -101,7 +103,7 @@ export function MobileHome({
         (p) =>
           filter === 'All' ||
           (filter === 'Drafts'
-            ? ['Draft', 'On this device', 'Local changes'].includes(p.subtitle)
+            ? p.draft
             : filter === 'Social'
               ? ['social', 'reel'].includes(p.kind)
               : !['social', 'reel'].includes(p.kind)),
@@ -181,7 +183,7 @@ export function MobileHome({
           </>
         )}
         {view === 'campaign' ? (
-          <MobileCampaign scope={scope} listing={listing} />
+          <MobileCampaign scope={scope} listing={listing} projectsPath={go('projects')} />
         ) : (
           <>
             {!projects && (
@@ -235,7 +237,7 @@ export function MobileHome({
                         onChange={(e) => onSearch(e.target.value)}
                       />
                     </label>
-                    <div className={s.filters}>
+                    <div className={s.filters} role="group" aria-label="Project filters">
                       {['All', 'Drafts', 'Social', 'Print'].map((f) => (
                         <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
                           {f}
@@ -262,20 +264,33 @@ export function MobileHome({
                         <strong>{p.title || 'Untitled'}</strong>
                         <small>
                           {kind(p)} ·{' '}
+                          {p.kind === 'social' && p.draft && 'Draft · '}
                           {p.kind === 'social' ? new Date(p.modified).toLocaleDateString() : p.subtitle}
                         </small>
                       </div>
                     </Link>
                   ))}
                 </div>
-                {!results.length && (
-                  <p className={s.muted}>
+                {!results.length && !retry && (
+                  <div className={s.muted} role="status">
                     {loading
                       ? 'Loading your projects…'
-                      : projects
+                      : projects && (search.trim() || filter !== 'All' || page > 1)
                         ? 'No matching projects on this page.'
                         : 'Your saved designs and drafts will appear here.'}
-                  </p>
+                    {!loading && projects && (search.trim() || filter !== 'All' || page > 1) && (
+                      <button
+                        className={s.clear}
+                        onClick={() => {
+                          onSearch('');
+                          setFilter('All');
+                          changePage(1);
+                        }}
+                      >
+                        Show all projects
+                      </button>
+                    )}
+                  </div>
                 )}
                 {projects && (page > 1 || older) && (
                   <div className={s.filters}>
