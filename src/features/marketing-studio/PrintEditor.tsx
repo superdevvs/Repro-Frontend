@@ -33,6 +33,7 @@ import {
   dimensions,
   edit,
   paper,
+  placePrintLayer,
   type Artwork,
   type Project,
   type Format,
@@ -68,6 +69,7 @@ export function PrintEditor({
   close,
   copy,
   saveStatus,
+  retrySave,
   resolveConflict,
 }: {
   project: Project;
@@ -76,6 +78,7 @@ export function PrintEditor({
   close: () => void;
   copy: (f: Format) => void;
   saveStatus: string;
+  retrySave?: () => void;
   resolveConflict?: () => void;
 }) {
   const [params] = useSearchParams();
@@ -305,6 +308,7 @@ export function PrintEditor({
             format={mobile ? title : format.kind}
             name={project.name}
             onBack={close}
+            retrySave={retrySave}
             backLabel="Back to Print Studio"
             editing={mobile}
             onDone={() => expand(false)}
@@ -329,7 +333,11 @@ export function PrintEditor({
               <button aria-label="Redo" disabled={!future.length} onClick={() => history(true)}>
                 <Redo2 size={16} />
               </button>
-              <small>{client.pending ? 'Unsaved Robbie edits' : saveStatus}</small>
+              {retrySave ? (
+                <button className="ps-retry" onClick={retrySave}>Retry save</button>
+              ) : (
+                <small>{client.pending ? 'Unsaved Robbie edits' : saveStatus}</small>
+              )}
               <Link to="/marketing-studio/print?tab=Slides">
                 <BookOpen size={15} /> Slides &amp; books
               </Link>
@@ -565,7 +573,9 @@ export function PrintEditor({
               )}
             </div>
           ) : section === 'Elements' ? (
-            <LayerPanel tools={tools} />
+            <LayerPanel
+              tools={{ ...tools, add: (layer) => tools.add(placePrintLayer(art, back, layer)) }}
+            />
           ) : (
             <div className="ps-fields">
               <EditFields {...{ art, scope, section, back }} save={(patch) => update(patch)} />
@@ -660,12 +670,12 @@ export function PrintEditor({
                 {resolveConflict ? (
                   <button onClick={resolveConflict}>Resolve conflict</button>
                 ) : (
-                  (client.pending || message || saveStatus.startsWith('Not saved')) && status
+                  (client.pending || message) && status
                 )}
                 {format.sides === 2 ? (
                   <div className="pm-sides">
                     {['Front', 'Back'].map((label, i) => (
-                      <button key={label} aria-pressed={back === !!i} onClick={() => side(!!i)}>
+                      <button key={label} aria-label={label} aria-pressed={back === !!i} onClick={() => side(!!i)}>
                         <PrintPreview art={art} scope={scope} back={!!i} small />
                         {label}
                       </button>
@@ -698,6 +708,8 @@ export function PrintEditor({
                 <button className="ps-blue" onClick={resolveConflict}>
                   Resolve conflict
                 </button>
+              ) : retrySave ? (
+                <small role="alert">{saveStatus}</small>
               ) : (
                 <small role="status">
                   {message ||

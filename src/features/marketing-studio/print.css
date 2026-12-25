@@ -432,3 +432,38 @@
     .ps-gallery { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
 }
+
+.ps-root .ps-recover {
+  display: grid;
+  gap: 12px;
+  margin: 18px auto;
+  padding: 18px;
+  max-width: 410px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+}
+.ps-root .ps-recover p {
+  font-size: 14px;
+  color: var(--ps-muted);
+  line-height: 1.5;
+}
+.ps-root .pe-shell.pm-phone header.pm-header button.ps-retry,
+.ps-root .pe-shell header button.ps-retry {
+  background: #fff2db;
+  color: #893909;
+  padding: 2px 9px;
+  border-radius: 10px;
+}
+.ps-root .pe-shell.pm-phone .ps-retry strong {
+  font-size: 14px;
+}
+.ps-root .pe-shell.pm-phone .ps-retry small {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ps-root .pe-shell.pm-phone .ps-fields select {
+  appearance: auto;
+}

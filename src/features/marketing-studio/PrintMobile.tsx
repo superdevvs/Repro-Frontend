@@ -15,6 +15,7 @@ type HeaderProps = {
   format: string;
   name: string;
   onBack: () => void;
+  retrySave?: () => void;
   backLabel: string;
   onProject: () => void;
   onExport: () => void;
@@ -25,6 +26,7 @@ export function PrintMobileHeader({
   format,
   name,
   onBack,
+  retrySave,
   backLabel,
   onProject,
   onExport,
@@ -36,10 +38,17 @@ export function PrintMobileHeader({
       <button aria-label={editing ? 'Close panel' : backLabel} onClick={editing ? onDone : onBack}>
         <ChevronLeft size={22} />
       </button>
-      <button className="pm-title" aria-label="Project settings" onClick={onProject}>
-        <strong>{format}</strong>
-        <small>{name || 'Untitled'}</small>
-      </button>
+      {retrySave ? (
+        <button className="pm-title ps-retry" aria-label="Retry save" onClick={retrySave}>
+          <strong role="alert">Not saved</strong>
+          <small>Retry save</small>
+        </button>
+      ) : (
+        <button className="pm-title" aria-label="Project settings" onClick={onProject}>
+          <strong>{format}</strong>
+          <small>{name || 'Untitled'}</small>
+        </button>
+      )}
       <button aria-label="Project actions and save" onClick={onProject}>
         <Ellipsis size={21} />
       </button>

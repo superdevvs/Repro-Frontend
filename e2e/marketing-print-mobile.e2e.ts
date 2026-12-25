@@ -175,3 +175,45 @@ test('brand identity and type choices persist on device', async ({ page }) => {
   await expect(page.locator('.pb-preview canvas').first()).toHaveAttribute('width', /\d+/);
   await check(page, 'print-preview-brand');
 });
+
+test('direct postcard waits for selected photos and retries a partial restore before saving', async ({ page }) => {
+  const ids = ['1', '2', '3'].map((n) => 'f' + n.repeat(43));
+  await page.addInitScript((photos) => {
+    localStorage.setItem(
+      'marketing-studio:media:v1:900042:client',
+      JSON.stringify(photos.map((id) => ({ id, shootId: 42 }))),
+    );
+  }, [ids[2], ids[1]]);
+  let attempts = 0;
+  await page.route('**/api/marketing-studio/media**', (route) => {
+    const assets = ids.map((id, i) => ({
+      id,
+      fileId: 101 + i,
+      mime: 'image/webp',
+      name: 'Photo ' + i,
+      thumbnail: '/studio-assets/hero-after.webp',
+    }));
+    if (++attempts === 1) assets.pop();
+    return route.fulfill({ json: { listings: [{ id: '42', shootId: 42, assets }], hasMore: false } });
+  });
+  await page.route('**/api/social-studio/assets/f*', (route) =>
+    route.fulfill({ path: resolve('public/studio-assets/hero-after.webp'), contentType: 'image/webp' }),
+  );
+  await page.goto(root + '?template=postcard&listing=42');
+  await expect(page.getByText(/Only 1 of 2 photos reopened/)).toBeVisible();
+  await expect(page.locator('.pe-shell')).toHaveCount(0);
+  await button(page, 'Retry photos').tap();
+  await expect(page.locator('.pe-surface canvas')).toBeVisible();
+  const art = await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('repro-print');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const query = db.transaction('library').objectStore('library').get(['900042', 'data']);
+      query.onsuccess = () => resolve(query.result.projects[0].art);
+      query.onerror = () => reject(query.error);
+      db.close();
+    };
+  }));
+  expect(art).toMatchObject({ hero: 'asset:' + ids[2], second: 'asset:' + ids[1] });
+});

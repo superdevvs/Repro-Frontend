@@ -193,6 +193,21 @@ export function withPrintPhotos(
     second: media[1] ? 'asset:' + media[1].id : hero,
   };
 }
+// Landscape postcard backs reserve the right column for the address and contact details.
+// Place new preset elements over the photo. Never reposition a drawing or an existing layer.
+export function placePrintLayer(art: Artwork, back: boolean, layer: Layer): Layer {
+  const { kind, size } = formats[art.format];
+  if (!back || kind !== 'Postcard' || size[0] <= size[1] || layer.kind === 'path') return layer;
+  const w = Math.min(layer.w, 0.30);
+  const x = (0.386 - w) / 2;
+  const slots = [0.08, 0.30, 0.52, 0.74];
+  const y = slots.find((top) => !art.reverseLayers?.some((other) =>
+    !other.hidden && other.x < x + w && other.x + other.w > x &&
+    other.y < top + layer.h && other.y + other.h > top,
+  )) ?? layer.y;
+  return { ...layer, x, y, w, ...(layer.text ? { size: 0.035 } : {}) };
+}
+
 export function withFormat(art: Artwork, format: Format): Artwork {
   return {
     ...art,

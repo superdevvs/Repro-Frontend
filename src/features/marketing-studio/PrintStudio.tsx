@@ -67,7 +67,8 @@ export function PrintStudio({
   const go = useNavigate();
   const navigateRef = useRef(setParams);
   navigateRef.current = setParams;
-  const [entry] = useState(() => new URLSearchParams(params));
+  const [storage, setStorage] = useState<'ready' | 'writing' | 'failed'>('ready');
+  const [leaving, setLeaving] = useState(false);
   const [library, setLibrary] = useState<Library>();
   const [conflict, setConflict] = useState(false);
   const [paused, pause] = useState(false);
@@ -75,28 +76,62 @@ export function PrintStudio({
   const baseline = useRef<Library>();
   const incoming = useRef<Project>();
   useEffect(() => {
-    if (!paused) return;
+    if (!paused && storage === 'ready') return;
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [paused]);
+  }, [paused, storage]);
   const [status, setStatus] = useState('Loading projects…');
   const requested = params.get('tab') || 'Overview';
   const tab =
     requested === 'Brand kit' || printTabs.some(([name]) => name === requested) ? requested : 'Overview';
-  const { selection, restoring } = useStudioMedia();
-  const launchSelection = useRef(selection);
-  const listingId = selection[0]?.listingId || params.get('listing') || '';
+  const { selection, restoring, recovery, clearMedia, openMedia } = useStudioMedia();
+  const template = params.get('template') as Format;
+  const launching = !project && !params.has('edit') && keys.includes(template);
+  const listingId = (launching && params.get('listing')) || selection[0]?.listingId || params.get('listing') || '';
   const listing = useQuery({
     queryKey: ['print', scope, 'listing', listingId],
     queryFn: () => studio.listing(listingId),
-    enabled: !!listingId && !project && !params.has('edit') && !params.has('template'),
+    enabled: !!listingId && !project && !params.has('edit') && !restoring && !recovery,
     retry: false,
     gcTime: 0,
   });
+  // Take one snapshot after the media provider has resolved access and order.
+  // Later media changes must not reinitialize a project that is already open.
+  const [entry, setEntry] = useState<{
+    params: URLSearchParams;
+    selection: typeof selection;
+    listing: typeof listing.data;
+  } | null>(() => launching ? null : { params, selection: [], listing: undefined });
+  useEffect(() => {
+    if (entry || restoring || recovery || (listingId && !listing.data)) return;
+    setEntry({ params, selection, listing: listing.data });
+  }, [entry, restoring, recovery, listingId, listing.data, params, selection]);
+  const mediaState = restoring ? (
+    <p role="status">Opening selected photos…</p>
+  ) : recovery ? (
+    <div className="ps-recover" role="alert">
+      <strong>{recovery.message}</strong>
+      <button className="ps-blue" onClick={recovery.retry}>Retry photos</button>
+      <button onClick={() => openMedia({ min: 1, max: 40 })}>Choose photos</button>
+      <button onClick={clearMedia}>Clear photo selection</button>
+    </div>
+  ) : listingId && listing.isError ? (
+    <div className="ps-recover" role="alert">
+      <strong>This listing is unavailable.</strong>
+      <p>Retry to keep your photos. Continuing without the listing clears the current Studio selection.</p>
+      <button className="ps-blue" onClick={() => void listing.refetch()}>Retry listing</button>
+      <button onClick={() => {
+        const route = new URLSearchParams(params);
+        route.delete('listing');
+        clearMedia();
+        setParams(route, { replace: true });
+      }}>Continue without listing</button>
+    </div>
+  ) : listingId && !listing.data ? <p role="status">Loading listing…</p> : null;
   const id = params.get('edit') || project?.project_id || '';
   const setId = (edit: string, currentListing?: string) => {
     const route = new URLSearchParams(params);
@@ -108,7 +143,7 @@ export function PrintStudio({
   const [search, setSearch] = useState('');
   const [archived, setArchived] = useState(false);
   const seq = useRef(0);
-  const queue = useRef(Promise.resolve());
+  const queue = useRef(Promise.resolve(true));
   const content = useRef<HTMLElement | null>(null);
   // Project changes stay on the same route, so the Dashboard keeps the gallery's scroll position.
   useLayoutEffect(() => {
@@ -116,6 +151,7 @@ export function PrintStudio({
     if (main) main.scrollTop = 0;
   }, [id, tab]);
   useEffect(() => {
+    if (!entry) return;
     let active = true;
     loadLibrary(scope)
       .then(async (data) => {
@@ -165,17 +201,11 @@ export function PrintStudio({
             data = { ...data, projects: [cloud, ...copy, ...data.projects.filter((p) => p.id !== cloud.id)] };
           }
         }
-        const key = entry.get('template') as Format;
-        if (!project && keys.includes(key)) {
+        const key = entry.params.get('template') as Format;
+        if (!project && !entry.params.has('edit') && keys.includes(key)) {
           const sample = createArt(key, { ...data.brand, agent: data.brand.agent || agent });
-          const listingId = entry.get('listing');
-          const listing = listingId ? await studio.listing(listingId).catch(() => null) : null;
-          if (!active) return;
-          if (listingId && !listing) {
-            setStatus('This listing is unavailable. Choose another property from Marketing Studio.');
-            return;
-          }
-          const art = withPrintPhotos(sample, listing ?? undefined, launchSelection.current);
+          const { listing } = entry;
+          const art = withPrintPhotos(sample, listing, entry.selection);
           const next = {
             id: crypto.randomUUID(),
             name: listing?.address || formats[key].title,
@@ -187,7 +217,7 @@ export function PrintStudio({
           data = { ...data, projects: [next, ...data.projects] };
           await saveLibrary(scope, data, original);
           if (!active) return;
-          const route = new URLSearchParams(entry);
+          const route = new URLSearchParams(entry.params);
           route.delete('template');
           route.set('edit', next.id);
           navigateRef.current(route, { replace: true });
@@ -214,28 +244,40 @@ export function PrintStudio({
   const persist = (updated: Library) => {
     setLibrary(updated);
     if (paused) return;
+    setStorage('writing');
     setStatus('Saving…');
     const version = ++seq.current;
     queue.current = queue.current
       .then(async () => {
         await saveLibrary(scope, updated, baseline.current!);
         baseline.current = updated;
-        if (seq.current === version) setStatus('Saved on this device');
+        if (seq.current !== version) return false;
+        setStorage('ready');
+        setStatus('Saved on this device');
+        return true;
       })
       .catch((error) => {
-        if (seq.current !== version) return;
+        if (seq.current !== version) return false;
         if (error instanceof PrintConflict) {
+          setStorage('ready');
+          setLeaving(false);
           pause(true);
           setConflict(true);
           setStatus('Local recovery paused. Another tab saved changes.');
-        } else setStatus('Not saved. Check available browser storage.');
+        } else {
+          setStorage('failed');
+          setStatus('Not saved. Check available browser storage.');
+        }
+        return false;
       });
   };
   if (!library)
     return (
       <>
         <StudioSwitcher />
-        <p role="status">{status}</p>
+        <section className="ps-root">
+          {(!entry && mediaState) || <p role="status">{status}</p>}
+        </section>
       </>
     );
   const { brand, projects } = library;
@@ -331,15 +373,58 @@ export function PrintStudio({
       history: [],
     };
     save(next);
-    if (project) void queue.current.then(() => go('/marketing-studio/print?edit=' + next.id));
+    if (project) void queue.current.then((saved) => {
+      if (saved) go('/marketing-studio/print?edit=' + next.id);
+    });
     else setId(next.id, listingId);
   };
+  const exit = () => navigate(phone && !project ? tab : 'Projects');
+  const close = () => {
+    if (paused) return setConflict(true);
+    if (storage === 'failed') return setLeaving(true);
+    if (storage === 'ready') return exit();
+    const version = seq.current;
+    void queue.current.then((saved) => {
+      if (version !== seq.current) return;
+      if (saved) exit();
+      else setLeaving(true);
+    });
+  };
+  const retry = () => persist(library);
   if (selected)
     return (
       <>
+        <Dialog open={leaving && !paused} onOpenChange={(open) => {
+          if (storage !== 'writing') setLeaving(open);
+        }}>
+          <DialogContent className="max-w-[min(92vw,400px)] max-h-[92dvh] overflow-y-auto rounded-2xl gap-3 p-5">
+            <DialogTitle className="pr-8 leading-tight">Unsaved changes</DialogTitle>
+            <DialogDescription>
+              Check device storage and retry, or stay in the editor to save a draft to Marketing Studio.
+            </DialogDescription>
+            <button className="rounded-lg bg-blue-600 text-white p-3" disabled={storage === 'writing'}
+              onClick={() => {
+                retry();
+                void queue.current.then((saved) => {
+                  if (saved) {
+                    setLeaving(false);
+                    exit();
+                  }
+                });
+              }}>{storage === 'writing' ? 'Saving…' : 'Retry save and leave'}</button>
+            <button className="min-h-11" disabled={storage === 'writing'} onClick={() => setLeaving(false)}>Stay in editor</button>
+            <button className="min-h-11 text-red-600" disabled={storage === 'writing'} onClick={() => {
+              setLibrary(baseline.current!);
+              setStorage('ready');
+              setStatus('Saved on this device');
+              setLeaving(false);
+              exit();
+            }}>Discard unsaved changes</button>
+          </DialogContent>
+        </Dialog>
         <Dialog open={conflict} onOpenChange={setConflict}>
-          <DialogContent>
-            <DialogTitle>Two versions of this design</DialogTitle>
+          <DialogContent className="max-w-[min(92vw,420px)] max-h-[92dvh] overflow-y-auto rounded-2xl">
+            <DialogTitle className="pr-8 leading-tight">Two versions of this design</DialogTitle>
             <DialogDescription>
               Another tab or device saved changes. Your edits are open in this tab and local recovery is
               paused.{' '}
@@ -362,7 +447,8 @@ export function PrintStudio({
             key={id + ':' + generation}
             save={save}
             scope={scope}
-            close={() => (paused ? setConflict(true) : navigate(phone && !project ? tab : 'Projects'))}
+            close={close}
+            retrySave={storage === 'failed' ? retry : undefined}
             resolveConflict={paused ? () => setConflict(true) : undefined}
             copy={(key) => start(key, selected)}
             saveStatus={status}
@@ -401,17 +487,14 @@ export function PrintStudio({
           if (node) node.inert = paused;
         }}
       >
+        {storage === 'failed' && (
+          <div role="alert" className="ps-recover">
+            <strong>{status}</strong>
+            <button className="ps-blue" onClick={retry}>Retry save</button>
+          </div>
+        )}
         {gallery ? (
-          restoring ? (
-            <p role="status">Opening selected photos…</p>
-          ) : listingId && listing.isFetching && !listing.data ? (
-            <p role="status">Loading listing…</p>
-          ) : listingId && listing.isError ? (
-            <p role="alert">
-              This listing is unavailable.{' '}
-              <button onClick={() => setParams({ tab })}>Continue without listing</button>
-            </p>
-          ) : (
+          mediaState || (
             <PrintGallery key={tab} {...{ scope, brand, projects, tab, start, navigate }} edit={setId} />
           )
         ) : phone && tab === 'Brand kit' ? (

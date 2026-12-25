@@ -1,3 +1,4 @@
+import { makeLayer } from './layers';
 import { describe, it, expect } from 'vitest';
 import {
   blankBrand,
@@ -8,10 +9,23 @@ import {
   inkText,
   keys,
   paper,
+  placePrintLayer,
   withFormat,
   withPrintPhotos,
 } from './printModel';
 describe('Print Studio', () => {
+  it('starts new postcard back layers on the photo without covering the address or prior badge', () => {
+    const card = createArt('postcard', blankBrand);
+    const badge = makeLayer('badge');
+    const first = placePrintLayer(card, true, badge);
+    const next = placePrintLayer({ ...card, reverseLayers: [first] }, true, makeLayer('text'));
+    expect(first.x + first.w).toBeLessThan(0.386);
+    expect(next.y).toBeGreaterThan(first.y + first.h);
+    expect(placePrintLayer(card, false, badge)).toBe(badge);
+    const drawing = makeLayer('path');
+    expect(placePrintLayer(card, true, drawing)).toBe(drawing);
+  });
+
   it('prioritizes selected photos over listing order and ignores other properties', () => {
     const draft = createArt('ribbon', blankBrand);
     const property = {

@@ -85,3 +85,38 @@ it('keeps edits made during import and uses only the most recently selected phot
     art: { hero: photoId },
   });
 });
+
+it('keeps failed edits open and retries the current version before leaving', async () => {
+  const save = vi.mocked(saveLibrary);
+  save.mockRejectedValueOnce(new Error('Storage full'));
+  fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Updated' } });
+  await screen.findByRole('button', { name: 'Retry save' });
+  const leave = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(leave);
+  expect(leave.defaultPrevented).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Back to projects' }));
+  expect(await screen.findByRole('dialog', { name: 'Unsaved changes' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry save and leave' }));
+  expect(await screen.findByRole('button', { name: 'Open Updated' })).toBeVisible();
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(save.mock.calls[1][1].projects[0].name).toBe('Updated');
+  expect(save.mock.calls[1][2].projects[0].name).toBe('First');
+  const done = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(done);
+  expect(done.defaultPrevented).toBe(false);
+});
+
+it('waits for an in-flight write before exiting and offers recovery on failure', async () => {
+  let fail!: (error: Error) => void;
+  vi.mocked(saveLibrary).mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+  fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Unsaved' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Back to projects' }));
+  expect(screen.getByLabelText('Project name')).toHaveValue('Unsaved');
+  await act(async () => fail(new Error('Storage full')));
+  fireEvent.click(await screen.findByRole('button', { name: 'Stay in editor' }));
+  expect(screen.getByLabelText('Project name')).toHaveValue('Unsaved');
+  fireEvent.click(screen.getByRole('button', { name: 'Back to projects' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard unsaved changes' }));
+  expect(await screen.findByRole('button', { name: 'Open First' })).toBeVisible();
+  expect(vi.mocked(saveLibrary)).toHaveBeenCalledTimes(1);
+});
