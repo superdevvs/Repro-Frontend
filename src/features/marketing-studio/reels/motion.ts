@@ -136,7 +136,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
         if (disposed || video.error || !video.getAttribute('src')) finish(false);
         else if (test()) finish(true);
       };
-      const timer = setTimeout(() => finish(false), 2400);
+      const timer = setTimeout(() => finish(!disposed && !video.error && test()), 2400);
       for (const event of events) video.addEventListener(event, check);
     });
   }
@@ -144,11 +144,23 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
   async function warm(player, shot, p) {
     if (!player) return false;
     const v = player.video;
-    if (!(await waitFor(v, () => v.readyState >= 1 && !v.seeking))) return false;
-    if (disposed || players.get(player.key) !== player) return false;
-    const { time } = timing(v, p, shot);
-    if (Math.abs(v.currentTime - time) > 0.012) v.currentTime = time;
-    return waitFor(v, () => !v.seeking && v.readyState >= 2 && v.videoWidth > 0);
+    const request = Symbol();
+    player.request = request;
+    const current = () => !disposed && players.get(player.key) === player && player.request === request;
+    const loaded = () => !v.seeking && v.readyState >= 2 && v.videoWidth > 0;
+    // WebKit can leave a paused decoder seeking indefinitely after a rapid jump
+    // across a transition. Restart only that decoder, never a superseding seek.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (await waitFor(v, () => v.readyState >= 1 && !v.seeking)) {
+        if (!current()) return false;
+        const { time } = timing(v, p, shot);
+        if (Math.abs(v.currentTime - time) > 0.012) v.currentTime = time;
+        if (await waitFor(v, loaded)) return current();
+      }
+      if (attempt || !current() || v.error || !v.getAttribute('src') || !v.paused) return false;
+      if (v.seeking) v.load();
+    }
+    return false;
   }
 
   function needsTail(s) {
@@ -574,7 +586,10 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
   }
 
   function stop() {
-    for (const player of players.values()) player.video.pause();
+    for (const player of players.values()) {
+      player.request = undefined;
+      player.video.pause();
+    }
     active.clear();
     lastKey = '';
     lastIndex = -1;

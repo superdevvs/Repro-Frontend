@@ -42,11 +42,11 @@ it('previews video without requiring Web Audio or dropping project audio', async
     </MemoryRouter>,
   );
   fireEvent.click(container.querySelector('.vg-feature'));
-  fireEvent.click(button('Play sample preview'));
-  expect(await screen.findByText('Silent preview')).toBeTruthy();
-  expect(button('Pause preview')).toBeTruthy();
-  expect(screen.queryByRole('alert')).toBeNull();
-  fireEvent.click(button('Pause preview'));
+  const preview = within(screen.getByRole('dialog'));
+  fireEvent.click(preview.getByRole('button', { name: 'Play sample preview' }));
+  expect(await preview.findByText('Silent preview')).toBeTruthy();
+  expect(preview.queryByRole('alert')).toBeNull();
+  fireEvent.click(preview.getByRole('button', { name: 'Pause preview' }));
 });
 
 it('renders all 200 ideas, previews a presenter, preserves listing and filters full tours', () => {
