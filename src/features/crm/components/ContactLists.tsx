@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { crmApi } from '../api';
 import { useCrmMeta, useCrmMutation, useContactLists } from '../hooks';
-import { CreateDialog } from '../pages/email/EmailPage';
+import { CreateDialog } from '../pages/email/CreateDialog';
 import { Field, FilterSelect, Select, TextInput } from '../ui/fields';
 import { ErrorNote } from '../ui/primitives';
 

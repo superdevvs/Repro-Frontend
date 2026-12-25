@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { AlertTriangle, Check, Eye, Send, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { crmApi } from '../../api';
@@ -8,6 +8,7 @@ import { when } from '../../format';
 import type { EmailTemplate, TemplateVersion } from '../../types';
 import { Field, TextInput } from '../../ui/fields';
 import { Card, Chip, CrmPage, ErrorNote, Loading, Note } from '../../ui/primitives';
+import { CreateDialog, type CampaignDraft } from './CreateDialog';
 import { EmailFrame, RichText } from '../../components/RichText';
 
 type Content = { subject: string; preheader: string; body_html: string; image_url: string; cta_label: string; cta_url: string };
@@ -19,6 +20,9 @@ const MERGE = ['{{first_name}}', '{{company}}', '{{market}}', '{{rep_name}}', '{
 /** Template editor (frame 18): edit, preview in the locked layout, submit, approve or send back. */
 export default function TemplateEditorPage() {
   const { id } = useParams();
+  const { state } = useLocation();
+  const draft: CampaignDraft | undefined = state?.campaignDraft;
+  const [creating, setCreating] = useState(false);
   const { data: meta } = useCrmMeta();
   const q = useCrmQuery<{ template: EmailTemplate }>(['crm', 'template', id], `/templates/${id}`);
   const t = q.data?.template;
@@ -41,6 +45,8 @@ export default function TemplateEditorPage() {
   if (q.error || !t) return <CrmPage title="Template" crumbs={[{ label: 'Email', to: '/crm/email?tab=templates' }]}><ErrorNote error={q.error} /></CrmPage>;
 
   const canEdit = Boolean(meta?.can.approve_templates);
+  const resume = draft && draft.ownerId === meta?.me.id && draft.templateId === t.id ? draft : undefined;
+  const canUse = meta?.can.create_campaigns && t.kind === 'campaign' && t.status !== 'retired' && t.approved;
   const pending = t.latest?.status === 'pending';
   const check = t.latest?.content_check;
   const set = (k: keyof Content) => (e: React.ChangeEvent<HTMLInputElement>) => { setC({ ...c, [k]: e.target.value }); setPreview(null); };
@@ -50,12 +56,19 @@ export default function TemplateEditorPage() {
       crumbs={[{ label: 'Email', to: '/crm/email?tab=templates' }, { label: 'Templates', to: '/crm/email?tab=templates' }]}
       title={<span className="flex flex-wrap items-center gap-2 whitespace-normal"><span className="break-words">{t.name}</span>{t.approved ? <Chip tone="green">Approved v{t.approved.version_no}</Chip> : <Chip tone="line">Not approved</Chip>}{pending && <Chip tone="amber">Waiting for review</Chip>}</span>}
       description="The layout, logo, footer and unsubscribe link are fixed. You write the subject and message."
-      actions={canEdit ? <>
-        {t.status !== 'retired' && t.approved && <Button variant="ghost" size="sm" className="h-8" onClick={() => retire.mutate(undefined)}>Retire</Button>}
-        <Button variant="outline" size="sm" className="h-8" disabled={save.isPending || !c.subject || !c.body_html} onClick={() => save.mutate(undefined)}>Save draft</Button>
-        <Button size="sm" className="h-8" disabled={submit.isPending || !t.has_pending_changes || pending} onClick={() => save.mutate(undefined, { onSuccess: () => submit.mutate(undefined) })}><Send className="mr-1.5 h-3.5 w-3.5" />Submit for review</Button>
-      </> : undefined}
+      actions={<>
+        {canUse && <Button size="sm" className="h-8" variant="outline" onClick={() => setCreating(true)}>
+          {resume ? 'Continue campaign' : 'Use in campaign'}
+        </Button>}
+        {canEdit && <>
+          {t.status !== 'retired' && t.approved && <Button variant="ghost" size="sm" className="h-8" onClick={() => retire.mutate(undefined)}>Retire</Button>}
+          <Button variant="outline" size="sm" className="h-8" disabled={save.isPending || !c.subject || !c.body_html} onClick={() => save.mutate(undefined)}>Save draft</Button>
+          <Button size="sm" className="h-8" disabled={submit.isPending || !t.has_pending_changes || pending} onClick={() => save.mutate(undefined, { onSuccess: () => submit.mutate(undefined) })}><Send className="mr-1.5 h-3.5 w-3.5" />Submit for review</Button>
+        </>}
+      </>}
     >
+      {creating && canUse && <CreateDialog kind="campaign" list={resume?.list} initialName={resume?.name}
+        initialTemplateId={t.id} onClose={() => setCreating(false)} />}
       {t.latest?.status === 'rejected' && t.latest.review_comment && <Note tone="bad">{t.latest.reviewed_by?.name} asked for changes: {t.latest.review_comment}</Note>}
       {pending && canEdit && (
         <Card title="Review this version" className="border-amber-300/60">
