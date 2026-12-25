@@ -12,7 +12,10 @@ export function usePlayer(r: Recipe, urls: Record<string, string>, enabled: bool
     turn = useRef(0);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [muted, setMuted] = useState(false);
+  // Some embedded WebKit builds decode MP4 but expose no Web Audio API.
+  // Keep the video transport usable without changing the document's audio settings.
+  const audioAvailable = typeof AudioContext === 'function';
+  const [muted, setMuted] = useState(!audioAvailable);
   const [error, fail] = useState('');
   const pause = useCallback(() => {
     turn.current++;
@@ -77,10 +80,13 @@ export function usePlayer(r: Recipe, urls: Record<string, string>, enabled: bool
       music = score.current;
     setPlaying(true);
     try {
-      const [ready, tracks] = await Promise.all([motionLayer.ready(r, offset), music.prepare(r, urls)]);
+      const [ready, tracks] = await Promise.all([
+        motionLayer.ready(r, offset),
+        audioAvailable ? music.prepare(r, urls) : undefined,
+      ]);
       if (turn.current !== seq) return;
       if (!ready) throw Error();
-      music.play(r, offset, muted, tracks);
+      if (tracks) music.play(r, offset, muted, tracks);
       const start = performance.now();
       const frame = () => {
         if (turn.current !== seq) return;
@@ -119,10 +125,12 @@ export function usePlayer(r: Recipe, urls: Record<string, string>, enabled: bool
     time,
     index,
     muted,
+    audioAvailable,
     pause,
     seek,
     error,
     mute: () => {
+      if (!audioAvailable) return;
       setMuted(!muted);
       score.current.volume(muted ? 1 : 0);
     },

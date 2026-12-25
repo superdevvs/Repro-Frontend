@@ -54,7 +54,7 @@ function PreviewContent({ card, saved, bookmark, close, route }: Props) {
           {started ? stamp(player.time) + ' / ' + stamp(duration(recipe)) : duration(recipe) + 's'}
         </span>
         {player.playing ? <Pause /> : <Play />}
-        <b>{started ? 'Sample footage' : '9:16'}</b>
+        <b>{started ? (player.audioAvailable ? 'Sample footage' : 'Silent preview') : '9:16'}</b>
       </button>
       <section>
         <DialogTitle>{recipe.name}</DialogTitle>

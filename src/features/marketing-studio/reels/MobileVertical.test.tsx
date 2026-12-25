@@ -34,6 +34,21 @@ afterEach(() => {
   sessionStorage.clear();
 });
 const button = (name: string) => screen.getByRole('button', { name });
+it('previews video without requiring Web Audio or dropping project audio', async () => {
+  vi.stubGlobal('AudioContext', undefined);
+  const { container } = render(
+    <MemoryRouter initialEntries={['/marketing-studio/social?format=vertical-videos']}>
+      <VerticalGallery />
+    </MemoryRouter>,
+  );
+  fireEvent.click(container.querySelector('.vg-feature'));
+  fireEvent.click(button('Play sample preview'));
+  expect(await screen.findByText('Silent preview')).toBeTruthy();
+  expect(button('Pause preview')).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+  fireEvent.click(button('Pause preview'));
+});
+
 it('renders all 200 ideas, previews a presenter, preserves listing and filters full tours', () => {
   const { container } = render(
     <MemoryRouter initialEntries={['/marketing-studio/social?format=vertical-videos&listing=23']}>

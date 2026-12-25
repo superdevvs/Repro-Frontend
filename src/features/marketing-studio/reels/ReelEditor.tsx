@@ -374,7 +374,8 @@ export default function ReelEditor({ onExit, project }: Props) {
         {stamp(time)} / {stamp(total)}
       </output>
       <button
-        title="Mute preview"
+        title={player.audioAvailable ? "Mute preview" : "Audio preview unavailable in this browser"}
+        disabled={!player.audioAvailable}
         aria-label="Mute preview"
         aria-pressed={player.muted}
         onClick={player.mute}
@@ -725,8 +726,8 @@ export default function ReelEditor({ onExit, project }: Props) {
               <ShieldCheck />
               Safe areas
             </button>
-            <button aria-pressed={player.muted} onClick={player.mute}>
-              {player.muted ? <VolumeX /> : <Volume2 />}Mute preview
+            <button aria-pressed={player.muted} disabled={!player.audioAvailable} onClick={player.mute}>
+              {player.muted ? <VolumeX /> : <Volume2 />}{player.audioAvailable ? "Mute preview" : "Silent preview"}
             </button>
           </div>
           <button onClick={brief}>
