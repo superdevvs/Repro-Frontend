@@ -121,7 +121,7 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
   const [picker, setPicker] = useState(false);
   const pickerDraft = useRef<V4Config | null>(null);
   const pendingVideo = useRef<{ style?: string; effect?: string; prompt: string } | null>(null);
-  const [pickerShoot, setPickerShoot] = useState<StudioShootRef | null>(null);
+  const [pickerShoot, setPickerShoot] = useState<(StudioShootRef & { selectedFileIds?: number[] }) | null>(null);
   const [entryLoading, setEntryLoading] = useState(false);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const loading = workspaceId ? workspaceLoading : entryLoading;
@@ -181,7 +181,11 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
           const record = result.record;
           const address = String(record?.address || record?.label || record?.name || 'Selected shoot');
           setLabel(address);
-          setPickerShoot({ id: Number(entry.shootId), address, label: address, propertyIdentifier: entry.shootId, location: null, thumbnailUrl: null, updatedAt: null });
+          setPickerShoot({
+            id: Number(entry.shootId), address, label: address, propertyIdentifier: entry.shootId,
+            location: null, thumbnailUrl: null, updatedAt: null,
+            selectedFileIds: Array.isArray(state?.studioFileIds) ? state.studioFileIds.filter(Number.isSafeInteger) : undefined,
+          });
           setPicker(true);
         }
       } catch (e) { if (active) setError(studioError(e)); }
@@ -346,7 +350,7 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
         {(error || historyError) && <div role="alert" className="mx-auto mb-3 flex max-w-[1132px] items-center gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm"><AlertCircle size={17} className="shrink-0 text-destructive" /><span className="flex-1">{error || historyError}</span><Button variant="ghost" size="sm" onClick={() => workspaceId ? void refreshWorkspace(workspaceId) : void refreshHistory()}><RefreshCw size={14} className="mr-1" />Retry</Button>{workspaceId && <Button variant="outline" size="sm" onClick={back}>Back</Button>}</div>}
         {!workspaceId && <StudioHome initialPrompt={typeof state?.studioPrompt === 'string' ? state.studioPrompt : ''} active={isActive} onSearch={isActive ? refreshHistory : undefined} historyLoading={historySearching} historyError={!!historyError} capabilities={capabilities} name={user?.name?.split(' ')[0] || 'there'} view={view} onView={setView} mode={mode} media={media} label={label} preset={preset} onPreset={setPreset} onMedia={() => setPicker(true)} onStart={(prompt, p) => void start(prompt, p)}
           onHoliday={!isImpersonating && isMarketingStaff(user?.role) && capabilities?.holidayUntil && Date.parse(capabilities.holidayUntil) > Date.now() ? openHoliday : undefined}
-          onVideoStyle={style => pickVideoPreset({ style, prompt: '' })} onVideoEffect={(effect, prompt) => pickVideoPreset({ effect, prompt })}
+          onVideoStyle={(style, prompt) => pickVideoPreset({ style, prompt })} onVideoEffect={(effect, prompt) => pickVideoPreset({ effect, prompt })}
           busy={busy} workspaces={history} onResume={openWorkspace} onRefresh={() => void refreshHistory()} />}
       </>}
     </div>

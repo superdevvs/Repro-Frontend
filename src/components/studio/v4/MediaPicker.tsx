@@ -9,14 +9,14 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { type SourceMedia, type StudioShootRef } from '@/services/studioService';
 import { sourceMedia, studioError, workspaceSources as studioService } from '@/services/studioWorkspaceService';
-import { usePickerSources, type SourceTab } from './usePickerSources';
+import { buildPickerTiles, usePickerSources, type SourceTab } from './usePickerSources';
 import { DEFAULT_REEL_LIMIT, WORKSPACE_PHOTO_LIMIT } from './reelSelection';
 import { PickerPhotoCard } from './PickerPhotoCard';
 import type { V4Media, V4Preset } from './types';
 import { useStudioUnitScope } from '@/features/shoot-units/useStudioUnitScope';
 import { ShootUnitScopeBar } from '@/features/shoot-units/ShootUnitScope';
 
-interface Props { open: boolean; onClose: () => void; selected: V4Media[]; preset: V4Preset; reelLimit?: number; initialShoot?: StudioShootRef | null; onSelect: (media: V4Media[], label: string) => void }
+interface Props { open: boolean; onClose: () => void; selected: V4Media[]; preset: V4Preset; reelLimit?: number; initialShoot?: (StudioShootRef & { selectedFileIds?: number[] }) | null; onSelect: (media: V4Media[], label: string) => void }
 export function MediaPicker({ open, onClose, selected, preset, reelLimit = DEFAULT_REEL_LIMIT, initialShoot, onSelect }: Props) {
   const fullShoot = preset.id === 'full-shoot';
   const [search, setSearch] = useState('');
@@ -25,6 +25,7 @@ export function MediaPicker({ open, onClose, selected, preset, reelLimit = DEFAU
   const [photos, setPhotos] = useState<SourceMedia[]>([]);
   const [tab, setTab] = useState<SourceTab>('raw');
   const [selection, setSelection] = useState<V4Media[]>(selected);
+  const seededShoot = useRef<StudioShootRef | null>(null);
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -52,11 +53,22 @@ export function MediaPicker({ open, onClose, selected, preset, reelLimit = DEFAU
       if (current) {
         setPhotos(items);
         if (fullShoot) setSelection(items.filter(item => !item.workflowStage || item.workflowStage === 'todo').map(sourceMedia));
+        // Navigation carries only intent. Resolve it against the newly authorized, edited files.
+        if (!fullShoot && active === initialShoot && initialShoot.selectedFileIds?.length && seededShoot.current !== active) {
+          seededShoot.current = active;
+          const edited = new Map(buildPickerTiles(items, 'edited').flatMap(({ media }) =>
+            media?.fileId && media.kind === 'image' && media.shootId === active.id ? [[media.fileId, media] as const] : []));
+          const ids = [...new Set(initialShoot.selectedFileIds)];
+          const matched = ids.flatMap(id => edited.get(id) ?? []);
+          setSelection(matched);
+          if (matched.length) setTab('edited');
+          if (matched.length < ids.length) setError('Some selected photos are unavailable in this editor. Review the available files.');
+        }
         if (!items.some(m => !m.workflowStage || m.workflowStage === 'todo')) setTab('edited');
       }
     }).catch(e => { if (current) setError(studioError(e)); }).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [active, open, preset.workflow, fullShoot]);
+  }, [active, open, preset.workflow, fullShoot, initialShoot]);
   const toggle = (media: V4Media) => setSelection(items => items.some(m => m.id === media.id) ? items.filter(m => m.id !== media.id) : [...items.filter(m => !m.fileId || !media.stackFileIds?.includes(m.fileId)), media]);
   const selectAll = () => setSelection(prev => [...prev.filter(m => !available.some(p => p.id === m.id || (m.fileId && p.stackFileIds?.includes(m.fileId)))), ...available]);
   const browseShoot = (shoot: StudioShootRef) => {

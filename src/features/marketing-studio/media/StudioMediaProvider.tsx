@@ -18,7 +18,9 @@ export function StudioMediaProvider({ children }: { children: ReactNode }) {
 function ScopedMedia({ scope, staff, children }: { scope: string; staff: boolean; children: ReactNode }) {
   const [selection, setSelection] = useState<StudioMediaItem[]>([]);
   const [uploads, setUploads] = useState<StudioMediaItem[]>([]);
-  const [restoring, setRestoring] = useState(() => !!savedRefs(scope).length);
+  const [refs] = useState(() => savedRefs(scope));
+  const [restoring, setRestoring] = useState(!!refs.length);
+  const [restoreIssue, setRestoreIssue] = useState('');
   const [notice, setNotice] = useState('');
   const [picker, setPicker] = useState<OpenMediaOptions | null>(null);
   const urls = useRef(new Set<string>());
@@ -28,42 +30,71 @@ function ScopedMedia({ scope, staff, children }: { scope: string; staff: boolean
     urls.current.add(url);
     return url;
   }, []);
-  useEffect(() => {
+  const restore = useCallback(() => {
+    if (!refs.length) return;
+    pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
     const { signal } = controller;
-    const ownedUrls = urls.current;
-    const refs = savedRefs(scope);
-    if (refs.length) {
-      void restoreMedia(refs, objectUrl, signal).then(items => {
-        if (signal.aborted) return;
-        setSelection(items);
-        setUploads(items.filter(i => !!i.file));
-        if (items.length < refs.length) setNotice('Some photos are no longer available. Review your selection.');
-      }).catch(() => {
-        if (!signal.aborted) setNotice('Could not reopen your last selection. Choose photos to continue.');
-      }).finally(() => { if (!signal.aborted) setRestoring(false); });
-    }
-    return () => {
+    setRestoring(true);
+    setRestoreIssue('');
+    const created = new Set<string>();
+    const createUrl = (file: Blob) => {
+      if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+      const url = objectUrl(file);
+      created.add(url);
+      return url;
+    };
+    void restoreMedia(refs, createUrl, signal).then(items => {
+      if (signal.aborted) return;
+      setSelection(items);
+      setUploads(items.filter(i => !!i.file));
+      created.clear(); // The provider owns URLs for published items until unmount.
+      if (items.length < refs.length) {
+        setRestoreIssue(items.length
+          ? `Only ${items.length} of ${refs.length} photos reopened. Review your selection.`
+          : 'Your saved photos are unavailable.');
+      }
+    }).catch(() => {
+      if (!signal.aborted) setRestoreIssue('We couldn’t reopen your photos.');
       controller.abort();
+    }).finally(() => {
+      created.forEach(url => {
+        if (urls.current.delete(url)) URL.revokeObjectURL(url);
+      });
+      if (pending.current === controller) setRestoring(false);
+    });
+  }, [refs, objectUrl]);
+
+  useEffect(() => {
+    const ownedUrls = urls.current;
+    restore();
+    return () => {
+      pending.current?.abort();
+      pending.current = undefined;
       ownedUrls.forEach(url => URL.revokeObjectURL(url));
       ownedUrls.clear();
     };
-  }, [scope, objectUrl]);
+  }, [restore]);
 
   const update = useCallback((items: StudioMediaItem[]) => {
     pending.current?.abort();
+    pending.current = undefined;
     setRestoring(false);
+    setRestoreIssue('');
     setSelection(items);
     setNotice(persistMedia(scope, items) ? '' : 'This selection will last for this visit only.');
   }, [scope]);
   const openMedia = useCallback((options: OpenMediaOptions = {}) => setPicker(options), []);
   const clearMedia = useCallback(() => update([]), [update]);
-  const value = useMemo(() => ({ provided:true, selection, restoring, clearMedia, openMedia }), [selection, restoring, clearMedia, openMedia]);
+  const value = useMemo(() => ({
+    provided: true, selection, restoring, clearMedia, openMedia,
+    recovery: restoreIssue ? { message: restoreIssue, retry: restore } : undefined,
+  }), [selection, restoring, clearMedia, openMedia, restoreIssue, restore]);
 
   return <MediaContext.Provider value={value}>
     {children}
-    {picker && !restoring && <StudioMediaPicker scope={scope} staff={staff} options={picker} notice={notice}
+    {picker && !restoring && <StudioMediaPicker scope={scope} staff={staff} options={picker} notice={restoreIssue || notice}
       initial={picker.selected ?? selection} uploads={uploads} objectUrl={objectUrl}
       addUpload={photo => setUploads(prev => [photo, ...prev.filter(p => p.id !== photo.id)])}
       close={() => setPicker(null)}

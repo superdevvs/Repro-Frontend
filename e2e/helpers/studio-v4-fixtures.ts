@@ -54,7 +54,7 @@ export async function installStudioFixtures(page: Page, baseURL: string | undefi
     failures: { create: 0, update: 0, generate: 0, poll: 0, revise: 0, download: 0 }, denyShoot: false,
   };
   await page.addInitScript((testUser) => {
-    localStorage.clear();
+    // Each Playwright context starts clean. Retain the app's saved selections on reload.
     localStorage.setItem('theme', 'light');
     localStorage.setItem('authToken', 'local-playwright-fixture-not-a-real-token');
     localStorage.setItem('user', JSON.stringify(testUser));

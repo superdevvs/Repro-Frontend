@@ -21,7 +21,7 @@ interface Props {
   media: V4Media[]; label: string; preset: V4Preset; onPreset: (preset: V4Preset) => void;
   onMedia: () => void; onStart: (prompt: string, preset?: V4Preset) => void; busy: boolean;
   onHoliday?: () => void;
-  onVideoStyle: (slug: string) => void;
+  onVideoStyle: (slug: string, prompt: string) => void;
   onVideoEffect: (slug: string, prompt: string) => void;
   workspaces: StudioWorkspaceSummary[]; onResume: (id: string) => void; onRefresh: () => void;
   onSearch?: (query: string) => void;
@@ -104,7 +104,7 @@ export function StudioHome(p: Props) {
     {p.view !== 'history' && <section className="mt-7 sm:mt-8"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><h2 className="text-lg font-medium">{p.view === 'home' ? 'Create for this shoot' : `${presets.length + Number(Boolean(showHoliday))} presets`}</h2>{p.view === 'home' && <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => p.onView('presets')}>View all <ArrowRight size={13} /></button>}</div><div className="flex gap-1 overflow-auto">{['Most used', 'New', 'Popular', 'Recent'].map(f => <button key={f} onClick={() => setFilter(f)} className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] ${f === filter ? 'bg-muted text-foreground' : 'text-muted-foreground'}`}>{f}</button>)}</div></div><div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{holidayCard}{presets.slice(0, p.view === 'home' ? (showHoliday ? 7 : 8) : undefined).map(presetCard)}</div>{!presets.length && !showHoliday && <EmptyState icon="search" title={<>No presets match your search.</>} size="compact" />}</section>}
     {p.mode === 'video' && p.view !== 'history' && presetListed('video-editor', p.capabilities) && (
       <VideoLibraryShelf search={search} busy={p.busy} expanded={p.view === 'presets'}
-        photoCount={p.media.filter(item => item.kind !== 'video').length} onStyle={p.onVideoStyle}
+        photoCount={p.media.filter(item => item.kind !== 'video').length} onStyle={slug => p.onVideoStyle(slug, prompt)}
         onEffect={slug => p.onVideoEffect(slug, prompt)} />
     )}
     {p.view !== 'presets' && <section className="mt-8"><div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg font-medium">{p.view === 'home' ? 'Recent' : `${history.length} projects`}</h2>{p.view === 'home' ? <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => p.onView('history')}>View all <ArrowRight size={13} /></button> : <Select value={historyFilter} onValueChange={setHistoryFilter}><SelectTrigger className="h-9 w-36" aria-label="Filter history"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All projects</SelectItem><SelectItem value="active">In progress</SelectItem><SelectItem value="completed">Ready</SelectItem><SelectItem value="draft">Drafts</SelectItem><SelectItem value="failed">Needs attention</SelectItem></SelectContent></Select>}</div>

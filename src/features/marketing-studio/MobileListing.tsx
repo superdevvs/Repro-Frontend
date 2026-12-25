@@ -8,6 +8,7 @@ import {
   Layers,
   Play,
   Plus,
+  RefreshCw,
   Sparkles,
   Video,
   Wallet,
@@ -27,19 +28,32 @@ const ideas = [
   ['grass', 'Green grass', 'listing-studio/grass-farmhouse-v2.webp', 'green-grass'],
   ['decluttering', 'Declutter', 'listing-studio/declutter-kitchen-v2.webp', 'declutter'],
 ] as const;
-type Props = { onReview?: (photo: StudioMediaItem, service: StudioService) => void; children?: ReactNode };
+type Props = {
+  onReview?: (photo: StudioMediaItem, service: StudioService) => void;
+  children?: ReactNode;
+};
 
 export function MobileListing({ onReview, children }: Props) {
-  const { selection, openMedia, restoring } = useStudioMedia();
+  const { selection, openMedia, restoring, recovery, clearMedia } = useStudioMedia();
   const { can } = usePermission();
   const navigate = useNavigate();
   const staff = !onReview;
   const editor = staff && can('ai-editing', 'view');
   const [prompt, setPrompt] = useState('');
+  const blocked = restoring || !!recovery;
+  const canAsk = editor || can('robbie', 'view');
+  const composingChat = canAsk && !editor && !!prompt.trim();
   const photo = selection.find((p) => (p.fileId && p.listingId) || (!staff && p.file));
   const videos =
     '/marketing-studio/social?format=vertical-videos' +
     (photo?.listingId ? '&listing=' + encodeURIComponent(photo.listingId) : '');
+  const tour = (
+    <>
+      <img src="/studio-assets/workflow-listing-video.webp" alt="" />
+      <Play />
+      Home tour
+    </>
+  );
   const review = (service: StudioService, preset: string) => {
     const apply = (item: StudioMediaItem) => {
       if (onReview) {
@@ -59,15 +73,23 @@ export function MobileListing({ onReview, children }: Props) {
         );
     };
     if (photo) apply(photo);
-    else openMedia({ max: 1, shootsOnly: staff, onApply: (items) => apply(items[0]) });
+    else
+      openMedia({
+        max: 1,
+        shootsOnly: staff,
+        onApply: (items) => apply(items[0]),
+      });
   };
   const edit = (video: boolean) => {
     if (!editor) {
-      if (prompt.trim())
+      if (composingChat)
         navigate('/chat-with-reproai', {
           state: {
             initialMessage: prompt.trim(),
-            context: { source: 'listing_studio', targetShootId: photo?.shootId },
+            context: {
+              source: 'listing_studio',
+              targetShootId: photo?.shootId,
+            },
           },
         });
       else if (video) navigate(videos);
@@ -75,9 +97,18 @@ export function MobileListing({ onReview, children }: Props) {
       return;
     }
     const href =
-      photo?.shootId && buildShootStudioHref({ shootId: photo.shootId, media: video ? 'videos' : 'images' });
+      photo?.shootId &&
+      buildShootStudioHref({
+        shootId: photo.shootId,
+        media: video ? 'videos' : 'images',
+      });
     navigate(href || root + '?section=' + (video ? 'video' : 'image'), {
-      state: { studioPrompt: prompt.trim() },
+      state: {
+        studioPrompt: prompt.trim(),
+        studioFileIds: selection.flatMap((item) =>
+          item.shootId === photo?.shootId && item.fileId ? [item.fileId] : [],
+        ),
+      },
     });
   };
   return (
@@ -91,28 +122,40 @@ export function MobileListing({ onReview, children }: Props) {
         )}
       </header>
       <StudioShootPill />
-      <div className={s.example}>
-        <ListingComparison />
-        <button disabled={restoring} onClick={() => review('twilight', 'twilight')}>
-          <Sparkles size={16} />
-          Edit with Robbie
-        </button>
-        <button disabled={restoring} onClick={() => review('twilight', 'twilight')}>
-          Day to twilight <ArrowUpRight />
-        </button>
-      </div>
+      {recovery ? (
+        <section className={s.recovery} aria-label="Recover photos">
+          <p role="alert">{recovery.message}</p>
+          <div>
+            <button onClick={recovery.retry}>
+              <RefreshCw size={15} />
+              Try again
+            </button>
+            <button onClick={() => openMedia()}>
+              {selection.length ? 'Review photos' : 'Choose photos'}
+            </button>
+          </div>
+          {!selection.length && <button onClick={clearMedia}>Continue without photos</button>}
+        </section>
+      ) : (
+        <div className={s.example}>
+          <ListingComparison />
+          <button disabled={blocked} onClick={() => review('twilight', 'twilight')}>
+            <Sparkles size={16} />
+            {canAsk ? 'Edit with Robbie' : 'Edit photo'}
+          </button>
+          <button disabled={blocked} onClick={() => review('twilight', 'twilight')}>
+            Day to twilight <ArrowUpRight />
+          </button>
+        </div>
+      )}
       <header>
         <h2>Ideas for this shoot</h2>
         <Link to={root + '?tab=listing'}>See all</Link>
       </header>
       <div className={s.rail}>
-        <Link to={videos}>
-          <img src="/studio-assets/workflow-listing-video.webp" alt="" />
-          <Play />
-          Home tour
-        </Link>
+        {blocked ? <button disabled>{tour}</button> : <Link to={videos}>{tour}</Link>}
         {ideas.map(([service, label, image, preset]) => (
-          <button disabled={restoring} key={service} onClick={() => review(service, preset)}>
+          <button disabled={blocked} key={service} onClick={() => review(service, preset)}>
             <img src={'/studio-assets/' + image} alt="" />
             <Layers />
             {label}
@@ -123,31 +166,45 @@ export function MobileListing({ onReview, children }: Props) {
         className={s.ask}
         onSubmit={(e) => {
           e.preventDefault();
-          if (prompt.trim()) edit(false);
+          if (canAsk && !blocked && prompt.trim()) edit(false);
         }}
       >
-        <input
-          aria-label="Ask Robbie about this listing"
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Ask Robbie about this listing…"
-          maxLength={1200}
-        />
+        {blocked && (
+          <p role="status" className={s.status}>
+            {restoring ? 'Restoring photos…' : 'Review your photos above to continue.'}
+          </p>
+        )}
+        {canAsk && (
+          <input
+            aria-label="Ask Robbie about this listing"
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder="Ask Robbie about this listing…"
+            maxLength={1200}
+          />
+        )}
         <div>
-          <button type="button" aria-label="Choose media" onClick={() => openMedia()}>
+          <button type="button" aria-label="Choose media" disabled={restoring} onClick={() => openMedia()}>
             <Plus size={19} />
           </button>
-          <button type="button" onClick={() => (editor ? edit(false) : navigate(root + '?tab=listing'))}>
-            <Image size={16} />
-            Photo
-          </button>
-          <button type="button" onClick={() => (editor ? edit(true) : navigate(videos))}>
-            <Video size={16} />
-            Video
-          </button>
-          <button type="submit" aria-label="Send to Robbie" disabled={!prompt.trim()}>
-            <ArrowUp size={20} />
-          </button>
+          {!composingChat && (
+            <>
+              <button type="button" disabled={blocked} onClick={() => edit(false)}>
+                <Image size={16} />
+                Photo
+              </button>
+              <button type="button" disabled={blocked} onClick={() => edit(true)}>
+                <Video size={16} />
+                Video
+              </button>
+            </>
+          )}
+          {canAsk && (
+            <button type="submit" aria-label="Send to Robbie" disabled={blocked || !prompt.trim()}>
+              {composingChat && 'Send to Robbie'}
+              <ArrowUp size={20} />
+            </button>
+          )}
         </div>
       </form>
       <div className={s.tools}>

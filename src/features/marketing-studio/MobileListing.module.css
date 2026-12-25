@@ -178,7 +178,7 @@
   font-weight: 560;
   gap: 6px;
 }
-.ask button:last-child {
+.ask button[type="submit"] {
   background: #0868e3;
   color: white;
   margin-left: auto;
@@ -214,10 +214,58 @@
     normal clamp(21px, 6vw, 26px) Georgia,
     serif;
 }
-.page .ask button:not(:last-child),
+.page .ask button[type="button"],
 .page header:first-child a {
   background: hsl(var(--muted) / 0.9);
 }
-.page .ask button:last-child {
+.page .ask button[type="submit"] {
   background: #0868e3;
+}
+
+.recovery {
+  margin: 14px 0;
+  padding: 14px 14px 6px;
+  border-radius: 16px;
+  background: var(--control);
+  font-size: 14px;
+}
+.recovery p {
+  font-weight: 540;
+  margin-bottom: 9px;
+}
+.recovery div,
+.recovery button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.recovery button {
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--blue);
+}
+.recovery div button {
+  justify-content: center;
+  padding: 0 11px;
+  border-radius: 24px;
+  background: hsl(var(--background));
+}
+.recovery div button:first-child {
+  background: #0965db;
+  color: white;
+}
+.recovery > button {
+  font-weight: 480;
+  color: hsl(var(--muted-foreground));
+}
+.rail button:disabled,
+.example button:disabled {
+  opacity: 0.64;
+}
+.status {
+  margin: 0 2px 4px;
+  font-size: 13px;
+  color: hsl(var(--muted-foreground));
 }

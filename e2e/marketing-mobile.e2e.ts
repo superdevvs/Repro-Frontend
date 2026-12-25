@@ -11,7 +11,7 @@ async function setup(page: Page, baseURL: string | undefined, role: 'client' | '
   await page.route('**/*', (route) =>
     new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort(),
   );
-  await installStudioFixtures(page, baseURL, [workspaceFixture()], role);
+  const studio = await installStudioFixtures(page, baseURL, [workspaceFixture()], role);
   const photos = [
     'hero-after',
     'workflow-photo-enhancement',
@@ -63,7 +63,10 @@ async function setup(page: Page, baseURL: string | undefined, role: 'client' | '
     if (path.endsWith('/listings')) return data({ listings: [listing], hasMore: false });
     if (path.endsWith('/listings/42')) return data(listing);
     if (path.includes('/assets/'))
-      return r.fulfill({ path: resolve('public/studio-assets/hero-after.webp'), contentType: 'image/webp' });
+      return r.fulfill({
+        path: resolve('public/studio-assets/hero-after.webp'),
+        contentType: 'image/webp',
+      });
     if (path.endsWith('/designs') && req.method() === 'POST') {
       const entry = {
         ...req.postDataJSON(),
@@ -76,7 +79,7 @@ async function setup(page: Page, baseURL: string | undefined, role: 'client' | '
     }
     return data(path.endsWith('/designs') ? drafts.map((draft) => ({ isDraft: true, ...draft })) : []);
   });
-  return { errors, drafts };
+  return { errors, drafts, studio };
 }
 async function check(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready);
@@ -102,7 +105,10 @@ for (const [role, width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto('/marketing-studio');
     const mobile = width < 768 || (width <= 1024 && height <= 500);
-    const nav = page.getByRole('navigation', { name: 'Marketing Studio', exact: true });
+    const nav = page.getByRole('navigation', {
+      name: 'Marketing Studio',
+      exact: true,
+    });
     await expect(page.getByTestId('application-sidebar')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Back to dashboard' })).toHaveAttribute('href', '/dashboard');
     await expect(nav.getByRole('link')).toHaveCount(mobile ? 5 : 4);
@@ -140,6 +146,11 @@ for (const [role, width, height] of [
     else await expect(page.getByRole('heading', { name: 'Edit listing photos' })).toBeVisible();
     await check(page, 'listing-' + width);
     if (mobile) {
+      if (role === 'client') {
+        // This fixture can use listing tools but has no access to the Robbie chat route.
+        await expect(page.getByRole('button', { name: 'Send to Robbie' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Photo', exact: true })).toBeEnabled();
+      }
       await page.getByRole('link', { name: 'See all', exact: true }).tap();
       await expect(page.getByRole('heading', { name: 'Photo ideas' })).toBeVisible();
       await check(page, 'ideas-' + width);
@@ -242,5 +253,88 @@ test('mobile campaign drafts survive an old page, filters, a partial retry and r
   await button('Drafts').tap();
   await expect(created).toHaveCount(3);
   await expect(page.getByRole('link', { name: /8704 Margaret Lane · Story/ })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('retry a listing before sending Robbie the selected photos, their order and the video prompt', async ({
+  page,
+  baseURL,
+}) => {
+  const { errors, studio } = await setup(page, baseURL, 'admin');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const input = page.getByRole('textbox', {
+    name: 'Ask Robbie about this listing',
+  });
+  const prompt = 'Start in the foyer and move toward the garden';
+  await page.goto('/marketing-studio');
+  await button('6 photos').tap();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /8704 Margaret Lane/ })
+    .tap();
+  for (const i of [2, 1, 4, 0]) await button('Select Photo ' + i).tap();
+  await button('Use selected photos').tap();
+  await page.getByRole('link', { name: 'Listings', exact: true }).tap();
+  const pill = page.getByRole('button', {
+    name: /8704 Margaret Lane.*4 selected/,
+  });
+  await expect(pill).toBeVisible();
+
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let offline = true;
+  await page.route('**/api/marketing-studio/media*', async (route) => {
+    if (!offline) return route.fallback();
+    await held;
+    await route.fulfill({ status: 503, json: { message: 'Offline' } });
+  });
+  await page.reload();
+  await expect(button('Restoring photos…')).toBeVisible();
+  await input.fill(prompt);
+  for (const name of ['Photo', 'Video', 'Send to Robbie', 'Choose media'])
+    await expect(button(name)).toBeDisabled();
+  await input.press('Enter');
+  await expect(input).toHaveValue(prompt);
+  release();
+  await expect(button('Try again')).toBeVisible();
+  await expect(button('Send to Robbie')).toBeDisabled();
+  offline = false;
+  await button('Try again').tap();
+  await expect(pill).toBeVisible();
+  await expect(input).toHaveValue(prompt);
+
+  await page.route('**/api/studio/workspaces/capabilities', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          presets: {
+            walkthrough: { ready: true },
+            'video-editor': { ready: true },
+          },
+        },
+      },
+    }),
+  );
+  await page.route('**/api/studio/videos/catalog', (route) =>
+    route.fulfill({
+      json: { data: { libraryVersion: 1, effects: [] } },
+    }),
+  );
+  await button('Video').tap();
+  await expect(page.getByRole('dialog', { name: '8704 Margaret Lane' })).toBeVisible();
+  await button('Use 4 photos').tap();
+  await expect(page.getByRole('textbox', { name: 'Describe your edit' })).toHaveValue(prompt);
+  await page
+    .getByRole('region', { name: 'Video styles' })
+    .getByRole('button', { name: /Listing films Clean Listing Tour/ })
+    .tap();
+  await expect.poll(() => studio.workspaces.size).toBe(2);
+  const created = studio.workspaces.get('ws-created-2')!;
+  expect(created.media.map((m) => m.fileId)).toEqual([103, 102, 105, 101]);
+  expect(created.config.prompt).toBe(prompt);
+  expect(studio.requests.filter((r) => /\/(generate|prepare|revisions)$/.test(r.path))).toHaveLength(0);
   expect(errors).toEqual([]);
 });

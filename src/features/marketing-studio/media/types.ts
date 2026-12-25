@@ -26,6 +26,7 @@ export interface StudioMediaContextValue {
   provided?: boolean;
   selection: StudioMediaItem[];
   restoring: boolean;
+  recovery?: { message: string; retry(): void };
   clearMedia(): void;
   openMedia(options?: OpenMediaOptions): void;
 }
