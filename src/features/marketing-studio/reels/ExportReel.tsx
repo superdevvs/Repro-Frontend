@@ -3,6 +3,7 @@ import { Download, Film, Image, Share2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { createDesign } from '../social/editorModel';
 import { studio, packDesign, describeError, root } from '../social/studioApi';
+import { rememberTransferredVideo } from '../social/transferredVideo';
 import { createMotion } from './motion';
 import { mix } from './sound';
 import { deliveryBitrate, duration, hasReelAudio, stamp, type Recipe } from './reelModel';
@@ -10,6 +11,7 @@ import { ReelDialog } from './ReelDialog';
 
 type Output = 'movie' | 'cover' | 'social';
 type Props = {
+  scope: string;
   recipe: Recipe;
   urls: Record<string, string>;
   time: number;
@@ -75,7 +77,7 @@ async function exportReel(
   }
 }
 
-export function ExportReel({ recipe, urls, time, check, close, replace, saveDraft }: Props) {
+export function ExportReel({ scope, recipe, urls, time, check, close, replace, saveDraft }: Props) {
   const [progress, update] = useState<number>();
   const [post, setPost] = useState('');
   const [caption, setCaption] = useState('');
@@ -156,6 +158,8 @@ export function ExportReel({ recipe, urls, time, check, close, replace, saveDraf
         design.postCaption = caption;
         const saved = await studio.create(packDesign(recipe.name, design, null));
         check();
+        signal.throwIfAborted();
+        rememberTransferredVideo(scope, saved, design, asset, blob.size);
         setPost(saved.id);
       } else {
         const a = document.createElement('a');

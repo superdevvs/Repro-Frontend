@@ -17,6 +17,7 @@ import {
   type Intent,
   type Destination,
 } from './studioApi';
+import { takeTransferredVideo } from './transferredVideo';
 import { Badge, Icon } from './StudioParts';
 import { canConnect } from './accountLinks';
 import { sessionChanged, useStudioSession } from './useStudioSession';
@@ -187,9 +188,10 @@ function Approval({ scope, design, row, onBack }: ReviewProps) {
         const at = later ? scheduleDate(date) : null;
         if (at && Date.parse(at) > Date.now() + 90 * 86400000)
           throw Error('Choose a date within the next 90 days.');
-        const count = video ? 1 : design.scenes.length,
-          assetIds: string[] = [];
-        for (let i = 0; i < count; i++) {
+        const transferred = video ? takeTransferredVideo(scope, row, design) : undefined;
+        const assetIds: string[] = transferred ? [transferred] : [];
+        const count = video ? 1 : design.scenes.length;
+        for (let i = assetIds.length; i < count; i++) {
           setProgress('Rendering ' + (i + 1) + ' of ' + count);
           const blob = await renderBlob(design, {
             index: i,

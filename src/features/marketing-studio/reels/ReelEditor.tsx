@@ -834,6 +834,7 @@ export default function ReelEditor({ onExit, project }: Props) {
       )}
       {overlay === 'export' && !studio.pending && !unavailable && (
         <ExportReel
+          scope={String(user.id)}
           recipe={r}
           urls={urls}
           time={time}

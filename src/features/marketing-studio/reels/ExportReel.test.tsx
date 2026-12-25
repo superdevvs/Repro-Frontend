@@ -36,6 +36,7 @@ function review(recipe: Recipe) {
   render(
     <MemoryRouter>
       <ExportReel
+        scope="client"
         recipe={recipe}
         urls={{}}
         time={0}
