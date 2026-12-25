@@ -110,6 +110,7 @@ function layout(idea: SocialIdea, index: number, media?: SocialMedia): SocialSce
     template: 'blank',
     art: {
       sample: media ? undefined : page.asset,
+      samplePage: media ? undefined : { idea: idea.id, index },
       second: media ? undefined : page.asset2,
       shade: [0, 4, 7].includes(style) ? 0.85 : 0,
     },

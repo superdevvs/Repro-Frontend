@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fillSampleScenes, listingIdea, sampleDraftTitle } from './listingTemplate';
 import { designFromIdea, ideas, postSizes, samplePhoto } from './templateArt';
 import { bindTemplateText, resizeDesign, templateTextFields, type SocialMedia } from './editorModel';
 import { fontFamily, googleFamilies, makeLayer } from '../layers';
@@ -74,5 +75,53 @@ describe('Social templates', () => {
     expect(googleFamilies.length).toBe(1961);
     expect(fontFamily('Playfair Display')).toBe('Playfair Display');
     expect(fontFamily('No such typeface')).toBe('Inter');
+  });
+});
+
+describe('listing artwork', () => {
+  const address = '6724 Juniper Way';
+  const listing = { address, city: 'Georgetown', state: 'TX' };
+
+  it.each([listing, undefined])('strips catalog facts from every personalized template and title', (property) => {
+    const examples = /willow lane|bethesda|morgan|reed & co|555-0184|1,285,000|3,240|3\.5 baths|(?:4|four) bed|jan 16|\d\s?(?:am|pm)\b/i;
+    const bad = new Set<string>();
+    for (const idea of ideas) {
+      const draft = listingIdea(idea, property);
+      const copy = [draft.title, ...draft.pages.flatMap((p) => [p.kicker, p.headline, p.detail])];
+      for (const text of copy) if (examples.test(text)) bad.add(text);
+    }
+    expect([...bad]).toEqual([]);
+    expect(ideas[0].title).toBe('The Willow Lane Edit');
+  });
+
+  it('uses location only when supplied and replaces example specs with the actual address', () => {
+    const classic = ideas.find((i) => i.id === 'p02');
+    expect(listingIdea(classic, listing).pages[0].detail).toBe(address + ', Georgetown');
+    expect(listingIdea(classic, { address }).pages[0].detail).toBe(address);
+    expect(listingIdea(classic).pages[0].detail).toBe('Request the listing details');
+  });
+
+  it('adapts sample-first pages without overwriting edited, locked or custom fields', () => {
+    const idea = ideas[0];
+    const { scenes } = designFromIdea(idea);
+    expect(sampleDraftTitle(idea.title, scenes, listing)).toContain(address);
+    expect(sampleDraftTitle('My own title', scenes, listing)).toBe('My own title');
+    const scene = scenes[0];
+    const [, headline] = templateTextFields(scene);
+    expect(headline.layer.text).toBe('18 Willow Lane');
+    const custom = makeLayer('text', { text: '18 Willow Lane' });
+    scene.layers = [custom, ...scene.layers.reverse()];
+    const [changed] = fillSampleScenes(scenes, listing);
+    expect(templateTextFields(changed)[1].layer.text).toBe(address);
+    expect(changed.layers[0].text).toBe('18 Willow Lane');
+    expect(headline.layer.text).toBe('18 Willow Lane');
+    const legacy = { ...scene, art: { ...scene.art, samplePage: undefined } };
+    expect(templateTextFields(fillSampleScenes([legacy], listing, idea.title)[0])[1].layer.text).toBe(address);
+    expect(fillSampleScenes([legacy], listing, 'Unknown')[0]).toBe(legacy);
+    headline.layer.locked = true;
+    expect(templateTextFields(fillSampleScenes(scenes, listing)[0])[1].layer.text).toBe('18 Willow Lane');
+    headline.layer.locked = false;
+    headline.layer.text = 'My own words';
+    expect(templateTextFields(fillSampleScenes(scenes, listing)[0])[1].layer.text).toBe('My own words');
   });
 });

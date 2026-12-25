@@ -25,6 +25,8 @@ export interface SocialScene extends Required<SceneCopy> {
     /** Label, headline and details stay attached to their original layers as the stack changes. */
     textLayerIds?: string[];
     sample?: string;
+    /** Identifies the original text even when several templates use the same sample photo. */
+    samplePage?: { idea: string; index: number };
     second?: string;
     shade?: number;
     frame?: Pick<Layer, 'x' | 'y' | 'w' | 'h'>;

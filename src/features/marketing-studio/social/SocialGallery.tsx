@@ -32,6 +32,7 @@ import {
   type GalleryFormat,
   type SocialIdea,
 } from './templateArt';
+import { listingIdea } from './listingTemplate';
 import './gallery.css';
 
 const Videos = lazy(() =>
@@ -202,6 +203,24 @@ export function SocialGallery({ scope, format, blank, listing, recent }: Props) 
     () => new Map(available.map((i) => [i.id, designFromIdea(i, [], postSizes[size])])),
     [available, size],
   );
+  const draft = useMemo(() => {
+    if (!preview || !selection.length) return;
+    const picks = selection.slice(0, preview.pages.length);
+    try {
+      const listing = designListing(picks);
+      const property = listing ? picks.find((item) => item.listingId === listing) : undefined;
+      const idea = listingIdea(preview, property);
+      const media = picks.map((item) => ({
+        id: item.id,
+        name: item.name,
+        url: item.thumbnail || item.url,
+        kind: 'image' as const,
+      }));
+      return { listing, idea, design: designFromIdea(idea, media, postSizes[size]) };
+    } catch (e) {
+      return { problem: describeError(e) };
+    }
+  }, [preview, selection, size]);
   function favorite(id: string) {
     const next = favorites.includes(id) ? favorites.filter((x) => x !== id) : [...favorites, id];
     setFavorites(next);
@@ -222,16 +241,10 @@ export function SocialGallery({ scope, format, blank, listing, recent }: Props) 
     busy(true);
     fail('');
     try {
-      const picks = selection.slice(0, preview.pages.length);
-      const media = picks.map((item) => ({
-        id: item.id,
-        name: item.name,
-        url: '',
-        kind: 'image' as const,
-      }));
-      const design = designFromIdea(preview, media, postSizes[size]);
-      const listing = designListing(picks);
-      const result = await studio.create(packDesign(preview.title, design, listing));
+      if (draft?.problem) return fail(draft.problem);
+      const idea = draft?.idea ?? preview;
+      const design = draft?.design ?? cards.get(preview.id);
+      const result = await studio.create(packDesign(idea.title, design, draft?.listing ?? null));
       if (active.current) navigate(root + '/designs/' + result.id);
     } catch (e) {
       if (active.current) fail(describeError(e));
@@ -429,7 +442,7 @@ export function SocialGallery({ scope, format, blank, listing, recent }: Props) 
         {preview && (
           <DialogContent className="sg-dialog">
             <div className="sg-stage">
-              <IdeaCanvas large design={cards.get(preview.id)} index={page} />
+              <IdeaCanvas large design={draft?.design ?? cards.get(preview.id)} index={page} />
               {preview.pages.length > 1 && (
                 <div className="sg-pagination">
                   <button aria-label="Previous page" disabled={!page} onClick={() => go(page - 1)}>
@@ -450,8 +463,10 @@ export function SocialGallery({ scope, format, blank, listing, recent }: Props) 
               <small>
                 {preview.group} · {preview.pages.length === 1 ? '1 page' : preview.pages.length + ' pages'}
               </small>
-              <DialogTitle>{preview.title}</DialogTitle>
-              <DialogDescription>{preview.description}</DialogDescription>
+              <DialogTitle>{draft?.idea?.title ?? preview.title}</DialogTitle>
+              <DialogDescription>
+                {draft?.idea ? 'Preview with your photos in the order you chose.' : preview.description}
+              </DialogDescription>
               {sizes}
               <button disabled={saving} onClick={() => openMedia({ max: preview.pages.length })}>
                 <Images size={16} />
@@ -468,10 +483,9 @@ export function SocialGallery({ scope, format, blank, listing, recent }: Props) 
                 </div>
               ) : null}
               <p>
-                {selection.length
-                  ? 'The editor will use your chosen photos in order.'
-                  : 'This design uses sample photos.'}{' '}
-                Check the sample text and property details before sharing.
+                {draft?.idea
+                  ? 'Check the wording, listing status and tour details before sharing.'
+                  : 'This design uses sample photos. Check the sample text and property details before sharing.'}
               </p>
               {error && <p role="alert">{error}</p>}
               <button className="sg-primary" disabled={saving || restoring} onClick={() => void create()}>

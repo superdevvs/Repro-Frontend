@@ -17,6 +17,7 @@ import { useLayers } from '../useLayers';
 import { useStudioMedia, type StudioMediaItem } from '../media';
 import { accept, seconds, observeCanvas, clipDuration, withPages, replaceMedia } from './sceneTools';
 import { samplePhoto } from './templateArt';
+import { fillSampleScenes, sampleDraftTitle } from './listingTemplate';
 import { LayerHandles, LayerPanel, ReorderGrip } from '../LayerEditor';
 import { RobbiePanel } from '../RobbiePanel';
 import { Sparkles, Shapes, Timer, Maximize2, Expand, CheckCircle2 } from 'lucide-react';
@@ -143,10 +144,12 @@ export function Editor({
   const stageRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => observeCanvas(stageRef.current, d.width, d.height), [d.width, d.height]);
   const latest = useRef(d);
+  const latestTitle = useRef(title);
   useLayoutEffect(() => {
     latest.current = d;
+    latestTitle.current = title;
     if (blocked) download(false);
-  }, [d, blocked]);
+  }, [d, blocked, title]);
   const vertical = isVertical(d.format);
   const noun = vertical ? 'scene' : 'page';
   const startRobbie = !!generate && new URLSearchParams(location.search).has('robbie');
@@ -329,10 +332,11 @@ export function Editor({
   function move(from: number, to: number) {
     commit(moveScene(d, from, to), to);
   }
-  function insertMedia(items: SocialMedia[], insert: boolean, targetId = s.id) {
+  function insertMedia(items: SocialMedia[], insert: boolean, targetId = s.id, property?: StudioMediaItem) {
     // Resolve the drop target again after upload. Selection and order can change while a file is in flight.
     const currentDesign = latest.current;
-    const scenes = [...currentDesign.scenes];
+    const source = property ?? selection.find((p) => p.listingId && items.some((item) => item.id === p.id));
+    const scenes = [...fillSampleScenes(currentDesign.scenes, source, latestTitle.current)];
     const target = scenes.findIndex((scene) => scene.id === targetId);
     if (target < 0) return notify('The original page was removed. Choose the uploaded file from Photos.');
     const scene = scenes[target];
@@ -353,6 +357,8 @@ export function Editor({
         template: 'classic',
       });
     }
+    const name = sampleDraftTitle(latestTitle.current, currentDesign.scenes, source);
+    if (name !== latestTitle.current) onTitleChange?.(name);
     commit(next, at);
     close();
   }
@@ -400,7 +406,8 @@ export function Editor({
     player.pause();
     try {
       const loaded = await onImportMedia(items);
-      if (mounted.current && isSessionCurrent()) insertMedia(loaded, insert, targetId);
+      if (mounted.current && isSessionCurrent())
+        insertMedia(loaded, insert, targetId, items.find((item) => !!item.listingId));
     } catch (e) {
       if (mounted.current && isSessionCurrent())
         notify(e instanceof Error ? e.message : 'These photos could not be opened.');

@@ -91,3 +91,24 @@ it.each([false, true])('uses the shoot alongside private uploads (second shoot %
     expect(create.mock.calls[0][0]).toMatchObject({ listingId: 'lane', assetIds: ['upload','front','back'] });
   }
 });
+
+it.each([true, false])('previews and saves the selected media without demo facts (shoot %s)', async (shoot) => {
+  picks.push({
+    id: 'front',
+    name: 'Front',
+    thumbnail: 'blob:thumbnail',
+    url: 'blob:private',
+    ...(shoot && { listingId: 'shoot-42', address: '8704 Margaret Lane', city: 'Georgetown', state: 'TX' }),
+  });
+  const create = vi.spyOn(studio, 'create').mockResolvedValue({ id: 'draft' } as Awaited<ReturnType<typeof studio.create>>);
+  setup();
+  fireEvent.click(screen.getByText('The Willow Lane Edit'));
+  const heading = (await screen.findByRole('dialog')).querySelector('h2').textContent;
+  fireEvent.click(await screen.findByText('Use this template'));
+  const draft = create.mock.calls[0][0];
+  expect(draft.title).toBe(heading);
+  expect(draft.listingId).toBe(shoot ? 'shoot-42' : null);
+  expect(draft.assetIds).toEqual(['front']);
+  expect(JSON.stringify(draft)).not.toMatch(/Willow Lane|Bethesda|1,285,000|blob:/i);
+  expect(JSON.stringify(draft.document)).toContain(shoot ? '8704 Margaret Lane' : 'A closer look');
+});
