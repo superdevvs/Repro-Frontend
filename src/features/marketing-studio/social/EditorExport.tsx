@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Captions, Download, Film, Image as ImageIcon, Images, X } from 'lucide-react';
+import { useMp4Support } from './useMp4Support';
 import { captions, renderBlob } from './render';
 import { isVideoDesign, type SocialDesign } from './editorModel';
 
@@ -46,30 +47,7 @@ export function EditorExport({
   const [error, report] = useState('');
   const video = isVideoDesign(design);
   const pages = !video && design.scenes.length > 1;
-  const [mp4, setMp4] = useState<'checking' | 'available' | 'unavailable' | 'unknown'>('checking');
-  const withAudio =
-    (!!design.soundtrack && design.soundtrack !== 'none') ||
-    (design.muteClips === false && design.scenes.some((s) => s.media?.kind === 'video'));
-
-  useEffect(() => {
-    if (!video) return;
-    let active = true;
-    setMp4('checking');
-    void import('./reelEncode')
-      .then(({ canExportReel }) =>
-        canExportReel(withAudio, undefined, { width: design.width, height: design.height }),
-      )
-      .then((available) => {
-        if (active) setMp4(available ? 'available' : 'unavailable');
-      })
-      .catch(() => {
-        // A failed capability probe must not block a potentially working export.
-        if (active) setMp4('unknown');
-      });
-    return () => {
-      active = false;
-    };
-  }, [video, withAudio, design.width, design.height]);
+  const mp4 = useMp4Support(design);
 
   useEffect(() => {
     const el = dialog.current;

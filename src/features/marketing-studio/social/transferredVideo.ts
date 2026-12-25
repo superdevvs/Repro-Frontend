@@ -58,9 +58,8 @@ export function rememberTransferredVideo(
   };
 }
 
-export function takeTransferredVideo(scope: string, row: Saved, design: SocialDesign) {
+function matchingTransfer(scope: string, row: Saved, design: SocialDesign) {
   const receipt = transfer;
-  transfer = undefined;
   if (
     !receipt ||
     receipt.expires <= Date.now() ||
@@ -77,5 +76,15 @@ export function takeTransferredVideo(scope: string, row: Saved, design: SocialDe
     signature(design) !== receipt.signature
   )
     return;
-  return receipt.assetId;
+  return receipt;
+}
+
+export function transferredVideoExpiry(scope: string, row: Saved, design: SocialDesign) {
+  return matchingTransfer(scope, row, design)?.expires;
+}
+
+export function takeTransferredVideo(scope: string, row: Saved, design: SocialDesign) {
+  const receipt = matchingTransfer(scope, row, design);
+  transfer = undefined;
+  return receipt?.assetId;
 }

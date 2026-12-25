@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { StudioMediaProvider, studioMediaFiles, useStudioMedia, type OpenMediaOptions } from './index';
 import { restoreMedia, savedRefs } from './mediaApi';
@@ -30,7 +30,8 @@ function page(options: OpenMediaOptions = {}) {
 }
 beforeEach(() => {
   localStorage.clear(); vi.clearAllMocks(); auth.user.role = 'client'; auth.isImpersonating = false;
-  calls.get.mockResolvedValue({ data: { listings: [listing], hasMore: false } });
+  calls.upload.mockReset();
+  calls.get.mockReset().mockResolvedValue({ data: { listings: [listing], hasMore: false } });
   calls.asset.mockResolvedValue(new Blob(['JPEG'], { type: 'image/jpeg' }));
 });
 afterEach(() => { cleanup(); queryClient.clear(); vi.unstubAllGlobals(); });
@@ -84,6 +85,79 @@ describe('Studio media picker', () => {
     const [file] = await studioMediaFiles(result);
     expect(file.type).toBe('image/jpeg');
     expect(file.name).toBe('Kitchen');
+  });
+
+  it('prevents a stale shoot tap while filtering and recovers from no matches', async () => {
+    render(page());
+    fireEvent.click(screen.getByText('Browse'));
+    const stale = await screen.findByRole('button', { name: /1 Main Street/ });
+    const search = screen.getByRole('searchbox', { name: 'Search shoots' });
+    calls.get.mockResolvedValueOnce({ data: { listings: [], hasMore: false } });
+    fireEvent.change(search, { target: { value: 'no matches' } });
+    // Simulate tapping the previous result before the 275 ms debounce expires.
+    if (stale.isConnected) fireEvent.click(stale);
+    expect(search.closest('[data-phase]')).toHaveAttribute('data-phase', 'browse');
+    expect(stale).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Select Kitchen' })).toBeNull();
+    await screen.findByText('No released photos match this search.');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.click(await screen.findByRole('button', { name: /1 Main Street/ }));
+    expect(search.closest('[data-phase]')).toHaveAttribute('data-phase', 'photos');
+    expect(screen.getByRole('button', { name: 'Select Kitchen' })).toBeEnabled();
+  });
+
+  it.each([1, 2])('keeps the latest selection when a delayed upload finishes with a limit of %i', async max => {
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = vi.fn(() => 'blob:private');
+      static revokeObjectURL = vi.fn();
+    });
+    const file = new File(['image'], 'later.png', { type: 'image/png' });
+    const id = '69a20dca-33a8-47d3-b3ea-ffc3e7e50c92';
+    let complete!: () => void;
+    calls.upload.mockReturnValueOnce(new Promise(resolve => {
+      complete = () => resolve({ id, name: file.name, mime: file.type });
+    }));
+    const onApply = vi.fn();
+    render(page({ max, onApply }));
+    fireEvent.click(screen.getByText('Browse'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Select Kitchen' }));
+    fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } });
+    expect(screen.getByText('Uploading later.png')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'My shoots' }));
+    fireEvent.click(await screen.findByRole('button', { name: /1 Main Street/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Garden' }));
+    await act(async () => { complete(); });
+    const use = screen.getByRole('button', { name: max === 1 ? 'Use photo' : 'Use selected photos' });
+    expect(use).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Uploads' }));
+    expect(screen.getByRole('button', { name: /later\.png$/, pressed: false })).toBeInTheDocument();
+    expect(screen.getByText(/kept your newer selection/i)).toBeInTheDocument();
+    fireEvent.click(use);
+    await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
+    expect(savedRefs(key)).toEqual((max === 1 ? [b] : [a, b]).map(id => ({ id, shootId: 76 })));
+    expect(calls.upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps clear and cancel available after upload failure and aborts an in-progress retry', async () => {
+    const file = new File(['image'], 'retry.png', { type: 'image/png' });
+    calls.upload.mockRejectedValueOnce(new Error('Offline')).mockReturnValueOnce(new Promise(() => {}));
+    const onApply = vi.fn();
+    render(page({ max: 2, onApply }));
+    fireEvent.click(screen.getByText('Browse'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Select Kitchen' }));
+    const send = () => fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } });
+    send();
+    await screen.findByText(/Some photos could not be added/);
+    fireEvent.click(screen.getByRole('button', { name: '1 selected' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(screen.getByRole('button', { name: 'Use selected photos' })).toBeDisabled();
+    send();
+    expect(screen.getByText('Uploading retry.png')).toBeInTheDocument();
+    const signal = calls.upload.mock.calls[1][1] as AbortSignal;
+    fireEvent.click(screen.getByRole('button', { name: 'Close media picker' }));
+    expect(signal.aborted).toBe(true);
+    expect(onApply).not.toHaveBeenCalled();
+    expect(savedRefs(key)).toEqual([]);
   });
 
   it('accepts an image upload with the server asset id and the original File', async () => {

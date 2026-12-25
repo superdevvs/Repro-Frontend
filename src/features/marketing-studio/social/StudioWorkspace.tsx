@@ -383,6 +383,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
           scope={scope}
           design={design}
           row={saved}
+          downloadedVideoExpiry={videoDownload?.expiry}
           takeDownloadedVideo={videoDownload?.take}
           onBack={() => show(false)}
         />

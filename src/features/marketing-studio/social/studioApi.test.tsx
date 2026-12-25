@@ -19,12 +19,16 @@ import { StudioShell } from './SocialStudio';
 import { Review } from './StudioReview';
 import { Accounts, Calendar } from './StudioManage';
 import { renderBlob } from './render';
+import { canExportReel } from './reelEncode';
+vi.mock('./reelEncode', () => ({ canExportReel: vi.fn() }));
 vi.mock('@/services/api', () => ({ apiClient: { post: vi.fn() } }));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({}) }));
 vi.mock('./render', () => ({
   renderBlob: vi.fn(async () => new Blob(['photo'], { type: 'image/jpeg' })),
 }));
 beforeEach(() => {
+  vi.mocked(canExportReel).mockReset().mockResolvedValue(true);
+  vi.mocked(renderBlob).mockClear();
   localStorage.setItem('user', JSON.stringify({ id: 7, role: 'client' }));
   localStorage.setItem('authToken', 'session-for-test');
   vi.stubGlobal(
@@ -321,6 +325,7 @@ function openReview(
   format: SocialFormat = 'image',
   direct = links.channels,
   takeDownloadedVideo?: () => Blob | undefined,
+  downloadedVideoExpiry?: () => number | undefined,
 ) {
   vi.spyOn(studio, 'connections').mockResolvedValue(links);
   vi.spyOn(studio, 'channels').mockResolvedValue(
@@ -339,6 +344,7 @@ function openReview(
       scope={scope}
       design={design}
       takeDownloadedVideo={takeDownloadedVideo}
+      downloadedVideoExpiry={downloadedVideoExpiry}
       row={{ ...packDesign('Home', design, null), id: 'a', version: 1, updatedAt: '' }}
       onBack={() => {}}
     />
@@ -346,6 +352,62 @@ function openReview(
   const { client, change, unmount } = open(view('7'));
   return { client, unmount, changeScope: (scope: string) => change(view(scope)), send };
 }
+it('blocks approval before consent on a browser without MP4, even when a download handler exists', async () => {
+  vi.mocked(canExportReel).mockResolvedValue(false);
+  const take = vi.fn();
+  const { send } = openReview(linkedin, 'reel', [], take, () => undefined);
+  await screen.findByText(/MP4 sharing is unavailable/);
+  fireEvent.click(await screen.findByRole('button', { name: 'LinkedIn' }));
+  expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true);
+  const submit = screen.getByText('Save sharing reminders') as HTMLButtonElement;
+  expect(submit.disabled).toBe(true);
+  fireEvent.submit(submit.form!);
+  expect(renderBlob).toHaveBeenCalledTimes(1);
+  expect(take).not.toHaveBeenCalled();
+  expect(studio.upload).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
+});
+
+it('keeps the same retry available after a matching MP4 is consumed on an unsupported browser', async () => {
+  vi.mocked(canExportReel).mockResolvedValue(false);
+  const expires = Date.now() + 60_000;
+  const take = vi.fn(() => new Blob(['movie'], { type: 'video/mp4' }));
+  const { send } = openReview(linkedin, 'reel', [], take, () => take.mock.calls.length ? undefined : expires);
+  send.mockRejectedValueOnce(new Error('Interrupted'));
+  fireEvent.click(await screen.findByRole('button', { name: 'LinkedIn' }));
+  await waitFor(() => expect(canExportReel).toHaveBeenCalled());
+  expect(take).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByText('Save sharing reminders'));
+  fireEvent.click(await screen.findByText('Confirm same request'));
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+  expect(send.mock.calls[0].slice(0, 2)).toEqual(send.mock.calls[1].slice(0, 2));
+  expect(take).toHaveBeenCalledTimes(1);
+  expect(studio.upload).toHaveBeenCalledTimes(1);
+  expect(renderBlob).toHaveBeenCalledTimes(1);
+});
+
+it('withdraws consent when the available MP4 expires during review', async () => {
+  vi.mocked(canExportReel).mockResolvedValue(false);
+  const expires = Date.now() + 60000;
+  const take = vi.fn(() => undefined);
+  const { send } = openReview(linkedin, 'reel', [], take, () => Date.now() < expires ? expires : undefined);
+  fireEvent.click(await screen.findByRole('button', { name: 'LinkedIn' }));
+  await waitFor(() => expect(canExportReel).toHaveBeenCalled());
+  const agree = screen.getByRole('checkbox') as HTMLInputElement;
+  fireEvent.click(agree);
+  expect(agree.checked).toBe(true);
+  const now = vi.spyOn(Date, 'now').mockReturnValue(expires);
+  fireEvent.click(screen.getByText('Save sharing reminders'));
+  await screen.findByText(/MP4 sharing is unavailable/);
+  now.mockRestore();
+  expect(agree.disabled).toBe(true);
+  expect(agree.checked).toBe(false);
+  expect(renderBlob).toHaveBeenCalledTimes(1);
+  expect(studio.upload).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
+});
+
 it('requires new consent when switching profiles and submits only the approved destination', async () => {
   const { send } = openReview(linkedin);
   fireEvent.click(await screen.findByRole('button', { name: 'LinkedIn' }));
@@ -402,6 +464,7 @@ it.each([
     expect(agree.disabled).toBe(true);
     fireEvent.change(delivery, { target: { value: '' } });
     expect(delivery.options).toHaveLength(1);
+    await waitFor(() => expect(agree.disabled).toBe(false));
     fireEvent.click(agree);
     fireEvent.click(screen.getByText('Save sharing reminders'));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
@@ -423,6 +486,7 @@ it.each([false, true])('keeps direct approval and size checks on a downloaded MP
   fireEvent.change(screen.getByLabelText('LinkedIn delivery'), { target: { value: 'p1' } });
   expect(take).not.toHaveBeenCalled();
   expect(studio.upload).not.toHaveBeenCalled();
+  await waitFor(() => expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(false));
   fireEvent.click(screen.getByRole('checkbox'));
   fireEvent.click(screen.getByText('Approve and schedule'));
   if (large) {

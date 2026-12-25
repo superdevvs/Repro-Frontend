@@ -28,7 +28,9 @@ it('retains one complete download through review and consumes it only once', () 
   const { result, rerender, design } = setup();
   result.current.remember(movie);
   rerender({ design, version: 3 });
+  expect(result.current.expiry()).toBeGreaterThan(Date.now());
   expect(result.current.take()).toBe(movie);
+  expect(result.current.expiry()).toBeUndefined();
   expect(result.current.take()).toBeUndefined();
 });
 
@@ -70,6 +72,7 @@ it.each([
   const { result, design } = setup();
   result.current.remember(movie);
   change(design);
+  expect(result.current.expiry()).toBeUndefined();
   expect(result.current.take()).toBeUndefined();
 });
 

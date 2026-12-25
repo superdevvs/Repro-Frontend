@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createDesign, type SocialDesign } from './editorModel';
 import type { Saved } from './studioApi';
-import { rememberTransferredVideo, takeTransferredVideo } from './transferredVideo';
+import { rememberTransferredVideo, takeTransferredVideo, transferredVideoExpiry } from './transferredVideo';
 
 const asset = { id: 'upload', mime: 'video/mp4', name: 'house.mp4' };
 
@@ -36,7 +36,10 @@ it('only reuses a proven vertical export once, allowing a separate post caption'
   expect(takeTransferredVideo('client', row, live)).toBeUndefined();
   rememberTransferredVideo('client', row, design, asset, 30_000_000);
   live.postCaption = 'New caption';
+  expect(transferredVideoExpiry('other', row, live)).toBeUndefined();
+  expect(transferredVideoExpiry('client', row, live)).toBeGreaterThan(Date.now());
   expect(takeTransferredVideo('client', row, live)).toBe(asset.id);
+  expect(transferredVideoExpiry('client', row, live)).toBeUndefined();
   expect(takeTransferredVideo('client', row, live)).toBeUndefined();
 });
 

@@ -17,7 +17,9 @@ import {
   type Intent,
   type Destination,
 } from './studioApi';
-import { takeTransferredVideo } from './transferredVideo';
+import { EditorExport } from './EditorExport';
+import { useMp4Support } from './useMp4Support';
+import { takeTransferredVideo, transferredVideoExpiry } from './transferredVideo';
 import { Badge, Icon } from './StudioParts';
 import { canConnect } from './accountLinks';
 import { sessionChanged, useStudioSession } from './useStudioSession';
@@ -42,6 +44,7 @@ type ReviewProps = {
   scope: string;
   design: SocialDesign;
   row: Saved;
+  downloadedVideoExpiry?: () => number | undefined;
   takeDownloadedVideo?: () => Blob | undefined;
   onBack: () => void;
 };
@@ -49,7 +52,9 @@ export function Review(props: ReviewProps) {
   const { scope, row } = props;
   return <Approval key={scope + ':' + row.id + ':' + row.version} {...props} />;
 }
-function Approval({ scope, design, row, takeDownloadedVideo, onBack }: ReviewProps) {
+function Approval({ scope, design, row, downloadedVideoExpiry, takeDownloadedVideo, onBack }: ReviewProps) {
+  const mp4 = useMp4Support(design);
+  const [downloading, setDownloading] = useState(false);
   const mobile = useIsMobile();
   const [publishing, showPublishing] = useState(false);
   const { expired, current, check, run } = useStudioSession(scope);
@@ -122,7 +127,23 @@ function Approval({ scope, design, row, takeDownloadedVideo, onBack }: ReviewPro
       fail('Keep this tab open. Settings could not be saved in your browser.');
     }
   }, [settingsKey, targets, caption, alt, date, later, current]);
-  const enabled = !!approved && valid && destinations.length > 0 && !progress && !unresolved;
+  // A matching MP4 or an interrupted approval needs no encoder. Only consume files on submit.
+  const needsCheck =
+    video && !retry && !unresolved && !progress && (mp4 === 'checking' || mp4 === 'unavailable');
+  const readyUntil = needsCheck
+    ? (transferredVideoExpiry(scope, row, design) ?? downloadedVideoExpiry?.())
+    : undefined;
+  const blocked = needsCheck && !readyUntil;
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    if (!readyUntil) return;
+    const timer = setTimeout(() => refresh((n) => n + 1), Math.max(0, readyUntil - Date.now()));
+    return () => clearTimeout(timer);
+  }, [readyUntil]);
+  useEffect(() => {
+    if (blocked) consent(false);
+  }, [blocked]);
+  const enabled = !blocked && !!approved && valid && destinations.length > 0 && !progress && !unresolved;
   async function reconcile() {
     if (!unresolved || !current()) return;
     try {
@@ -195,6 +216,11 @@ function Approval({ scope, design, row, takeDownloadedVideo, onBack }: ReviewPro
         for (let i = assetIds.length; i < count; i++) {
           let blob = video ? takeDownloadedVideo?.() : undefined;
           if (!blob) {
+            // An export can expire while the tab is backgrounded, before the timer runs.
+            if (video && (mp4 === 'unavailable' || mp4 === 'checking')) {
+              consent(false);
+              return;
+            }
             setProgress('Rendering ' + (i + 1) + ' of ' + count);
             blob = await renderBlob(design, {
               index: i,
@@ -291,6 +317,34 @@ function Approval({ scope, design, row, takeDownloadedVideo, onBack }: ReviewPro
     }
   }
   if (expired) return <p role="alert">{sessionChanged}</p>;
+  const videoNotice = blocked && (
+    <div className="ss-note ss-stack">
+      {mp4 === 'checking' ? (
+        <p role="status">Checking MP4 support…</p>
+      ) : (
+        <>
+          <p role="status">
+            MP4 sharing is unavailable in this browser. Open your saved draft in Chrome or Edge to share with
+            motion and sound.
+          </p>
+          <button type="button" className="ss-btn" onClick={() => setDownloading(true)}>
+            {design.scenes.length > 1 ? 'Download stills' : 'Download cover'}
+          </button>
+          {downloading && (
+            <div className="se-editor" style={{ display: 'contents' }}>
+              <EditorExport
+                design={design}
+                index={page}
+                title={row.title}
+                isSessionCurrent={current}
+                onClose={() => setDownloading(false)}
+              />
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
   if (mobile && !publishing && !unresolved && !retry && !progress) {
     const name =
       design.format === 'carousel'
@@ -316,6 +370,7 @@ function Approval({ scope, design, row, takeDownloadedVideo, onBack }: ReviewPro
             <Pencil />
           </button>
         </div>
+        {videoNotice}
         {preview ? (
           <button className="ss-mobile-art" onClick={onBack} aria-label="Edit artwork">
             <img src={preview} alt={alt || 'Rendered design'} />
@@ -365,11 +420,11 @@ function Approval({ scope, design, row, takeDownloadedVideo, onBack }: ReviewPro
           </p>
         )}
         <div className="ss-proof-actions">
-          <button className="ss-btn" disabled={!preview} onClick={() => proceed(false)}>
+          <button className="ss-btn" disabled={!preview || blocked} onClick={() => proceed(false)}>
             <Share2 size={18} />
             Share
           </button>
-          <button className="ss-btn primary" disabled={!preview} onClick={() => proceed(true)}>
+          <button className="ss-btn primary" disabled={!preview || blocked} onClick={() => proceed(true)}>
             <CalendarDays size={18} />
             Schedule
           </button>
@@ -395,6 +450,7 @@ function Approval({ scope, design, row, takeDownloadedVideo, onBack }: ReviewPro
           {mobile && !unresolved ? 'Back to preview' : 'Edit design'}
         </button>
       </div>
+      {videoNotice}
       {unresolved && (
         <div className="ss-note ss-stack" role="status">
           Check the previous approval before scheduling another post.
@@ -616,7 +672,7 @@ function Approval({ scope, design, row, takeDownloadedVideo, onBack }: ReviewPro
             <input
               type="checkbox"
               required
-              disabled={!valid || !destinations.length}
+              disabled={blocked || !valid || !destinations.length}
               checked={approved}
               onChange={(e) => consent(e.target.checked)}
             />

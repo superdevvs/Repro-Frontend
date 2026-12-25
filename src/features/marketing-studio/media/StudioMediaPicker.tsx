@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Expand, GripVertical, Image, Images, LoaderCircle, Search, SlidersHorizontal, Upload, X } from 'lucide-react';
@@ -76,15 +76,19 @@ export function StudioMediaPicker({ scope, staff, options, initial, uploads, not
   const [search, setSearch] = useState(noFilters);
   const [info, setInfo] = useState(notice);
   const [busy, setBusy] = useState('');
+  const latestSelection = useRef(chosen);
+  useLayoutEffect(() => { latestSelection.current = chosen; }, [chosen]);
   const controller = useRef<AbortController>();
   const uploadInput = useRef<HTMLInputElement>(null);
   const dragging = useRef(-1);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => () => controller.current?.abort(), []);
+  const filtering = form !== search;
   useEffect(() => {
+    if (!filtering) return;
     const timer = window.setTimeout(() => { setSearch(form); setPage(1); }, 275);
     return () => window.clearTimeout(timer);
-  }, [form]);
+  }, [form, filtering]);
   const query = useQuery({
     queryKey: ['marketing-media', scope, search, sort, page],
     queryFn: ({ signal }) => mediaShoots({ ...search, sort, page }, signal),
@@ -92,8 +96,10 @@ export function StudioMediaPicker({ scope, staff, options, initial, uploads, not
     enabled: tab === 'shoots',
   });
   const selected = new Map(chosen.map((item, idx) => [item.id, idx + 1]));
-  const listings = query.data?.listings || [];
-  const active = listings.find(shoot => shoot.shootId === activeId) ?? listings[0];
+  // Never offer photos from the previous query during the search debounce.
+  const listings = filtering || query.isError ? [] : query.data?.listings || [];
+  const currentShoot = listings.find(shoot => shoot.shootId === activeId);
+  const active = currentShoot ?? listings[0];
   const isShoots = tab === 'shoots';
   const isOrder = tab === 'chosen';
   const photos = isOrder ? chosen : tab === 'uploads' ? uploads : active ? shootPhotos(active) : [];
@@ -146,10 +152,16 @@ export function StudioMediaPicker({ scope, staff, options, initial, uploads, not
         added.push(item);
       } catch { if (current.signal.aborted) return; }
     }
-    if (added.length) {
-      setChosen(prev => [...new Map([...(max === 1 ? [] : prev), ...added].map(item => [item.id, item])).values()]);
+    // Uploads remain available even if the user changed or cleared their picks meanwhile.
+    const changed = latestSelection.current !== chosen;
+    if (added.length && !changed) {
+      const next = [...(max === 1 ? [] : chosen), ...added];
+      setChosen([...new Map(next.map(item => [item.id, item])).values()]);
     }
-    if (added.length !== files.length) {
+    if (changed && added.length) {
+      const result = added.length === files.length ? 'Photos saved in Uploads.' : 'Some photos were saved in Uploads.';
+      setInfo(result + ' We kept your newer selection.');
+    } else if (added.length !== files.length) {
       setInfo(!room ? 'Remove a selected photo before uploading another.' : 'Some photos could not be added. Check the size, selection limit and your connection.');
     }
     setBusy('');
@@ -161,7 +173,13 @@ export function StudioMediaPicker({ scope, staff, options, initial, uploads, not
     setBusy('Preparing photos');
     try {
       const items = await resolvePhotos(chosen, objectUrl, current.signal);
-      if (!current.signal.aborted) apply(items);
+      if (current.signal.aborted) return;
+      if (latestSelection.current !== chosen) {
+        setBusy('');
+        setInfo('Your selection changed. Review it and try again.');
+        return;
+      }
+      apply(items);
     } catch {
       if (!current.signal.aborted) { setBusy(''); setInfo('A photo could not be opened. Review the selection and try again.'); }
     }
@@ -195,7 +213,7 @@ export function StudioMediaPicker({ scope, staff, options, initial, uploads, not
           </nav>
           <Dialog.Close aria-label="Close media picker"><X size={20} /></Dialog.Close>
         </header>
-        <div className={s.body} data-phase={isShoots ? details ? 'photos' : 'browse' : 'single'}>
+        <div className={s.body} data-phase={isShoots ? details && currentShoot ? 'photos' : 'browse' : 'single'}>
           {isShoots && <aside className={s.sidebar}>
             <div className={s.controls}>
               <div className={s.row}>
@@ -220,7 +238,7 @@ export function StudioMediaPicker({ scope, staff, options, initial, uploads, not
               </div>
             </div>
             <div className={s.list} key={page}>
-              {query.isPending ? <p role="status">Loading shoots…</p> : query.isError ? <p role="alert">Shoots could not load. <button className={s.link} onClick={() => void query.refetch()}>Retry</button></p> : !listings.length ?
+              {filtering || query.isPending ? <p role="status">Loading shoots…</p> : query.isError ? <p role="alert">Shoots could not load. <button className={s.link} onClick={() => void query.refetch()}>Retry</button></p> : !listings.length ?
                 <p>{query.data?.hasMore ? 'No eligible photos on this page. Try the next page.' : 'No released photos match this search.'}</p> :
                 listings.map(shoot => {
                   const n = shoot.assets.filter(asset => selected.has(asset.id)).length;
@@ -233,7 +251,7 @@ export function StudioMediaPicker({ scope, staff, options, initial, uploads, not
                   </button>;
                 })}
             </div>
-            {(page > 1 || query.data?.hasMore) && <div className={s.pagination}>
+            {!filtering && (page > 1 || query.data?.hasMore) && <div className={s.pagination}>
               <button disabled={page === 1} aria-label="Previous shoots" onClick={() => setPage(page - 1)}><ChevronLeft size={18} /></button>Page {page}
               <button disabled={!query.data?.hasMore} aria-label="Next shoots" onClick={() => setPage(page + 1)}><ChevronRight size={18} /></button>
             </div>}
