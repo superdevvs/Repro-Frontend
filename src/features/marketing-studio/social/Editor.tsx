@@ -1,5 +1,5 @@
-import { ensureFamily } from '../layers';
 import { inkText, type Brand } from '../printModel';
+import { BrandFonts } from './BrandFonts';
 import { brandContactLayer } from './brandPlacement';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
@@ -62,49 +62,6 @@ import './mobileEditor.css';
 const guideInset = [verticalSafeArea.top, verticalSafeArea.right, verticalSafeArea.bottom, verticalSafeArea.left]
   .map((inset) => inset * 100 + '%')
   .join(' ');
-const brandType = { headingFont: 'Heading', bodyFont: 'Body', accentFont: 'Accent' } as const;
-const typeKeys = Object.keys(brandType) as (keyof typeof brandType)[];
-
-// Only apply a font after it loads. A change of layer or panel cancels the selection.
-function BrandFonts({ brand, apply }: { brand: Brand; apply: (name: string) => void }) {
-  const [pending, setPending] = useState('');
-  const [error, setError] = useState('');
-  const current = useRef<typeof apply>();
-  useLayoutEffect(() => {
-    current.current = apply;
-    return () => {
-      current.current = undefined;
-    };
-  }, [apply]);
-
-  async function choose(name: string) {
-    setError('');
-    setPending(name);
-    try {
-      await ensureFamily(name);
-      current.current?.(name);
-    } catch (e) {
-      if (current.current) setError(e instanceof Error ? e.message : 'Unable to load this font.');
-    } finally {
-      if (current.current) setPending('');
-    }
-  }
-
-  return (
-    <>
-      <h3>Font for selected text</h3>
-      {typeKeys.map((key) => {
-        const name = brand[key];
-        return name ? (
-          <button key={key} className="se-outline" disabled={!!pending} onClick={() => choose(name)}>
-            {brandType[key]} · {name}{pending === name && '…'}
-          </button>
-        ) : null;
-      })}
-      {error && <p role="alert">{error}</p>}
-    </>
-  );
-}
 
 const tools = [
   ['Templates', LayoutTemplate],
@@ -179,7 +136,7 @@ export function Editor({
   const contacts = brand
     ? [...new Set([brand.agent, brand.firm, brand.phone, brand.website].filter(Boolean))]
     : [];
-  const hasFonts = brand && typeKeys.some((key) => brand[key]);
+  const hasFonts = brand && !!(brand.headingFont || brand.bodyFont || brand.accentFont);
   useEffect(() => {
     if (panel !== 'Brand' || !scope) return;
     let live = true;

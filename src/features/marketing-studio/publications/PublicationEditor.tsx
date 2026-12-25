@@ -1,5 +1,5 @@
 import { ShareExport } from '../ShareExport';
-import { PublicationBrandKit } from './PublicationBrandKit';
+import { PublicationBrandSettings } from './PublicationBrandSettings';
 import { useStudioMedia } from '../media';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { PublicationHeader, PublicationStrip, PublicationOutlineTools } from './PublicationControls';
@@ -60,7 +60,6 @@ import MotionTrack from './MotionTrack';
 import RecoveryComparison from './RecoveryComparison';
 import { BindingSettings } from './BindingSettings';
 import { usePublicationShortcuts } from './usePublicationShortcuts';
-import { collections, treatments } from './collections';
 import { PublicationNav } from './PublicationNav';
 import { panels, type Panel } from './publicationPanels';
 import './publication.css';
@@ -700,71 +699,7 @@ function Workspace({
       </label>
     </>
   ) : panel === 'brand' ? (
-    <>
-      <PublicationBrandKit scope={scope} apply={patch} />
-      <label>
-        Brand or section line
-        <input value={d.brand} maxLength={65} onChange={(e) => patch({ brand: e.target.value })} />
-      </label>
-      <label>
-        Contact or disclosure
-        <textarea
-          rows={3}
-          maxLength={135}
-          value={d.contact}
-          onChange={(e) => patch({ contact: e.target.value })}
-        />
-      </label>
-      <label>
-        Page style
-        <select
-          value={d.designId || d.style || 'Classic'}
-          onChange={(e) => {
-            const selected = collections.find((c) => c.id === e.target.value);
-            patch({
-              designId: selected?.id,
-              style: selected?.style ?? (e.target.value as Publication['style']),
-            });
-          }}
-        >
-          <optgroup label="Collections">
-            {collections.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title}
-              </option>
-            ))}
-          </optgroup>
-          <optgroup label="Simple layouts">
-            {treatments.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </optgroup>
-        </select>
-      </label>
-      <label>
-        Heading font
-        <select value={d.font} onChange={(e) => patch({ font: e.target.value as Publication['font'] })}>
-          <option value="serif">Marcellus</option>
-          <option value="sans">Jost</option>
-        </select>
-      </label>
-      <div className="pub-row">
-        {['#113c36', '#23345a', '#292321', '#6b312a', '#302746', '#414939'].map((c) => (
-          <button
-            key={c}
-            aria-label={'Ink ' + c}
-            style={{ backgroundColor: c, color: 'white' }}
-            onClick={() => patch({ ink: c })}
-          >
-            {d.ink === c && <Check size={14} />}
-          </button>
-        ))}
-      </div>
-      <label className="pub-check">
-        <input type="checkbox" checked={d.folios} onChange={(e) => patch({ folios: e.target.checked })} />
-        Book page numbers
-      </label>
-    </>
+    <PublicationBrandSettings scope={scope} d={d} patch={patch} />
   ) : panel === 'motion' ? (
     timing
   ) : panel === 'listing' ? (
