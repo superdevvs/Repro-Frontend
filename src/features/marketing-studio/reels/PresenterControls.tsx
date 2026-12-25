@@ -34,6 +34,7 @@ export function PresenterControls({
   setStep,
   next,
   nextLabel,
+  onChecking,
   title,
 }: {
   value: Casting;
@@ -46,6 +47,7 @@ export function PresenterControls({
   setStep?: (next: PresenterStep) => void;
   next?: () => void;
   nextLabel?: string;
+  onChecking?: (checking: boolean) => void;
   title?: string;
 }) {
   const { host, file } = value;
@@ -67,18 +69,29 @@ export function PresenterControls({
     setPreview(src);
     return () => URL.revokeObjectURL(src);
   }, [file]);
+  const validation = useRef(0);
+  useEffect(() => () => {
+    validation.current++;
+    onChecking?.(false);
+  }, [onChecking]);
   const choose = async (f?: File) => {
     if (!f) return;
+    const attempt = ++validation.current;
     setError('');
     setLoading(true);
-    change({ host: { ...host, mode: 'portrait', assetId: undefined, consent: false } });
+    onChecking?.(true);
     try {
       await checkPortrait(f);
+      if (attempt !== validation.current) return;
+      // Swap only after decoding. Permission and an uploaded reference belong to one file.
       change({ host: { ...host, mode: 'portrait', assetId: undefined, consent: false }, file: f });
     } catch (e) {
-      setError((e as Error).message);
+      if (attempt === validation.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (attempt === validation.current) {
+        setLoading(false);
+        onChecking?.(false);
+      }
     }
   };
   const modes: [string, VideoHost | undefined][] = [['No host', undefined]];
@@ -231,11 +244,21 @@ export function PresenterControls({
               {loading ? 'Checking…' : file ? 'Change' : step ? 'Choose photo' : 'Upload'}
             </button>
             {file && (
-              <button aria-label="Remove portrait" onClick={() => change({ host: { mode: 'portrait' } })}>
+              <button
+                type="button"
+                aria-label="Remove portrait"
+                onClick={() => {
+                  setError('');
+                  change({ host: { ...host, mode: 'portrait', assetId: undefined, consent: false } });
+                }}
+              >
                 <X size={16} />
               </button>
             )}
           </div>
+          {error && (
+            <p role="alert">{error}{file && ' Your previous portrait is still selected.'}</p>
+          )}
           {step && !file && (
             <>
               <button onClick={() => camera.current?.click()}>
@@ -249,7 +272,6 @@ export function PresenterControls({
               </p>
             </>
           )}
-          {error && <p role="alert">{error}</p>}
           {file && (
             <label className="vh-consent">
               <input

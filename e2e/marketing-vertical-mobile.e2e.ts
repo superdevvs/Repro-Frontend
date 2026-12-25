@@ -121,6 +121,12 @@ for (const width of [320, 390]) {
         await expect(button('Choose listing photos')).toBeDisabled();
         await page.getByRole('checkbox').check();
         await capture('portrait');
+        await page.getByLabel('Presenter photo').setInputFiles({
+          name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('invalid image'),
+        });
+        await expect(page.getByText(/previous portrait is still selected/)).toBeVisible();
+        await expect(page.getByRole('checkbox')).toBeChecked();
+        await expect(page.getByRole('img', { name: 'Presenter preview' })).toBeVisible();
       }
       await button('Choose listing photos').tap();
       const listing = page.getByText('8704 Margaret Lane').first();
@@ -137,8 +143,29 @@ for (const width of [320, 390]) {
       );
       await expect(thumbs.first()).toHaveAttribute('alt', 'Listing 1.webp');
       await capture('order');
+      if (width === 320) {
+        const direction = page.getByLabel('Direction for shot 1');
+        await direction.fill('Start above the steps and glide through the doorway.');
+        await page.locator('.vh-summary').tap();
+        await button('Change host').tap();
+        await button('Male host').tap();
+        await button('Review scenes').tap();
+        await expect(direction).toHaveValue('Start above the steps and glide through the doorway.');
+        await page.reload();
+        await button('Female host').tap();
+        await page.getByLabel('Wardrobe').selectOption('Smart casual');
+        await button('Choose listing photos').tap();
+        await expect(button('Filters')).toBeInViewport({ ratio: 0.99 });
+        await button('Use selected photos').tap();
+        await expect(direction).toHaveValue('Start above the steps and glide through the doorway.');
+        await expect(thumbs.first()).toHaveAttribute('alt', 'Listing 1.webp');
+        await capture('restored');
+      }
       await button('Review video order').tap();
       await expect(page.getByText('Video order · $26.00')).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Order presenter' })).toContainText(
+        width === 390 ? 'Your portrait' : 'Female host',
+      );
       await capture('price');
       expect(state.workspaces.size).toBe(1);
       const clips = [...state.workspaces.values()][0].config.timeline!.variants[0].clips;

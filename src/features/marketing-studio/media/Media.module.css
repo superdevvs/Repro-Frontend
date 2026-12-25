@@ -19,7 +19,7 @@
 .body{display:grid;grid-template-columns:clamp(300px,31%,345px) 1fr;min-height:0;flex:1}
 .body[data-phase=single]{grid-template-columns:1fr}
 .sidebar{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;border-right:1px solid var(--line)}
-.controls{display:grid;gap:10px;padding:18px 16px 8px}
+.controls{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:18px 16px 8px}
 .controls .row,.heading .row,.pagination,.summary,.footer{font-size:13px}
 .row strong{font-weight:600}
 .controls :is(select,input){background:transparent;color:inherit;min-width:0;max-width:100%;border:0;font:inherit}
@@ -29,7 +29,7 @@
 .filters label{display:grid;min-width:0;gap:5px;font-size:12px;color:var(--sub)}
 .filters input,.search,.dialog .outline{min-width:0;min-height:39px;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:0 10px;color:var(--ink);font-size:13px}
 .filters input[type=month]{min-width:0;width:100%}
-.search{flex:1;color:var(--sub)}
+.search{flex:1;min-width:0;color:var(--sub)}
 .search:focus-within{border-color:var(--accent)}
 .search input{flex:1;color:var(--ink);padding:0}
 .search input:focus-visible{outline:0}

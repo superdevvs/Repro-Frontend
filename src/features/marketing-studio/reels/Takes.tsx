@@ -23,6 +23,8 @@ import { studioVideoService as video } from '@/features/studio-video/studioVideo
 import type { VideoCatalog, VideoPrice, VideoFunding } from '@/features/studio-video/types';
 import { describeError } from '../social/studioApi';
 import { useStudioMedia } from '../media';
+import { forgetShots, rememberShots, restoreShots } from './takeSetup';
+import { OrderPresenter } from './OrderPresenter';
 import { resolveHost } from './presenterPhoto';
 import { PresenterControls, type Casting, type PresenterStep } from './PresenterControls';
 import { defaultHost, presenterMotion, verticalById } from './verticals';
@@ -45,6 +47,7 @@ type Props = {
   casting?: Casting;
   onCastingChange?: (cast: Casting) => void;
   startWithPhotos?: boolean;
+  setupKey?: string;
 };
 export function Takes({
   recipe,
@@ -55,6 +58,7 @@ export function Takes({
   casting,
   onCastingChange,
   startWithPhotos,
+  setupKey,
 }: Props) {
   const card = verticalById.get(recipe.id);
   const mobile = useMediaQuery('(max-width: 767px)');
@@ -70,14 +74,6 @@ export function Takes({
     onCastingChange?.(value);
   };
   const editCast = (value: Casting) => {
-    if (value.host?.mode !== cast.host?.mode) {
-      setPrompts(
-        recipe.shots.map((s, i) =>
-          presenterMotion(s.motion || 'Glide gently through the property.', value.host, recipe, i),
-        ),
-      );
-      if (value.host) setSelected(recipe.shots.map(() => ''));
-    }
     setCast(value);
     request.current = crypto.randomUUID();
   };
@@ -90,18 +86,20 @@ export function Takes({
   const [photos, setPhotos] = useState<V4Media[]>([]);
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [checkingPortrait, setCheckingPortrait] = useState(false);
   const [error, fail] = useState('');
   const [all, setAll] = useState(!!card);
   const [selected, setSelected] = useState<string[]>([]);
-  const [prompts, setPrompts] = useState(() =>
-    recipe.shots.map((s, i) =>
-      presenterMotion(
-        s.motion ||
-          'Move slowly toward the focal point. Keep the structure, dimensions and furnishings unchanged.',
-        cast.host,
-        recipe,
-        i,
-      ),
+  // Only untouched directions follow the presenter. A user can intentionally clear a field.
+  const [restored, setRestored] = useState(false);
+  const [directions, setDirections] = useState<Record<number, string>>({});
+  const prompts = recipe.shots.map((s, i) =>
+    directions[i] ?? presenterMotion(
+      s.motion ||
+        'Move slowly toward the focal point. Keep the structure, dimensions and furnishings unchanged.',
+      cast.host,
+      recipe,
+      i,
     ),
   );
   const request = useRef(crypto.randomUUID());
@@ -117,6 +115,7 @@ export function Takes({
         !e.input?.endAnchor,
     ) || [];
   const indices = all ? recipe.shots.map((_, i) => i) : [index];
+  const shotKey = setupKey && setupKey + ':' + indices.join(',');
   const active = job?.status === 'generating' || job?.status === 'preparing';
   // Older render-only jobs can be reopened for comparison but cannot deliver AI takes.
   const variant = job?.config.timeline?.variants[0];
@@ -250,13 +249,21 @@ export function Takes({
         });
       } else throw Error('Choose another photo or upload the original file.');
     }
-    setPhotos(media);
+    const previous = !photos.length && !Object.keys(directions).length
+      ? restoreShots(shotKey, media, indices)
+      : undefined;
+    setRestored(!!previous);
+    if (previous) setDirections(previous.directions);
+    else if (Object.keys(directions).length) rememberShots(shotKey, media, directions);
+    setPhotos(previous?.photos ?? media);
     request.current = crypto.randomUUID();
   }
   function movePhoto(i: number, delta: number) {
     const next = [...photos];
     [next[i], next[i + delta]] = [next[i + delta], next[i]];
     setPhotos(next);
+    setRestored(false);
+    rememberShots(shotKey, next, directions);
     request.current = crypto.randomUUID();
   }
   function choosePhotos() {
@@ -298,8 +305,8 @@ export function Takes({
       validated.length !== indices.length ||
       validated.some((clip, j) => {
         if (clip.mediaId !== photos[j].id || !clip.effect) return true;
-        if (!host) return false;
-        const accepted = 'prompt' in clip.effect && clip.effect.presenter;
+        const accepted = 'presenter' in clip.effect && clip.effect.presenter;
+        if (!host) return !!accepted;
         return (
           !accepted ||
           accepted.mode !== host.mode ||
@@ -323,6 +330,8 @@ export function Takes({
       request.current,
     );
     check();
+    forgetShots(shotKey);
+    setRestored(false);
     setJob(draft);
     setJobs((items) => [{ ...draft, mediaCount: photos.length }, ...items]);
     request.current = crypto.randomUUID();
@@ -430,6 +439,7 @@ export function Takes({
                   disabled={busy}
                   value={cast}
                   change={editCast}
+                  onChecking={setCheckingPortrait}
                   original={original}
                   tag={card?.tag}
                   cover={card?.cover}
@@ -490,6 +500,9 @@ export function Takes({
                       <ImagePlus /> {photos.length ? 'Change' : 'Choose'} photos
                     </button>
                   </div>
+                  {restored && photos.length > 0 && (
+                    <p role="status">Recovered scene edits for these photos. Review the presenter and directions.</p>
+                  )}
                   <div className="rs-stack">
                     {indices.map((i, j) => {
                       const fx = ai.find((e) => e.slug === selected[i]);
@@ -559,7 +572,11 @@ export function Takes({
                               rows={2}
                               onChange={(e) => {
                                 request.current = crypto.randomUUID();
-                                setPrompts((p) => p.map((x, k) => (k === i ? e.target.value : x)));
+                                const text = e.target.value;
+                                const updated = { ...directions, [i]: text };
+                                setRestored(false);
+                                setDirections(updated);
+                                rememberShots(shotKey, photos, updated);
                               }}
                             />
                           )}
@@ -575,6 +592,7 @@ export function Takes({
                     className="rs-primary"
                     disabled={
                       busy ||
+                      checkingPortrait ||
                       (cast.host?.mode === 'portrait' && (!cast.file || !cast.host.consent)) ||
                       photos.length !== indices.length ||
                       indices.some((i) => (cast.host || !selected[i]) && !prompts[i]?.trim())
@@ -618,6 +636,7 @@ export function Takes({
           <p>
             {job.status} {active && ' · ' + (job.progress || 0) + '%'} · {job.media.length} photos
           </p>
+          {job.status === 'draft' && canResume && <OrderPresenter clips={variant.clips} cast={cast} />}
           {job.status === 'draft' && !quote && !canResume && (
             <p>To create new takes, go back and choose the photos and camera movement for this reel.</p>
           )}

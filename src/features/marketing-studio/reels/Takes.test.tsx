@@ -227,3 +227,20 @@ it('preserves reordered shoot photos and male presenter settings through review 
     expect(c.effect).toMatchObject({ presenter: { mode: 'male', wardrobe: 'Smart casual' } });
   expect(run).not.toHaveBeenCalled();
 });
+
+it('rejects an unexpected presenter on a host-free shot before creating a workspace', async () => {
+  const create = vi.spyOn(work, 'create');
+  vi.spyOn(video, 'validateTimeline').mockImplementation(async (timeline) => {
+    const altered = structuredClone(timeline);
+    altered.variants[0].clips[0].effect = { prompt: 'Room tour', presenter: { mode: 'male' } };
+    return { ...altered, version: 2 as const };
+  });
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'No host' }));
+  fireEvent.click(screen.getByText(/Choose photos/));
+  fireEvent.click(screen.getByText('Home photo'));
+  fireEvent.click(screen.getByRole('button', { name: 'Review video order' }));
+  await screen.findByText(/server could not confirm/);
+  expect(create).not.toHaveBeenCalled();
+  expect(work.run).not.toHaveBeenCalled();
+});

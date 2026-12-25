@@ -158,3 +158,29 @@
     white-space: normal;
   }
 }
+
+.rs-ui .vh-order {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #f0f5fb;
+  border-radius: 14px;
+  padding: 12px;
+}
+.dark .rs-ui .vh-order {
+  background: #202d40;
+}
+.rs-ui .vh-order div {
+  flex: 1 1 145px;
+}
+.rs-ui .vh-order img {
+  width: 52px;
+  height: 64px;
+  border-radius: 9px;
+  object-fit: cover;
+}
+.rs-ui .vh-order p {
+  font-size: 13px;
+  margin-top: 3px;
+}

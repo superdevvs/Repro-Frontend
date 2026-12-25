@@ -757,6 +757,7 @@ export default function ReelEditor({ onExit, project }: Props) {
       )}
       {takes && !studio.pending && (
         <Takes
+          setupKey={key + ':shots:' + user.role + ':' + r.id + ':' + revision}
           startWithPhotos={overlay === 'photos'}
           casting={castForRecipe}
           onCastingChange={(next) => {

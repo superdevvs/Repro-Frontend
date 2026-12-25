@@ -21,6 +21,13 @@ export function ReelDialog({
     >
       <DialogContent
         aria-describedby={undefined}
+        onPointerDownOutside={(event) => {
+          // A touch on a nested picker may finish after its portal has closed.
+          // Dismiss only the top dialog, keeping the scene setup underneath.
+          if (event.target instanceof Element && event.target.closest('[role="dialog"]')) {
+            event.preventDefault();
+          }
+        }}
         className={'rs-ui rs-dialog' + (locked ? ' rs-locked' : '')}
       >
         <DialogTitle>{title}</DialogTitle>
