@@ -69,6 +69,38 @@ async function install(page: Page, baseURL: string | undefined) {
   });
   return state;
 }
+
+for (const width of [390, 1280]) {
+  test('Gallery carries a private draft to three directions without ordering at ' + width, async ({page,baseURL}) => {
+    await page.setViewportSize({width, height: width === 390 ? 844 : 800});
+    await install(page, baseURL);
+    const calls: string[] = [];
+    page.on('request', req => {
+      if (req.method()==='POST' && /robbie|video-price|generate/.test(req.url())) calls.push(req.url());
+    });
+    const idea = 'Follow a golden retriever through the house to the backyard';
+    await page.goto('/marketing-studio/social?format=vertical-videos&listing=42');
+    await expect(page.locator('.cine-hero article')).toHaveCount(5,{timeout:30000});
+    const folder=process.env.STUDIO_MOBILE_EVIDENCE;
+    if (folder) await page.screenshot({path:resolve(folder,width+'-gallery.png'),animations:'disabled'});
+    await page.getByLabel('Your Reel idea').fill(idea);
+    await page.reload();
+    await expect(page.getByLabel('Your Reel idea')).toHaveValue(idea);
+    await page.getByLabel('Your Reel idea').press('Enter');
+    await expect(page).toHaveURL(/reel\?robbie=1&listing=42$/);
+    await expect(page.getByLabel('Direction',{exact:true})).toHaveValue(idea);
+    await expect(page.locator('.rd-ideas .rd-idea')).toHaveCount(3);
+    await expect(page.getByText('8704 Margaret Lane').first()).toBeVisible();
+    await page.locator('.rd-ideas .rd-idea').nth(1).click();
+    await expect(page.locator('.rd-ideas .rd-idea').nth(1)).toHaveAttribute('aria-pressed','true');
+    await expect(page.getByRole('button',{name:'Build shot plan'})).toBeEnabled();
+    if (folder) await page.screenshot({path:resolve(folder,width+'-director.png'),animations:'disabled'});
+    await page.getByRole('button',{name:'Back to gallery'}).click();
+    await expect(page.getByLabel('Your Reel idea')).toHaveValue(idea);
+    expect(calls).toEqual([]);
+  });
+}
+
 for (const width of [320, 390]) {
   test(
     'Mobile vertical templates, presenter, ordered photos and editing at ' + width,
@@ -91,17 +123,20 @@ for (const width of [320, 390]) {
       };
       const button = (name: string) => page.getByRole('button', { name, exact: true });
       await page.goto('/marketing-studio/social?format=vertical-videos');
-      await expect(page.locator('.vg-wrap article')).toHaveCount(200, { timeout: 30_000 });
-      await expect(page.locator('.vg-feature')).toBeVisible();
-      await page
-        .locator('.vg-feature img')
-        .last()
-        .evaluate((img: HTMLImageElement) => img.decode());
+      await expect(page.locator('.cine-gallery article')).toHaveCount(200, { timeout: 30_000 });
+      await expect(page.locator('.cine-hero article')).toHaveCount(5);
+      await page.locator('.cine-hero img').evaluateAll((images: HTMLImageElement[]) =>
+        Promise.all(images.map((img) => img.decode())));
       await capture('gallery');
-      await page.locator('.vg-feature').tap();
+      await button('Preview Milo Gets a Vote').tap();
+      await expect(button('Use this template')).toBeVisible();
+      await button('Back to videos').tap();
+      await button('Search and video tools').tap();
+      await page.getByLabel('Search video ideas').fill('Pocket Tour');
+      await button('Preview The Pocket Tour').tap();
       await capture('preview');
       await button('Play sample preview').tap();
-      await expect(page.locator('.vg-player span')).toContainText('0:01 /');
+      await expect(page.locator('.rs-frame .rs-play')).toContainText('0:01 /');
       await button('Pause preview').tap();
       await page.getByRole('link', { name: 'Choose presenter' }).tap();
       await expect(button('Female host')).toBeVisible();
@@ -154,7 +189,9 @@ for (const width of [320, 390]) {
         await page.reload();
         await button('Female host').tap();
         await page.getByLabel('Wardrobe').selectOption('Smart casual');
-        await button('Choose listing photos').tap();
+        await button('Review scenes').tap();
+        await expect(direction).toHaveValue('Start above the steps and glide through the doorway.');
+        await button('Change photos').tap();
         await expect(button('Filters')).toBeInViewport({ ratio: 0.99 });
         await button('Use selected photos').tap();
         await expect(direction).toHaveValue('Start above the steps and glide through the doorway.');

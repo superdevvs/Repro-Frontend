@@ -24,10 +24,13 @@ const appearances = new Set(['Hosts', 'Wild', 'Myth', 'Time', 'Cinema']);
 const previews: Record<string, number> = {
   day: 19,
   facade: 7,
+  frontPorch: 7,
   foyer: 7,
   living: 20,
+  livingRoom: 20,
   kitchen: 20,
   dining: 23,
+  terraceTable: 23,
   stairs: 20,
   bedroom: 22,
   bath: 18,
@@ -36,6 +39,8 @@ const previews: Record<string, number> = {
   office: 23,
   guestBed: 20,
   garden: 9,
+  yard: 9,
+  deck: 23,
   patio: 23,
   dusk: 3,
   pool: 24,
@@ -52,6 +57,8 @@ const motion: Record<string, string> = {
   'Pan right': 'Smooth pan right',
   'Pan left': 'Smooth pan left',
   'Pull back': 'Ease back to reveal the room',
+  'Tilt up': 'Steady upward tilt',
+  'Tilt down': 'Steady downward tilt',
   None: 'Locked camera, steady shot',
 };
 export type VerticalCard = {
@@ -106,14 +113,17 @@ export const verticalCards: VerticalCard[] = plans
     const shots = plan.beats.map((beat, i): Shot => {
       const room = beat.asset.replace(/([A-Z])/g, ' $1').toLowerCase();
       const camera = plan.group === 'Drone' ? 'Stabilized drone flight' : motion[beat.motion];
-      const sec =
-        (Math.round((100 * plan.seconds * (i + 1)) / n) - Math.round((100 * plan.seconds * i) / n)) / 100;
+      // Story Reels follow their dialogue. Older templates divide time evenly.
+      const timed = 'sec' in beat && typeof beat.sec === 'number';
+      const sec = timed
+        ? beat.sec
+        : (Math.round((100 * plan.seconds * (i + 1)) / n) - Math.round((100 * plan.seconds * i) / n)) / 100;
       return {
         clip: plan.group === 'Drone' ? (i % 2 === 0 ? 16 : 19) : (previews[beat.asset] ?? 20),
         sec,
         room,
         line: beat.caption,
-        fx: i ? fx[(plan.id + i) % fx.length] : 'cut',
+        fx: i && !timed ? fx[(plan.id + i) % fx.length] : 'cut',
         motion:
           camera +
           '. ' +

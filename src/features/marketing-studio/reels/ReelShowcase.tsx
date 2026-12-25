@@ -1,0 +1,272 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { ArrowLeft, ArrowRight, Bookmark, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import type { VerticalCard } from './verticals';
+import { duration, indexAt, samplePath, sourceKey, stamp, type Recipe } from './reelModel';
+import { approvedShowcase, storyboard, storyboardFrame } from './reelShowcaseMedia';
+import { usePlayer } from './usePlayer';
+import './reelShowcase.css';
+
+type Props = {
+  card: VerticalCard;
+  onClose: () => void;
+  onUse: () => void;
+  onBookmark?: () => void;
+  saved?: boolean;
+  route?: string;
+};
+
+export function ReelShowcase({ card, onClose, onUse, onBookmark, saved, route }: Props) {
+  const [opener] = useState(() => document.activeElement);
+  const { recipe } = card;
+  const story = storyboard(recipe.id);
+  return (
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="rs-preview-overlay" />
+        <Dialog.Content
+          className="rs-preview"
+          aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            if (opener instanceof HTMLElement && opener.isConnected) {
+              event.preventDefault();
+              opener.focus({ preventScroll: true });
+            }
+          }}
+        >
+          <header>
+            <img src="/brand/re/favicon-64.png" alt="" width={32} height={32} />
+            <span className="rs-brand">Marketing Studio</span>
+            <Dialog.Close aria-label="Back to videos">
+              <ArrowLeft size={20} />
+            </Dialog.Close>
+            <span>Template preview</span>
+            {onBookmark && (
+              <button
+                type="button"
+                className="rs-save"
+                onClick={onBookmark}
+                aria-label={'Save ' + recipe.name}
+                aria-pressed={!!saved}
+              >
+                <Bookmark size={19} fill={saved ? 'currentColor' : 'none'} />
+              </button>
+            )}
+            <Dialog.Close className="rs-exit" aria-label="Exit preview">
+              <X size={20} />
+              <span>Exit</span>
+            </Dialog.Close>
+          </header>
+          <div className="rs-scroll">
+            <div className="rs-layout">
+              <Preview key={card.key} card={card} />
+              <section className="rs-details">
+                <p className="rs-meta">
+                  {story ? 'Story reel' : card.tag} <span>/</span> {duration(recipe)} sec <span>/</span> 9:16
+                </p>
+                <Dialog.Title>{recipe.name}</Dialog.Title>
+                {story && <blockquote>“{story.hook}”</blockquote>}
+                <p className="rs-brief">{recipe.brief}</p>
+                {story && (
+                  <div className="rs-fit">
+                    <strong>Works best with</strong>
+                    {story.worksWith}
+                  </div>
+                )}
+                <details>
+                  <summary>Shot list · {recipe.shots.length} scenes</summary>
+                  <ol>
+                    {recipe.shots.map((shot, i) => (
+                      <li key={i}>
+                        <strong>{shot.room || 'Shot ' + (i + 1)}</strong> · {shot.sec}s<br />
+                        {shot.line}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+                <footer>
+                  {route && !story ? (
+                    <Link className="rs-use" to={route + '&start=generate'}>
+                      {card.host ? 'Choose presenter' : 'Choose photos'} <ArrowRight size={17} />
+                    </Link>
+                  ) : (
+                    <button type="button" className="rs-use" onClick={onUse}>
+                      Use this template <ArrowRight size={17} />
+                    </button>
+                  )}
+                  {route && <Link to={route}>Open editor</Link>}
+                </footer>
+              </section>
+            </div>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+// Mount the player inside the portal so the sample canvas exists on its first effect.
+function Preview({ card }: { card: VerticalCard }) {
+  const [failed, setFailed] = useState(false);
+  const media = approvedShowcase(card.recipe.id);
+  return (
+    <div className="rs-player">
+      {media && !failed ? (
+        <video
+          aria-label={card.recipe.name + ' demo'}
+          controls
+          playsInline
+          preload="metadata"
+          poster={media.poster}
+          src={media.video}
+          onError={() => setFailed(true)}
+        />
+      ) : storyboard(card.recipe.id) ? (
+        <Storyboard recipe={card.recipe} />
+      ) : (
+        <Sample card={card} />
+      )}
+      {failed && <p role="status">Video unavailable. Showing the template preview.</p>}
+    </div>
+  );
+}
+
+function Storyboard({ recipe }: { recipe: Recipe }) {
+  const [time, setTime] = useState(0);
+  const [origin, setOrigin] = useState<number>();
+  const playing = origin !== undefined;
+  const total = duration(recipe);
+  const index = indexAt(recipe, time);
+  const shot = recipe.shots[index];
+  const started = playing || time > 0;
+  const frames = storyboard(recipe.id)?.frames;
+
+  useEffect(() => {
+    if (origin === undefined) return;
+    const timer = window.setInterval(() => {
+      const elapsed = (performance.now() - origin) / 1000;
+      setTime(Math.min(total, elapsed));
+      if (elapsed >= total) setOrigin(undefined);
+    }, 100);
+    function hide() {
+      if (document.hidden) setOrigin(undefined);
+    }
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, [origin, total]);
+
+  return (
+    <Transport
+      label="AI demo home · Storyboard"
+      playing={playing}
+      time={time}
+      total={total}
+      play={() => {
+        const offset = time >= total ? 0 : time;
+        setTime(offset);
+        setOrigin(playing ? undefined : performance.now() - offset * 1000);
+      }}
+      seek={(t) => {
+        setOrigin(undefined);
+        setTime(t);
+      }}
+    >
+      <img
+        src={storyboardFrame(recipe.id, index)}
+        alt=""
+        className={frames && index === 1 ? 'rs-door' : undefined}
+      />
+      {started && (
+        <div className={'rs-caption' + (frames ? '' : ' rs-script')}>
+          <span>
+            {String(index + 1).padStart(2, '0')} / {shot.room}
+          </span>
+          {shot.line}
+        </div>
+      )}
+    </Transport>
+  );
+}
+
+function Sample({ card }: { card: VerticalCard }) {
+  const { recipe } = card;
+  const urls = useMemo(
+    () => Object.fromEntries(recipe.shots.map((s) => [sourceKey(s), samplePath(s.clip, 'mp4')])),
+    [recipe],
+  );
+  const player = usePlayer(recipe, urls, false);
+  const started = player.playing || player.time > 0;
+  return (
+    <Transport
+      label={started && !player.audioAvailable ? 'Silent preview' : 'Sample footage'}
+      playing={player.playing}
+      time={player.time}
+      total={duration(recipe)}
+      play={player.play}
+      seek={player.seek}
+    >
+      <canvas ref={player.canvas} />
+      {!started && <img src={card.cover} alt="" />}
+      {player.audioAvailable && recipe.sound !== 'off' && (
+        <button
+          className="rs-mute"
+          type="button"
+          aria-label={player.muted ? 'Unmute preview' : 'Mute preview'}
+          onClick={player.mute}
+        >
+          {player.muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+        </button>
+      )}
+      {player.error && <p role="alert">{player.error}</p>}
+    </Transport>
+  );
+}
+
+type TransportProps = {
+  label: string;
+  time: number;
+  total: number;
+  playing: boolean;
+  play: () => void;
+  seek: (t: number) => void;
+  children: ReactNode;
+};
+
+function Transport({ label, time, total, playing, play, seek, children }: TransportProps) {
+  return (
+    <div className="rs-frame">
+      {children}
+      <span className="rs-label">{label}</span>
+      <button
+        className="rs-play"
+        type="button"
+        aria-label={playing ? 'Pause preview' : 'Play sample preview'}
+        onClick={play}
+      >
+        <span>
+          {playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
+        </span>
+        {stamp(time)} &nbsp;/&nbsp; {stamp(total)}
+      </button>
+      <input
+        aria-label="Preview position"
+        type="range"
+        min={0}
+        max={total}
+        step={0.1}
+        value={time}
+        aria-valuetext={stamp(time) + ' of ' + stamp(total)}
+        onChange={(e) => seek(e.currentTarget.valueAsNumber)}
+      />
+    </div>
+  );
+}

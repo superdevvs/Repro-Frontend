@@ -45,3 +45,13 @@ it('keeps upload references out of tab storage', () => {
   rememberShots(key, [photo(2), upload], { 0: 'Pan left' });
   expect(sessionStorage.getItem(key)).toBeNull();
 });
+
+it('recovers corrected scene assignments from a larger authorized pool, only for the same shot count', () => {
+  const pool = [photo(1), photo(2), photo(3)];
+  rememberShots(key, [pool[2], pool[1]], { 1: 'Wide shot' });
+  expect(restoreShots(key, pool, [0, 1])).toEqual({
+    photos: [pool[2], pool[1]],
+    directions: { 1: 'Wide shot' },
+  });
+  expect(restoreShots(key, pool, [0])).toBeUndefined();
+});

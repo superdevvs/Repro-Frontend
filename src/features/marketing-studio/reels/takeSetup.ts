@@ -19,8 +19,14 @@ export function restoreShots(key: string | undefined, photos: V4Media[], indices
   if (!key || !photos.length || !photos.every(identity)) return;
   try {
     const draft = JSON.parse(sessionStorage.getItem(key) || 'null');
-    if (!Array.isArray(draft?.order) || draft.order.length !== photos.length ||
-        new Set(draft.order).size !== photos.length || !draft.directions) return;
+    // A listing can have more authorized photos than this saved subset of shots.
+    if (
+      !Array.isArray(draft?.order) ||
+      draft.order.length !== indices.length ||
+      new Set(draft.order).size !== indices.length ||
+      !draft.directions
+    )
+      return;
     const available = new Map(photos.map((photo) => [identity(photo), photo]));
     const ordered: V4Media[] = [];
     for (const id of draft.order) {

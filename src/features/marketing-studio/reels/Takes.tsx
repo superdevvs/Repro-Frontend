@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -21,15 +21,19 @@ import {
 } from '@/services/studioWorkspaceService';
 import { studioVideoService as video } from '@/features/studio-video/studioVideoService';
 import type { VideoCatalog, VideoPrice, VideoFunding } from '@/features/studio-video/types';
-import { describeError } from '../social/studioApi';
+import { describeError, type Listing } from '../social/studioApi';
 import { useStudioMedia } from '../media';
 import { forgetShots, rememberShots, restoreShots } from './takeSetup';
+import { matchPhotos, matchesRoom, shootPhoto, useTakeOptions } from './takePhotos';
+import { confirmedOrder, takeSources, useTakeDelivery } from './takeDelivery';
+import { TakeReview } from './takeReview';
 import { OrderPresenter } from './OrderPresenter';
 import { resolveHost } from './presenterPhoto';
 import { PresenterControls, type Casting, type PresenterStep } from './PresenterControls';
 import { defaultHost, presenterMotion, verticalById } from './verticals';
 import './presenter.css';
 import './presenter-mobile.css';
+import './takes.css';
 import { samples } from './recipes';
 import { takeTimeline, type Recipe, type Source } from './reelModel';
 import { ReelDialog } from './ReelDialog';
@@ -48,6 +52,9 @@ type Props = {
   onCastingChange?: (cast: Casting) => void;
   startWithPhotos?: boolean;
   setupKey?: string;
+  autoAttach?: boolean;
+  listing?: Listing;
+  listingId?: string | null;
 };
 export function Takes({
   recipe,
@@ -59,10 +66,13 @@ export function Takes({
   onCastingChange,
   startWithPhotos,
   setupKey,
+  autoAttach = false,
+  listing,
+  listingId,
 }: Props) {
   const card = verticalById.get(recipe.id);
   const mobile = useMediaQuery('(max-width: 767px)');
-  const { selection, openMedia, provided } = useStudioMedia();
+  const { selection, openMedia, provided, restoring } = useStudioMedia();
   const original = defaultHost(recipe.id);
   const [localCast, setLocalCast] = useState<Casting>(() => ({ host: original }));
   const cast = casting ?? localCast;
@@ -88,19 +98,21 @@ export function Takes({
   const [busy, setBusy] = useState(false);
   const [checkingPortrait, setCheckingPortrait] = useState(false);
   const [error, fail] = useState('');
-  const [all, setAll] = useState(!!card);
+  const [all, setAll] = useState(autoAttach || !!card);
   const [selected, setSelected] = useState<string[]>([]);
   // Only untouched directions follow the presenter. A user can intentionally clear a field.
   const [restored, setRestored] = useState(false);
   const [directions, setDirections] = useState<Record<number, string>>({});
-  const prompts = recipe.shots.map((s, i) =>
-    directions[i] ?? presenterMotion(
-      s.motion ||
-        'Move slowly toward the focal point. Keep the structure, dimensions and furnishings unchanged.',
-      cast.host,
-      recipe,
-      i,
-    ),
+  const prompts = recipe.shots.map(
+    (s, i) =>
+      directions[i] ??
+      presenterMotion(
+        s.motion ||
+          'Move slowly toward the focal point. Keep the structure, dimensions and furnishings unchanged.',
+        cast.host,
+        recipe,
+        i,
+      ),
   );
   const request = useRef(crypto.randomUUID());
   const inFlight = useRef(false);
@@ -114,8 +126,45 @@ export function Takes({
         !e.input?.anchor &&
         !e.input?.endAnchor,
     ) || [];
-  const indices = all ? recipe.shots.map((_, i) => i) : [index];
+  const indices = useMemo(
+    () => (all ? recipe.shots.map((_, i) => i) : [index]),
+    [all, recipe.shots, index],
+  );
   const shotKey = setupKey && setupKey + ':' + indices.join(',');
+  const options = useTakeOptions(
+    autoAttach && !!catalog?.creation?.enabled && !restoring,
+    selection,
+    check,
+    listing,
+    listingId,
+  );
+  const pool = useMemo(() => options.items.map(shootPhoto), [options.items]);
+  const targetListing = listingId || listing?.id;
+  const usableSelection =
+    !autoAttach || !targetListing || selection.every((item) => item.listingId === targetListing);
+  const delivery = useTakeDelivery(
+    autoAttach ? JSON.stringify([shotKey, indices, targetListing, recipe]) : undefined,
+    job,
+    check,
+    onClips,
+  );
+  const [suggested, setSuggested] = useState(false);
+  useEffect(() => {
+    if (job || busy || picker || photos.length || !pool.length) return;
+    const previous = !Object.keys(directions).length && restoreShots(shotKey, pool, indices);
+    const prepared = previous
+      ? previous.photos
+      : matchPhotos(
+          indices.map((i) => recipe.shots[i]),
+          pool,
+        );
+    if (!prepared.length) return;
+    if (previous) setDirections(previous.directions);
+    setRestored(!!previous);
+    setSuggested(!previous);
+    setPhotos(prepared);
+    request.current = crypto.randomUUID();
+  }, [job, busy, picker, photos.length, pool, directions, shotKey, indices, recipe]);
   const active = job?.status === 'generating' || job?.status === 'preparing';
   // Older render-only jobs can be reopened for comparison but cannot deliver AI takes.
   const variant = job?.config.timeline?.variants[0];
@@ -224,15 +273,7 @@ export function Takes({
     const media: V4Media[] = [];
     for (const item of items) {
       if (item.fileId) {
-        media.push({
-          id: 'file:' + item.fileId,
-          fileId: item.fileId,
-          shootId: item.shootId,
-          name: item.name,
-          url: item.url,
-          thumbnailUrl: item.thumbnail,
-          kind: 'image',
-        });
+        media.push(shootPhoto(item));
       } else if (item.file) {
         const result = await workspaceSources.upload([item.file], preset.workflow);
         check();
@@ -249,19 +290,31 @@ export function Takes({
         });
       } else throw Error('Choose another photo or upload the original file.');
     }
-    const previous = !photos.length && !Object.keys(directions).length
-      ? restoreShots(shotKey, media, indices)
-      : undefined;
+    const previous =
+      !photos.length && !Object.keys(directions).length ? restoreShots(shotKey, media, indices) : undefined;
     setRestored(!!previous);
+    const matched =
+      autoAttach && !photos.length && !previous && media.length > 1
+        ? matchPhotos(
+            indices.map((i) => recipe.shots[i]),
+            media,
+          )
+        : undefined;
+    const next = previous?.photos ?? matched ?? media;
+    setSuggested(!!matched);
     if (previous) setDirections(previous.directions);
-    else if (Object.keys(directions).length) rememberShots(shotKey, media, directions);
-    setPhotos(previous?.photos ?? media);
+    else if (Object.keys(directions).length) rememberShots(shotKey, next, directions);
+    setPhotos(next);
     request.current = crypto.randomUUID();
   }
-  function movePhoto(i: number, delta: number) {
+  function assignPhoto(i: number, photo: V4Media) {
+    if (!photo) return;
     const next = [...photos];
-    [next[i], next[i + delta]] = [next[i + delta], next[i]];
+    const existing = photos.findIndex((item) => item.id === photo.id);
+    if (existing >= 0) next[existing] = photos[i];
+    next[i] = photo;
     setPhotos(next);
+    setSuggested(false);
     setRestored(false);
     rememberShots(shotKey, next, directions);
     request.current = crypto.randomUUID();
@@ -271,10 +324,20 @@ export function Takes({
       setPicker(true);
       return;
     }
+    const picked = photos.flatMap(
+      (photo) => options.items.find((item) => item.fileId === photo.fileId) || [],
+    );
+    const initial = targetListing
+      ? selection.filter((item) => item.listingId === targetListing)
+      : selection;
     openMedia({
       min: indices.length,
       max: indices.length,
-      selected: all ? selection.slice(0, indices.length) : selection.slice(index, index + 1),
+      selected: picked.length
+        ? picked
+        : all
+          ? initial.slice(0, indices.length)
+          : initial.slice(index, index + 1),
       onApply: (items) => {
         setStep('scenes');
         void run(() => applySelection(items));
@@ -302,9 +365,11 @@ export function Takes({
     const validated = timeline.variants[0]?.clips;
     if (
       !validated ||
+      timeline.variants.length !== 1 ||
       validated.length !== indices.length ||
+      new Set(validated.map((clip) => clip.id)).size !== indices.length ||
       validated.some((clip, j) => {
-        if (clip.mediaId !== photos[j].id || !clip.effect) return true;
+        if (clip.mediaId !== photos[j].id || !clip.id || clip.duration !== 5 || !clip.effect) return true;
         const accepted = 'presenter' in clip.effect && clip.effect.presenter;
         if (!host) return !!accepted;
         return (
@@ -330,12 +395,24 @@ export function Takes({
       request.current,
     );
     check();
+    if (!confirmedOrder(draft, validated)) {
+      request.current = crypto.randomUUID();
+      throw Error('The saved order changed. Review your scenes again before checkout.');
+    }
     forgetShots(shotKey);
     setRestored(false);
+    delivery.reviewed(draft, validated, indices[0]);
     setJob(draft);
-    setJobs((items) => [{ ...draft, mediaCount: photos.length }, ...items]);
+    setJobs((items) => [
+      { ...draft, mediaCount: photos.length },
+      ...items.filter((item) => item.id !== draft.id),
+    ]);
     request.current = crypto.randomUUID();
-    setQuote(await video.price(draft.id));
+    if (draft.status === 'draft') {
+      const total = await video.price(draft.id);
+      check();
+      setQuote(total);
+    }
   }
   async function pay(id: string) {
     const link = await video.checkout(id);
@@ -345,6 +422,7 @@ export function Takes({
   }
   async function submit(funding?: VideoFunding) {
     const confirmed = quote;
+    delivery.submit();
     setQuote(undefined);
     const billing = confirmed.required
       ? { funding, expectedCents: confirmed.pricing.totalPriceCents }
@@ -370,16 +448,14 @@ export function Takes({
     if (funding === 'card' && result.generation?.phase === 'payment') await pay(result.id);
   }
   function take(ids: string[], start: number) {
-    onClips(
-      start,
-      ids.map((id, i) => ({
-        kind: 'generated',
-        id,
-        workspace: job.id,
-        name: job.name + ' · ' + (i + 1),
-        duration: 5,
-      })),
-    );
+    try {
+      if (check().aborted) return;
+    } catch (e) {
+      fail(describeError(e));
+      return;
+    }
+    delivery.clear();
+    onClips(start, takeSources(job, ids));
   }
   if (picker)
     return (
@@ -396,6 +472,7 @@ export function Takes({
           request.current = crypto.randomUUID();
           fail('');
           setPhotos(items);
+          setSuggested(false);
           setStep('scenes');
         }}
       />
@@ -422,8 +499,10 @@ export function Takes({
         <>
           {!presenter && (
             <p>
-              {recipe.name} · Choose a property photo for each shot in order. You can also reopen an earlier
-              take below.
+              {recipe.name} ·{' '}
+              {autoAttach
+                ? 'Check each photo and camera move before reviewing the total.'
+                : 'Choose a property photo for each shot in order. You can also reopen an earlier take below.'}
             </p>
           )}
           {catalog === undefined ? (
@@ -491,17 +570,39 @@ export function Takes({
                     >
                       All {recipe.shots.length} shots
                     </button>
-                    {selection.length > 0 && (!all || selection.length === indices.length) && (
-                      <button disabled={busy} onClick={() => void run(applySelection)}>
-                        Use selected media
-                      </button>
-                    )}
+                    {usableSelection &&
+                      selection.length > 0 &&
+                      (!all || selection.length === indices.length) && (
+                        <button disabled={busy} onClick={() => void run(applySelection)}>
+                          Use selected media
+                        </button>
+                      )}
                     <button disabled={busy} className="rs-primary" onClick={choosePhotos}>
                       <ImagePlus /> {photos.length ? 'Change' : 'Choose'} photos
                     </button>
                   </div>
                   {restored && photos.length > 0 && (
-                    <p role="status">Recovered scene edits for these photos. Review the presenter and directions.</p>
+                    <p role="status">
+                      Recovered scene edits for these photos. Review the presenter and directions.
+                    </p>
+                  )}
+                  {autoAttach && !photos.length && (
+                    <p role="status">
+                      {options.loading || restoring
+                        ? 'Looking for listing photos…'
+                        : 'Choose ' +
+                          indices.length +
+                          (all ? ' different listing photos.' : ' listing photo.')}
+                    </p>
+                  )}
+                  {suggested && photos.length > 0 && (
+                    <p role="status" className="rs-take-note">
+                      {listing?.address && photos.every((p) => p.shootId === listing.shootId)
+                        ? listing.address + ' · '
+                        : ''}
+                      {photos.filter((p, j) => matchesRoom(recipe.shots[indices[j]], p)).length} of{' '}
+                      {photos.length} matched by name. Check the order and swap photos as needed.
+                    </p>
                   )}
                   <div className="rs-stack">
                     {indices.map((i, j) => {
@@ -526,20 +627,43 @@ export function Takes({
                                 <button
                                   aria-label={'Move photo ' + (j + 1) + ' earlier'}
                                   disabled={busy || !j}
-                                  onClick={() => movePhoto(j, -1)}
+                                  onClick={() => assignPhoto(j, photos[j - 1])}
                                 >
                                   <ArrowUp size={15} />
                                 </button>
                                 <button
                                   aria-label={'Move photo ' + (j + 1) + ' later'}
                                   disabled={busy || j === photos.length - 1}
-                                  onClick={() => movePhoto(j, 1)}
+                                  onClick={() => assignPhoto(j, photos[j + 1])}
                                 >
                                   <ArrowDown size={15} />
                                 </button>
                               </span>
                             )}
                           </div>
+                          {photos[j] && pool.some((p) => p.id === photos[j].id) && pool.length > 1 && (
+                            <select
+                              aria-label={'Photo for shot ' + (i + 1)}
+                              disabled={busy}
+                              value={photos[j].id}
+                              onChange={(e) =>
+                                assignPhoto(
+                                  j,
+                                  pool.find((p) => p.id === e.target.value),
+                                )
+                              }
+                            >
+                              {pool.map((photo) => {
+                                const slot = photos.findIndex((p) => p.id === photo.id);
+                                return (
+                                  <option key={photo.id} value={photo.id}>
+                                    {photo.name}
+                                    {slot >= 0 && slot !== j ? ' · Swap with shot ' + (slot + 1) : ''}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                          )}
                           {!cast.host && (
                             <select
                               disabled={busy}
@@ -623,20 +747,38 @@ export function Takes({
             <button
               disabled={busy}
               onClick={() => {
+                delivery.clear();
+                setJobs((items) =>
+                  items.map((item) =>
+                    item.id === job.id ? { ...item, status: job.status, progress: job.progress } : item,
+                  ),
+                );
                 setJob(undefined);
                 setQuote(undefined);
                 setPayment(undefined);
                 fail('');
               }}
             >
-              <ChevronLeft /> Library
+              <ChevronLeft /> {delivery.eligible && job.status === 'draft' ? 'Edit scenes' : 'Library'}
             </button>
             <b>{job.name}</b>
           </div>
           <p>
             {job.status} {active && ' · ' + (job.progress || 0) + '%'} · {job.media.length} photos
           </p>
-          {job.status === 'draft' && canResume && <OrderPresenter clips={variant.clips} cast={cast} />}
+          {job.status === 'draft' && canResume && (
+            <>
+              <OrderPresenter clips={variant.clips} cast={cast} />
+              <TakeReview job={job} />
+              {delivery.eligible && (
+                <p className="rs-take-note">
+                  After approval, keep this window open to add the finished takes to your timeline.
+                  {indices.some((i) => recipe.shots[i]?.source) &&
+                    ' This replaces the footage in the selected shots. You can undo the change in the editor.'}
+                </p>
+              )}
+            </>
+          )}
           {job.status === 'draft' && !quote && !canResume && (
             <p>To create new takes, go back and choose the photos and camera movement for this reel.</p>
           )}
@@ -684,7 +826,11 @@ export function Takes({
             ))}
           {active && (
             <>
-              <p>Reopen this project in Studio takes to check progress later.</p>
+              <p role="status">
+                {delivery.eligible && job.generation?.phase !== 'payment'
+                  ? 'Keep this window open to add your takes automatically. If you leave, reopen this order in Studio takes.'
+                  : 'Reopen this project in Studio takes to check progress later.'}
+              </p>
               {job.generation?.phase === 'payment' &&
                 (payment ? (
                   <a href={payment} target="_blank" rel="noreferrer">
@@ -701,7 +847,12 @@ export function Takes({
                 </button>
                 <button
                   disabled={busy}
-                  onClick={() => void run(async () => setJob(await work.run(job.id, 'cancel')))}
+                  onClick={() =>
+                    void run(async () => {
+                      delivery.clear();
+                      setJob(await work.run(job.id, 'cancel'));
+                    })
+                  }
                 >
                   Cancel generation
                 </button>

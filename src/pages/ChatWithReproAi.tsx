@@ -22,6 +22,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { canOpenMarketing } from '@/utils/listingStudio';
+import { briefKey, storeBrief } from '@/features/marketing-studio/reels/reelBriefDraft';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useUpload } from '@/context/UploadContext';
 import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
@@ -81,7 +83,7 @@ const SUGGESTED_CARDS = [
 ];
 
 const ChatWithReproAi = () => {
-  const { user } = useAuth();
+  const { user, isImpersonating } = useAuth();
   const isMobile = useIsMobile();
   const location = useLocation();
   const navigate = useNavigate();
@@ -335,9 +337,20 @@ const ChatWithReproAi = () => {
     return undefined;
   }, [helpOnly]);
 
+  const canDirect = !!user?.id && !helpOnly && canOpenMarketing(user.role, isImpersonating, user.isActive);
+  const openReel = useCallback((idea: string) => {
+    if (!canDirect) return;
+    if (idea.trim()) storeBrief(briefKey(String(user.id)), idea.trim());
+    navigate('/marketing-studio/reel?robbie=1');
+  }, [canDirect, user?.id, navigate]);
   const handleSendMessage = useCallback(async (msg?: string, context?: AiChatRequest['context']) => {
     const messageToSend = msg || message.trim();
     if (!messageToSend || isSendingRef.current) return;
+    if (canDirect && msg === undefined && !context && !messageToSend.includes('?') &&
+      /^(?:please\s+)?(?:create|make|generate|plan|build|direct|design)\b.{0,80}\b(?:reels?|vertical video)\b/i.test(messageToSend)) {
+      openReel(messageToSend);
+      return;
+    }
     if (/^view help guides$/i.test(messageToSend.trim())) {
       setGuidesOpen(true);
       return;
@@ -449,7 +462,7 @@ const ChatWithReproAi = () => {
         isSendingRef.current = false;
       }
     }
-  }, [message, sessionId, viewMode, pageContext, user?.role, getIntentFromSuggestion, helpOnly, setGuidesOpen, getGuideContext, clearGuideContext]);
+  }, [message, sessionId, viewMode, pageContext, user?.role, getIntentFromSuggestion, helpOnly, setGuidesOpen, getGuideContext, clearGuideContext, canDirect, openReel]);
 
   const startConfirmedRobbieUpload = useCallback(async (action: AiActionPayload) => {
     if (helpOnly) return;
@@ -860,6 +873,7 @@ const ChatWithReproAi = () => {
     <><ChatWithReproAiView
       {...{
         isRobbieHome,
+        openReel: canDirect ? openReel : undefined,
         helpOnly,
         guidesOpen,
         setGuidesOpen,

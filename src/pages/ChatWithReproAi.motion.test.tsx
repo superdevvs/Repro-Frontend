@@ -55,6 +55,15 @@ beforeEach(() => { vi.clearAllMocks(); mocks.history.mockResolvedValue(reply('An
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('Robbie in the dashboard chat', () => {
+  it('hands a creative request to the director without submitting a paid plan or sending chat', async () => {
+    await mount();
+    const value = 'Make a cinematic Reel where our dog explores the new house';
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message Robbie' }), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    expect(sessionStorage.getItem('reel-brief:v1:me:new')).toBe(value);
+    expect(mocks.send).not.toHaveBeenCalled();
+    sessionStorage.removeItem('reel-brief:v1:me:new');
+  });
   it('shows one Thinking status and ignores a dismissed request that finishes during a new chat', async () => {
     const old = deferred(), current = deferred();
     mocks.send.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise);

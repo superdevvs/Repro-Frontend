@@ -1,0 +1,33 @@
+.rs-ui .rs-take-review,
+.rs-ui .rs-take-note {
+  border: 1px solid var(--rs-edge);
+  background: var(--rs-panel);
+  padding: 12px 14px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.rs-ui .rs-take-review summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.rs-ui .rs-take-review ol {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 32dvh;
+  overflow-y: auto;
+}
+.rs-ui .rs-take-review li {
+  padding: 10px 0;
+  border-top: 1px solid var(--rs-edge);
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.rs-ui .rs-take-review img {
+  width: 72px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 7px;
+}

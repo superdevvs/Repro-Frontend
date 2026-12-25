@@ -48,6 +48,7 @@ import { useFootage } from './useFootage';
 import { usePlayer } from './usePlayer';
 import { Library } from './Library';
 import { ReelDialog } from './ReelDialog';
+import { briefKey, useReelBrief } from './reelBriefDraft';
 import { RobbieBrief } from './RobbieBrief';
 import { Replace } from './Replace';
 import { defaultHost, verticalById } from './verticals';
@@ -61,20 +62,12 @@ import { useMediaQuery } from '@/hooks/use-media-query';
 import { FilmStrip } from './ReelFrame';
 import './reels.css';
 import './reels-mobile.css';
+import './reelTheme.css';
 
 type Props = { onExit: () => void; project?: StudioProject };
 import { readRecovery, writeRecovery, recoveryKey, type Snapshot } from './reelRecovery';
 type Overlay =
-  | 'brief'
-  | 'replace'
-  | 'add'
-  | 'takes'
-  | 'photos'
-  | 'export'
-  | 'template'
-  | 'save'
-  | 'leave'
-  | 'options';
+  'brief' | 'replace' | 'add' | 'takes' | 'photos' | 'export' | 'template' | 'save' | 'leave' | 'options';
 const tabs = [
   ['Shots', Film],
   ['Text', Type],
@@ -108,6 +101,7 @@ export default function ReelEditor({ onExit, project }: Props) {
     typeof project?.document?.listing === 'string'
       ? project.document.listing
       : params.get('listing') || undefined;
+  const [briefDraft, setBriefDraft] = useReelBrief(briefKey(String(user.id), initialListing));
   const [key] = useState(
     () =>
       recoveryKey(String(user.id), project?.project_id, initialListing) +
@@ -136,8 +130,8 @@ export default function ReelEditor({ onExit, project }: Props) {
     onSaved: (receipt) => setRevision(receipt.version),
   });
   const [overlay, open] = useState<Overlay>(() =>
-    requested && params.get('start') === 'generate'
-      ? defaultHost(requested.id)
+    (requested || (project && r && !resume)) && params.get('start') === 'generate'
+      ? defaultHost(r?.id ?? requested?.id)
         ? 'takes'
         : 'photos'
       : !project && !resume && params.get('robbie') === '1'
@@ -297,7 +291,12 @@ export default function ReelEditor({ onExit, project }: Props) {
       setCurrent({ recipe: r, editIds: [], listingId });
       past.current = [];
       future.current = [];
-      if (!project) navigate('/marketing-studio/reel/' + studio.id, { replace: true });
+      if (!project) {
+        const next = new URLSearchParams();
+        if (listingId) next.set('listing', listingId);
+        if (takes && mode === 'save') next.set('start', 'generate');
+        navigate('/marketing-studio/reel/' + studio.id + (next.size ? '?' + next : ''), { replace: true });
+      } else if (takes && mode === 'save') modal('photos');
     }
   }
   function leave() {
@@ -321,10 +320,7 @@ export default function ReelEditor({ onExit, project }: Props) {
   useEffect(() => {
     if (!r || overlay || studio.busy) return;
     const shortcut = (e: KeyboardEvent) => {
-      if (
-        e.target instanceof HTMLElement &&
-        e.target.closest('input,textarea,select,[contenteditable=true]')
-      )
+      if (e.target instanceof HTMLElement && e.target.closest('input,textarea,select,[contenteditable=true]'))
         return;
       if (
         e.code === 'Space' &&
@@ -379,7 +375,7 @@ export default function ReelEditor({ onExit, project }: Props) {
         {stamp(time)} / {stamp(total)}
       </output>
       <button
-        title={player.audioAvailable ? "Mute preview" : "Audio preview unavailable in this browser"}
+        title={player.audioAvailable ? 'Mute preview' : 'Audio preview unavailable in this browser'}
         disabled={!player.audioAvailable}
         aria-label="Mute preview"
         aria-pressed={player.muted}
@@ -431,7 +427,10 @@ export default function ReelEditor({ onExit, project }: Props) {
                 }}
               />
               {mobile && (
-                <small>Vertical video · 9:16{dirty ? ' · Unsaved' : saved ? ' · Saved' : ''}</small>
+                <small>
+                  Vertical video · 9:16
+                  {dirty ? ' · Unsaved' : saved ? ' · Saved' : ''}
+                </small>
               )}
             </div>
             {mobile ? (
@@ -439,11 +438,7 @@ export default function ReelEditor({ onExit, project }: Props) {
                 <button aria-label="Video options" onClick={() => modal('options')}>
                   <Ellipsis />
                 </button>
-                <button
-                  aria-label="Review and export"
-                  className="rs-primary"
-                  onClick={() => modal('export')}
-                >
+                <button aria-label="Review and export" className="rs-primary" onClick={() => modal('export')}>
                   Review
                 </button>
               </>
@@ -706,14 +701,17 @@ export default function ReelEditor({ onExit, project }: Props) {
       {overlay === 'brief' && (
         <RobbieBrief
           recipe={r}
-          listing={listing}
+          listing={listing?.id === listingId ? listing : undefined}
+          initialBrief={briefDraft}
+          onBriefChange={setBriefDraft}
           importVideo={footage.importVideo}
           waiting={waiting}
           studio={studio}
-          close={close}
-          adopt={(next, id) => {
-            update(next, id, 0);
-            modal();
+          close={!r && params.get('robbie') === '1' ? onExit : close}
+          adopt={(next, id, order, selected) => {
+            update(next, id, 0, selected);
+            setBriefDraft('');
+            modal(order ? 'photos' : undefined);
           }}
         />
       )}
@@ -733,7 +731,8 @@ export default function ReelEditor({ onExit, project }: Props) {
               Safe areas
             </button>
             <button aria-pressed={player.muted} disabled={!player.audioAvailable} onClick={player.mute}>
-              {player.muted ? <VolumeX /> : <Volume2 />}{player.audioAvailable ? "Mute preview" : "Silent preview"}
+              {player.muted ? <VolumeX /> : <Volume2 />}
+              {player.audioAvailable ? 'Mute preview' : 'Silent preview'}
             </button>
           </div>
           <button onClick={brief}>
@@ -757,6 +756,9 @@ export default function ReelEditor({ onExit, project }: Props) {
       )}
       {takes && !studio.pending && (
         <Takes
+          autoAttach
+          listingId={listingId}
+          listing={listing?.id === listingId ? listing : undefined}
           setupKey={key + ':shots:' + user.role + ':' + r.id + ':' + revision}
           startWithPhotos={overlay === 'photos'}
           casting={castForRecipe}
@@ -867,7 +869,7 @@ export default function ReelEditor({ onExit, project }: Props) {
           )}
           <div className="rs-row">
             <button className="rs-primary" onClick={() => void save('save')}>
-              <Save /> Save
+              <Save /> {takes ? 'Save and review video order' : 'Save'}
             </button>
             <button onClick={() => void save('draft')}>Save draft</button>
             {overlay === 'leave' && <button onClick={goBack}>Discard changes</button>}
@@ -877,8 +879,8 @@ export default function ReelEditor({ onExit, project }: Props) {
       {overlay === 'template' && (
         <ReelDialog title="Save a personal template" close={close}>
           <p>
-            Keep timing, transitions, type and sound for your next project. Text, prompts and private
-            footage are removed. Available in this browser.
+            Keep timing, transitions, type and sound for your next project. Text, prompts and private footage
+            are removed. Available in this browser.
           </p>
           <input
             aria-label="Template name"

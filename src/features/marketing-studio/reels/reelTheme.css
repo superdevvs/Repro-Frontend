@@ -1,0 +1,57 @@
+.dark .rs-ui {
+  --rs-bg: #101012;
+  --rs-panel: #19181c;
+  --rs-soft: #242327;
+  --rs-edge: #3a3741;
+  --rs-dim: #b9b5c0;
+  --reel-tint: #30263b;
+  --reel-accent: #d8b8f5;
+  --reel-on: #21132e;
+  color: #f3f4f6;
+}
+html:not(.dark) .rs-ui {
+  --rs-bg: #f4f6f3;
+  --rs-panel: #fff;
+  --rs-soft: #eff3ef;
+  --rs-edge: #cfdcd5;
+  --rs-dim: #465f56;
+  --reel-tint: #d4ebe1;
+  --reel-accent: #123f35;
+  --reel-on: #fff;
+  color: #182921;
+}
+html .rs-ui {
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
+}
+html .rs-ui h1,
+html .rs-ui.rs-dialog > h2 {
+  font-family: 'Fraunces', 'Playfair Display Variable', Georgia, serif;
+  letter-spacing: -0.035em;
+  font-weight: 450;
+}
+html:not(.dark) .rs-ui :is(h1, h2, h3, b) {
+  color: #182921;
+}
+html:not(.dark) .rs-ui :is(input, textarea, select) {
+  color: #182921;
+  border-color: var(--rs-edge);
+  accent-color: var(--reel-accent);
+}
+html .rs-ui button[aria-pressed='true'],
+html .rs-ui button:not(:disabled):is(:hover, :focus-visible) {
+  background-color: var(--reel-tint);
+  color: var(--reel-accent);
+}
+html body .rs-ui button.rs-primary:not(:disabled) {
+  color: var(--reel-on);
+  background: var(--reel-accent);
+}
+html body .rs-ui button.rs-primary:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+html body .rs-ui :is(button, input, textarea, select, a, summary):focus-visible {
+  outline-color: var(--reel-accent);
+}
+html body .rs-ui a {
+  color: var(--reel-accent);
+}
