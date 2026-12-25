@@ -452,3 +452,17 @@
     height: 38px;
   }
 }
+
+.ps-root .pe-export-status {
+  position: fixed;
+  inset: auto auto max(18px, env(safe-area-inset-bottom)) 50%;
+  transform: translateX(-50%);
+  border-radius: 16px;
+  padding: 12px 18px;
+  background: #15283b;
+  color: white;
+  font-size: 14px;
+  white-space: nowrap;
+  z-index: 15;
+  pointer-events: none;
+}

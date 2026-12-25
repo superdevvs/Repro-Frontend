@@ -41,6 +41,7 @@ import {
 import { EditFields, TextField } from './PrintFields';
 import { PrintTemplatePanel, PrintReview } from './PrintTools';
 import { PrintPreview } from './PrintPreview';
+import { ShareExport } from './ShareExport';
 import { exportArtwork } from './printExport';
 import { sharePrintAssets } from './printStore';
 import { savedHistory } from './printSync';
@@ -93,6 +94,8 @@ export function PrintEditor({
   const [back, flip] = useState(false);
   const [guides, setGuides] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState<File>();
+  const [exporting, setExporting] = useState('');
   const [message, notify] = useState('');
   const [zoom, scale] = useState(1);
   const [future, redo] = useState<Artwork[]>([]);
@@ -108,6 +111,15 @@ export function PrintEditor({
   const format = formats[art.format],
     sheet = paper(art),
     proof = section === 'Proof' && (!phone || mobile);
+  // Invalidate a share as soon as the proof, project or export settings change.
+  useEffect(() => setFile(undefined), [proof, art, back, marks, project.name, scope]);
+  useEffect(() => {
+    // The phone proof panel scrolls independently. Keep the result and share control
+    // beside the buttons instead of leaving errors above the visible area.
+    if (phone && proof && message && inspector.current) {
+      inspector.current.scrollTop = inspector.current.scrollHeight;
+    }
+  }, [phone, proof, message, file]);
   const sign = ['sign', 'sale'].includes(art.format);
   const { data: listings, isFetching } = useQuery({
     queryKey: ['print', scope, q, page],
@@ -236,12 +248,23 @@ export function PrintEditor({
     if (client.pending || disabled) return;
     setBusy(true);
     notify('');
+    setFile(undefined);
+    setExporting(kind.toUpperCase());
     try {
-      await exportArtwork(scope, art, project.name, kind, back, marks);
+      const output = await exportArtwork(scope, art, project.name, kind, back, marks);
+      check();
+      const url = URL.createObjectURL(output);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = output.name;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (phone) setFile(output);
       notify('Download started.');
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Export failed. Please try again.');
     } finally {
+      setExporting('');
       setBusy(false);
     }
   };
@@ -294,6 +317,9 @@ export function PrintEditor({
   return (
     <>
       {client.dialog}
+      {exporting && (
+        <div className="pe-export-status" role="status">Preparing {exporting}…</div>
+      )}
       <fieldset
         disabled={disabled}
         ref={(node) => {
@@ -375,7 +401,7 @@ export function PrintEditor({
               <button onClick={() => expand(false)}>Done</button>
             )}
           </div>
-          {phone && message && section !== 'Project' && status}
+          {phone && message && !proof && section !== 'Project' && status}
           {section === 'Project' ? (
             projectTools
           ) : proof ? (
@@ -401,6 +427,7 @@ export function PrintEditor({
                 toggle={() => setGuides(!guides)}
               />
               {client.pending && <small>Save your Robbie edits before exporting.</small>}
+              {phone && message && status}
               <button className="ps-blue" disabled={client.pending} onClick={() => download('pdf')}>
                 <Download size={15} />
                 PDF{format.sides === 2 ? ' · Both sides' : ''}
@@ -409,6 +436,7 @@ export function PrintEditor({
                 <Download size={15} />
                 PNG · {back ? 'Back' : 'Front'}
               </button>
+              {file && !client.pending && <ShareExport file={file} check={check} />}
               <small>No print order will be submitted.</small>
             </div>
           ) : section === 'Robbie' ? (

@@ -165,7 +165,23 @@ export function PhotoWorkspace({ workspace, preset, busy, error, capabilities, o
     catch (reason) { setLocalError(reason instanceof Error ? reason.message : 'Could not send the editing request.'); }
     finally { setHumanBusy(false); }
   };
-  const actions = running ? <><Button variant="outline" onClick={() => void perform(onCancel)} disabled={busy}>Cancel job</Button><Button data-variant="primary" disabled><Loader2 aria-hidden="true" className="" />{staging ? 'Staging photos' : 'Editing photos'}</Button></> : tool in customPhotoTitles ? <Button variant="outline" onClick={() => { setTool('review'); setView('focus'); }}>Back to review</Button> : view === 'deliver' ? <><Button variant="outline" onClick={() => setView('gallery')}>Back to review</Button><Button data-variant="primary" disabled={!readyCount || busy} onClick={() => void perform(shareReviewed)}><Share2 />Share photos</Button></> : view === 'gallery' || view === 'focus' ? <><Button variant="outline" onClick={() => { setTool('provider'); setView('configure'); }}><SlidersHorizontal />Edit recipe</Button><Button data-variant="primary" disabled={busy || readyCount !== selected.length || selected.length === 0 || (Boolean(workspace.shootId) && requiresReview && !onApproveShoot)} onClick={() => void perform(async () => { const next = { ...withScope(), reviewedOutputIds: [...reviewed] }; await onSave(next); setConfig(next); if (workspace.shootId && requiresReview) await onApproveShoot?.(); setView('deliver'); })}>{workspace.shootId && requiresReview ? 'Approve shoot edits' : 'Finish review'}</Button></> : <><Button variant="outline" disabled={busy} onClick={() => void perform(async () => { const next = { ...withScope(), reviewedOutputIds: [...reviewed] }; await onSave(next); setConfig(next); setNotice('Recipe saved.'); })}>Save</Button><Button data-variant="primary" disabled={blocked} onClick={() => void perform(() => onGenerate(withScope()))}>{busy ? <Loader2 aria-hidden="true" className="" /> : <Sparkles />}{generateLabel}</Button></>;
+  // On phones the inspector is closed during comparison. Keep approval on the
+  // preview and advance only after the user accepts the version they can see.
+  const pending = selected.filter(item => {
+    const output = outputs.get(item.id);
+    return output && !reviewed.has(output.id);
+  });
+  const canChoose = activeOutput && selectedIds.has(active.id) && !reviewed.has(activeOutput.id);
+  const nextReview = pending.find(item => item.id !== active.id);
+  const reviewAction = mobile && view === 'focus' && (canChoose || nextReview) ? (
+    <Button data-variant="primary" disabled={busy} onClick={() => {
+      if (canChoose) markReviewed(activeOutput);
+      if (nextReview) openPhoto(nextReview);
+    }}>
+      {canChoose ? (nextReview ? 'Use and next' : 'Use this photo') : 'Next to review'}
+    </Button>
+  ) : null;
+  const actions = running ? <><Button variant="outline" onClick={() => void perform(onCancel)} disabled={busy}>Cancel job</Button><Button data-variant="primary" disabled><Loader2 aria-hidden="true" className="" />{staging ? 'Staging photos' : 'Editing photos'}</Button></> : tool in customPhotoTitles ? <Button variant="outline" onClick={() => { setTool('review'); setView('focus'); }}>Back to review</Button> : view === 'deliver' ? <><Button variant="outline" onClick={() => setView('gallery')}>Back to review</Button><Button data-variant="primary" disabled={!readyCount || busy} onClick={() => void perform(shareReviewed)}><Share2 />Share photos</Button></> : view === 'gallery' || view === 'focus' ? <><Button variant="outline" onClick={() => { setTool('provider'); setView('configure'); }}><SlidersHorizontal />Edit recipe</Button>{reviewAction ?? (<Button data-variant="primary" disabled={busy || readyCount !== selected.length || selected.length === 0 || (Boolean(workspace.shootId) && requiresReview && !onApproveShoot)} onClick={() => void perform(async () => { const next = { ...withScope(), reviewedOutputIds: [...reviewed] }; await onSave(next); setConfig(next); if (workspace.shootId && requiresReview) await onApproveShoot?.(); setView('deliver'); })}>{workspace.shootId && requiresReview ? 'Approve shoot edits' : 'Finish review'}</Button>)}</> : <><Button variant="outline" disabled={busy} onClick={() => void perform(async () => { const next = { ...withScope(), reviewedOutputIds: [...reviewed] }; await onSave(next); setConfig(next); setNotice('Recipe saved.'); })}>Save</Button><Button data-variant="primary" disabled={blocked} onClick={() => void perform(() => onGenerate(withScope()))}>{busy ? <Loader2 aria-hidden="true" className="" /> : <Sparkles />}{generateLabel}</Button></>;
   const providerTitle = staging ? 'Virtual staging' : tool === 'geometry' ? 'Lens & perspective' : tool === 'scene' ? 'Scene details' : preset.name;
   const settings = <>
     {!availability.ready && <p className="v4-inline-error">{availability.reason || 'This edit is not configured yet.'}</p>}

@@ -49,6 +49,15 @@ function setup(initial = '/accounts?role=client') {
 afterEach(() => { cleanup(); vi.clearAllMocks(); window.localStorage.clear(); });
 
 describe('contextual header and page integration', () => {
+  it('keeps binding-only searches out of standalone editors without hiding normal filters', () => {
+    const field = <PageSearch searchId="studio-home" scope="studio" scopeLabel="Studio" />;
+    const view = render(React.cloneElement(field, { hidden: true }));
+    expect(view.container.querySelector('input')).toBeNull();
+    view.rerender(field);
+    expect(screen.getByRole('textbox')).toBeTruthy();
+  });
+
+
   it('live filters the page, preserves its filters, and restores results when cleared', async () => {
     const user = userEvent.setup(); setup();
     const input = await screen.findByPlaceholderText('Search accounts…');

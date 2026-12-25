@@ -10,8 +10,10 @@ import Workspace from './StudioWorkspace';
 vi.mock('@/services/api', () => ({ apiClient: {} }));
 vi.mock('./StudioReview', () => ({ Review: () => null }));
 vi.mock('./Editor', () => ({
-  Editor: ({ title, status, onTitleChange, onSave, onBack, isSessionCurrent, onUpload, onImportMedia, onChange }: EditorProps) => (
+  Editor: ({ media, design, title, status, onTitleChange, onSave, onBack, isSessionCurrent, onUpload, onImportMedia, onChange }: EditorProps) => (
     <>
+      <output data-testid="assets">{media?.map((m) => m.id).join(',')}</output>
+      <output data-testid="pages">{design.scenes.map((s) => s.media?.url || '-').join(',')}</output>
       <input aria-label="Title" value={title} onChange={(e) => onTitleChange?.(e.target.value)} />
       <span data-testid="save-state">{status}</span>
       <button onClick={onBack}>Back</button>
@@ -201,4 +203,52 @@ it('cancels a failed exit when editing resumes and never offers blind retry on a
   expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
   expect(screen.getByTestId('save-state').textContent).toBe('Unsaved changes');
   expect(sessionStorage.getItem('social-edits:client:one')).toContain('Latest change');
+});
+
+function pendingDraft(video = false) {
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL(file: Blob) { return 'blob:' + file.size; }
+    static revokeObjectURL() {}
+  });
+  const media = ['a', 'b', 'c', 'd', 'e'].map((id) => ({
+    id, name: id, url: '', kind: video ? 'video' as const : 'image' as const,
+  }));
+  const row = {
+    id: 'one', version: 1, updatedAt: '',
+    ...packDesign('Test draft', createDesign(video ? 'reel' : 'carousel', media), null),
+  };
+  vi.spyOn(studio, 'load').mockResolvedValue(row);
+  const waiting = new Map<string, (bytes: number) => void>();
+  const asset = vi.spyOn(studio, 'asset').mockImplementation((id) => new Promise<Blob>((resolve, reject) => {
+    waiting.set(id, (bytes) => {
+      if (!bytes) reject(new Error('Missing photo'));
+      else resolve(new Blob([new Uint8Array(bytes)], { type: video ? 'video/mp4' : 'image/jpeg' }));
+    });
+  }));
+  return { view: open(), asset, waiting };
+}
+
+it('loads three photos at a time, preserving draft order and failed page placeholders', async () => {
+  const { asset, waiting } = pendingDraft();
+  await waitFor(() => expect(asset).toHaveBeenCalledTimes(3));
+  waiting.get('b')!(0);
+  await waitFor(() => expect(asset).toHaveBeenCalledTimes(4));
+  waiting.get('d')!(4);
+  await waitFor(() => expect(asset).toHaveBeenCalledTimes(5));
+  waiting.get('e')!(5);
+  waiting.get('c')!(3);
+  waiting.get('a')!(1);
+  expect((await screen.findByTestId('assets')).textContent).toBe('a,c,d,e');
+  expect(screen.getByTestId('pages').textContent).toBe('blob:1,-,blob:3,blob:4,blob:5');
+});
+
+it.each([true, false])('stops queued media requests when leaving a draft with video=%s', async (video) => {
+  const { view, waiting, asset } = pendingDraft(video);
+  const started = video ? 1 : 3;
+  await waitFor(() => expect(asset).toHaveBeenCalledTimes(started));
+  view.unmount();
+  for (const finish of waiting.values()) finish(1);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(asset).toHaveBeenCalledTimes(started);
+  expect(asset.mock.calls.every(([, signal]) => signal?.aborted)).toBe(true);
 });

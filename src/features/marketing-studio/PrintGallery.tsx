@@ -369,6 +369,7 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
             {(phone ? [featured[0], featured[1], featured[2], featured[4]] : featured).map((o, i) => (
               <Card
                 key={o.group}
+                aria={phone ? phoneFormats[i].join(' ') : undefined}
                 title={phone ? phoneFormats[i][0] : o.group}
                 sub={phone ? phoneFormats[i][1] : all.filter((c) => c.group === o.group).length + ' designs'}
                 click={() => navigate(o.group)}

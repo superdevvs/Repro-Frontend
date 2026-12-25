@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import PublicationEditor from './PublicationEditor';
+import * as printStore from '../printStore';
+import { blankBrand } from '../printModel';
 import { initialDocument, photo } from './publication';
 import { studio } from '../social/studioApi';
 import type { StudioProject } from '../studioProject';
@@ -248,4 +250,43 @@ it('advances one chapter per tap in the phone reading view', () => {
   expect(screen.getByRole('article')).toHaveTextContent('First impressions.');
   fireEvent.click(next);
   expect(screen.getByRole('article')).toHaveTextContent('Room to gather.');
+});
+
+it('uses the saved identity only on request, preserving the template and supporting undo', async () => {
+  const brand = {
+    ...blankBrand,
+    firm: 'Reed & Co.',
+    agent: 'Morgan Reed',
+    phone: '202-555-0177',
+    ink: '#103d3d',
+  };
+  const load = vi.spyOn(printStore, 'loadLibrary').mockResolvedValue({ projects: [], brand });
+  const d = initialDocument('presentation', false, 'Original contact');
+  open(d);
+  press('Brand');
+  const useKit = await screen.findByRole('button', { name: 'Use Brand Kit details' });
+  expect(load).toHaveBeenCalledWith('42');
+  expect(screen.getByLabelText('Brand or section line')).toHaveValue(d.brand);
+  fireEvent.click(useKit);
+  expect(screen.getByLabelText('Brand or section line')).toHaveValue(brand.firm);
+  expect(screen.getByLabelText('Contact or disclosure')).toHaveValue('Morgan Reed · 202-555-0177');
+  const saved = JSON.parse(sessionStorage.getItem('publication:v1:42:presentation:test')!);
+  expect(saved.doc.ink).toBe(brand.ink);
+  press('Undo');
+  expect(screen.getByLabelText('Brand or section line')).toHaveValue(d.brand);
+  expect(screen.getByLabelText('Contact or disclosure')).toHaveValue(d.contact);
+});
+
+it('keeps the book ink and contact when the saved color lacks contrast or the contact is absent', async () => {
+  const d = initialDocument('book', false, 'Original contact');
+  vi.spyOn(printStore, 'loadLibrary').mockResolvedValue({
+    projects: [],
+    brand: { ...blankBrand, firm: 'Walker Homes', ink: '#f5efe3' },
+  });
+  open(d);
+  press('Brand');
+  fireEvent.click(await screen.findByRole('button', { name: 'Use Brand Kit details' }));
+  expect(screen.getByText(/Keeping the template ink/)).toBeVisible();
+  const saved = JSON.parse(sessionStorage.getItem('publication:v1:42:presentation:test')!);
+  expect(saved.doc).toMatchObject({ ink: d.ink, contact: d.contact, brand: 'Walker Homes' });
 });

@@ -393,3 +393,24 @@ describe('photo generation scope and selected versions', () => {
     expect(reopened.container.querySelector('.v4-media-card img')).toHaveAttribute('src', 'https://media.test/exterior-v1.jpg');
   });
 });
+
+it('lets phone users review one version at a time without opening edit settings', async () => {
+  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  const props = makeProps();
+  props.workspace.media.push({ id: 'b', name: 'Interior', kind: 'image', url: '/b.jpg', thumbnailUrl: '/b.jpg' });
+  props.workspace.config.frames.push({ mediaId: 'b', duration: 5, method: 'fit' });
+  props.workspace.status = 'completed';
+  props.workspace.outputs = ['a', 'b'].map(mediaId => ({
+    id: mediaId + '-edited', mediaId, kind: 'image', status: 'completed', version: 1, url: '/edited.jpg',
+  }));
+  const { container } = render(<PhotoWorkspace {...props} />);
+  const actions = within(container.querySelector('.v4-editor-mobile-actions') as HTMLElement);
+  fireEvent.click(screen.getByRole('button', { name: 'Focus' }));
+  fireEvent.click(actions.getByRole('button', { name: 'Use and next' }));
+  expect(props.onSave).not.toHaveBeenCalled();
+  fireEvent.click(actions.getByRole('button', { name: 'Use this photo' }));
+  fireEvent.click(actions.getByRole('button', { name: 'Finish review' }));
+  await waitFor(() => expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({
+    reviewedOutputIds: ['a-edited', 'b-edited'],
+  })));
+});

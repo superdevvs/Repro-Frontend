@@ -262,3 +262,55 @@ test('keeps a logo across reload when local storage rejects File objects', async
   await expect(page.getByLabel('Business card back')).toHaveAttribute('width', '1500');
   await check(page, 'restored-logo');
 });
+
+test('a failed mobile export stays visible and sharing uses the retried file', async ({ page }) => {
+  const shared: { name: string; type: string; digest: string }[] = [];
+  await page.exposeFunction('recordPrintShare', (value: (typeof shared)[number]) => shared.push(value));
+  await page.addInitScript(() => {
+    const encode = HTMLCanvasElement.prototype.toBlob;
+    let fail = true;
+    HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+      if (fail && this.width > 1700 && type === 'image/jpeg') {
+        fail = false;
+        callback(null);
+        return;
+      }
+      encode.call(this, callback, type, quality);
+    };
+    Object.defineProperty(navigator, 'canShare', { value: () => true });
+    Object.defineProperty(navigator, 'share', {
+      value: async ({ files }: ShareData) => {
+        const file = files![0];
+        const bytes = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+        const digest = Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
+        const bridge = window as Window & { recordPrintShare?: (data: object) => Promise<void> };
+        await bridge.recordPrintShare!({ name: file.name, type: file.type, digest });
+      },
+    });
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(root + '?template=postcard');
+  await button(page, 'Export').tap();
+  const pdf = button(page, /^PDF/);
+  const share = button(page, 'Share PDF');
+  await pdf.tap();
+  await expect(page.getByText(/too large for the browser/)).toBeInViewport({ ratio: 1 });
+  await expect(share).toHaveCount(0);
+
+  const [download] = await Promise.all([page.waitForEvent('download'), pdf.tap()]);
+  await expect(share).toBeInViewport({ ratio: 1 });
+  await share.tap();
+  await expect.poll(() => shared.length).toBe(1);
+  const { createHash } = await import('node:crypto');
+  const { readFile } = await import('node:fs/promises');
+  expect(shared[0]).toEqual({
+    name: download.suggestedFilename(),
+    type: 'application/pdf',
+    digest: createHash('sha256').update(await readFile(await download.path())).digest('hex'),
+  });
+  await page.getByLabel('Crop marks for PDF').check();
+  await expect(share).toHaveCount(0);
+  await button(page, 'Done').tap();
+  await button(page, 'Export').tap();
+  await expect(share).toHaveCount(0);
+});

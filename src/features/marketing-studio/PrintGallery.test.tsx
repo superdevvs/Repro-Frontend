@@ -9,7 +9,10 @@ vi.mock('./PrintPreview', () => ({
   PrintPreview: ({ back }: { back: boolean }) => <span>{back ? 'Reverse artwork' : 'Front artwork'}</span>,
 }));
 vi.mock('./media', () => ({ useStudioMedia: () => ({ selection: [], openMedia: vi.fn() }) }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 function Path() {
   const location = useLocation();
   return <output data-testid="path">{location.pathname + location.search}</output>;
@@ -59,4 +62,16 @@ it('opens the selected motion design with the linked listing', () => {
   expect(screen.getByTestId('path')).toHaveTextContent(
     '/marketing-studio/presentation?design=residence&motion=1&listing=abc',
   );
+});
+
+it('names phone formats without sample text from the artwork', () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  open('Overview');
+  for (const name of ['Slides Presentation', 'Books Property book']) {
+    expect(screen.getByRole('button', { name })).toBeVisible();
+  }
 });

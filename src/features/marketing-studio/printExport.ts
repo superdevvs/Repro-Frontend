@@ -26,22 +26,22 @@ export async function exportArtwork(
     const result = drawPage(canvas, art, images, side, 300);
     if (result.warnings.length) throw new Error(result.warnings[0]);
   };
+  const encode = (type: 'image/jpeg' | 'image/png') =>
+    new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (blob) => {
+          if (blob?.type === type && blob.size) resolve(blob);
+          else reject(new Error('This page is too large for the browser.'));
+        },
+        type,
+        0.97,
+      );
+    });
   try {
     if (kind === 'png') {
       render(back);
-      const blob = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob(
-          (b) => (b ? resolve(b) : reject(new Error('This page is too large for the browser.'))),
-          'image/png',
-        ),
-      );
-      const url = URL.createObjectURL(await tagPrintPng(blob));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename + (back ? ' - back' : ' - front') + '.png';
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      return;
+      const png = await tagPrintPng(await encode('image/png'));
+      return new File([png], filename + (back ? ' - back' : ' - front') + '.png', { type: png.type });
     }
     const { jsPDF } = await import('jspdf');
     const landscape = sheet.w > sheet.h;
@@ -52,8 +52,9 @@ export async function exportArtwork(
     for (let i = 0; i < formats[art.format].sides; i++) {
       render(i === 1);
       if (i) pdf.addPage(format, orientation);
-      const image = canvas.toDataURL('image/jpeg', 0.97);
-      if (!image.startsWith('data:image/jpeg')) throw new Error('This page is too large for the browser.');
+      // Let the browser encode asynchronously and avoid a second, base64 copy of the sheet.
+      const jpeg = await encode('image/jpeg');
+      const image = new Uint8Array(await jpeg.arrayBuffer());
       pdf.addImage(image, 'JPEG', margin, margin, sheet.w, sheet.h);
       if (marks) {
         // Trim marks align with the finished sheet and stay entirely outside the bleed.
@@ -68,7 +69,7 @@ export async function exportArtwork(
         }
       }
     }
-    await pdf.save(filename + '.pdf', { returnPromise: true });
+    return new File([pdf.output('blob')], filename + '.pdf', { type: 'application/pdf' });
   } finally {
     canvas.width = canvas.height = 0;
   }

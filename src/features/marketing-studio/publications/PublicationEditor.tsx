@@ -1,3 +1,5 @@
+import { ShareExport } from '../ShareExport';
+import { PublicationBrandKit } from './PublicationBrandKit';
 import { useStudioMedia } from '../media';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { PublicationHeader, PublicationStrip, PublicationOutlineTools } from './PublicationControls';
@@ -182,6 +184,11 @@ function Workspace({
   const [full, setFull] = useState(false);
   const [zoom, scale] = useState(1);
   const [progress, percent] = useState<number>();
+  const [exported, setExported] = useState<{ doc: Publication; kind: OutputKind; file: File }>();
+  // A file belongs only to the revision it was made from, and may be a large video.
+  useEffect(() => {
+    setExported(undefined);
+  }, [d]);
   const [working, block] = useState(!!listingId);
   const [playing, present] = useState(false);
   const [error, fail] = useState('');
@@ -362,6 +369,7 @@ function Workspace({
     const signal = check();
     signal.addEventListener('abort', detach, { once: true });
     fail('');
+    setExported(undefined);
     percent(0);
     try {
       await document.fonts.ready;
@@ -372,10 +380,10 @@ function Workspace({
       );
       task.signal.throwIfAborted();
       check();
-      saveFile(
-        blob,
-        (d.title.trim() || 'Publication').replace(/[<>:"/\\|?*]/g, '-') + '-' + kind + '.' + extension(kind),
-      );
+      const filename =
+        (d.title.trim() || 'Publication').replace(/[<>:"/\\|?*]/g, '-') + '-' + kind + '.' + extension(kind);
+      saveFile(blob, filename);
+      if (phone) setExported({ doc: d, kind, file: new File([blob], filename, { type: blob.type }) });
     } catch (e) {
       if (!task.signal.aborted) fail(describeError(e));
     } finally {
@@ -417,10 +425,15 @@ function Workspace({
     </button>
   );
   const output = (kind: OutputKind, title: string) => (
-    <button disabled={blocked || studio.pending} onClick={() => download(kind)}>
-      <Download size={15} />
-      {title}
-    </button>
+    <>
+      <button disabled={blocked || studio.pending} onClick={() => download(kind)}>
+        <Download size={15} />
+        {title}
+      </button>
+      {exported?.doc === d && exported.kind === kind && !blocked && !studio.pending && (
+        <ShareExport file={exported.file} check={check} />
+      )}
+    </>
   );
   const warn = studio.pending && (
     <div className="pub-tip">
@@ -681,6 +694,7 @@ function Workspace({
     </>
   ) : panel === 'brand' ? (
     <>
+      <PublicationBrandKit scope={scope} apply={patch} />
       <label>
         Brand or section line
         <input value={d.brand} maxLength={65} onChange={(e) => patch({ brand: e.target.value })} />

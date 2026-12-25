@@ -44,6 +44,8 @@ export function PageSearch({ searchId, scope, scopeLabel, filters, searchResults
       onResultOpen: hasOpener ? openResult : undefined });
   }, [register, unregister, identity, active, key, searchId, scope, scopeLabel, value, onQueryChange, stableFilters, stableResults, searchLoading, searchError, priority, hasOpener, openResult]);
   useEffect(() => () => unregister?.(key), [unregister, key]);
-  if (search?.enabled) return <span hidden data-page-search-binding />;
+  // A binding-only search must not fall back to a visible, focusable input.
+  // The shared Input has display:flex, which overrides the native hidden style.
+  if (search?.enabled || input.hidden) return <span hidden data-page-search-binding />;
   return <Input {...input} value={value} onChange={onChange} />;
 }

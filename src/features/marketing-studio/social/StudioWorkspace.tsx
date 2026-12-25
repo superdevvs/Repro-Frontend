@@ -89,9 +89,23 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       const available = listing?.assets ?? [];
       const byId = new Map<string, SocialMedia>();
       const hydrated: SocialMedia[] = [];
-      for (const key of source.assetIds) {
-        const file = await studio.asset(key, signal).catch(() => null);
-        if (signal.aborted || !current()) return;
+      // Overlap independent image reads without opening every file in a large draft at once.
+      // Keep the original order for the media rail, including unavailable assets.
+      const files = new Map<string, Blob | null>();
+      const keys = [...new Set(source.assetIds)];
+      // Keep large video downloads sequential on memory-constrained phones.
+      const limit = 'scenes' in doc && doc.scenes.some((s) => s.media?.kind === 'video') ? 1 : 3;
+      let next = 0;
+      const loadNext = async () => {
+        while (next < keys.length && !signal.aborted && current()) {
+          const key = keys[next++];
+          files.set(key, await studio.asset(key, signal).catch(() => null));
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(limit, keys.length) }, loadNext));
+      if (signal.aborted || !current()) return;
+      for (const key of keys) {
+        const file = files.get(key);
         const name =
           available.find((s) => s.id === key)?.name ||
           ('scenes' in doc ? doc.scenes.find((s) => s.media?.id === key)?.media?.name : null) ||
