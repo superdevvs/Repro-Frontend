@@ -1,4 +1,5 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useQuery } from '@tanstack/react-query';
 import { PrintGallery } from './PrintGallery';
 import { useStudioMedia } from './media';
@@ -7,6 +8,7 @@ import { studio } from './social/studioApi';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   FileText,
+  ChevronLeft,
   FolderOpen,
   LayoutGrid,
   Mail,
@@ -37,6 +39,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { PrintPreview } from './PrintPreview';
 import { PrintEditor } from './PrintEditor';
 import { BrandFields } from './PrintFields';
+import PrintBrand from './PrintBrand';
 import { StudioSwitcher } from './StudioSwitcher';
 import './print.css';
 
@@ -60,6 +63,7 @@ export function PrintStudio({
   project?: StudioProject;
 }) {
   const [params, setParams] = useSearchParams();
+  const phone = useIsMobile();
   const go = useNavigate();
   const navigateRef = useRef(setParams);
   navigateRef.current = setParams;
@@ -358,7 +362,7 @@ export function PrintStudio({
             key={id + ':' + generation}
             save={save}
             scope={scope}
-            close={() => (paused ? setConflict(true) : navigate('Projects'))}
+            close={() => (paused ? setConflict(true) : navigate(phone && !project ? tab : 'Projects'))}
             resolveConflict={paused ? () => setConflict(true) : undefined}
             copy={(key) => start(key, selected)}
             saveStatus={status}
@@ -391,7 +395,7 @@ export function PrintStudio({
         </p>
       )}
       <section
-        className="ps-root"
+        className={'ps-root' + (phone ? ' ps-library-phone' : '')}
         ref={(node) => {
           content.current = node;
           if (node) node.inert = paused;
@@ -410,8 +414,18 @@ export function PrintStudio({
           ) : (
             <PrintGallery key={tab} {...{ scope, brand, projects, tab, start, navigate }} edit={setId} />
           )
+        ) : phone && tab === 'Brand kit' ? (
+          <PrintBrand
+            {...{ scope, agent, brand }}
+            save={(patch) => persist({ ...library, brand: { ...brand, ...patch } })}
+          />
         ) : (
           <>
+            {phone && (
+              <button className="ps-return" onClick={() => navigate('Overview')}>
+                <ChevronLeft size={18} /> Print Studio
+              </button>
+            )}
             <header className="ps-heading">
               <div>
                 <h1>{tab === 'Brand kit' ? 'Brand kit' : 'Print projects'}</h1>

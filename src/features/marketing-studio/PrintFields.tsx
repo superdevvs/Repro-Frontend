@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { PrintRange } from './PrintRange';
+import { LayerFontPicker } from './LayerFontPicker';
 import { useStudioMedia } from './media';
 import { Upload } from 'lucide-react';
 import { formats, type Artwork, type Brand } from './printModel';
@@ -239,13 +240,22 @@ export function EditFields({
         <label>
           Display type
           <select
-            value={art.serif ? 'serif' : 'sans'}
-            onChange={(e) => save({ serif: e.target.value === 'serif' })}
+            value={art.headingFont ? 'custom' : art.serif ? 'serif' : 'sans'}
+            onChange={(e) => save({ serif: e.target.value === 'serif', headingFont: '' })}
           >
             <option value="serif">Georgia</option>
             <option value="sans">Arial</option>
+            {art.headingFont && <option value="custom">{art.headingFont}</option>}
           </select>
         </label>
+      )}
+      <strong>Heading font</strong>
+      <LayerFontPicker
+        value={art.headingFont || (art.serif ? 'Georgia' : 'Arial')}
+        onChange={(headingFont) => save({ headingFont })}
+      />
+      {(art.bodyFont || art.accentFont) && (
+        <button onClick={() => save({ bodyFont: '', accentFont: '' })}>Reset body and accent fonts</button>
       )}
       <label>
         Headline size · {Math.round(art.fontScale * 100)}%

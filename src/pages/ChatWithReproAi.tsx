@@ -169,7 +169,7 @@ const ChatWithReproAi = () => {
     if (route.startsWith('/availability')) return 'availability';
     if (route.startsWith('/accounting')) return 'accounting';
     if (route.startsWith('/invoices')) return 'invoices';
-    if (route.startsWith('/ai-editing')) return 'ai_editing';
+    if (route.startsWith('/marketing-studio/listing')) return 'ai_editing';
     if (route.startsWith('/reports')) return 'reports';
     if (route.startsWith('/settings')) return 'settings';
     if (route.startsWith('/chat-with-reproai')) return 'chat';

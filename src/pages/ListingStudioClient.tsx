@@ -15,7 +15,8 @@ import { listingStudioClient, studioCheckoutUrl } from '@/services/listingStudio
 import type { StudioOrder, StudioService } from '@/types/listingStudioClient';
 import { useStudioAccount } from '@/hooks/useStudioAccount';
 import { studioClientScope } from '@/lib/studioBillingAccess';
-import { StudioSwitcher } from '@/features/marketing-studio/StudioSwitcher';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { DashboardReturn, StudioSwitcher } from '@/features/marketing-studio/StudioSwitcher';
 import type { StudioMediaItem } from '@/features/marketing-studio/media';
 import { ListingGallery } from '@/features/marketing-studio/ListingGallery';
 import studioStyles from '@/features/marketing-studio/StudioSwitcher.module.css';
@@ -35,6 +36,7 @@ export default function ListingStudioClient() {
 function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly: boolean }) {
   const queryClient = useQueryClient(); const [params, setParams] = useSearchParams();
   const { user } = useAuth();
+  const mobile = useIsMobile();
   const tab = params.get('tab');
   const activeTab = tab && tabs.includes(tab) ? tab
     : !readOnly && (tab === 'listing' || (!tab && params.has('listing'))) ? 'listing' : 'new';
@@ -110,6 +112,7 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
 
   const canvas = (activeTab === 'photos' && Boolean(selectedOrderId)) || (activeTab === 'new' && Boolean(file) && !revision);
   const newEdit = () => { setRevision(null); setFile(null); changeTab('new'); };
+  const landing = mobile && !readOnly && activeTab === 'new' && !file && !revision && !recovering;
   const pageRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     // The dashboard keeps the same scroll container across tab query changes.
@@ -117,8 +120,9 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
     if (main && !canvas) main.scrollTop = 0;
   }, [activeTab, canvas]);
 
-  return <div ref={pageRef} className={canvas ? 'studio-client-page flex min-h-0 flex-1 flex-col' : studioStyles.page + ' studio-client-page flex min-w-0 flex-auto flex-col'}>
+  return <div ref={pageRef} className={canvas ? 'studio-client-page flex h-full min-h-0 flex-1 flex-col' : [studioStyles.page, landing ? studioStyles.hub : studioStyles.inset, 'studio-client-page flex min-w-0 flex-auto flex-col'].join(' ')}>
     {!canvas && !readOnly && <StudioSwitcher />}
+    {readOnly && <DashboardReturn/>}
     {readOnly && <div className="flex shrink-0 items-center gap-2 rounded-xl border bg-muted/40 px-3 py-2 text-xs leading-5 text-muted-foreground sm:text-sm">
       <Eye aria-hidden="true" className="h-4 w-4 shrink-0" />
       <p><strong className="font-medium text-foreground">Read-only preview.</strong> Editing, downloads and billing changes are disabled.</p>
@@ -131,7 +135,7 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
       {error && <p role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">{error}</p>}
       {paymentNotice && <p role="status" className="rounded-xl border bg-muted/50 p-4 text-sm">{paymentNotice}</p>}
       <Tabs value={activeTab} onValueChange={tab => changeTab(tab)} className={canvas ? 'flex min-h-0 flex-1 flex-col' : 'studio-client-tabs flex flex-auto flex-col'}>
-        {!canvas && (
+        {!canvas && !landing && (
           <TabsList aria-label="Listing Studio" className="studio-client-dock">
             <TabsTrigger value="new"><House />Studio home</TabsTrigger>
             {!readOnly && <TabsTrigger value="listing"><Images />Photo ideas</TabsTrigger>}

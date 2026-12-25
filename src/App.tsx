@@ -1,3 +1,4 @@
+import { canOpenMarketing } from '@/utils/listingStudio';
 import '@/services/api'; // Register auth/impersonation interceptors before dashboard effects.
 import { initializeDashboardInstall } from '@/hooks/useDashboardInstall';
 import { AppMediaDialogHosts } from '@/app/AppMediaDialogHosts';
@@ -91,7 +92,7 @@ const ListingStudioPaymentRequest = lazy(() => import('./pages/ListingStudioPaym
 const ListingStudioRevisions = lazy(() => import('./pages/ListingStudioRevisions'));
 const ExclusiveListingDetails = lazy(() => import('./pages/ExclusiveListingDetails'));
 const ChatWithReproAi = lazy(() => import('./pages/ChatWithReproAi'));
-const AiEditing = lazy(() => import('./pages/AiEditing'));
+const ListingWorkspace = lazy(() => import('./features/marketing-studio/ListingWorkspace'));
 const PermissionSettings = lazy(() => import('./pages/PermissionSettings'));
 const AddressLookupDemo = lazy(() => import('./components/AddressLookupDemo'));
 const ClientPortal = lazy(() => import('./components/clients/ClientPortal'));
@@ -201,6 +202,22 @@ const DashboardShell = () => {
     </DashboardLayout>
   );
 };
+
+function LegacyEditingLink() {
+  const { search, hash } = useLocation();
+  const { role, user } = useAuth();
+  const home = !search && !canOpenMarketing(user?.role ?? role) ? '?section=image' : search;
+  return <Navigate replace to={'/marketing-studio/listing' + home + hash} />;
+}
+
+function ListingEntry() {
+  const query = new URLSearchParams(useLocation().search);
+  // Preserve the original permission boundary for staff workspaces and shoot links.
+  if (['workspace', 'section', 'rec', 'wf', 'd'].some(key => query.has(key))) {
+    return <PermissionRoute resource="ai-editing"><ListingWorkspace /></PermissionRoute>;
+  }
+  return <MarketingListing />;
+}
 
 function LegacySchedulingSettingsRoute() {
   const { role } = useAuth();
@@ -565,6 +582,14 @@ const AppRoutes = () => {
         // </ProtectedRoute>
        } />
 
+      <Route element={<ProtectedRoute><MarketingMediaLayout /></ProtectedRoute>}>
+        <Route path="/marketing-studio/:format?/:projectId?" element={<MarketingStudio />} />
+        <Route path="/marketing-studio/listing" element={<ListingEntry />} />
+        <Route path="/marketing-studio/listing/manage/:clientId?" element={<MarketingListing manage />} />
+        <Route path="/listing-studio" element={<LegacyListingRoute />} />
+        <Route path="/marketing-studio/social/*" element={<SocialStudio />} />
+        <Route path="/ai-editing" element={<LegacyEditingLink />} />
+      </Route>
       <Route element={
         <ProtectedRoute>
           <DashboardShell />
@@ -572,13 +597,6 @@ const AppRoutes = () => {
       }>
       <Route path="/search" element={<ProtectedRoute loadingFallback={<DashboardRouteFallback />}><SearchPage /></ProtectedRoute>} />
       <Route path="/listing-studio/free-edits" element={<PermissionRoute resource="support"><ListingStudioFreeEdits /></PermissionRoute>} />
-      <Route element={<MarketingMediaLayout />}>
-      <Route path="/marketing-studio/:format?/:projectId?" element={<MarketingStudio />} />
-      <Route path="/marketing-studio/listing" element={<MarketingListing />} />
-      <Route path="/marketing-studio/listing/manage/:clientId?" element={<MarketingListing manage />} />
-      <Route path="/listing-studio" element={<LegacyListingRoute />} />
-      <Route path="/marketing-studio/social/*" element={<SocialStudio />} />
-      </Route>
       <Route path="/listing-studio/manage/:clientId?" element={<LegacyListingRoute manage />} />
       <Route path="/listing-studio/payment-requests/:requestId" element={<ListingStudioPaymentRequest />} />
       <Route path="/listing-studio/revisions" element={<ListingStudioRevisions />} />
@@ -679,11 +697,6 @@ const AppRoutes = () => {
         </PermissionRoute>
       } />
       <Route path="/support" element={<Navigate to={supportInboxRedirect(location.search, location.hash)} replace />} />
-      <Route path="/ai-editing" element={
-        <PermissionRoute resource="ai-editing">
-          <AiEditing />
-        </PermissionRoute>
-      } />
       <Route path={LEGACY_SCHEDULING_SETTINGS_PATH} element={
         <PermissionRoute resource="scheduling-settings">
           <LegacySchedulingSettingsRoute />

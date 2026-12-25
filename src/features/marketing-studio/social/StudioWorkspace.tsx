@@ -347,6 +347,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
             }}
           >
             <Editor
+              scope={scope}
               unavailable={design.scenes.some((s) => !!s.media && !s.media.url)}
               title={title}
               design={design}

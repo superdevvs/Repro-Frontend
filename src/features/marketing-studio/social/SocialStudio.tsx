@@ -1,3 +1,5 @@
+import { useIsMobile } from '@/hooks/use-mobile';
+import { MobileSocialBack, MobileSocialHub } from './SocialMobile';
 import { canOpenMarketing } from '@/utils/listingStudio';
 import { lazy, Suspense, useState } from 'react';
 import { Link, NavLink, Navigate, Routes, Route, useNavigate, useSearchParams } from 'react-router-dom';
@@ -23,6 +25,7 @@ import { Accounts, Calendar, Automations } from './StudioManage';
 import { StudioSwitcher } from '../StudioSwitcher';
 import styles from '../StudioSwitcher.module.css';
 import './studio.css';
+import './socialMobile.css';
 
 const Workspace = lazy(() => import('./StudioWorkspace'));
 const tabs = [
@@ -38,6 +41,9 @@ export default function SocialStudio() {
   return <StudioShell key={user.id} scope={String(user.id)} />;
 }
 export function StudioShell({ scope }: { scope: string }) {
+  const mobile = useIsMobile();
+  const [params] = useSearchParams();
+  const gallery = params.has('format') && !params.has('view');
   const { data, hasNextPage, fetchNextPage, isFetching, error, refetch } = useInfiniteQuery({
     queryKey: ['social', scope, 'posts'],
     initialPageParam: 1,
@@ -63,16 +69,26 @@ export function StudioShell({ scope }: { scope: string }) {
         <Route
           path="*"
           element={
-            <div className={styles.page}>
-              <StudioSwitcher label="Social Media Studio">
-                {tabs.map(([path, TabIcon, label]) => (
-                  <NavLink key={label} end to={root + path}>
-                    <TabIcon size={17} aria-hidden="true" />
-                    {label}
-                    {path === '/calendar' && ready > 0 && <b>{ready}</b>}
-                  </NavLink>
-                ))}
-              </StudioSwitcher>
+            <div className={mobile ? 'sg-shell-mobile' + (gallery ? ' sg-full-page' : '') : styles.page}>
+              {(!mobile || !gallery) && (
+                <StudioSwitcher label="Social Media Studio">
+                  {tabs.map(([path, TabIcon, label]) => (
+                    <NavLink key={label} end to={root + path}>
+                      <TabIcon size={17} aria-hidden="true" />
+                      {label}
+                      {path === '/calendar' && ready > 0 && <b>{ready}</b>}
+                    </NavLink>
+                  ))}
+                </StudioSwitcher>
+              )}
+              {mobile && (
+                <Routes>
+                  {tabs.slice(1).map(([path, , title]) => (
+                    <Route key={path} path={path.slice(1)} element={<MobileSocialBack title={title} />} />
+                  ))}
+                  <Route path="*" element={null} />
+                </Routes>
+              )}
               {error && (
                 <button className="ss-error" onClick={() => refetch()}>
                   Calendar unavailable. Retry
@@ -104,14 +120,18 @@ export function StudioShell({ scope }: { scope: string }) {
 }
 
 function Home({ scope, posts }: { scope: string; posts: Post[] }) {
+  const mobile = useIsMobile();
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const format =
     socialFormats.find((k) => k === params.get('format')) ??
     (params.get('create') === 'carousel' ? 'carousel' : 'post');
-  const screen =
-    params.get('view') ||
-    (params.has('create') || (params.has('listing') && !params.has('format')) ? 'listing' : 'ideas');
+  const hub =
+    mobile && !params.has('format') && !params.has('create') && !params.has('view') && !params.has('robbie');
+  const screen = hub
+    ? 'home'
+    : params.get('view') ||
+      (params.has('create') || (params.has('listing') && !params.has('format')) ? 'listing' : 'ideas');
   function showView(view: string) {
     const next = new URLSearchParams(params);
     next.set('format', format);
@@ -146,9 +166,9 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
   });
   const [draftPage, setDraftPage] = useState(1);
   const drafts = useQuery({
-    queryKey: ['social', scope, 'drafts', draftPage],
-    queryFn: () => studio.designs(draftPage),
-    enabled: screen === 'recent' || screen === 'listing',
+    queryKey: ['social', scope, 'drafts', hub ? 1 : draftPage],
+    queryFn: () => studio.designs(hub ? 1 : draftPage),
+    enabled: hub || screen === 'recent' || screen === 'listing',
     retry: 1,
     gcTime: 0,
   });
@@ -198,9 +218,33 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
       setSaving(false);
     }
   }
+  if (hub)
+    return (
+      <>
+        <MobileSocialHub
+          drafts={drafts.data ?? []}
+          posts={posts}
+          loading={drafts.isLoading}
+          failed={drafts.isError}
+          retry={drafts.refetch}
+          recent={() => {
+            setDraftPage(1);
+            showView('recent');
+          }}
+        />
+        <nav className="sg-manage" aria-label="Manage publishing">
+          {tabs.slice(1).map(([path, TabIcon, label]) => (
+            <Link key={path} to={root + path}>
+              <TabIcon size={18} />
+              {label}
+            </Link>
+          ))}
+        </nav>
+      </>
+    );
   return (
     <div className={format === 'vertical-videos' ? 'sg-video-page' : 'ss-page sg-page'}>
-      <SocialFormats format={format} />
+      {(!mobile || format === 'vertical-videos') && <SocialFormats format={format} />}
       {format !== 'vertical-videos' && screen !== 'listing' && screen !== 'recent' && (
         <SocialGallery
           key={format}
@@ -211,12 +255,16 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
           blank={() => openBlank(true)}
         />
       )}
-      {format !== 'vertical-videos' && (screen === 'listing' || screen === 'recent') && (
-        <button className="ss-btn sg-back" onClick={() => showView('ideas')}>
-          <Icon name="ArrowLeft" />
-          Back to ideas
-        </button>
-      )}
+      {format !== 'vertical-videos' &&
+        (screen === 'listing' || screen === 'recent') &&
+        (mobile ? (
+          <MobileSocialBack title={screen === 'recent' ? 'My designs' : 'From a listing'} />
+        ) : (
+          <button className="ss-btn sg-back" onClick={() => showView('ideas')}>
+            <Icon name="ArrowLeft" />
+            Back to ideas
+          </button>
+        ))}
       {error && (
         <p className="ss-error" role="alert">
           {error}

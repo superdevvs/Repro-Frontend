@@ -19,6 +19,8 @@ import {
 import { clamp, isVertical, type SocialDesign, type SocialScene, type SocialTemplate } from './editorModel';
 
 export type Panel =
+  | 'Layers'
+  | 'More'
   | 'Elements'
   | 'Robbie'
   | 'Design'

@@ -1,4 +1,6 @@
 import { useStudioSession } from './social/useStudioSession';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { PrintMobileHeader, PrintMobileView, PrintMobileTools } from './PrintMobile';
 import { styleAccent } from './studioProject';
 import { useLayers } from './useLayers';
 import { useEffect, useRef, useState } from 'react';
@@ -22,6 +24,8 @@ import {
   BookOpen,
   History,
   Printer,
+  Pencil,
+  Square,
 } from 'lucide-react';
 import {
   formats,
@@ -75,6 +79,10 @@ export function PrintEditor({
   resolveConflict?: () => void;
 }) {
   const [params] = useSearchParams();
+  const phone = useIsMobile();
+  const [full, setFull] = useState(false);
+  const [marks, setMarks] = useState(false);
+  const inspector = useRef<HTMLElement>(null);
   const { expired, check } = useStudioSession(scope);
   const [section, show] = useState(
     params.has('robbie') ? 'Robbie' : project.art.format === 'card' ? 'Brand' : 'Text',
@@ -90,10 +98,13 @@ export function PrintEditor({
   const [page, setPage] = useState(1);
   const [version, selectVersion] = useState(project.version || 1);
   const [mobile, expand] = useState(params.has('robbie'));
+  useEffect(() => {
+    if (phone && mobile && inspector.current) inspector.current.scrollTop = 0;
+  }, [phone, mobile, section]);
   const { art } = project;
   const format = formats[art.format],
     sheet = paper(art),
-    proof = section === 'Proof';
+    proof = section === 'Proof' && (!phone || mobile);
   const sign = ['sign', 'sale'].includes(art.format);
   const { data: listings, isFetching } = useQuery({
     queryKey: ['print', scope, q, page],
@@ -147,6 +158,7 @@ export function PrintEditor({
     });
   };
   function panel(name: string) {
+    setFull(false);
     show(name);
     expand(true);
     notify('');
@@ -222,7 +234,7 @@ export function PrintEditor({
     setBusy(true);
     notify('');
     try {
-      await exportArtwork(scope, art, project.name, kind, back);
+      await exportArtwork(scope, art, project.name, kind, back, marks);
       notify('Download started.');
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Export failed. Please try again.');
@@ -233,6 +245,49 @@ export function PrintEditor({
   if (expired) return <p role="alert">Your sign-in changed. Reopen Print Studio to continue.</p>;
   const edgeX = (100 * sheet.edge) / sheet.w,
     edgeY = (100 * sheet.edge) / sheet.h;
+  const side = (reverse: boolean) => {
+    flip(reverse);
+    tools.select('');
+    tools.draw(false);
+  };
+  const title = section === 'Elements' ? 'Elements & layers' : section === 'Proof' ? 'Print check' : section;
+  const status = (
+    <small role="status">
+      {message || (client.pending ? 'Save to review new Robbie edits.' : saveStatus)}
+    </small>
+  );
+  const projectTools = (
+    <div className="ps-fields">
+      <TextField
+        label="Project name"
+        length={150}
+        value={project.name}
+        update={(name) => save({ ...project, name, modified: Date.now() })}
+      />
+      {status}
+      <div className="ps-flex">
+        <button onClick={() => saveCloud('draft')}>Save draft</button>
+        <button className="ps-blue" onClick={() => saveCloud('save')}>
+          Save
+        </button>
+      </div>
+      {tabs
+        .filter(([name]) => ['Listing', 'History', 'Robbie'].includes(name))
+        .map(([name, Icon]) => (
+          <button key={name} onClick={() => panel(name)}>
+            <Icon size={18} />
+            {name}
+          </button>
+        ))}
+      <button aria-pressed={guides} onClick={() => setGuides(!guides)}>
+        <Eye size={16} /> Show guides
+      </button>
+      <button onClick={() => panel('Proof')}>
+        <Printer size={17} />
+        Proof &amp; export
+      </button>
+    </div>
+  );
   return (
     <>
       {client.dialog}
@@ -241,57 +296,81 @@ export function PrintEditor({
         ref={(node) => {
           if (node) node.inert = disabled;
         }}
-        className={'pe-shell' + (mobile ? ' pe-expanded' : '')}
+        className={'pe-shell' + (mobile ? ' pe-expanded' : '') + (phone ? ' pm-phone' : '')}
+        data-expanded={full}
+        data-panel={phone && mobile}
       >
-        <header>
-          <button aria-label="Back to projects" onClick={close}>
-            <ArrowLeft size={17} />
-          </button>
-          <input
-            aria-label="Project name"
-            maxLength={150}
-            value={project.name}
-            onChange={(e) => save({ ...project, name: e.target.value, modified: Date.now() })}
+        {phone ? (
+          <PrintMobileHeader
+            format={mobile ? title : format.kind}
+            name={project.name}
+            onBack={close}
+            backLabel="Back to Print Studio"
+            editing={mobile}
+            onDone={() => expand(false)}
+            onProject={() => panel('Project')}
+            onExport={() => panel('Proof')}
           />
-          <button aria-label="Undo" disabled={!project.history.length} onClick={() => history()}>
-            <Undo2 size={16} />
-          </button>
-          <button aria-label="Redo" disabled={!future.length} onClick={() => history(true)}>
-            <Redo2 size={16} />
-          </button>
-          <small>{client.pending ? 'Unsaved Robbie edits' : saveStatus}</small>
-          <Link to="/marketing-studio/print?tab=Slides">
-            <BookOpen size={15} /> Slides &amp; books
-          </Link>
-          <button className="pe-draft" onClick={() => saveCloud('draft')}>
-            Save draft
-          </button>
-          <button onClick={() => saveCloud('save')}>{disabled ? 'Working…' : 'Save'}</button>
-          <button
-            className="ps-blue"
-            aria-label={proof ? 'Edit' : 'Proof & export'}
-            onClick={() => panel(proof ? 'Text' : 'Proof')}
-          >
-            <Printer size={15} />
-            <span>{proof ? 'Edit' : 'Proof & export'}</span>
-          </button>
-        </header>
-        <nav aria-label="Print tools">
-          {tabs
-            .filter(([name]) => name !== 'Photos' || !sign)
-            .map(([name, Icon]) => (
-              <button key={name} aria-pressed={section === name} onClick={() => panel(name)}>
-                <Icon size={18} />
-                {name}
+        ) : (
+          <>
+            <header>
+              <button aria-label="Back to projects" onClick={close}>
+                <ArrowLeft size={17} />
               </button>
-            ))}
-        </nav>
-        <aside>
+              <input
+                aria-label="Project name"
+                maxLength={150}
+                value={project.name}
+                onChange={(e) => save({ ...project, name: e.target.value, modified: Date.now() })}
+              />
+              <button aria-label="Undo" disabled={!project.history.length} onClick={() => history()}>
+                <Undo2 size={16} />
+              </button>
+              <button aria-label="Redo" disabled={!future.length} onClick={() => history(true)}>
+                <Redo2 size={16} />
+              </button>
+              <small>{client.pending ? 'Unsaved Robbie edits' : saveStatus}</small>
+              <Link to="/marketing-studio/print?tab=Slides">
+                <BookOpen size={15} /> Slides &amp; books
+              </Link>
+              <button className="pe-draft" onClick={() => saveCloud('draft')}>
+                Save draft
+              </button>
+              <button onClick={() => saveCloud('save')}>{disabled ? 'Working…' : 'Save'}</button>
+              <button
+                className="ps-blue"
+                aria-label={proof ? 'Edit' : 'Proof & export'}
+                onClick={() => panel(proof ? 'Text' : 'Proof')}
+              >
+                <Printer size={15} />
+                <span>{proof ? 'Edit' : 'Proof & export'}</span>
+              </button>
+            </header>
+            <nav aria-label="Print tools">
+              {tabs
+                .filter(([name]) => name !== 'Photos' || !sign)
+                .map(([name, Icon]) => (
+                  <button key={name} aria-pressed={section === name} onClick={() => panel(name)}>
+                    <Icon size={18} />
+                    {name}
+                  </button>
+                ))}
+            </nav>
+          </>
+        )}
+        <aside ref={inspector} hidden={phone && !mobile}>
           <div className="pe-panel-title">
-            <h2>{section === 'Elements' ? 'Elements & layers' : section}</h2>
-            <button onClick={() => expand(false)}>Done</button>
+            <h2>{title}</h2>
+            {phone ? (
+              <button onClick={() => panel('Project')}>Project &amp; save</button>
+            ) : (
+              <button onClick={() => expand(false)}>Done</button>
+            )}
           </div>
-          {proof ? (
+          {phone && message && section !== 'Project' && status}
+          {section === 'Project' ? (
+            projectTools
+          ) : proof ? (
             <div className="ps-fields">
               <strong>
                 {format.kind} · {dimensions(art.format)} · {format.sides === 2 ? 'Two sides' : 'One side'}
@@ -304,7 +383,15 @@ export function PrintEditor({
                 />{' '}
                 Add ⅛ inch bleed
               </label>
-              <PrintReview {...{ art, scope, back, flip, guides, panel }} toggle={() => setGuides(!guides)} />
+              <label className="ps-check">
+                <input type="checkbox" checked={marks} onChange={(e) => setMarks(e.target.checked)} />
+                Crop marks for PDF
+              </label>
+              <PrintReview
+                {...{ art, scope, back, guides, panel }}
+                flip={side}
+                toggle={() => setGuides(!guides)}
+              />
               {client.pending && <small>Save your Robbie edits before exporting.</small>}
               <button className="ps-blue" disabled={client.pending} onClick={() => download('pdf')}>
                 <Download size={15} />
@@ -490,31 +577,49 @@ export function PrintEditor({
           )}
         </aside>
         <div className="pe-desktop">
-          <div className="pe-options">
-            <strong>
-              {format.kind} · {dimensions(art.format)}
-            </strong>
-            {format.sides === 2 &&
-              ['Front', 'Back'].map((label, i) => (
-                <button
-                  key={label}
-                  aria-pressed={back === !!i}
-                  onClick={() => {
-                    flip(!!i);
-                    tools.select('');
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            <button aria-pressed={guides} onClick={() => setGuides(!guides)}>
-              <Eye size={14} /> Guides
-            </button>
-            <button onClick={() => panel('Elements')}>
-              <Layers size={14} />
-              Layers
-            </button>
-          </div>
+          {phone ? (
+            <PrintMobileView
+              undo={() => history()}
+              redo={() => history(true)}
+              canUndo={!!project.history.length}
+              canRedo={!!future.length}
+              zoom={zoom}
+              scale={scale}
+              expanded={full}
+              toggle={() => {
+                expand(false);
+                setFull(!full);
+              }}
+              layers={() => panel('Elements')}
+              label="Layers"
+            />
+          ) : (
+            <div className="pe-options">
+              <strong>
+                {format.kind} · {dimensions(art.format)}
+              </strong>
+              {format.sides === 2 &&
+                ['Front', 'Back'].map((label, i) => (
+                  <button
+                    key={label}
+                    aria-pressed={back === !!i}
+                    onClick={() => {
+                      flip(!!i);
+                      tools.select('');
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              <button aria-pressed={guides} onClick={() => setGuides(!guides)}>
+                <Eye size={14} /> Guides
+              </button>
+              <button onClick={() => panel('Elements')}>
+                <Layers size={14} />
+                Layers
+              </button>
+            </div>
+          )}
           <div className="pe-scroll">
             <div
               className="pe-surface"
@@ -526,12 +631,21 @@ export function PrintEditor({
                 } as React.CSSProperties
               }
             >
-              <PrintPreview scope={scope} art={art} back={back} inspect={proof} guides={guides}>
+              <PrintPreview
+                scope={scope}
+                art={art}
+                back={back}
+                inspect={proof}
+                guides={guides}
+                onPick={phone && !proof && !tools.drawing ? panel : undefined}
+                highlight={phone && !mobile && !full && section === 'Text' && !tools.item}
+              >
                 {!proof && (
                   <LayerHandles
                     tools={tools}
                     activate={() => {
-                      if (section !== 'Elements') panel('Elements');
+                      if (phone) show('Elements');
+                      else if (section !== 'Elements') panel('Elements');
                     }}
                     inset={edgeY + '% ' + edgeX + '%'}
                   />
@@ -539,30 +653,84 @@ export function PrintEditor({
               </PrintPreview>
             </div>
           </div>
-          <footer>
-            {resolveConflict ? (
-              <button className="ps-blue" onClick={resolveConflict}>
-                Resolve conflict
+          {phone ? (
+            !mobile &&
+            !full && (
+              <div className="pm-selection">
+                {resolveConflict ? (
+                  <button onClick={resolveConflict}>Resolve conflict</button>
+                ) : (
+                  (client.pending || message || saveStatus.startsWith('Not saved')) && status
+                )}
+                {format.sides === 2 ? (
+                  <div className="pm-sides">
+                    {['Front', 'Back'].map((label, i) => (
+                      <button key={label} aria-pressed={back === !!i} onClick={() => side(!!i)}>
+                        <PrintPreview art={art} scope={scope} back={!!i} small />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <button className="pm-edit" onClick={() => panel(tools.item ? 'Elements' : 'Text')}>
+                    {tools.item ? <Layers size={20} /> : <Type size={20} />}
+                    <span>
+                      <strong>
+                        {tools.item?.text || tools.item?.kind || art.address || art.title || 'Edit text'}
+                      </strong>
+                      <small>
+                        {tools.item
+                          ? 'Edit layer'
+                          : (art.headingFont || (art.serif ? 'Georgia' : 'Arial')) +
+                            ' · ' +
+                            Math.round(art.fontScale * 100) +
+                            '%'}
+                      </small>
+                    </span>
+                    <Pencil size={18} />
+                  </button>
+                )}
+              </div>
+            )
+          ) : (
+            <footer>
+              {resolveConflict ? (
+                <button className="ps-blue" onClick={resolveConflict}>
+                  Resolve conflict
+                </button>
+              ) : (
+                <small role="status">
+                  {message ||
+                    (client.pending
+                      ? 'Save to review new Robbie edits.'
+                      : guides
+                        ? 'Blue marks the trim. Keep text inside orange.'
+                        : 'Local recovery on this device · Save to sync photos and design.')}
+                </small>
+              )}
+              <button aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => scale(zoom - 0.25)}>
+                <Minus size={14} />
               </button>
-            ) : (
-              <small role="status">
-                {message ||
-                  (client.pending
-                    ? 'Save to review new Robbie edits.'
-                    : guides
-                      ? 'Blue marks the trim. Keep text inside orange.'
-                      : 'Local recovery on this device · Save to sync photos and design.')}
-              </small>
-            )}
-            <button aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => scale(zoom - 0.25)}>
-              <Minus size={14} />
-            </button>
-            <button onClick={() => scale(1)}>{zoom === 1 ? 'Fit' : zoom * 100 + '%'}</button>
-            <button aria-label="Zoom in" disabled={zoom >= 3} onClick={() => scale(zoom + 0.25)}>
-              <Plus size={14} />
-            </button>
-          </footer>
+              <button onClick={() => scale(1)}>{zoom === 1 ? 'Fit' : zoom * 100 + '%'}</button>
+              <button aria-label="Zoom in" disabled={zoom >= 3} onClick={() => scale(zoom + 0.25)}>
+                <Plus size={14} />
+              </button>
+            </footer>
+          )}
         </div>
+        {phone && !mobile && !full && (
+          <PrintMobileTools
+            tools={[
+              ['Layouts', LayoutTemplate, () => panel('Templates'), section === 'Templates'],
+              ['Text', Type, () => panel('Text'), section === 'Text'],
+              sign
+                ? ['Listing', House, () => panel('Listing'), section === 'Listing']
+                : ['Photos', Image, () => panel('Photos'), section === 'Photos'],
+              ['Elements', Square, () => panel('Elements'), section === 'Elements'],
+              ['Brand', Palette, () => panel('Brand'), section === 'Brand'],
+            ]}
+          />
+        )}
       </fieldset>
     </>
   );

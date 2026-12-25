@@ -63,6 +63,7 @@ export interface SocialDesign {
   muteClips?: boolean;
 }
 export interface EditorProps {
+  scope?: string;
   design: SocialDesign;
   title: string;
   media?: SocialMedia[];

@@ -51,7 +51,9 @@ function StudioRoute({ scope, agent }: { scope: string; agent: string }) {
   const videos =
     '/marketing-studio/social?format=vertical-videos' +
     (params.get('listing') ? '&listing=' + encodeURIComponent(params.get('listing')!) : '');
-  const onExit = () => nav(format === 'reel' ? videos : '/marketing-studio');
+  const onExit = () => nav(format === 'reel' ? videos :
+    '/marketing-studio/print?tab=' + (format === 'book' ? 'Books' : 'Slides') +
+    (params.get('listing') ? '&listing=' + encodeURIComponent(params.get('listing')!) : ''));
   if (
     format === 'reel' &&
     !projectId &&

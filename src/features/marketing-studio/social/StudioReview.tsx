@@ -1,3 +1,5 @@
+import { useIsMobile } from '@/hooks/use-mobile';
+import { CalendarDays, ChevronLeft, Pencil, Share2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -46,6 +48,8 @@ export function Review(props: ReviewProps) {
   return <Approval key={scope + ':' + row.id + ':' + row.version} {...props} />;
 }
 function Approval({ scope, design, row, onBack }: ReviewProps) {
+  const mobile = useIsMobile();
+  const [publishing, showPublishing] = useState(false);
   const { expired, current, check, run } = useStudioSession(scope);
   const accounts = useQuery({
     queryKey: ['social', scope, 'links'],
@@ -281,8 +285,94 @@ function Approval({ scope, design, row, onBack }: ReviewProps) {
     }
   }
   if (expired) return <p role="alert">{sessionChanged}</p>;
+  if (mobile && !publishing && !unresolved && !retry && !progress) {
+    const name =
+      design.format === 'carousel'
+        ? 'Carousel'
+        : design.format === 'story'
+          ? 'Story'
+          : design.format === 'reel'
+            ? 'Video'
+            : 'Post';
+    function proceed(scheduled: boolean) {
+      schedule(scheduled);
+      consent(false);
+      showPublishing(true);
+    }
+    return (
+      <section className="ss-page ss-mobile-proof">
+        <div className="sg-mobile-heading">
+          <button aria-label="Back to editor" onClick={onBack}>
+            <ChevronLeft />
+          </button>
+          <h1>{name} preview</h1>
+          <button aria-label="Edit design" onClick={onBack}>
+            <Pencil />
+          </button>
+        </div>
+        {preview ? (
+          <button className="ss-mobile-art" onClick={onBack} aria-label="Edit artwork">
+            <img src={preview} alt={alt || 'Rendered design'} />
+          </button>
+        ) : (
+          <p role="status">{error || 'Rendering preview…'}</p>
+        )}
+        {design.scenes.length > 1 && (
+          <div className="ss-between">
+            <button className="ss-btn" disabled={!page} onClick={() => show(page - 1)}>
+              Previous
+            </button>
+            <small>
+              {page + 1} / {design.scenes.length}
+            </small>
+            <button
+              className="ss-btn"
+              disabled={page === design.scenes.length - 1}
+              onClick={() => show(page + 1)}
+            >
+              Next
+            </button>
+          </div>
+        )}
+        <div className="ss-between">
+          <h2>{row.title}</h2>
+          <small>
+            {design.width} × {design.height}
+          </small>
+        </div>
+        <label>
+          Caption
+          <textarea
+            rows={3}
+            value={caption}
+            maxLength={10000}
+            onChange={(e) => {
+              write(e.target.value);
+              consent(false);
+            }}
+            placeholder="Write a caption…"
+          />
+        </label>
+        {error && preview && (
+          <p className="ss-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="ss-proof-actions">
+          <button className="ss-btn" disabled={!preview} onClick={() => proceed(false)}>
+            <Share2 size={18} />
+            Share
+          </button>
+          <button className="ss-btn primary" disabled={!preview} onClick={() => proceed(true)}>
+            <CalendarDays size={18} />
+            Schedule
+          </button>
+        </div>
+      </section>
+    );
+  }
   return (
-    <section className="ss-page">
+    <section className={'ss-page' + (mobile ? ' ss-mobile-schedule' : '')}>
       <div className="ss-lead">
         <div>
           <h1>Review and schedule</h1>
@@ -290,9 +380,13 @@ function Approval({ scope, design, row, onBack }: ReviewProps) {
             {row.title} · Version {row.version}
           </p>
         </div>
-        <button className="ss-btn" onClick={onBack} disabled={!!progress || !!retry}>
+        <button
+          className="ss-btn"
+          onClick={mobile && !unresolved ? () => showPublishing(false) : onBack}
+          disabled={!!progress || !!retry}
+        >
           <Icon name="ArrowLeft" />
-          Edit design
+          {mobile && !unresolved ? 'Back to preview' : 'Edit design'}
         </button>
       </div>
       {unresolved && (
@@ -316,8 +410,8 @@ function Approval({ scope, design, row, onBack }: ReviewProps) {
             <Link to={root + '/accounts'}>Manage accounts</Link>
           </div>
           <p>
-            Each channel starts as a manual reminder. For automatic delivery, choose one connected
-            profile per channel where available.
+            Each channel starts as a manual reminder. For automatic delivery, choose one connected profile per
+            channel where available.
           </p>
           {channels.error && <p className="ss-error">Could not load destinations.</p>}
           {accounts.error && (
@@ -520,8 +614,7 @@ function Approval({ scope, design, row, onBack }: ReviewProps) {
               checked={approved}
               onChange={(e) => consent(e.target.checked)}
             />
-            I have permission to share this media and approve this version, timing and the destinations
-            shown.
+            I have permission to share this media and approve this version, timing and the destinations shown.
           </label>
         </fieldset>
         <div className="ss-card ss-pad ss-stack ss-proof">

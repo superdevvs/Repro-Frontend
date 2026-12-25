@@ -370,7 +370,7 @@ const AvailabilitySkeleton = () => (
   </div>
 );
 
-const AiEditingSkeleton = () => (
+const ListingEditorSkeleton = () => (
   <div className="space-y-5 px-0 py-4 sm:p-6">
     <HeaderSkeleton />
     <TabStrip count={5} />
@@ -547,7 +547,7 @@ const RouteSkeletonContent = ({ pathname, search }: DashboardRouteSkeletonProps)
   if (pathname === '/accounts') return <AccountsSkeleton />;
   if (pathname === '/accounting' || pathname === '/invoices') return <AccountingSkeleton />;
   if (pathname === '/availability' || pathname === '/photographer-availability') return <AvailabilitySkeleton />;
-  if (pathname === '/ai-editing') return <AiEditingSkeleton />;
+  if (pathname === '/marketing-studio/listing') return <ListingEditorSkeleton />;
   if (pathname === '/messaging/sms') return <SmsSkeleton />;
   if (pathname.startsWith('/messaging')) return <MessagingSkeleton />;
   if (pathname === '/chat-with-reproai') return <ChatSkeleton />;

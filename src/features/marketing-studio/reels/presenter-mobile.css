@@ -1,0 +1,245 @@
+@media (max-width: 767px) {
+  .rs-ui.rs-dialog[role='dialog']:is(:has(.vh-pick), :has(.vh-panel[data-step]), :has(.vh-summary)) {
+    width: 100%;
+    max-width: none;
+    max-height: 100dvh;
+    height: 100dvh;
+    border: none;
+    border-radius: 0;
+    padding: calc(18px + env(safe-area-inset-top)) 18px max(22px, env(safe-area-inset-bottom));
+    gap: 18px;
+    scrollbar-gutter: auto;
+  }
+  .rs-dialog:has(:is(.vh-pick, .vh-panel[data-step], .vh-summary)) > h2 {
+    margin: 0 36px;
+    text-align: center;
+    font-size: 18px;
+    line-height: 24px;
+  }
+  .rs-dialog:has(:is(.vh-pick, .vh-panel[data-step], .vh-summary)) > button.absolute {
+    right: 10px;
+    top: calc(10px + env(safe-area-inset-top));
+    background: transparent;
+    box-shadow: none;
+  }
+  .rs-dialog .vh-pick,
+  .rs-ui.rs-dialog .vh-panel[data-step] {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 0;
+    padding: 0;
+    gap: 14px;
+    flex: 1 0 auto;
+  }
+  .rs-dialog .vh-pick h2 {
+    font-size: 24px;
+    letter-spacing: -0.035em;
+    margin-top: 12px;
+  }
+  .rs-dialog .vh-pick > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 12px 0;
+  }
+  .rs-dialog .vh-pick > div button {
+    display: grid;
+    gap: 12px;
+    padding: 0;
+    background: transparent;
+    font-size: 16px;
+  }
+  .rs-dialog .vh-pick > div img {
+    border-radius: 18px;
+    width: 100%;
+    aspect-ratio: 2/3;
+    object-fit: cover;
+    max-height: 34dvh;
+  }
+  .rs-dialog .vh-pick > div span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    line-height: 36px;
+  }
+  .rs-dialog .vh-pick :is(.vh-character, .vh-own) {
+    padding: 12px;
+    gap: 12px;
+    justify-content: flex-start;
+    text-align: left;
+    border-radius: 17px;
+    font-size: 16px;
+  }
+  .rs-dialog .vh-pick .vh-character img {
+    border-radius: 10px;
+    width: 60px;
+    height: 76px;
+    object-fit: cover;
+  }
+  .rs-dialog .vh-pick .vh-own {
+    background: #e7f2ff;
+    color: #075fcf;
+    font-size: 17px;
+    padding: 18px 12px;
+  }
+  .rs-dialog .vh-own svg:first-child {
+    background: white;
+    padding: 12px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+  }
+  .rs-dialog .vh-own small {
+    display: block;
+    margin-top: 4px;
+    font-size: 14px;
+    font-weight: 450;
+    color: #314563;
+    line-height: 1.4;
+  }
+  .rs-dialog .vh-pick button > svg:last-child {
+    margin-left: auto;
+  }
+  .rs-dialog .vh-pick p {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-size: 15px;
+    font-weight: 450;
+  }
+  .rs-dialog .vh-pick p svg {
+    margin-top: 3px;
+  }
+  .rs-dialog .vh-pick > button:last-child {
+    margin-top: auto;
+    background: transparent;
+    color: #1367de;
+  }
+  .rs-ui.rs-dialog .vh-host {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .rs-dialog .vh-host img {
+    width: 42%;
+    max-width: 178px;
+    aspect-ratio: 2/3;
+    border-radius: 18px;
+    object-fit: cover;
+  }
+  .rs-dialog .vh-host > div {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+  }
+  .rs-dialog .vh-host h2 {
+    font-size: 23px;
+  }
+  .rs-dialog .vh-host button {
+    padding-inline: 14px;
+    border-radius: 28px;
+  }
+  .rs-dialog .vh-host button + button {
+    background: #e7f2ff;
+    color: #075fcf;
+  }
+  .rs-dialog .vh-panel[data-step] :is(h3, p) {
+    font-size: 14px;
+    font-weight: 450;
+  }
+  .rs-dialog .vh-panel[data-step] h3 {
+    font-size: 20px;
+    font-weight: 600;
+  }
+  .rs-dialog .vh-panel[data-step] .vh-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .rs-ui.rs-dialog .vh-settings label {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 10px;
+    padding-block: 5px;
+    border-bottom: 1px solid var(--rs-edge);
+    font-size: 15px;
+  }
+  html .rs-ui.rs-dialog .vh-settings select {
+    appearance: auto;
+    background: transparent;
+    border: none;
+    text-align: right;
+    color: var(--rs-dim);
+    font-size: 16px;
+    padding-inline: 0;
+  }
+  .rs-dialog .vh-panel[data-step] > button.rs-primary {
+    margin-top: auto;
+    font-size: 16px;
+    min-height: 54px;
+    border-radius: 16px;
+  }
+  .rs-dialog .vh-panel[data-step] .vh-upload {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 16px;
+    padding: 24px 16px;
+    border-radius: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .rs-dialog .vh-upload > img {
+    width: 94px;
+    height: 118px;
+    border-radius: 12px;
+  }
+  .rs-ui.rs-dialog .vh-panel[data-step] .vh-upload:has(img) {
+    gap: 8px;
+    padding-block: 12px;
+  }
+  .rs-dialog .vh-upload > button[aria-label] {
+    position: absolute;
+    right: 12px;
+    top: 12px;
+  }
+  .rs-dialog .vh-upload > div {
+    max-width: 100%;
+  }
+  .rs-dialog .vh-upload > svg {
+    width: 58px;
+    height: 58px;
+    background: #e6f2ff;
+    color: #0764e2;
+    padding: 16px;
+    border-radius: 50%;
+  }
+  .rs-dialog .vh-upload b {
+    font-size: 17px;
+  }
+  .rs-dialog .vh-upload small {
+    font-size: 14px;
+  }
+  .rs-dialog .vh-upload button:not([aria-label]) {
+    background: #0865db;
+    color: white;
+    padding-inline: 18px;
+    border-radius: 14px;
+  }
+  .rs-dialog .vh-summary {
+    text-transform: capitalize;
+  }
+  .rs-dialog:has(.vh-summary) .rs-stack {
+    max-height: none;
+    overflow: visible;
+  }
+  .rs-dialog:has(.vh-summary) .rs-take-order {
+    margin-inline-start: auto;
+  }
+  .rs-dialog:has(.vh-summary) .rs-box b {
+    font-size: 14px;
+  }
+}

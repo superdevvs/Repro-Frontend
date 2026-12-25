@@ -63,7 +63,7 @@ export const RobbieInsightStrip: React.FC<RobbieInsightStripProps> = ({ role, cl
     if (currentRoute.startsWith("/availability")) return "availability";
     if (currentRoute.startsWith("/accounting")) return "accounting";
     if (currentRoute.startsWith("/invoices")) return "invoices";
-    if (currentRoute.startsWith("/ai-editing")) return "ai_editing";
+    if (currentRoute.startsWith("/marketing-studio/listing")) return "ai_editing";
     if (currentRoute.startsWith("/reports")) return "reports";
     if (currentRoute.startsWith("/settings")) return "settings";
     return undefined;

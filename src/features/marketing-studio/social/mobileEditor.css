@@ -1,0 +1,373 @@
+@media (max-width: 767px), (max-height: 500px) and (max-width: 1024px) {
+  .ss-shell:has(> .ss-workspace) {
+    height: 100dvh;
+  }
+  .ss-shell .ss-workspace {
+    min-height: 0;
+  }
+  .se-editor .se-shell {
+    background: var(--base);
+    min-width: 0;
+  }
+  .se-editor .se-shell .se-header {
+    padding: 8px 10px;
+    gap: 3px;
+    height: 64px;
+    background: var(--panel);
+  }
+  .se-editor .se-shell .se-header button {
+    height: 44px;
+    min-height: 44px;
+    width: 42px;
+    min-width: 0;
+    flex: none;
+    border-radius: 50%;
+    border: none;
+    padding: 0;
+  }
+  .se-editor .se-shell .se-header .se-primary {
+    width: auto;
+    padding-inline: 16px;
+    border-radius: 15px;
+    font-size: 15px !important;
+  }
+  .se-editor .se-header svg {
+    width: 19px;
+    height: 19px;
+    stroke-width: 1.7;
+  }
+  .se-editor .se-header .se-back span,
+  .se-editor .se-actions button[aria-label='Redo']:disabled {
+    display: none;
+  }
+  .se-editor .se-header .se-actions {
+    flex: none;
+    gap: 2px;
+  }
+  .se-editor .se-header .se-actions button {
+    background: var(--base);
+  }
+  .se-editor .se-header .se-title input:not([type]) {
+    font-size: 16px !important;
+    height: 24px;
+    padding: 0;
+    border: 0;
+  }
+  .se-editor .se-header .se-title small {
+    display: block;
+    font-size: 12px;
+  }
+  .se-editor .se-workspace {
+    flex-direction: column;
+  }
+  .se-editor .se-stage {
+    padding: 12px 18px;
+    gap: clamp(7px, 1.6dvh, 18px);
+  }
+  .se-editor .se-mobile-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 8px;
+    flex: none;
+    z-index: 3;
+  }
+  .se-editor .se-mobile-row button {
+    background: var(--panel);
+    border-radius: 13px;
+    min-height: 42px;
+    font-size: 14px;
+    white-space: nowrap;
+    padding: 6px 14px;
+    gap: 7px;
+    font-weight: 550;
+  }
+  .se-editor .se-mobile-row .se-save-state {
+    background: transparent;
+    padding-inline: 0;
+    color: var(--se-muted);
+    font-weight: 500;
+  }
+  .se-save-state span {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .se-save-state svg {
+    color: #028368;
+  }
+  .se-editor .se-mobile-status button:last-child {
+    flex: none;
+  }
+  .se-editor .se-fit {
+    clip-path: inset(-9px);
+  }
+  .se-editor .se-art {
+    box-shadow: 0 2px 6px #15244015;
+  }
+  .se-editor .se-dock {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    gap: 2px;
+    padding: 7px 6px max(10px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+    flex: none;
+  }
+  .se-editor .se-dock button {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 9px 0;
+    font-weight: 500;
+    font-size: 12px;
+  }
+  .se-editor .se-dock button svg {
+    width: 21px;
+    height: 21px;
+    stroke-width: 1.7;
+  }
+  .se-editor .se-quick {
+    padding: 6px 18px 17px;
+    background: var(--panel);
+    flex: none;
+  }
+  .se-editor .se-quick > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .se-editor .se-quick strong {
+    font-size: 17px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .se-editor .se-quick div:first-child button {
+    color: var(--blue);
+    min-height: 46px;
+    padding-right: 4px;
+    white-space: nowrap;
+    flex: none;
+  }
+  .se-editor .se-quick div:last-child > button {
+    background: var(--base);
+    height: 46px;
+    border-radius: 14px;
+    font-size: 14px;
+    gap: 5px;
+    flex: 1;
+  }
+  .se-editor .se-quick div:last-child:has(input) > button:last-child {
+    flex: 0 0 46px;
+  }
+  .se-editor .se-quick button span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .se-editor .se-quick div:last-child input[type='number'] {
+    width: 60px;
+    background: var(--base);
+    font-size: 16px;
+    border: none;
+    text-align: center;
+    padding: 4px;
+  }
+  .se-editor .se-quick input[type='color'] {
+    width: 46px;
+    height: 46px;
+    border: none;
+    background: var(--base);
+    padding: 6px;
+    border-radius: 14px;
+  }
+  .se-editor .se-quick input[type='color']::-webkit-color-swatch {
+    border-radius: 50%;
+    border: 1px solid var(--line);
+  }
+  .se-editor .se-pager {
+    padding: 2px 18px 12px;
+  }
+  .se-editor .se-pager small,
+  .se-editor .se-timeline > .se-between,
+  .se-editor .se-track {
+    display: none;
+  }
+  .se-editor .se-strip button.se-page {
+    padding: 0;
+    min-width: 44px;
+    height: clamp(48px, 8dvh, 68px);
+    overflow: hidden;
+  }
+  .se-editor .se-strip .se-page span {
+    display: grid;
+    bottom: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    font-size: 10px;
+  }
+  .se-editor .se-timeline {
+    padding: 4px 14px 8px;
+  }
+  .se-editor .se-player {
+    gap: 2px;
+    font-size: 12px;
+  }
+  .se-editor .se-player button {
+    min-width: 34px;
+    padding-inline: 4px;
+  }
+  .se-editor .se-player span {
+    white-space: nowrap;
+  }
+  .se-editor .se-inspector {
+    display: none;
+  }
+  .se-editor .se-workspace .se-inspector.se-sheet {
+    display: flex;
+    position: relative;
+    inset: auto;
+    max-height: 57%;
+    flex: none;
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+    padding: 0 18px max(16px, env(safe-area-inset-bottom));
+    gap: 14px;
+    background: var(--panel);
+    box-shadow: 0 -2px 10px #14223511;
+    overscroll-behavior: contain;
+    scroll-padding-top: 64px;
+  }
+  .se-editor .se-inspector.se-sheet > * {
+    flex: none;
+  }
+  .se-editor .se-inspector.se-sheet > .se-between:first-child {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--panel);
+    padding: 8px 0 4px;
+  }
+  .se-editor .se-inspector.se-sheet > .se-between:first-child button {
+    color: var(--blue);
+  }
+  .se-editor .se-inspector.se-sheet h2 {
+    font-size: 19px;
+  }
+  .se-editor .se-inspector.se-sheet button,
+  .se-editor .se-group label.se-fill {
+    min-height: 44px;
+  }
+  .se-editor
+    .se-inspector.se-sheet
+    :is(input, textarea, select):not([type='range'], [type='checkbox'], [type='color'], [type='file']) {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .se-editor .se-inspector .se-mobile-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .se-editor .se-mobile-actions button {
+    padding-inline: 5px;
+  }
+  .se-editor .se-sort {
+    display: grid;
+    gap: 5px;
+    overflow: auto;
+    max-height: 23dvh;
+  }
+  .se-editor .se-sort > div {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--base);
+    border-radius: 12px;
+    padding: 3px 6px;
+  }
+  .se-editor .se-sort button {
+    flex: 1;
+    justify-content: flex-start;
+    padding: 4px;
+  }
+  .se-editor .se-sort button[aria-pressed='true'] {
+    color: var(--blue);
+    background: var(--pale);
+  }
+  .se-editor .se-sort :is(img, video) {
+    width: 38px;
+    height: 38px;
+    object-fit: cover;
+    border-radius: 7px;
+  }
+  .se-editor .se-sort span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .se-editor .se-sort [data-over='true'] {
+    box-shadow: inset 0 2px var(--blue);
+  }
+  .se-editor .se-dialog {
+    max-height: 92dvh;
+    overflow: auto;
+  }
+}
+@media (max-height: 690px), (max-width: 359px) {
+  .se-editor .se-shell:has(.se-dock) .se-quick {
+    display: none;
+  }
+  .se-editor .se-shell:has(.se-dock) .se-stage {
+    padding: 6px 12px;
+    gap: 6px;
+  }
+  .se-editor .se-shell:has(.se-dock) .se-mobile-row button {
+    font-size: 12px;
+    min-height: 38px;
+    padding-inline: 8px;
+  }
+  .se-editor .se-shell:has(.se-dock) .se-dock button {
+    padding: 4px 0;
+  }
+}
+@media (max-height: 500px) and (max-width: 1024px) {
+  .se-editor .se-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 42%);
+  }
+  .se-editor .se-workspace .se-inspector.se-sheet {
+    max-height: 100%;
+    border-radius: 0;
+  }
+  .se-editor .se-main {
+    position: relative;
+  }
+  .se-editor .se-mobile-row {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    width: calc(100% - 16px);
+  }
+  .se-editor .se-mobile-status {
+    top: auto;
+    bottom: 8px;
+  }
+  .se-editor .se-mobile-status .se-save-state {
+    background: var(--panel);
+    padding: 6px;
+  }
+  .se-editor .se-dock {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: center;
+  }
+  .se-editor .se-dock button {
+    min-height: 54px;
+  }
+}

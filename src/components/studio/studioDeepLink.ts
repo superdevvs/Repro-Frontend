@@ -5,7 +5,7 @@
  * A Studio_Deep_Link is `{ destination, recordType?, recordId?, workflowId? }`
  * carried in the Studio route state written by `studioRouteState`:
  *
- *   /ai-editing?d={destination}&rec={recordType}:{recordId}&wf={workflowId}
+ *   /marketing-studio/listing?d={destination}&rec={recordType}:{recordId}&wf={workflowId}
  *
  * `resolveDestination` is the single answer to "what should the Studio show for
  * this route state?": the referenced destination when the route state carries a
@@ -45,7 +45,7 @@ import {
 export { STUDIO_DESTINATION_PARAM, STUDIO_RECORD_PARAM, STUDIO_WORKFLOW_PARAM };
 
 /** Route of the Studio_Page, used when building shareable deep-link hrefs. */
-export const STUDIO_PATH = '/ai-editing';
+export const STUDIO_PATH = '/marketing-studio/listing';
 
 /** Anything `resolveDestination` can read a Studio route state out of. */
 export type StudioRouteStateInput = StudioRouteState | URLSearchParams | string | null | undefined;
@@ -139,7 +139,7 @@ export function studioDeepLinkSearch(link: StudioDeepLink): string {
   return encoded.length > 0 ? `?${encoded}` : '';
 }
 
-/** Shareable in-app href for a deep-link (`/ai-editing?d=…`). */
+/** Shareable in-app href for a deep-link (`/marketing-studio/listing?d=…`). */
 export function studioDeepLinkHref(link: StudioDeepLink, path: string = STUDIO_PATH): string {
   return `${path}${studioDeepLinkSearch(link)}`;
 }

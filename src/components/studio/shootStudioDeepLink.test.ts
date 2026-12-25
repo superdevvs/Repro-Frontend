@@ -11,7 +11,7 @@ describe('shoot Studio entry links', () => {
     const href = buildShootStudioHref({ shootId: ' 42 ', media, presetId });
     expect(href).not.toBeNull();
     const url = new URL(href!, 'https://dashboard.test');
-    expect(url.pathname).toBe('/ai-editing');
+    expect(url.pathname).toBe('/marketing-studio/listing');
     expect(decodeStudioDeepLink(url.search)).toEqual({
       destination: 'command-center', recordType: 'shoot', recordId: '42',
     });

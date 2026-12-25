@@ -50,7 +50,7 @@ describe('Previous edits', () => {
     expect(jobs.photos).toHaveBeenCalledWith({ page: 1, per_page: 20 });
     expect(screen.getByText('8704 Margaret Lane')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Edit this shoot' })).toHaveAttribute('href',
-      '/ai-editing?d=command-center&rec=shoot%3A42&media=images&preset=listing-ready');
+      '/marketing-studio/listing?d=command-center&rec=shoot%3A42&media=images&preset=listing-ready');
     expect(screen.getByAltText('')).toHaveAttribute('src', photo.output_file.thumb_url);
   });
 
@@ -63,7 +63,7 @@ describe('Previous edits', () => {
     expect(jobs.reels).toHaveBeenCalledWith({ page: 1, per_page: 20 });
     expect(jobs.listing).not.toHaveBeenCalled();
     expect(screen.getByRole('link', { name: 'Edit this shoot' })).toHaveAttribute('href',
-      '/ai-editing?d=command-center&rec=shoot%3A42&media=videos&preset=walkthrough');
+      '/marketing-studio/listing?d=command-center&rec=shoot%3A42&media=videos&preset=walkthrough');
     await userEvent.click(screen.getByRole('button', { name: 'Listing videos' }));
     await waitFor(() => expect(jobs.listing).toHaveBeenCalledWith({ page: 1, per_page: 20 }));
     expect(await screen.findByText('No previous listing videos found.')).toBeInTheDocument();

@@ -1,32 +1,30 @@
 import { useStudioMedia } from '../media';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { PublicationHeader, PublicationStrip, PublicationOutlineTools } from './PublicationControls';
+import { PrintMobileTools, PrintMobileView } from '../PrintMobile';
 import { placePhotos } from './placePhotos';
 import { PrintRange } from '../PrintRange';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  ArrowLeft,
   ArrowRight,
   BookOpen,
   Check,
   ChevronLeft,
   ChevronRight,
-  Copy,
   Download,
   FileText,
-  Film,
   Images,
   LayoutGrid,
+  LayoutTemplate,
+  Rows3,
   Lock,
   Monitor,
   Palette,
   Play,
-  Plus,
   Printer,
-  Redo2,
   Sparkles,
-  Trash2,
   Type,
-  Undo2,
   Unlock,
   X,
   type LucideIcon,
@@ -138,6 +136,9 @@ function Workspace({
   const [slot, pick] = useState(0);
   const [start, setStart] = useState(0);
   const [mobile, show] = useState(!!params.get('robbie'));
+  const phone = useIsMobile();
+  const [full, setFull] = useState(false);
+  const [zoom, scale] = useState(1);
   const [progress, percent] = useState<number>();
   const [working, block] = useState(!!listingId);
   const [playing, present] = useState(false);
@@ -147,8 +148,6 @@ function Workspace({
   const [socialId, ready] = useState('');
   const [loaded, fonts] = useState(false);
   const cancel = useRef<AbortController>();
-  const drag = useRef<number>();
-  const strip = useRef<HTMLDivElement>();
   const inspectorRef = useRef<HTMLDivElement>();
   const reviewing = !!preview;
   useEffect(() => {
@@ -160,7 +159,7 @@ function Workspace({
   const active = Math.min(preview?.index ?? current, viewed.sections.length - 1);
   const spreads = useMemo(() => (loaded ? pagesFor(viewed) : null), [viewed, loaded]) ?? pagesFor(viewed);
   const book = d.edition === 'book';
-  const proof = panel === 'proof';
+  const proof = panel === 'proof' && (!phone || mobile);
   const busy = working || studio.busy || progress !== undefined;
   const { sources, retry } = usePreviews(
     viewed,
@@ -242,11 +241,6 @@ function Workspace({
         .catch(() => fail('Document fonts did not load. Reload before exporting.'));
     return () => cancel.current?.abort();
   }, []);
-  useEffect(() => {
-    strip.current
-      ?.querySelector('[aria-pressed=true]')
-      ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
-  }, [active]);
   usePublicationShortcuts({
     suspended: expired || playing || !!controller.conflict,
     busy,
@@ -256,6 +250,7 @@ function Workspace({
     redo,
   });
   function open(p: Panel) {
+    setFull(false);
     if (panel === 'robbie' && p === panel) {
       show(true);
       return;
@@ -416,50 +411,7 @@ function Workspace({
       {Object.values(sources).includes(null) && <button onClick={retry}>Retry missing photos</button>}
     </>
   );
-  const outlineTools = (
-    <div className="pub-row">
-      <button
-        title="Move earlier"
-        aria-label="Move earlier"
-        disabled={current === 0}
-        onClick={() => relocate(current, current - 1)}
-      >
-        <ChevronLeft size={16} />
-      </button>
-      <button
-        title="Move later"
-        aria-label="Move later"
-        disabled={current === d.sections.length - 1}
-        onClick={() => relocate(current, current + 1)}
-      >
-        <ChevronRight size={16} />
-      </button>
-      <button
-        title="Duplicate section"
-        aria-label="Duplicate section"
-        disabled={d.sections.length >= 40}
-        onClick={() => insert(true)}
-      >
-        <Copy size={15} />
-      </button>
-      <button
-        title="Delete section"
-        aria-label="Delete section"
-        disabled={d.sections.length <= 2 || s.locked}
-        onClick={remove}
-      >
-        <Trash2 size={15} />
-      </button>
-      <button
-        title="Add section"
-        aria-label="Add section"
-        disabled={d.sections.length >= 40}
-        onClick={() => insert()}
-      >
-        <Plus size={16} />
-      </button>
-    </div>
-  );
+  const outlineTools = <PublicationOutlineTools {...{ d, current, relocate, insert, remove }} />;
   const mode = (
     <div className="pub-row pub-modes">
       <button aria-pressed={!d.motion} onClick={() => patch({ motion: false })}>
@@ -481,6 +433,24 @@ function Workspace({
   const vacant = d.sections.filter((s) => !s.locked && !s.photos.length).length;
   const main = (
     <>
+      {phone && (
+        <>
+          <label>
+            Project title
+            <input maxLength={160} value={d.title} onChange={(e) => patch({ title: e.target.value })} />
+          </label>
+          <span role="status">{state}</span>
+          <div className="pub-row">
+            <button onClick={() => save('draft')}>Save draft</button>
+            <button className="pub-primary" onClick={() => save('save')}>
+              Save
+            </button>
+          </div>
+          <button onClick={() => switchTo(book ? 'presentation' : 'book')}>
+            {book ? 'Switch to slides' : 'Switch to property book'}
+          </button>
+        </>
+      )}
       {!book && mode}
       {!d.assets.length && (
         <button className="pub-primary" onClick={() => open('listing')}>
@@ -578,29 +548,42 @@ function Workspace({
     main
   ) : panel === 'outline' ? (
     <>
-      {outlineTools}
+      {phone ? <div className="pm-reorder">{outlineTools}</div> : outlineTools}
       <button onClick={() => open('robbie')}>
         <Sparkles size={14} />
         Propose outline
       </button>
-      {d.sections.map((item, i) => (
-        <button className="pub-item" aria-pressed={current === i} key={item.id} onClick={() => go(i)}>
-          <span className="pub-thumb">
-            {item.photos[0] && sources[item.photos[0].assetId] ? (
-              <img src={sources[item.photos[0].assetId]!.url} alt="" />
-            ) : (
-              i + 1
-            )}
-          </span>
-          <span>
-            {item.title}
-            <small>
-              Section {i + 1} · {item.layout}
-            </small>
-          </span>
-          {item.locked ? <Lock size={15} /> : current === i ? <Check size={15} /> : null}
-        </button>
-      ))}
+      {phone ? (
+        <div className="pm-pages">
+          {spreads.map((spread, i) => (
+            <button key={d.sections[i].id} onClick={() => go(i)} aria-pressed={i === current}>
+              <Artboard sources={sources} spread={spread} section={d.sections[i]} />
+              <span>
+                {i + 1} · {d.sections[i].title}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        d.sections.map((item, i) => (
+          <button className="pub-item" aria-pressed={current === i} key={item.id} onClick={() => go(i)}>
+            <span className="pub-thumb">
+              {item.photos[0] && sources[item.photos[0].assetId] ? (
+                <img src={sources[item.photos[0].assetId]!.url} alt="" />
+              ) : (
+                i + 1
+              )}
+            </span>
+            <span>
+              {item.title}
+              <small>
+                Section {i + 1} · {item.layout}
+              </small>
+            </span>
+            {item.locked ? <Lock size={15} /> : current === i ? <Check size={15} /> : null}
+          </button>
+        ))
+      )}
       <button onClick={() => open('text')}>Edit selected section</button>
       {locks}
     </>
@@ -824,62 +807,53 @@ function Workspace({
     </>
   );
 
+  const closePanel = () => {
+    show(false);
+    compare(undefined);
+  };
   return (
-    <div className="pub" data-open={mobile}>
+    <div
+      className={'pub' + (phone ? ' pm-phone' : '')}
+      data-open={mobile}
+      data-panel={phone && mobile}
+      data-expanded={full}
+    >
       {studio.dialog}
       <fieldset disabled={busy || playing} aria-hidden={playing || undefined} className="pub-work">
-        <header className="pub-row">
-          <button aria-label="Back to Marketing Studio" onClick={() => leave()}>
-            <ArrowLeft size={16} />
-          </button>
-          <img className="pub-wide" alt="R/E Pro Photos" src="/images/repro-logo-dark.png" />
-          <input
-            className="pub-name"
-            aria-label="Project title"
-            disabled={!!preview}
-            maxLength={160}
-            value={d.title}
-            onChange={(e) => patch({ title: e.target.value })}
-          />
-          <button title="Undo" aria-label="Undo" disabled={!canUndo || !!preview} onClick={undo}>
-            <Undo2 size={16} />
-          </button>
-          <button title="Redo" aria-label="Redo" disabled={!canRedo || !!preview} onClick={redo}>
-            <Redo2 size={16} />
-          </button>
-          <span className="pub-wide" role="status">
-            {state}
-          </span>
-          <span className="pub-grow" />
-          <button className="pub-wide" onClick={() => leave('/marketing-studio/print')}>
-            <Printer size={14} />
-            Print Studio
-          </button>
-          <button className="pub-wide" onClick={() => leave('/marketing-studio/reel')}>
-            <Film size={14} />
-            Vertical videos
-          </button>
-          <button className="pub-rob" aria-label="Robbie" onClick={() => open('robbie')}>
-            <Sparkles size={15} />
-            <span>Robbie</span>
-          </button>
-          <button disabled={!!preview} onClick={() => save('draft')}>
-            Save draft
-          </button>
-          <button disabled={!!preview} className="pub-primary" onClick={() => save('save')}>
-            Save
-          </button>
-        </header>
-        <aside>
+        <PublicationHeader
+          {...{
+            phone,
+            mobile,
+            format,
+            animated,
+            listingId,
+            panel,
+            d,
+            leave,
+            closePanel,
+            open,
+            patch,
+            undo,
+            redo,
+            canUndo,
+            canRedo,
+            state,
+            save,
+            book,
+          }}
+          preview={!!preview}
+          project={!!project}
+        />
+        <aside hidden={phone && !mobile}>
           <div className="pub-row">
             {panel !== 'main' && (
               <button aria-label="Back to tools" onClick={() => open('main')}>
                 <ChevronLeft size={15} />
               </button>
             )}
-            <h2>{panels[panel] || label}</h2>
+            <h2>{phone && panel === 'outline' ? label + ' · ' + (current + 1) : panels[panel] || label}</h2>
             <span className="pub-grow" />
-            <button className="pub-mobile" aria-label="Hide panel" onClick={() => show(false)}>
+            <button className="pub-mobile" aria-label="Hide panel" onClick={closePanel}>
               <X size={17} />
             </button>
           </div>
@@ -889,69 +863,77 @@ function Workspace({
             )}
             {inspector}
           </div>
-          <div className="pub-bottom">
-            <button onClick={() => present(true)} disabled={!!preview}>
-              <Monitor size={15} />
-              {book ? 'Digital edition' : 'Present'}
-            </button>
-            <button className="pub-primary" onClick={() => open(book && !proof ? 'proof' : 'export')}>
-              <ArrowRight size={15} />
-              {book && !proof ? 'Review proof' : 'Export'}
-            </button>
-          </div>
+          {(!phone || panel === 'main') && (
+            <div className="pub-bottom">
+              <button onClick={() => present(true)} disabled={!!preview}>
+                <Monitor size={15} />
+                {book ? 'Digital edition' : 'Present'}
+              </button>
+              <button className="pub-primary" onClick={() => open(book && !proof ? 'proof' : 'export')}>
+                <ArrowRight size={15} />
+                {book && !proof ? 'Review proof' : 'Export'}
+              </button>
+            </div>
+          )}
         </aside>
         <main>
-          <PublicationNav {...{ panel, book, open, switchTo }} toggleEditor={() => show(!mobile)} />
-          <div className="pub-stage">
-            <Artboard
-              key={viewed.sections[active].id}
-              spread={spreads[active]}
-              sources={sources}
-              section={viewed.sections[active]}
-              proof={proof}
-              onPick={
-                !preview && !busy
-                  ? (n) => {
-                      pick(n ?? 0);
-                      open(n == null ? 'text' : 'photos');
-                    }
-                  : undefined
-              }
+          {phone ? (
+            <PrintMobileView
+              undo={undo}
+              redo={redo}
+              canUndo={canUndo && !preview}
+              canRedo={canRedo && !preview}
+              zoom={zoom}
+              scale={scale}
+              expanded={full}
+              toggle={() => {
+                closePanel();
+                setFull(!full);
+              }}
+              layers={() => open('outline')}
+              label={book ? 'Organize pages' : 'Organize slides'}
             />
-          </div>
-          <div className="pub-strip" ref={strip}>
-            {spreads.map((spread, n) => (
-              <button
-                key={viewed.sections[n].id}
-                aria-label={'Section ' + (n + 1) + ' · ' + viewed.sections[n].title}
-                aria-pressed={n === active}
-                disabled={!!preview}
-                draggable={!preview}
-                onDragStart={() => {
-                  drag.current = n;
-                }}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={() => {
-                  if (drag.current != null) relocate(drag.current, n);
-                  drag.current = undefined;
-                }}
-                onDragEnd={() => {
-                  drag.current = undefined;
-                }}
-                onClick={() => go(n)}
-              >
-                <Artboard {...{ sources, spread }} section={viewed.sections[n]} />
-              </button>
-            ))}
-            <button
-              aria-label="Add a section"
-              disabled={d.sections.length >= 40 || !!preview}
-              onClick={() => insert()}
+          ) : (
+            <PublicationNav {...{ panel, book, open, switchTo }} toggleEditor={() => show(!mobile)} />
+          )}
+          <div className="pub-stage">
+            <div
+              className="pm-stage-inner"
+              style={phone ? { width: zoom * 100 + '%', height: zoom * 100 + '%' } : { display: 'contents' }}
             >
-              <Plus size={16} />
-            </button>
+              <Artboard
+                key={viewed.sections[active].id}
+                spread={spreads[active]}
+                sources={sources}
+                section={viewed.sections[active]}
+                proof={proof}
+                onPick={
+                  !preview && !busy
+                    ? (n) => {
+                        pick(n ?? 0);
+                        open(n == null ? 'text' : 'photos');
+                      }
+                    : undefined
+                }
+              />
+            </div>
           </div>
+          <PublicationStrip
+            {...{ phone, book, label, active, spreads, viewed, sources, open, relocate, go, insert }}
+            preview={!!preview}
+          />
         </main>
+        {phone && !mobile && !full && (
+          <PrintMobileTools
+            tools={[
+              ['Layouts', LayoutTemplate, () => open('main'), panel === 'main'],
+              ['Text', Type, () => open('text'), panel === 'text'],
+              ['Photos', Images, () => open('photos'), panel === 'photos'],
+              [book ? 'Pages' : 'Slides', Rows3, () => open('outline'), panel === 'outline'],
+              ['Brand', Palette, () => open('brand'), panel === 'brand'],
+            ]}
+          />
+        )}
       </fieldset>
       {restored && (
         <div className="pub-banner">

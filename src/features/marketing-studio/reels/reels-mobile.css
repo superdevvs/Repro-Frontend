@@ -1,0 +1,371 @@
+.rs-head .rs-name {
+  display: contents;
+}
+@media (max-width: 767px) {
+  .rs-ui.rs-root {
+    height: 100dvh;
+  }
+  .rs-ui .rs-editor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(192px, 1fr) auto;
+    background: #07111e;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .rs-ui .rs-editor > .rs-head {
+    padding: env(safe-area-inset-top) 12px 0 6px;
+    height: calc(64px + env(safe-area-inset-top));
+    background: transparent;
+    color: white;
+    border: 0;
+  }
+  .rs-editor .rs-head .rs-name {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 1px;
+  }
+  html .rs-ui .rs-editor .rs-name input {
+    background: transparent;
+    border: none;
+    width: 100%;
+    min-height: 24px;
+    padding: 0;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    color: white;
+  }
+  .rs-name small {
+    color: #afbdd1;
+    font-size: 12px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .rs-ui .rs-editor .rs-head button,
+  .rs-ui .rs-scrubber button {
+    min-height: 44px;
+    min-width: 40px;
+    background: transparent;
+    padding: 0;
+    border-radius: 22px;
+  }
+  .rs-editor .rs-head svg,
+  .rs-ui .rs-scrubber svg {
+    width: 20px;
+    height: 20px;
+  }
+  .rs-ui .rs-editor .rs-head .rs-primary {
+    background: #0865db;
+    padding-inline: 20px;
+    font-size: 15px;
+  }
+  .rs-ui .rs-stage {
+    grid-row: 2;
+    grid-template-rows: minmax(0, 1fr) 60px auto;
+  }
+  .rs-screen {
+    padding-top: 2px;
+  }
+  .rs-frame {
+    border-radius: 18px;
+    height: min(100%, 158vw);
+  }
+  .rs-ui .rs-screen .rs-badge {
+    font-size: 11px !important;
+    max-width: 56px;
+    top: 12px;
+    left: 6px;
+    line-height: 1.28;
+    border-radius: 10px;
+    background: #101d30da;
+    color: white;
+    min-height: 42px;
+  }
+  .rs-screen .rs-badge small {
+    display: none;
+  }
+  .rs-ui .rs-screen .rs-warning {
+    width: max-content;
+    max-width: 92%;
+    border-radius: 10px;
+    background: #101d30ee;
+    color: white;
+    font-size: 14px;
+  }
+  .rs-ui .rs-frame .rs-toggle-play {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 44px;
+    height: 44px;
+    background: white;
+    color: #101e37;
+    border-radius: 100%;
+    box-shadow: 0 2px 10px #08112144;
+  }
+  .rs-toggle-play[aria-label='Pause'] {
+    opacity: 0.45;
+  }
+  .rs-frame svg {
+    width: 21px;
+    height: 21px;
+  }
+  .rs-scrubber {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px 0 18px;
+    min-width: 0;
+    color: white;
+    font-variant-numeric: tabular-nums;
+  }
+  html .rs-ui .rs-scrubber input[type='range'] {
+    min-width: 0;
+    flex: 1;
+    accent-color: white;
+    min-height: 42px;
+    background: transparent;
+    border: none;
+    color-scheme: dark;
+  }
+  .rs-wide .rs-stage {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .rs-ui .rs-scenes {
+    border-radius: 26px 26px 0 0;
+    background: var(--rs-panel);
+    padding: 8px 18px max(16px, env(safe-area-inset-bottom));
+    min-width: 0;
+  }
+  .rs-scenes header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .rs-scenes header h2 {
+    font-size: 19px;
+    margin-right: auto;
+  }
+  .rs-scenes header small {
+    font-size: 12px;
+    font-weight: 450;
+  }
+  .rs-ui .rs-scenes header button {
+    border-radius: 21px;
+    min-height: 42px;
+    padding: 0 15px;
+    background: #e8f2ff;
+    color: #075fcf;
+    font-size: 13px;
+  }
+  .rs-scenes header svg {
+    width: 17px;
+    height: 17px;
+  }
+  .rs-scene-strip {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 10px 3px;
+    margin: 0 -3px;
+    overscroll-behavior-x: contain;
+  }
+  .rs-scene {
+    position: relative;
+    flex: 0 0 clamp(78px, calc((100% - 20px) / 3), 144px);
+  }
+  .rs-ui .rs-scene > button:first-child {
+    position: relative;
+    width: 100%;
+    height: clamp(65px, 10dvh, 88px);
+    border-radius: 11px;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-start;
+    padding: 6px;
+    background: #101d32;
+  }
+  .rs-scene button[aria-pressed='true'] {
+    outline: 2px solid #0768ea;
+    outline-offset: 1px;
+  }
+  .rs-scene :is(video, img) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .rs-scene span {
+    position: relative;
+    padding: 5px 9px;
+    border-radius: 18px;
+    background: #091628de;
+    color: white;
+    font-size: 12px;
+  }
+  .rs-scene i {
+    position: absolute;
+    width: 3px;
+    inset-block: 0;
+    background: #006aff;
+    box-shadow: 0 0 1px white;
+    max-width: 100%;
+  }
+  .rs-ui .rs-scene > button:last-child {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 41px;
+    height: 44px;
+    touch-action: none;
+    cursor: grab;
+    background: radial-gradient(closest-side, #06112093, transparent);
+    color: white;
+  }
+  .rs-scene button:last-child svg {
+    width: 20px;
+    height: 20px;
+    filter: drop-shadow(0 1px 1px #0007);
+  }
+  .rs-scenes nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 6px -7px 0;
+  }
+  .rs-scenes nav button {
+    font-size: 13px !important;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-height: 58px;
+    background: transparent;
+    padding: 0;
+  }
+  .rs-scenes nav svg {
+    width: 21px;
+    height: 21px;
+  }
+  .rs-editor[data-panel='false'] .rs-sidebar {
+    display: none;
+  }
+  .rs-editor[data-panel='true'] .rs-sidebar {
+    display: grid;
+    grid-row: 3;
+    min-width: 0;
+    border-radius: 24px 24px 0 0;
+    overflow: hidden;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: clamp(255px, 46dvh, 420px);
+    border: none;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .rs-sidebar .rs-tabs,
+  .rs-sidebar .rs-bottom {
+    padding: 7px 12px;
+    display: flex;
+    gap: 5px;
+    width: 100%;
+  }
+  .rs-sidebar .rs-bottom button {
+    flex: auto;
+  }
+  .rs-sidebar .rs-tabs button,
+  .rs-sidebar .rs-bottom button {
+    min-height: 42px;
+    padding: 0 5px;
+    font-size: 13px;
+  }
+  .rs-sidebar .rs-tabs button:last-child {
+    color: #1777ee;
+    font-weight: 650;
+  }
+  .rs-sidebar .rs-controls {
+    display: flex;
+    gap: 12px;
+    padding: 10px 18px;
+  }
+  .rs-sidebar .rs-controls button,
+  .rs-ui.rs-dialog button {
+    min-height: 44px;
+    min-width: 42px;
+    font-size: 14px;
+  }
+  .rs-controls .rs-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .rs-sidebar .rs-controls h3,
+  .rs-sidebar .rs-controls label,
+  .rs-sidebar .rs-controls .rs-two label,
+  .rs-ui.rs-dialog :is(p, label) {
+    font-size: 14px;
+  }
+  .rs-sidebar .rs-controls :is(select, input, textarea),
+  .rs-sidebar .rs-controls .rs-two select,
+  .rs-ui.rs-dialog :is(select, input, textarea),
+  .rs-ui.rs-dialog .rs-box textarea {
+    min-height: 42px;
+    font-size: 16px;
+  }
+  .rs-sidebar .rs-controls input[type='range'] {
+    background: transparent;
+    border: none;
+    min-height: 36px;
+  }
+  .rs-ui.rs-dialog {
+    padding: 20px 16px;
+    border-radius: 22px;
+    overscroll-behavior: contain;
+  }
+  .rs-ui.rs-dialog button.absolute {
+    min-height: 40px;
+    width: 40px;
+  }
+  .rs-ui.rs-dialog .rs-take-order button {
+    min-width: 42px;
+  }
+  .rs-ui.rs-dialog .vh-consent input[type='checkbox'] {
+    min-height: 20px;
+    width: 20px;
+    height: 20px;
+  }
+  .rs-ui.rs-dialog input[type='file'] {
+    max-width: 100%;
+  }
+  .rs-ui.rs-dialog button.rs-primary {
+    border-radius: 14px;
+    min-height: 50px;
+  }
+  .rs-ui.rs-dialog .rs-row > button {
+    flex: auto;
+  }
+  @media (max-width: 365px) {
+    .rs-scenes header small {
+      font-size: 10px;
+    }
+    .rs-sidebar .rs-tabs button {
+      font-size: 12px;
+      padding-inline: 2px;
+    }
+    .rs-editor .rs-head .rs-primary {
+      padding-inline: 12px;
+    }
+  }
+  @media (max-height: 680px) {
+    .rs-ui .rs-stage {
+      grid-template-rows: minmax(0, 1fr) 46px auto;
+    }
+    .rs-scenes nav {
+      margin-top: 0;
+    }
+    .rs-ui .rs-scenes {
+      padding-block: 4px max(6px, env(safe-area-inset-bottom));
+    }
+  }
+}

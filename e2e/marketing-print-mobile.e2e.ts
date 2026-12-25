@@ -1,0 +1,177 @@
+import { expect, test, type Page } from '@playwright/test';
+import { resolve } from 'node:path';
+import { installStudioFixtures } from './helpers/studio-v4-fixtures';
+import fixtures from '../src/components/listing-studio/client/studioFixtures.test-data.json' with { type: 'json' };
+
+test.use({
+  video: 'off',
+  serviceWorkers: 'block',
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+});
+const root = '/marketing-studio/print';
+const button = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', { name, exact: typeof name === 'string' });
+
+test.beforeEach(async ({ page, baseURL }) => {
+  await page.route('**/*', (r) => (new URL(r.request().url()).origin === baseURL ? r.continue() : r.abort()));
+  await installStudioFixtures(page, baseURL, [], 'client');
+  await page.route('**/api/listing-studio/client/account', (r) =>
+    r.fulfill({ json: { data: fixtures.account } }),
+  );
+  await page.addInitScript(() => localStorage.setItem('onboarding_complete', 'true'));
+  const photos = [
+    'hero-after',
+    'workflow-photo-enhancement',
+    'workflow-listing-video',
+    'workflow-twilight',
+    'hero-before',
+  ];
+  const listing = {
+    id: '42',
+    address: '8704 Margaret Lane',
+    city: 'Georgetown',
+    state: 'TX',
+    zip: '78626',
+    coverId: '101',
+    assetCount: photos.length,
+    assets: photos.map((_, i) => ({
+      id: String(101 + i),
+      mime: 'image/webp',
+      name: 'Photo ' + (i + 1) + '.webp',
+    })),
+  };
+  await page.route('**/api/social-studio/**', (r) => {
+    const path = new URL(r.request().url()).pathname;
+    if (path.includes('/assets/'))
+      return r.fulfill({
+        path: resolve('public/studio-assets/' + photos[Number(path.split('/').pop()) - 101] + '.webp'),
+        contentType: 'image/webp',
+      });
+    return r.fulfill({
+      json: {
+        data: path.endsWith('/listings/42')
+          ? listing
+          : path.endsWith('/listings')
+            ? { listings: [listing], hasMore: false }
+            : [],
+      },
+    });
+  });
+});
+async function check(page: Page, name: string) {
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  if (name === 'print-text' || name === 'print-layers')
+    await expect(page.locator('.pe-surface canvas')).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth))
+    .toBeLessThanOrEqual(1);
+  if (process.env.PRINT_SCREENSHOTS)
+    await page.screenshot({
+      path: resolve(process.env.PRINT_SCREENSHOTS, name + '.png'),
+      animations: 'disabled',
+    });
+}
+test('print home, gallery, flyer editing, export and local recovery', async ({ page }) => {
+  await page.goto(root);
+  await expect(page.locator('.pg-formats canvas').first()).toHaveAttribute('width', /\d+/);
+  await check(page, 'print-home');
+  await button(page, /Flyers US Letter/).tap();
+  await button(page, 'Luxury').tap();
+  await expect(button(page, /The private showing Flyer|The private showing US/)).toBeVisible();
+  await check(page, 'print-flyers');
+  await button(page, /The private showing US/).tap();
+  await expect(page.locator('.pm-highlight')).toBeVisible();
+  await check(page, 'print-editor');
+  await button(page, 'Text').tap();
+  await page.getByLabel('Property address').fill('42 Orchard Lane');
+  await check(page, 'print-text');
+  await button(page, 'Done').tap();
+  await button(page, 'Undo').tap();
+  await expect(page.locator('.pm-edit')).not.toContainText('42 Orchard Lane');
+  await button(page, 'Redo').tap();
+  await expect(page.locator('.pm-edit')).toContainText('42 Orchard Lane');
+  await button(page, 'Layers').tap();
+  await check(page, 'print-layers');
+  await button(page, 'Done').tap();
+  await button(page, 'Export').tap();
+  await page.getByLabel('Crop marks for PDF').check();
+  await check(page, 'print-export');
+  const download = page.waitForEvent('download');
+  await button(page, 'PDF').tap();
+  expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+  await page.reload();
+  await expect(page.locator('.pm-edit')).toContainText('42 Orchard Lane');
+  await button(page, 'Back to Print Studio').tap();
+  await expect(page.getByRole('heading', { name: 'Flyers' })).toBeVisible();
+});
+
+test('postcard side switch, photo controls, narrow screens and landscape', async ({ page }) => {
+  await page.goto(root + '?tab=Postcards&listing=42');
+  await button(page, /The weekend tour 6/).tap();
+  await button(page, /Back$/).last().tap();
+  await expect(page.locator('.pe-surface canvas')).toHaveAttribute('aria-label', 'Postcard back');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await check(page, 'print-postcard-small');
+  await button(page, 'Photos').tap();
+  await expect(button(page, 'Choose back photo from library')).toBeVisible();
+  await check(page, 'print-photos');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await button(page, 'Done').tap();
+  await check(page, 'print-postcard-wide');
+});
+for (const [tab, unit] of [
+  ['Slides', 'slides'],
+  ['Property books', 'pages'],
+  ['Motion decks', 'slides'],
+]) {
+  test('edit and reorder ' + tab, async ({ page }) => {
+    await page.goto(root + '?tab=' + encodeURIComponent(tab) + '&listing=42');
+    await page.locator('.pg-grid .pg-tile').first().tap();
+    await expect(page.locator('.pub-stage svg.pub-art image').first()).toBeVisible();
+    await check(page, 'print-' + tab);
+    await button(page, /^Section 2 ·/).tap();
+    await button(page, 'Text').tap();
+    await page.getByRole('textbox', { name: 'Heading', exact: true }).fill('A brighter room');
+    await button(page, 'Done').tap();
+    await button(page, 'All ' + unit).tap();
+    await check(page, 'print-arrange-' + tab);
+    await button(page, 'Move later').tap();
+    await button(page, 'Done').tap();
+    await expect(button(page, /Section 3 · A brighter room/)).toHaveAttribute('aria-pressed', 'true');
+    await button(page, 'Undo').tap();
+    await expect(button(page, /Section 2 · A brighter room/)).toBeAttached();
+    await button(page, 'Project actions and save').tap();
+    await expect(button(page, 'Save draft')).toBeVisible();
+    await button(page, 'Done').tap();
+    await button(page, 'Export').tap();
+    await expect(
+      button(page, tab === 'Property books' ? 'Print proof' : 'Editable PowerPoint'),
+    ).toBeVisible();
+    await check(page, 'print-export-' + tab);
+  });
+}
+test('brand identity and type choices persist on device', async ({ page }) => {
+  await page.goto(root + '?tab=Brand+kit');
+  await button(page, /Logo and agent details/).tap();
+  await page.getByLabel('Brokerage').fill('Reed & Co.');
+  await page.getByLabel('Agent name').fill('Morgan Reed');
+  await button(page, 'Back to Brand Kit').tap();
+  await button(page, 'Use #103d3d').tap();
+  await button(page, /Typography/).tap();
+  await button(page, /Font family/).tap();
+  await page.getByLabel('Find a font').fill('Verdana');
+  await page.getByRole('dialog').getByText('Verdana', { exact: true }).tap();
+  await button(page, 'Back to Brand Kit').tap();
+  await expect(page.getByText('Saved on this device', { exact: false })).toBeVisible();
+  await page.reload();
+  await expect(button(page, /Typography.*Verdana/)).toBeVisible();
+  await expect(button(page, /Logo and agent details/)).toContainText('Morgan Reed');
+  await expect(button(page, 'Use #103d3d')).toHaveAttribute('aria-pressed', 'true');
+  await check(page, 'print-brand');
+  await button(page, 'Preview brand').first().tap();
+  await expect(page.locator('.pb-preview canvas').first()).toHaveAttribute('width', /\d+/);
+  await check(page, 'print-preview-brand');
+});

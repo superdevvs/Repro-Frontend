@@ -12,10 +12,26 @@ import {
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { useMediaQuery } from '@/hooks/use-media-query';
+import { root } from '../social/studioApi';
+import { MobileVideoPreview } from './MobileVideoPreview';
 import { series, verticalCards, classicHeroes, type VerticalCard } from './verticals';
 import { recipes } from './recipes';
 import { duration, samplePath } from './reelModel';
 import './vertical.css';
+import './vertical-mobile.css';
+
+const mobileSeries = {
+  Hosts: 'Characters',
+  Wild: 'Wild guests',
+  House: 'Full tours',
+  Drone: 'Drone',
+  Camera: 'Camera tricks',
+  ...Object.fromEntries(
+    Object.entries(series).filter(([k]) => !['Hosts', 'Wild', 'House', 'Drone', 'Camera'].includes(k)),
+  ),
+};
+const featured = verticalCards.find((v) => v.key === '1001')!;
 
 const videoGallery: VerticalCard[] = [
   ...verticalCards,
@@ -36,6 +52,8 @@ function readSaved(key: string): string[] {
   }
 }
 export function VerticalGallery() {
+  const mobile = useMediaQuery('(max-width: 767px)');
+  const [searchOpen, setSearchOpen] = useState(false);
   const { user } = useAuth();
   const [params] = useSearchParams();
   const store = 'studio-video-bookmarks:' + user.id;
@@ -72,38 +90,75 @@ export function VerticalGallery() {
     return '/marketing-studio/reel?' + qp;
   }
   const merged = Boolean(query || group || savedOnly);
+  const back = new URLSearchParams(params);
+  back.delete('format');
+  function browse(key: string) {
+    setGroup(key);
+    if (!mobile) return;
+    document.querySelector('.vg-wrap')?.scrollIntoView?.({ block: 'start' });
+    document
+      .querySelector<HTMLElement>('.vg-filters [data-series="' + key + '"]')
+      ?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+  }
   return (
     <section className="vg-wrap" aria-label="Vertical videos">
-      <div className="vg-heading">
-        <h1>Vertical video ideas</h1>
-        <label>
-          <Search size={16} />
-          <input
-            type="search"
-            aria-label="Search video ideas"
-            value={query}
-            placeholder="Search ideas or characters"
-            onChange={(e) => search(e.target.value)}
-          />
-        </label>
-        <button aria-pressed={savedOnly} onClick={() => only(!savedOnly)}>
-          <Bookmark size={16} />
-          Saved{saved.length ? ' · ' + saved.length : ''}
-        </button>
-        <Link to={route('library=personal')}>
-          <Film size={16} />
-          My templates
-        </Link>
-        <Link className="vg-primary" to={route('robbie=1')}>
-          <WandSparkles size={16} />
-          Start with Robbie
-        </Link>
-      </div>
+      {mobile && (
+        <header className="vg-phone-header">
+          <Link aria-label="Back to Social Studio" to={{ pathname: root, search: back.toString() }}>
+            <ChevronLeft />
+          </Link>
+          <h1>Vertical videos</h1>
+          <button
+            aria-label="Search and video tools"
+            aria-expanded={searchOpen}
+            onClick={() => {
+              if (searchOpen) {
+                search('');
+                only(false);
+              }
+              setSearchOpen(!searchOpen);
+            }}
+          >
+            <Search size={21} />
+          </button>
+        </header>
+      )}
+      {(!mobile || searchOpen) && (
+        <div className="vg-heading">
+          <h1>Vertical video ideas</h1>
+          <label>
+            <Search size={16} />
+            <input
+              autoFocus={mobile}
+              type="search"
+              aria-label="Search video ideas"
+              value={query}
+              placeholder="Search ideas or characters"
+              onChange={(e) => search(e.target.value)}
+            />
+          </label>
+          <button aria-pressed={savedOnly} onClick={() => only(!savedOnly)}>
+            <Bookmark size={16} />
+            Saved{saved.length ? ' · ' + saved.length : ''}
+          </button>
+          <Link to={route('library=personal')}>
+            <Film size={16} />
+            My templates
+          </Link>
+          <Link className="vg-primary" to={route('robbie=1')}>
+            <WandSparkles size={16} />
+            Start with Robbie
+          </Link>
+        </div>
+      )}
       <div className="vg-filters">
         <div>
-          {['', 'House', 'Hosts', 'Wild', 'Drone', 'Camera', 'Stories', 'Cinema'].map((k) => (
-            <button key={k} aria-pressed={group === k} onClick={() => setGroup(k)}>
-              {series[k] || 'All ideas'}{' '}
+          {(mobile
+            ? ['', ...Object.keys(mobileSeries)]
+            : ['', 'House', 'Hosts', 'Wild', 'Drone', 'Camera', 'Stories', 'Cinema']
+          ).map((k) => (
+            <button key={k} data-series={k} aria-pressed={group === k} onClick={() => browse(k)}>
+              {mobile ? mobileSeries[k] || 'For you' : series[k] || 'All ideas'}{' '}
               <span>{k ? videoGallery.filter((v) => v.group === k).length : videoGallery.length}</span>
             </button>
           ))}
@@ -117,6 +172,20 @@ export function VerticalGallery() {
           ))}
         </select>
       </div>
+      {mobile && !merged && (
+        <button className="vg-feature" onClick={() => select(featured)}>
+          <img src="/studio-assets/hero-after.webp" alt="" />
+          <div>
+            <small>Presenter tour</small>
+            <strong>{featured.recipe.name}</strong>
+            <span>Choose a host or use your own portrait.</span>
+            <b>
+              <Film size={15} /> Preview
+            </b>
+          </div>
+          <img alt="" src={featured.cover} />
+        </button>
+      )}
       {!items.length && (
         <div className="vg-empty">
           <h2>{savedOnly ? 'No saved ideas here' : 'No matching ideas'}</h2>
@@ -131,8 +200,12 @@ export function VerticalGallery() {
           </button>
         </div>
       )}
-      {(merged ? [''] : Object.keys(series)).map((k) => {
+      {(merged ? [''] : Object.keys(mobile ? mobileSeries : series)).map((k) => {
         const cards = k ? items.filter((c) => c.group === k) : items;
+        if (mobile && k === 'Hosts') {
+          const king = cards.findIndex((c) => c.key === '1069');
+          if (king > 2) cards.splice(2, 0, ...cards.splice(king, 1));
+        }
         if (!cards.length) return null;
         return (
           <section key={k} className="vg-series">
@@ -140,7 +213,9 @@ export function VerticalGallery() {
               <h2>{series[k] || series[group] || (savedOnly ? 'Saved ideas' : 'Search results')}</h2>
               {k ? (
                 <>
-                  <button onClick={() => setGroup(k)}>View all {cards.length}</button>
+                  <button onClick={() => browse(k)}>
+                    {mobile ? 'See all' : 'View all ' + cards.length}
+                  </button>
                   {[-1, 1].map((d) => (
                     <button
                       key={d}
@@ -189,7 +264,16 @@ export function VerticalGallery() {
           if (!v) select(undefined);
         }}
       >
-        {active && (
+        {active && mobile && (
+          <MobileVideoPreview
+            card={active}
+            saved={saved.includes(active.key)}
+            bookmark={() => bookmark(active.key)}
+            close={() => select(undefined)}
+            route={route('template=' + active.key)}
+          />
+        )}
+        {active && !mobile && (
           <DialogContent aria-describedby={undefined} className="vg-modal">
             <img alt="" src={active.cover} />
             <div>

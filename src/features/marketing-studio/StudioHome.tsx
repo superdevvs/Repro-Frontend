@@ -24,6 +24,8 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import { useStudioMedia } from './media';
 import { isMarketingStaff } from '@/utils/listingStudio';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { MobileHome } from './MobileHome';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { StudioSwitcher } from './StudioSwitcher';
 import { studio, type Listing } from './social/studioApi';
 import { MediaThumb } from './social/StudioParts';
@@ -77,6 +79,7 @@ const choices = [
 
 export function StudioHome({ scope }: { scope: string }) {
   const [params] = useSearchParams();
+  const mobile = useIsMobile();
   const { user, role } = useAuth();
   const { selection, openMedia, clearMedia } = useStudioMedia();
   const pick = selection[0];
@@ -170,10 +173,11 @@ export function StudioHome({ scope }: { scope: string }) {
       })),
   ].sort((a, b) => b.modified - a.modified);
   const hasOlder = !!projects.data?.has_more || social.data?.length === 30;
+  const term = mobile && params.get('view') !== 'projects' ? '' : search;
   const visible = rows.filter(
     (p, i) =>
       rows.findIndex((r) => r.kind === p.kind && p.id === r.id) === i &&
-      [p.title, p.kind, p.subtitle].join(' ').toLowerCase().includes(search.toLowerCase()),
+      [p.title, p.kind, p.subtitle].join(' ').toLowerCase().includes(term.toLowerCase()),
   );
   const href = (route: string) => {
     const [path, options] = route.split('?');
@@ -190,6 +194,27 @@ export function StudioHome({ scope }: { scope: string }) {
   };
 
   const failed = [projects, social, prints].filter((q) => q.isError);
+  if (mobile)
+    return (
+      <MobileHome
+        scope={scope}
+        listing={listing}
+        href={href}
+        staff={isMarketingStaff(user?.role ?? role)}
+        rows={visible.map((p) => ({
+          ...p,
+          cover:
+            p.art || p.photo ? <Cover scope={scope} art={p.art} photo={p.photo} /> : <LayoutGrid size={22} />,
+        }))}
+        search={search}
+        onSearch={query}
+        page={page}
+        changePage={showPage}
+        older={hasOlder}
+        loading={projects.isLoading || social.isLoading || prints.isLoading}
+        retry={failed.length ? () => failed.forEach((q) => void q.refetch()) : undefined}
+      />
+    );
   return (
     <>
       <StudioSwitcher listingId={listing?.id} />

@@ -99,6 +99,9 @@ export const inkText = (color: string) => {
   return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722 > 0.179 ? '#111111' : '#ffffff';
 };
 export type Brand = {
+  headingFont?: string;
+  bodyFont?: string;
+  accentFont?: string;
   agent: string;
   firm: string;
   phone: string;

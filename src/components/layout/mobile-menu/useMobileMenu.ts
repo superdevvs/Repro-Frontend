@@ -33,7 +33,8 @@ export const useMobileMenu = () => {
   const showStandaloneScheduling = canOpenSchedulingSettings(role)
     && permission.can('scheduling-settings', 'view')
     && !canViewSettings;
-  const marketingHref = marketingDestination(location, user?.role ?? role, user?.secondary_roles, isImpersonating, user?.isActive, originalUser?.role);
+  const marketingHref = marketingDestination(location, user?.role ?? role, user?.secondary_roles, isImpersonating, user?.isActive, originalUser?.role) ??
+    (canViewAiEditing && !isImpersonating && user?.isActive !== false ? '/marketing-studio/listing?section=image' : undefined);
   const linkedSharedVisibility = useLinkedSharedVisibility();
   const canViewShared = linkedSharedVisibility.data.hasLinkedAccounts;
 
@@ -173,13 +174,6 @@ export const useMobileMenu = () => {
       label: "Property Scan",
       isActive: pathname === '/cubicasa-scanning',
       visible: permission.can('cubicasa-scanning', 'view'),
-    },
-    {
-      to: "/ai-editing",
-      icon: "Sparkles",
-      label: "AI Editing",
-      isActive: pathname === '/ai-editing' || pathname.startsWith('/ai-editing'),
-      visible: canViewAiEditing,
     },
     {
       to: OLD_DASHBOARD_URL,

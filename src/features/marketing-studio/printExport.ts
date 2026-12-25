@@ -1,7 +1,7 @@
 import { loadLayerFonts } from './layers';
 import { tagPrintPng } from './printPng';
 import { formats, paper, type Artwork } from './printModel';
-import { drawPage, getPhotos } from './printRender';
+import { drawPage, getPhotos, loadPrintFonts } from './printRender';
 
 export async function exportArtwork(
   scope: string,
@@ -9,8 +9,10 @@ export async function exportArtwork(
   name: string,
   kind: 'png' | 'pdf',
   back: boolean,
+  marks = false,
 ) {
   const sheet = paper(art);
+  await loadPrintFonts(art);
   if (kind === 'pdf' || !back) await loadLayerFonts(art.layers);
   if (kind === 'pdf' ? formats[art.format].sides === 2 : back) await loadLayerFonts(art.reverseLayers);
   const images = await getPhotos(scope, art, kind === 'pdf' ? 'both' : back ? 'back' : 'front');
@@ -43,7 +45,8 @@ export async function exportArtwork(
     }
     const { jsPDF } = await import('jspdf');
     const landscape = sheet.w > sheet.h;
-    const format = [sheet.w, sheet.h];
+    const margin = marks ? 0.2 : 0;
+    const format = [sheet.w + 2 * margin, sheet.h + 2 * margin];
     const orientation = landscape ? 'landscape' : 'portrait';
     const pdf = new jsPDF({ orientation, format, unit: 'in', compress: true });
     for (let i = 0; i < formats[art.format].sides; i++) {
@@ -51,7 +54,19 @@ export async function exportArtwork(
       if (i) pdf.addPage(format, orientation);
       const image = canvas.toDataURL('image/jpeg', 0.97);
       if (!image.startsWith('data:image/jpeg')) throw new Error('This page is too large for the browser.');
-      pdf.addImage(image, 'JPEG', 0, 0, sheet.w, sheet.h);
+      pdf.addImage(image, 'JPEG', margin, margin, sheet.w, sheet.h);
+      if (marks) {
+        // Trim marks align with the finished sheet and stay entirely outside the bleed.
+        pdf.setLineWidth(0.25 / 72);
+        for (const x of [margin + sheet.edge, margin + sheet.w - sheet.edge]) {
+          pdf.line(x, 0, x, margin - 0.04);
+          pdf.line(x, format[1] - margin + 0.04, x, format[1]);
+        }
+        for (const y of [margin + sheet.edge, margin + sheet.h - sheet.edge]) {
+          pdf.line(0, y, margin - 0.04, y);
+          pdf.line(format[0] - margin + 0.04, y, format[0], y);
+        }
+      }
     }
     await pdf.save(filename + '.pdf', { returnPromise: true });
   } finally {

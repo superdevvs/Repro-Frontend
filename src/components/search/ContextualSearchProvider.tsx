@@ -37,7 +37,7 @@ export function ContextualSearchProvider({ children }: { children: React.ReactNo
   const boundAdapter = Object.values(adapters).filter(entry => entry.route === location.pathname && entry.identity === identity)
     .map(entry => entry.adapter).sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))[0];
   const scopes = useMemo(() => configuration.data?.scopes ?? [], [configuration.data]);
-  const defaults: Record<string, string> = { '/accounts': 'accounts', '/shoot-history': 'shoots', '/accounting': 'invoices', '/portal': 'listings', '/ai-editing': 'studio' };
+  const defaults: Record<string, string> = { '/accounts': 'accounts', '/shoot-history': 'shoots', '/accounting': 'invoices', '/portal': 'listings', '/marketing-studio/listing': 'studio' };
   const fallbackScope = location.pathname.startsWith('/shoots/') ? 'shoots' : defaults[location.pathname];
   const fallbackAllowed = scopes.some(scope => scope.id === fallbackScope);
   const shootId = location.pathname.match(/^\/shoots\/(\d+)(?:\/|$)/)?.[1];

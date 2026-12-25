@@ -261,10 +261,10 @@ export const systemOverviewCatalog: SystemDomainCatalog[] = [
       },
       {
         id: 'ai-editing',
-        label: 'AI Editing',
-        route: '/ai-editing',
+        label: 'Luxury Listing Studio',
+        route: '/marketing-studio/listing',
         pageKey: 'ai-editing',
-        components: ['AiEditing', 'ShootAndImageSelector'],
+        components: ['MarketingListing', 'ListingWorkspace'],
         apis: ['/api/ai-editing/jobs', '/api/higgs/generate'],
         services: ['HiggsFieldController'],
         externals: ['Higgs'],

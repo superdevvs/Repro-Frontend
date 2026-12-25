@@ -104,7 +104,7 @@ function Controls() {
     ...(permission.can('dashboard', 'view') ? [{ label: 'Studio revisions', icon: Camera, path: studioRevisionsDashboardHref('') }] : []),
     ...(canManageStudioBilling(primary) ? [{ label: 'Client accounts', icon: Users, path: manage + '?tab=clients' }] : []),
     ...(studioBillingRole(primary) === 'superadmin' ? [{ label: 'Generation credits', icon: Sparkles, path: manage + '?tab=credits' }] : []),
-    ...(permission.can('ai-editing', 'view') ? [{ label: 'AI Editing', icon: Sparkles, path: '/ai-editing' }] : []),
+    ...(permission.can('ai-editing', 'view') ? [{ label: 'Listing editor', icon: Sparkles, path: '/marketing-studio/listing?section=image' }] : []),
   ];
   return (
     <section className={panel}>
@@ -135,7 +135,7 @@ export default function StudioInsights({ scope }: { scope: string }) {
     { label: 'Video renders', count: data.videoRenders, hint: (data.holidayVideos ?? 0) + ' holiday · ' + (data.holidayVideoFailures ?? 0) + ' holiday failures', Icon: Clapperboard },
   ] : [];
   return (
-    <div className={styles.page}>
+    <div className={styles.page + " " + styles.inset}>
       <StudioSwitcher />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

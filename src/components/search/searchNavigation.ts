@@ -8,7 +8,7 @@ const destinations = [
   ['email', 'Email Inbox', '/messaging/email/inbox'], ['sms', 'SMS Inbox', '/messaging/sms'],
   ['support', 'Support Requests', '/messaging/email/inbox?tab=support'],
   ['calls', 'Calls Inbox', '/calls/inbox'], ['services', 'Services and Scheduling', LEGACY_SCHEDULING_SETTINGS_PATH],
-  ['studio', 'Editing Studio', '/ai-editing'], ['templates', 'Email Templates', '/messaging/email/templates'],
+  ['studio', 'Luxury Listing Studio', '/marketing-studio/listing'], ['templates', 'Email Templates', '/messaging/email/templates'],
   ['automations', 'Automations', '/messaging/email/automations'],
   ['availability', 'Availability', '/availability'], ['permissions', 'Permissions', '/permissions'],
   ['settings', 'Settings', '/settings'], ['reports', 'Reports', '/reports'], ['profile', 'Profile', '/profile'],

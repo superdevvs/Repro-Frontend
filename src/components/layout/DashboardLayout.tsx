@@ -71,17 +71,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, clas
   const [bottomNavHeight, setBottomNavHeight] = React.useState(0);
   const isDashboardRoute = location.pathname === '/dashboard' || location.pathname.startsWith('/dashboard/');
   const isShootHistoryRoute = !!matchPath('/shoot-history', location.pathname);
-  // The design editor owns its toolbar and Back action. Keep the Dashboard
-  // wrappers (including verification and recovery) around the full-size canvas.
-  const isMarketingDesign = !!matchPath('/marketing-studio/social/designs/:id/*', location.pathname)
-    || /^\/marketing-studio\/(reel|presentation|book|print\/[^/]+)(\/|$)/.test(location.pathname)
-    || (location.pathname === '/marketing-studio/print' && new URLSearchParams(location.search).has('edit'));
   const isSupportWorkspace = location.pathname === '/messaging/email/inbox' && isSupportInbox(location.search);
   const isCallsWorkspace = location.pathname === '/calls' || location.pathname.startsWith('/calls/');
   const useCompactShell = isMobile || (isDashboardRoute && isCompactDashboardShell);
-  const isClientStudioWorkspace = location.pathname === LISTING_STUDIO_CLIENT_PATH && user?.role === 'client' && !isImpersonating
-    && (new URLSearchParams(location.search).get('edit') === '1' || new URLSearchParams(location.search).has('order'));
-  const isStudioWorkspace = (location.pathname === '/ai-editing' && new URLSearchParams(location.search).has('workspace')) || isClientStudioWorkspace;
   const fillSms =
     (location.pathname === '/messaging/sms' || location.pathname === '/messaging/email/compose')
     && isCompactDashboardShell;
@@ -102,12 +94,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, clas
     && isDesktopCalendarViewport;
   // The compact shell keeps 12px at the sides (Availability's gutter) and 6px
   // above the page. Pages must not add extra horizontal padding on compact.
-  const compactBottomInset = useCompactShell && !isMarketingDesign ? bottomNavHeight : 0;
+  const compactBottomInset = useCompactShell ? bottomNavHeight : 0;
   const lockCompactDashboard = useCompactShell && isDashboardRoute;
   const lockMainScroll =
-    isCallsWorkspace || isSupportWorkspace || lockCompactDashboard || isStudioWorkspace || fillSms || lockWorkflowEditor || fillDesktopCalendar;
-  const contentPadding = isClientStudioWorkspace || isMarketingDesign ? 'p-0' : useCompactShell
-    ? `${isStudioWorkspace || fillSms ? 'p-0' : 'px-3 pt-1.5'} ${compactBottomInset > 0 || lockCompactDashboard ? '' : 'pb-20'}`
+    isCallsWorkspace || isSupportWorkspace || lockCompactDashboard || fillSms || lockWorkflowEditor || fillDesktopCalendar;
+  const contentPadding = useCompactShell
+    ? `${fillSms ? 'p-0' : 'px-3 pt-1.5'} ${compactBottomInset > 0 || lockCompactDashboard ? '' : 'pb-20'}`
     : fillSms
       ? 'p-0'
       : 'p-3';
@@ -123,8 +115,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, clas
       }
     : undefined;
   const shouldHideFooter =
-    hideFooter || isMarketingDesign || isCallsWorkspace || isSupportWorkspace || lockCompactDashboard || fillDesktopCalendar ||
-    location.pathname === '/ai-editing' || location.pathname === LISTING_STUDIO_CLIENT_PATH ||
+    hideFooter || isCallsWorkspace || isSupportWorkspace || lockCompactDashboard || fillDesktopCalendar ||
     location.pathname.startsWith('/chat-with-reproai') ||
     location.pathname === '/messaging/sms' ||
     location.pathname === '/messaging/email/compose' ||
@@ -148,7 +139,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, clas
       {/* The viewport rule keeps the dynamic height after its legacy fallback;
           combining h-screen and h-dvh lets Tailwind's h-screen rule win. */}
       <div className="dashboard-viewport flex overflow-hidden">
-        {!isMarketingDesign && !useCompactShell && (sidebar ?? (!isSimplifiedLayout && <Sidebar />))}
+        {!useCompactShell && (sidebar ?? (!isSimplifiedLayout && <Sidebar />))}
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
           {isImpersonating && user && (
             <div className="bg-amber-100 dark:bg-amber-900/30 border-b border-amber-200 dark:border-amber-800 px-4 py-2 flex items-center justify-between">
@@ -167,7 +158,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, clas
               </Button>
             </div>
           )}
-          {!isMarketingDesign && !hideNavbar && <Navbar />}
+          {!hideNavbar && <Navbar />}
           <DashboardResumeRefresh />
           {isDashboardRoute && !isImpersonating && <DashboardInstallBanner />}
           {/* Main content area (single scrollbar) */}
@@ -207,7 +198,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, clas
             </main>
             </PageLoadingBoundary>
           </ErrorBoundary>
-          {!isMarketingDesign && useCompactShell && (renderMobileNav ? renderMobileNav(setBottomNavHeight) : <MobileMenu onBottomNavHeightChange={setBottomNavHeight} />)}
+          {useCompactShell && (renderMobileNav ? renderMobileNav(setBottomNavHeight) : <MobileMenu onBottomNavHeightChange={setBottomNavHeight} />)}
         </div>
       </div>
       {listingStudioOpen && (

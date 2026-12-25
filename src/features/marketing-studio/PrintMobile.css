@@ -1,0 +1,503 @@
+/* Mobile editors use the same stage, tools and output logic as desktop. */
+.ps-root .pe-shell.pm-phone,
+.pub.pm-phone .pub-work {
+  --pm-pad: env(safe-area-inset-bottom, 0px);
+  --pm-tint: #f5f7fa;
+  --pm-stage: #edf2f7;
+  --pm-muted: #526681;
+  --pm-ink: #11203a;
+  --pm-line: #e0e7f0;
+  --pm-bg: hsl(var(--card));
+  --pm-nav: calc(74px + var(--pm-pad));
+  --pm-head: calc(68px + env(safe-area-inset-top, 0px));
+  --pm-sheet: min(52dvh, 485px);
+  --pm-selection: clamp(82px, 13dvh, 115px);
+  --pm-strip: clamp(86px, 16dvh, 148px);
+  --pm-counter: 56px;
+  --pm-blue: #0966db;
+  color: var(--pm-ink);
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--pm-head) minmax(0, 1fr) var(--pm-nav);
+  overflow: hidden;
+  background: var(--pm-bg);
+  font:
+    500 14px/1.4 Inter,
+    system-ui,
+    sans-serif;
+}
+.dark .ps-root .pe-shell.pm-phone,
+.dark .pub.pm-phone .pub-work {
+  --pm-tint: #202c3c;
+  --pm-stage: #131e2f;
+  --pm-muted: #a7b7cb;
+  --pm-ink: hsl(var(--foreground));
+  --pm-line: hsl(var(--border));
+  --pm-blue: #8ebfff;
+}
+.ps-root .pm-phone.pe-shell[data-expanded='true'],
+.pub.pm-phone[data-expanded='true'] .pub-work {
+  grid-template-rows: var(--pm-head) minmax(0, 1fr);
+}
+.ps-root .pm-phone.pe-shell[data-panel='true'],
+.pub.pm-phone[data-panel='true'] .pub-work {
+  grid-template-rows: var(--pm-head) minmax(0, 1fr) var(--pm-sheet);
+}
+.ps-root .pe-shell.pm-phone header.pm-header,
+.pub.pm-phone .pub-work header.pm-header {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  min-width: 0;
+  padding: env(safe-area-inset-top, 0px) 14px 0 6px;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: var(--pm-bg);
+}
+:is(.ps-root .pe-shell.pm-phone, .pub.pm-phone .pub-work)
+  :is(.pm-header, .pm-view, .pm-counter, .pm-selection)
+  button {
+  border: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  justify-content: center;
+  font-size: 14px;
+  background: transparent;
+  color: inherit;
+}
+:is(.ps-root .pe-shell.pm-phone, .pub.pm-phone .pub-work) .pm-header button.pm-title {
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 2px;
+}
+.pm-phone .pm-title strong,
+.pm-phone .pm-edit strong,
+.pm-phone .pm-title small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+:is(.ps-root .pe-shell.pm-phone, .pub.pm-phone .pub-work) .pm-title small {
+  font-weight: 500;
+  font-size: 13px;
+  margin: 0;
+  color: var(--pm-muted);
+}
+.pm-phone .pm-title strong {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+}
+:is(.ps-root .pe-shell.pm-phone, .pub.pm-phone .pub-work) .pm-header button.pm-export {
+  min-width: clamp(76px, 24vw, 102px);
+  font-size: 15px;
+  border-radius: 24px;
+  background: #0966db;
+  color: white;
+  font-weight: 600;
+}
+.ps-root .pe-shell.pm-phone .pe-desktop,
+.pub.pm-phone .pub-work main {
+  grid-column: 1;
+  grid-row: 2;
+  padding: 0;
+  display: grid;
+  background: var(--pm-stage);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 52px minmax(0, 1fr) auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.pub.pm-phone .pub-work main {
+  grid-template-rows: 52px minmax(0, 1fr) var(--pm-counter) var(--pm-strip);
+}
+.pub.pm-phone[data-expanded='true'] .pub-work main {
+  grid-template-rows: 52px minmax(0, 1fr);
+}
+.pub.pm-phone[data-panel='true'] .pub-work main,
+.ps-root .pe-shell.pm-phone[data-panel='true'] .pe-desktop {
+  grid-template-rows: minmax(0, 1fr);
+}
+.pm-phone .pm-view {
+  display: grid;
+  grid-template-columns: 46px 46px minmax(0, 1fr) 46px 46px;
+  padding-inline: 12px;
+  align-items: center;
+  color: var(--pm-muted);
+}
+.pm-phone .pm-view label {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-self: center;
+}
+.pm-phone .pm-view label svg {
+  position: absolute;
+  right: 5px;
+  pointer-events: none;
+}
+:is(.ps-root .pe-shell.pm-phone, .pub.pm-phone .pub-work) .pm-view select {
+  border: 0;
+  appearance: none;
+  padding: 0 25px 0 8px;
+  min-height: 44px;
+  font-size: 15px;
+  text-align: center;
+  background: transparent;
+  color: inherit;
+}
+.pub.pm-phone[data-panel='true'] .pm-view,
+.ps-root .pe-shell.pm-phone[data-panel='true'] .pm-view,
+.pub.pm-phone:is([data-panel='true'], [data-expanded='true']) :is(.pm-counter, .pub-strip) {
+  display: none;
+}
+.ps-root .pm-phone .pe-scroll {
+  display: block;
+  --pm-height: calc(100dvh - var(--pm-head) - var(--pm-nav) - var(--pm-selection) - 52px);
+}
+.ps-root .pm-phone[data-panel='true'] .pe-scroll {
+  --pm-height: calc(100dvh - var(--pm-head) - var(--pm-sheet));
+}
+.ps-root .pm-phone[data-expanded='true'] .pe-scroll {
+  --pm-height: calc(100dvh - var(--pm-head) - 52px);
+}
+.ps-root .pm-phone .pe-surface {
+  padding: 14px 17px;
+}
+.ps-root .pm-phone .pe-surface .ps-proof canvas {
+  max-height: max(60px, calc(var(--pm-height) * var(--pe-scale) - 28px));
+  box-shadow: 0 2px 8px #10203916;
+}
+.ps-root .pm-phone .pe-surface .ps-paper {
+  display: flex;
+}
+.ps-root .pm-phone .pe-surface .ps-proof:has(.ps-resolution) canvas {
+  max-height: max(70px, calc(var(--pm-height) * var(--pe-scale) - 100px));
+}
+.ps-root .pm-phone .pe-surface .ps-resolution {
+  max-height: 58px;
+}
+.pm-highlight {
+  position: absolute;
+  border: 1.5px solid #1674fc;
+  pointer-events: none;
+}
+.pm-highlight::before,
+.pm-highlight::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  position: absolute;
+  background: white;
+  border: 1.5px solid #1674fc;
+  border-radius: 50%;
+}
+.pm-highlight::before {
+  top: -5px;
+  left: -5px;
+}
+.pm-highlight::after {
+  bottom: -5px;
+  right: -5px;
+}
+.ps-root .pm-phone .pm-selection {
+  min-height: var(--pm-selection);
+  padding: 10px 17px;
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  background: var(--pm-bg);
+  grid-template-columns: minmax(0, 1fr);
+}
+.ps-root .pm-phone .pm-selection button.pm-edit {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 62px;
+  background: var(--pm-tint);
+  border-radius: 16px;
+  padding: 8px 14px;
+}
+.pm-edit span {
+  flex: 1;
+  min-width: 0;
+}
+.pm-edit strong {
+  font-size: 16px;
+  line-height: 1.6;
+}
+.pm-edit svg:last-child {
+  width: 42px;
+  height: 42px;
+  background: var(--tint);
+  border-radius: 50%;
+  padding: 12px;
+  color: var(--blue);
+}
+.pm-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.ps-root .pm-phone .pm-sides button {
+  padding: 6px;
+  background: var(--pm-tint);
+  border-radius: 12px;
+  gap: 6px;
+}
+.ps-root .pm-phone .pm-sides button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--pm-blue);
+  color: var(--pm-blue);
+}
+.ps-root .pm-phone .pm-sides .ps-proof {
+  width: 50%;
+}
+.ps-root .pm-phone .pm-sides canvas {
+  max-height: 60px;
+}
+.ps-root .pe-shell.pm-phone nav.pm-tools,
+.pub.pm-phone .pub-work nav.pm-tools {
+  grid-column: 1;
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  padding: 4px 6px var(--pm-pad);
+  border: 0;
+  border-top: 1px solid var(--pm-line);
+  gap: 0;
+  scrollbar-gutter: auto;
+  background: var(--pm-bg);
+}
+.ps-root .pe-shell.pm-phone nav.pm-tools button,
+.pub.pm-phone .pub-work nav.pm-tools button {
+  margin: 0;
+  padding: 0;
+  min-height: 54px;
+  flex-direction: column;
+  gap: 7px;
+  color: var(--pm-muted);
+  width: 100%;
+  font-size: clamp(10px, 3.1vw, 12px) !important;
+  font-weight: 500;
+  background: transparent;
+}
+.pub.pm-phone .pub-work nav.pm-tools button svg {
+  width: 20px;
+}
+:is(.ps-root .pe-shell.pm-phone, .pub.pm-phone .pub-work) nav.pm-tools button[aria-pressed='true'] {
+  color: var(--pm-blue);
+}
+.pub.pm-phone .pub-work aside[hidden],
+.ps-root .pe-shell.pm-phone aside[hidden] {
+  display: none;
+}
+.pub.pm-phone[data-open='true'] .pub-work aside,
+.ps-root .pe-shell.pm-phone.pe-expanded aside {
+  grid-column: 1;
+  grid-row: 3;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  padding: 0 18px max(12px, var(--pm-pad));
+  border: none;
+  border-radius: 0;
+  position: static;
+  box-shadow: none;
+  font-size: 14px;
+  scrollbar-gutter: auto;
+  overscroll-behavior: contain;
+}
+.ps-root .pe-shell.pm-phone.pe-expanded aside {
+  display: block;
+}
+.ps-root .pe-shell.pm-phone .pe-panel-title {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--pm-bg);
+  padding: 6px 0;
+}
+.ps-root .pe-shell.pm-phone .pe-panel-title button {
+  display: inline-flex;
+  color: var(--pm-blue);
+  border: none;
+}
+.pub.pm-phone[data-open='true'] .pub-work aside {
+  display: flex;
+  gap: 6px;
+}
+.pub.pm-phone .pub-work aside > .pub-row {
+  padding-top: 6px;
+}
+.pub.pm-phone .pub-work aside .pub-mobile {
+  display: inline-flex;
+}
+:is(.ps-root .pe-shell.pm-phone, .pub.pm-phone .pub-work) aside :is(button, .ps-upload, .pub-upload) {
+  min-height: 42px;
+  border-radius: 11px;
+  font-size: 14px;
+}
+:is(.ps-root .pe-shell.pm-phone, .pub.pm-phone .pub-work)
+  aside
+  :is(input:not([type='range'], [type='checkbox'], [type='file']), select, textarea) {
+  min-height: 44px;
+  font-size: 16px;
+  border-radius: 12px;
+}
+.ps-root .pe-shell.pm-phone .ps-fields label:not(.ps-upload, .ps-check) {
+  font-size: 14px;
+  gap: 7px;
+}
+.ps-root .pe-shell.pm-phone .ps-fields .ps-check {
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  min-height: 44px;
+}
+.ps-root .pe-shell.pm-phone .ps-fields .ps-check input {
+  appearance: none;
+  width: 46px;
+  height: 28px;
+  background: var(--pm-muted);
+  border-radius: 20px;
+  padding: 3px;
+}
+.ps-root .pe-shell.pm-phone .ps-check input::after {
+  content: '';
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: white;
+}
+.ps-root .pe-shell.pm-phone .ps-check input:checked {
+  background: #0966db;
+}
+.ps-root .pe-shell.pm-phone .ps-check input:checked::after {
+  transform: translateX(18px);
+}
+.pub.pm-phone .pub-stage {
+  display: block;
+  background: var(--pm-stage);
+  padding: 0;
+  overflow: auto;
+}
+.pm-phone .pm-stage-inner {
+  display: grid;
+  place-items: center;
+  padding: 12px 17px 24px;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.pm-phone .pm-stage-inner .pub-art {
+  filter: drop-shadow(0 3px 4px #1020391e);
+}
+.pub.pm-phone .pm-counter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 18px 0;
+  background: var(--pm-bg);
+}
+.pub.pm-phone .pm-counter h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+.pub.pm-phone .pm-counter button {
+  color: var(--pm-blue);
+}
+.pub.pm-phone .pub-work .pub-strip {
+  background: var(--pm-bg);
+  gap: 10px;
+  padding: 8px 18px 14px;
+  scrollbar-width: none;
+}
+.pub.pm-phone .pub-work .pub-strip button {
+  width: clamp(90px, 29vw, 136px);
+  flex-direction: column;
+  border-radius: 11px;
+  padding: 6px;
+  gap: 4px;
+  font-size: 12px;
+  scroll-margin: 8px;
+  overflow: hidden;
+  outline: none;
+}
+.pub.pm-phone .pub-work .pub-strip .pub-art {
+  min-height: 0;
+  max-height: calc(100% - 20px);
+}
+.pub.pm-phone .pm-reorder {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--pm-bg);
+  padding: 3px 0 8px;
+}
+.pub.pm-phone .pm-reorder button {
+  flex: 1;
+  min-width: 0;
+}
+.pub.pm-phone .pm-pages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 4px;
+}
+.pub.pm-phone .pm-pages button {
+  flex-direction: column;
+  min-width: 0;
+}
+.pub.pm-phone .pm-pages .pub-art {
+  height: 95px;
+}
+.pub.pm-phone .pm-pages span {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pub.pm-phone .pm-pages button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--pm-blue);
+}
+@media (max-height: 555px) {
+  .ps-root .pe-shell.pm-phone,
+  .pub.pm-phone .pub-work {
+    --pm-nav: calc(56px + var(--pm-pad));
+    --pm-head: calc(50px + env(safe-area-inset-top, 0px));
+    --pm-sheet: 59dvh;
+    --pm-selection: 60px;
+    --pm-strip: 70px;
+    --pm-counter: 0px;
+  }
+  .ps-root .pe-shell.pm-phone .pm-selection {
+    padding-block: 4px;
+  }
+  .ps-root .pe-shell.pm-phone .pm-selection button.pm-edit {
+    min-height: 46px;
+    padding-block: 0;
+  }
+  .ps-root .pe-shell.pm-phone .pm-sides canvas {
+    max-height: 36px;
+  }
+  .pub.pm-phone .pm-counter {
+    visibility: hidden;
+  }
+  .pub.pm-phone .pub-work .pub-strip {
+    padding-block: 4px;
+  }
+  .pub.pm-phone .pub-work aside .pub-bottom {
+    display: none;
+  }
+}

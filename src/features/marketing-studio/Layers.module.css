@@ -258,6 +258,130 @@
   opacity: 0.74;
 }
 
+button.grip.grip {
+  display: inline-flex;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: grab;
+  min-width: 16px;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  touch-action: none;
+}
+.grip svg {
+  pointer-events: none;
+}
+.grip[data-disabled='true'] {
+  touch-action: auto;
+  opacity: 0.5;
+}
+.panel[data-stack='true'] {
+  gap: 6px;
+}
+.stackHeading,
+.stackActions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.stackHeading {
+  font-size: 17px;
+  margin-bottom: 8px;
+}
+.panel[data-stack='true'] .bar {
+  background: hsl(var(--muted));
+  border-radius: 13px;
+  padding: 3px 6px;
+  gap: 0;
+}
+.panel[data-stack='true'] .bar[data-selected='true'] {
+  background: #e7f1ff;
+  color: #0864db;
+}
+.panel[data-stack='true'] .bar button {
+  background: transparent;
+  color: inherit;
+  border: none;
+  font-size: 14px !important;
+}
+.panel .stackActions {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  background: hsl(var(--card));
+  padding: 8px 0;
+}
+.panel .stackActions button {
+  padding-inline: 3px;
+  white-space: nowrap;
+  gap: 4px;
+  min-height: 44px;
+  background: hsl(var(--muted));
+  border: 0;
+  font-size: 14px !important;
+  border-radius: 12px;
+}
+.panel .stackActions button:nth-child(3) {
+  color: #b4212b;
+  background: #ffebe9;
+}
+.panel .stackActions button:nth-child(4) {
+  grid-column: 1/-1;
+  color: white;
+  background: #0864db;
+}
+@media (max-width: 767px), (max-height: 500px) and (max-width: 1024px) {
+  button.grip.grip {
+    flex: 0 0 40px;
+    min-width: 40px;
+    min-height: 44px;
+  }
+  .box i {
+    width: 16px;
+    height: 16px;
+    bottom: -8px;
+    right: -8px;
+  }
+  .box i::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border-radius: 50%;
+  }
+  .panel :is(button, select),
+  .panel .fields .meter {
+    min-height: 44px;
+  }
+  .panel .fields .meter {
+    flex-direction: row;
+    align-items: center;
+  }
+  .panel .bar button {
+    padding: 4px;
+    gap: 3px;
+  }
+  .panel .bar .name {
+    flex: 4;
+  }
+  .panel .fields textarea,
+  .panel .fields select,
+  .filters input {
+    font-size: 16px !important;
+  }
+  .filters {
+    flex-wrap: wrap;
+  }
+  .filters label {
+    flex: 1 1 160px;
+  }
+  .fontDialog {
+    border-radius: 20px;
+  }
+}
 .fields {
   border: 0;
   padding: 0;

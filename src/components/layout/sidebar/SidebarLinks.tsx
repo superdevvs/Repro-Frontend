@@ -26,7 +26,6 @@ import {
   Link2,
   Crown,
   PlusCircle,
-  Sparkles,
   Megaphone,
   Handshake as HandshakeIcon,
 } from 'lucide-react';
@@ -108,7 +107,8 @@ export function SidebarLinks({ isCollapsed, role }: SidebarLinksProps) {
   const canViewCalls = permission.can('voice-calls', 'view');
   const canViewSupport = permission.can('support', 'view');
   const canViewAiEditing = permission.can('ai-editing', 'view');
-  const marketingHref = marketingDestination(location, user?.role ?? role, user?.secondary_roles, isImpersonating, user?.isActive, originalUser?.role);
+  const marketingHref = marketingDestination(location, user?.role ?? role, user?.secondary_roles, isImpersonating, user?.isActive, originalUser?.role) ??
+    (canViewAiEditing && !isImpersonating && user?.isActive !== false ? '/marketing-studio/listing?section=image' : undefined);
   const canViewRobbie = permission.can('robbie', 'view');
   const messagingBadges = useMessagingBadgeCounts();
 
@@ -158,7 +158,7 @@ export function SidebarLinks({ isCollapsed, role }: SidebarLinksProps) {
     window.addEventListener('resize', measureActiveIndicator);
 
     return () => window.removeEventListener('resize', measureActiveIndicator);
-  }, [pathname, role, canViewShared, canBookShoot, showStandaloneScheduling, canViewPortal, marketingHref, canViewAccounting, canViewEmailInbox, canViewMessagingOverview, canViewSms, canViewCalls, canViewSupport, canViewAiEditing, canViewRobbie, canViewCrm, measureActiveIndicator]);
+  }, [pathname, role, canViewShared, canBookShoot, showStandaloneScheduling, canViewPortal, marketingHref, canViewAccounting, canViewEmailInbox, canViewMessagingOverview, canViewSms, canViewCalls, canViewSupport, canViewRobbie, canViewCrm, measureActiveIndicator]);
 
   React.useLayoutEffect(() => {
     setActiveIndicator(null);
@@ -299,17 +299,6 @@ export function SidebarLinks({ isCollapsed, role }: SidebarLinksProps) {
           label="Availability"
           isCollapsed={isCollapsed}
           isActive={pathname === '/availability'}
-          onActivePreview={previewActiveIndicator}
-        />
-      )}
-
-      {canViewAiEditing && (
-        <NavLink
-          to="/ai-editing"
-          icon={<Sparkles className="h-5 w-5" />}
-          label="AI Editing"
-          isCollapsed={isCollapsed}
-          isActive={pathname === '/ai-editing' || pathname.startsWith('/ai-editing')}
           onActivePreview={previewActiveIndicator}
         />
       )}

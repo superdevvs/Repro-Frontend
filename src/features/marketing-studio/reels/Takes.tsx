@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { MediaPicker } from '@/components/studio/v4/MediaPicker';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { StudioImage } from '@/components/studio/v4/StudioImage';
 import { findPreset, initialConfig } from '@/components/studio/v4/presets';
 import type { V4Media, V4Workspace } from '@/components/studio/v4/types';
@@ -23,9 +24,10 @@ import type { VideoCatalog, VideoPrice, VideoFunding } from '@/features/studio-v
 import { describeError } from '../social/studioApi';
 import { useStudioMedia } from '../media';
 import { resolveHost } from './presenterPhoto';
-import { PresenterControls, type Casting } from './PresenterControls';
+import { PresenterControls, type Casting, type PresenterStep } from './PresenterControls';
 import { defaultHost, presenterMotion, verticalById } from './verticals';
 import './presenter.css';
+import './presenter-mobile.css';
 import { samples } from './recipes';
 import { takeTimeline, type Recipe, type Source } from './reelModel';
 import { ReelDialog } from './ReelDialog';
@@ -42,13 +44,27 @@ type Props = {
   check: () => AbortSignal;
   casting?: Casting;
   onCastingChange?: (cast: Casting) => void;
+  startWithPhotos?: boolean;
 };
-export function Takes({ recipe, index, close, onClips, check, casting, onCastingChange }: Props) {
+export function Takes({
+  recipe,
+  index,
+  close,
+  onClips,
+  check,
+  casting,
+  onCastingChange,
+  startWithPhotos,
+}: Props) {
   const card = verticalById.get(recipe.id);
+  const mobile = useMediaQuery('(max-width: 767px)');
   const { selection, openMedia, provided } = useStudioMedia();
   const original = defaultHost(recipe.id);
   const [localCast, setLocalCast] = useState<Casting>(() => ({ host: original }));
   const cast = casting ?? localCast;
+  const [step, setStep] = useState<PresenterStep>(() =>
+    startWithPhotos ? 'scenes' : casting?.host ? 'style' : 'choose',
+  );
   const setCast = (value: Casting) => {
     setLocalCast(value);
     onCastingChange?.(value);
@@ -68,6 +84,7 @@ export function Takes({ recipe, index, close, onClips, check, casting, onCasting
   const [catalog, setCatalog] = useState<VideoCatalog | null>();
   const [jobs, setJobs] = useState<StudioWorkspaceSummary[]>([]);
   const [job, setJob] = useState<V4Workspace>();
+  const presenter = mobile && !job && catalog?.creation?.enabled && step !== 'scenes';
   const [quote, setQuote] = useState<VideoPrice>();
   const [payment, setPayment] = useState<string>();
   const [photos, setPhotos] = useState<V4Media[]>([]);
@@ -113,8 +130,9 @@ export function Takes({ recipe, index, close, onClips, check, casting, onCasting
     );
   const clips =
     job?.status === 'completed'
-      ? job.config.timeline?.variants.flatMap((v) => v.clips).filter((c) => job.videoFiles?.clips?.[c.id]) ||
-        []
+      ? job.config.timeline?.variants
+          .flatMap((v) => v.clips)
+          .filter((c) => job.videoFiles?.clips?.[c.id]) || []
       : [];
 
   useEffect(() => {
@@ -241,6 +259,21 @@ export function Takes({ recipe, index, close, onClips, check, casting, onCasting
     setPhotos(next);
     request.current = crypto.randomUUID();
   }
+  function choosePhotos() {
+    if (!provided) {
+      setPicker(true);
+      return;
+    }
+    openMedia({
+      min: indices.length,
+      max: indices.length,
+      selected: all ? selection.slice(0, indices.length) : selection.slice(index, index + 1),
+      onApply: (items) => {
+        setStep('scenes');
+        void run(() => applySelection(items));
+      },
+    });
+  }
   async function review() {
     if (photos.length !== indices.length || new Set(photos.map((p) => p.id)).size !== photos.length)
       throw Error('Choose a different listing photo for each shot.');
@@ -354,17 +387,36 @@ export function Takes({ recipe, index, close, onClips, check, casting, onCasting
           request.current = crypto.randomUUID();
           fail('');
           setPhotos(items);
+          setStep('scenes');
         }}
       />
     );
   return (
-    <ReelDialog close={close} locked={busy} title={job ? 'Studio takes' : 'Generate video takes'}>
+    <ReelDialog
+      close={close}
+      locked={busy}
+      title={
+        job
+          ? 'Studio takes'
+          : presenter
+            ? step === 'choose'
+              ? 'Choose presenter'
+              : cast.host?.mode === 'portrait'
+                ? 'Your portrait'
+                : 'Customize presenter'
+            : mobile
+              ? 'Choose scenes'
+              : 'Generate video takes'
+      }
+    >
       {!job ? (
         <>
-          <p>
-            {recipe.name} · Choose a property photo for each shot in order. You can also reopen an earlier
-            take below.
-          </p>
+          {!presenter && (
+            <p>
+              {recipe.name} · Choose a property photo for each shot in order. You can also reopen an earlier
+              take below.
+            </p>
+          )}
           {catalog === undefined ? (
             <p>Checking video tools…</p>
           ) : !catalog?.creation?.enabled ? (
@@ -373,150 +425,169 @@ export function Takes({ recipe, index, close, onClips, check, casting, onCasting
             </p>
           ) : (
             <>
-              <PresenterControls
-                disabled={busy}
-                value={cast}
-                change={editCast}
-                original={original}
-                tag={card?.tag}
-                cover={card?.cover}
-              />
-              <div className="rs-row">
-                <button
+              {!mobile || presenter ? (
+                <PresenterControls
                   disabled={busy}
-                  aria-pressed={!all}
-                  onClick={() => {
-                    setAll(false);
-                    setPhotos([]);
-                  }}
+                  value={cast}
+                  change={editCast}
+                  original={original}
+                  tag={card?.tag}
+                  cover={card?.cover}
+                  step={mobile ? step : undefined}
+                  setStep={setStep}
+                  next={photos.length ? () => setStep('scenes') : choosePhotos}
+                  nextLabel={photos.length ? 'Review scenes' : 'Choose listing photos'}
+                  title={recipe.name}
+                />
+              ) : (
+                <button
+                  className="vh-summary"
+                  disabled={busy}
+                  onClick={() => setStep(cast.host ? 'style' : 'choose')}
                 >
-                  Shot {index + 1}
+                  <Camera />{' '}
+                  {cast.host?.mode === 'character'
+                    ? card?.tag
+                    : cast.host?.mode === 'portrait'
+                      ? 'My portrait'
+                      : cast.host
+                        ? cast.host.mode + ' host'
+                        : 'No presenter'}{' '}
+                  · Change
                 </button>
-                <button
-                  disabled={busy}
-                  aria-pressed={all}
-                  onClick={() => {
-                    setAll(true);
-                    setPhotos([]);
-                  }}
-                >
-                  All {recipe.shots.length} shots
-                </button>
-                {selection.length > 0 && (!all || selection.length === indices.length) && (
-                  <button disabled={busy} onClick={() => void run(applySelection)}>
-                    Use selected media
-                  </button>
-                )}
-                <button
-                  disabled={busy}
-                  className="rs-primary"
-                  onClick={() => {
-                    if (!provided) {
-                      setPicker(true);
-                      return;
+              )}
+              {!presenter && (
+                <>
+                  <div className="rs-row">
+                    <button
+                      disabled={busy}
+                      aria-pressed={!all}
+                      onClick={() => {
+                        if (!all) return;
+                        setAll(false);
+                        setPhotos([]);
+                      }}
+                    >
+                      Shot {index + 1}
+                    </button>
+                    <button
+                      disabled={busy}
+                      aria-pressed={all}
+                      onClick={() => {
+                        if (all) return;
+                        setAll(true);
+                        setPhotos([]);
+                      }}
+                    >
+                      All {recipe.shots.length} shots
+                    </button>
+                    {selection.length > 0 && (!all || selection.length === indices.length) && (
+                      <button disabled={busy} onClick={() => void run(applySelection)}>
+                        Use selected media
+                      </button>
+                    )}
+                    <button disabled={busy} className="rs-primary" onClick={choosePhotos}>
+                      <ImagePlus /> {photos.length ? 'Change' : 'Choose'} photos
+                    </button>
+                  </div>
+                  <div className="rs-stack">
+                    {indices.map((i, j) => {
+                      const fx = ai.find((e) => e.slug === selected[i]);
+                      return (
+                        <div key={i} className="rs-box">
+                          <div className="rs-row">
+                            {photos[j] && (
+                              <StudioImage
+                                loading="eager"
+                                width="60"
+                                src={photos[j].thumbnailUrl}
+                                alt={photos[j].name}
+                              />
+                            )}
+                            <b>
+                              {i + 1} · {recipe.shots[i].line || 'Untitled shot'}
+                              {recipe.shots[i].room ? ' · ' + recipe.shots[i].room : ''}
+                            </b>
+                            {photos.length > 1 && (
+                              <span className="rs-take-order">
+                                <button
+                                  aria-label={'Move photo ' + (j + 1) + ' earlier'}
+                                  disabled={busy || !j}
+                                  onClick={() => movePhoto(j, -1)}
+                                >
+                                  <ArrowUp size={15} />
+                                </button>
+                                <button
+                                  aria-label={'Move photo ' + (j + 1) + ' later'}
+                                  disabled={busy || j === photos.length - 1}
+                                  onClick={() => movePhoto(j, 1)}
+                                >
+                                  <ArrowDown size={15} />
+                                </button>
+                              </span>
+                            )}
+                          </div>
+                          {!cast.host && (
+                            <select
+                              disabled={busy}
+                              aria-label={'Motion for shot ' + (i + 1)}
+                              value={selected[i] || ''}
+                              onChange={(e) => {
+                                request.current = crypto.randomUUID();
+                                setSelected((x) => x.map((s, k) => (i === k ? e.target.value : s)));
+                              }}
+                            >
+                              <option value="">Custom camera direction</option>
+                              {ai.map((e) => (
+                                <option key={e.slug} value={e.slug}>
+                                  {e.name}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          {fx && !cast.host ? (
+                            <p>
+                              {fx.sourceHint || fx.description}{' '}
+                              {fx.illustrative ? 'Label as a visualization.' : ''}
+                            </p>
+                          ) : (
+                            <textarea
+                              aria-label={'Direction for shot ' + (i + 1)}
+                              disabled={busy}
+                              value={prompts[i]}
+                              maxLength={300}
+                              rows={2}
+                              onChange={(e) => {
+                                request.current = crypto.randomUUID();
+                                setPrompts((p) => p.map((x, k) => (k === i ? e.target.value : x)));
+                              }}
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p>
+                    Each take is 5 seconds. Video generation is a separate order. Review its total before
+                    starting.
+                  </p>
+                  <button
+                    className="rs-primary"
+                    disabled={
+                      busy ||
+                      (cast.host?.mode === 'portrait' && (!cast.file || !cast.host.consent)) ||
+                      photos.length !== indices.length ||
+                      indices.some((i) => (cast.host || !selected[i]) && !prompts[i]?.trim())
                     }
-                    openMedia({
-                      min: indices.length,
-                      max: indices.length,
-                      selected: all ? selection : selection.slice(index, index + 1),
-                      onApply: (items) => void run(() => applySelection(items)),
-                    });
-                  }}
-                >
-                  <ImagePlus /> {photos.length ? 'Change' : 'Choose'} photos
-                </button>
-              </div>
-              <div className="rs-stack">
-                {indices.map((i, j) => {
-                  const fx = ai.find((e) => e.slug === selected[i]);
-                  return (
-                    <div key={i} className="rs-box">
-                      <div className="rs-row">
-                        {photos[j] && (
-                          <StudioImage width="60" src={photos[j].thumbnailUrl} alt={photos[j].name} />
-                        )}
-                        <b>
-                          {i + 1} · {recipe.shots[i].line || 'Untitled shot'}
-                          {recipe.shots[i].room ? ' · ' + recipe.shots[i].room : ''}
-                        </b>
-                        {photos.length > 1 && (
-                          <span className="rs-take-order">
-                            <button
-                              aria-label={'Move photo ' + (j + 1) + ' earlier'}
-                              disabled={busy || !j}
-                              onClick={() => movePhoto(j, -1)}
-                            >
-                              <ArrowUp size={15} />
-                            </button>
-                            <button
-                              aria-label={'Move photo ' + (j + 1) + ' later'}
-                              disabled={busy || j === photos.length - 1}
-                              onClick={() => movePhoto(j, 1)}
-                            >
-                              <ArrowDown size={15} />
-                            </button>
-                          </span>
-                        )}
-                      </div>
-                      {!cast.host && (
-                        <select
-                          disabled={busy}
-                          aria-label={'Motion for shot ' + (i + 1)}
-                          value={selected[i] || ''}
-                          onChange={(e) => {
-                            request.current = crypto.randomUUID();
-                            setSelected((x) => x.map((s, k) => (i === k ? e.target.value : s)));
-                          }}
-                        >
-                          <option value="">Custom camera direction</option>
-                          {ai.map((e) => (
-                            <option key={e.slug} value={e.slug}>
-                              {e.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                      {fx && !cast.host ? (
-                        <p>
-                          {fx.sourceHint || fx.description}{' '}
-                          {fx.illustrative ? 'Label as a visualization.' : ''}
-                        </p>
-                      ) : (
-                        <textarea
-                          aria-label={'Direction for shot ' + (i + 1)}
-                          disabled={busy}
-                          value={prompts[i]}
-                          maxLength={300}
-                          rows={2}
-                          onChange={(e) => {
-                            request.current = crypto.randomUUID();
-                            setPrompts((p) => p.map((x, k) => (k === i ? e.target.value : x)));
-                          }}
-                        />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              <p>
-                Each take is 5 seconds. Video generation is a separate order. Review its total before
-                starting.
-              </p>
-              <button
-                className="rs-primary"
-                disabled={
-                  busy ||
-                  (cast.host?.mode === 'portrait' && (!cast.file || !cast.host.consent)) ||
-                  photos.length !== indices.length ||
-                  indices.some((i) => (cast.host || !selected[i]) && !prompts[i]?.trim())
-                }
-                onClick={() => void run(review)}
-              >
-                <Sparkles /> Review video order
-              </button>
+                    onClick={() => void run(review)}
+                  >
+                    <Sparkles /> Review video order
+                  </button>
+                </>
+              )}
             </>
           )}
-          {jobs.length > 0 && (
+          {!presenter && jobs.length > 0 && (
             <>
               <h3>Saved video projects</h3>
               {jobs.map((j) => (
@@ -551,7 +622,10 @@ export function Takes({ recipe, index, close, onClips, check, casting, onCasting
             <p>To create new takes, go back and choose the photos and camera movement for this reel.</p>
           )}
           {job.status === 'draft' && !quote && canResume && catalog?.creation?.enabled && (
-            <button disabled={busy} onClick={() => void run(async () => setQuote(await video.price(job.id)))}>
+            <button
+              disabled={busy}
+              onClick={() => void run(async () => setQuote(await video.price(job.id)))}
+            >
               Check total
             </button>
           )}
@@ -624,8 +698,8 @@ export function Takes({ recipe, index, close, onClips, check, casting, onCasting
             ) : (
               <>
                 <p>
-                  Check walls, proportions and listing details against the original. Disclose virtual staging
-                  before sharing.
+                  Check walls, proportions and listing details against the original. Disclose virtual
+                  staging before sharing.
                 </p>
                 {clips.map((c, i) => (
                   <div className="rs-compare" key={c.id}>

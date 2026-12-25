@@ -48,3 +48,13 @@
 .divider svg{flex:none;height:32px;width:32px;border-radius:50%;padding:7px;background:white;color:#142235;box-shadow:0 2px 8px #0002}
 .card[aria-pressed=true] strong{color:var(--blue)}
 .card:disabled{opacity:.6}
+
+@media(max-width:767px),(max-height:500px) and (max-width:1024px){
+  .filters{max-width:100%;flex-wrap:nowrap;gap:7px;overflow-x:auto;scrollbar-width:none}
+  .filters button{flex:none;white-space:nowrap;min-height:42px;padding-inline:15px;border-radius:24px;background:hsl(var(--muted)/.8);font-size:14px}
+  .filters button[aria-pressed=true]{background:#10203c;color:white}
+  .listing{grid-template-columns:minmax(0,1fr)}
+  .listing .actions>button:not(.primary),.listing .actions select{flex:1 1 100%;min-height:44px}
+  .actions .primary{min-height:44px}
+  .search input{font-size:16px}
+}

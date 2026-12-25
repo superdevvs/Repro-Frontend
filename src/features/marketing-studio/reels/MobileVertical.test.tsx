@@ -1,0 +1,168 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { VerticalGallery } from './VerticalGallery';
+import ReelEditor from './ReelEditor';
+import { PresenterControls, type Casting } from './PresenterControls';
+import { useState } from 'react';
+import { verticalById, allRecipes } from './verticals';
+import { duration, deliveryBitrate, sourceWindow, validRecipe } from './reelModel';
+
+vi.mock('@/services/api', () => ({ apiClient: {} }));
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 7 } }) }));
+vi.mock('../social/useStudioSession', () => ({
+  useStudioSession: () => ({ expired: false, check: () => new AbortController().signal }),
+}));
+vi.mock('./motion', () => ({
+  createMotion: () => ({ ready: vi.fn(async () => true), draw: vi.fn(), stop: vi.fn(), dispose: vi.fn() }),
+}));
+vi.mock('./sound', () => ({ createScore: () => ({ stop: vi.fn(), dispose: vi.fn() }) }));
+
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  localStorage.clear();
+  sessionStorage.clear();
+});
+const button = (name: string) => screen.getByRole('button', { name });
+it('renders all 200 ideas, previews a presenter, preserves listing and filters full tours', () => {
+  const { container } = render(
+    <MemoryRouter initialEntries={['/marketing-studio/social?format=vertical-videos&listing=23']}>
+      <VerticalGallery />
+    </MemoryRouter>,
+  );
+  expect(container.querySelectorAll('article')).toHaveLength(200);
+  expect(screen.getByRole('link', { name: 'Back to Social Studio' }).getAttribute('href')).toBe(
+    '/marketing-studio/social?listing=23',
+  );
+  fireEvent.click(container.querySelector('.vg-feature'));
+  const preview = within(screen.getByRole('dialog'));
+  expect(preview.getByText('The Pocket Tour')).toBeTruthy();
+  expect(preview.getByRole('link', { name: 'Choose presenter' }).getAttribute('href')).toBe(
+    '/marketing-studio/reel?template=1001&listing=23&start=generate',
+  );
+  expect(preview.getByRole('link', { name: 'Open editor' }).getAttribute('href')).toBe(
+    '/marketing-studio/reel?template=1001&listing=23',
+  );
+  fireEvent.click(preview.getByRole('button', { name: 'Save The Pocket Tour' }));
+  fireEvent.click(preview.getByRole('button', { name: 'Back to videos' }));
+  fireEvent.click(screen.getByText('Full tours'));
+  expect(container.querySelectorAll('article')).toHaveLength(50);
+  fireEvent.click(screen.getByText('For you'));
+  fireEvent.click(screen.getByLabelText('Search and video tools'));
+  fireEvent.click(screen.getByText(/Saved/));
+  expect(container.querySelectorAll('article')).toHaveLength(1);
+  expect(container.querySelector('article').textContent).toContain('The Pocket Tour');
+});
+it('edits, reorders, duplicates, deletes and reviews from the phone tools', () => {
+  const recipe = verticalById.get(1001).recipe;
+  render(
+    <MemoryRouter initialEntries={['/marketing-studio/reel?template=1001']}>
+      <ReelEditor onExit={vi.fn()} />
+    </MemoryRouter>,
+  );
+  fireEvent.click(button('Shot 2'));
+  fireEvent.click(button('Captions'));
+  const caption = screen.getByLabelText('On-screen text') as HTMLTextAreaElement;
+  expect(caption.value).toBe(recipe.shots[1].line);
+  fireEvent.change(caption, { target: { value: 'Welcome to the terrace' } });
+  fireEvent.click(button('Move earlier'));
+  expect(caption.value).toBe('Welcome to the terrace');
+  expect(screen.getByText('Shot 1 of 3')).toBeTruthy();
+  fireEvent.click(button('Done'));
+  fireEvent.click(button('Order'));
+  fireEvent.click(button('Duplicate'));
+  expect(screen.getByText('Shot 2 of 4')).toBeTruthy();
+  fireEvent.click(button('Delete'));
+  expect(screen.getByText('Shot 2 of 3')).toBeTruthy();
+  fireEvent.click(button('Done'));
+  fireEvent.click(button('Audio'));
+  fireEvent.change(screen.getByLabelText('Original score'), { target: { value: 'off' } });
+  fireEvent.click(button('Done'));
+  fireEvent.click(button('Review and export'));
+  expect(screen.getByText('1080 × 1920')).toBeTruthy();
+  expect(button('Download sample MP4')).toBeTruthy();
+  expect(screen.queryByText('Create Social draft')).toBeNull();
+});
+function Hosts() {
+  const [value, change] = useState<Casting>({ host: { mode: 'male' } });
+  const [step, setStep] = useState<'choose' | 'style' | 'scenes'>('choose');
+  return (
+    <PresenterControls
+      {...{ value, change, step, setStep }}
+      disabled={false}
+      nextLabel="Choose listing photos"
+    />
+  );
+}
+it('customizes either presenter and requires permission for a phone or camera portrait', async () => {
+  vi.stubGlobal(
+    'createImageBitmap',
+    vi.fn(async () => ({ width: 500, height: 750, close: vi.fn() })),
+  );
+  const create = URL.createObjectURL,
+    remove = URL.revokeObjectURL;
+  URL.createObjectURL = () => 'blob:portrait';
+  URL.revokeObjectURL = vi.fn();
+  try {
+    render(<Hosts />);
+    for (const name of ['Male host', 'Female host']) {
+      fireEvent.click(button(name));
+      const outfit = screen.getByLabelText('Wardrobe') as HTMLSelectElement;
+      fireEvent.change(outfit, { target: { value: 'Linen' } });
+      expect(outfit.value).toBe('Linen');
+      fireEvent.click(button('Change host'));
+    }
+    fireEvent.click(screen.getByText('Use my own photo'));
+    const camera = screen.getByLabelText('Camera portrait');
+    expect(camera.getAttribute('capture')).toBe('user');
+    fireEvent.change(camera, { target: { files: [new File(['ok'], 'me.jpg', { type: 'image/jpeg' })] } });
+    await screen.findByText('me.jpg');
+    const next = button('Choose listing photos') as HTMLButtonElement;
+    expect(next.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(next.disabled).toBe(false);
+    fireEvent.click(button('Remove portrait'));
+    expect(next.disabled).toBe(true);
+  } finally {
+    cleanup();
+    URL.createObjectURL = create;
+    URL.revokeObjectURL = remove;
+  }
+});
+it('retains valid edit and delivery windows when every template receives generated clips', () => {
+  for (const r of allRecipes) {
+    const generated = {
+      ...r,
+      shots: r.shots.map((s, i) => ({
+        ...s,
+        source: {
+          kind: 'generated' as const,
+          id: String(i),
+          workspace: 'review',
+          name: r.name,
+          duration: 5,
+        },
+        trim: 0,
+        speed: undefined,
+      })),
+    };
+    expect(validRecipe(generated), r.name).toBe(true);
+    expect(duration(generated)).toBe(duration(r));
+    expect(((deliveryBitrate(duration(r)) + 128000) * duration(r)) / 8).toBeLessThan(30_000_000);
+    for (const s of generated.shots) {
+      const window = sourceWindow(s, 5);
+      expect(window.span).toBeGreaterThan(0);
+      expect(window.span + window.trim).toBeLessThanOrEqual(5);
+    }
+  }
+});

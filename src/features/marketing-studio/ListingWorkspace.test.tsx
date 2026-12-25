@@ -1,11 +1,10 @@
-import type { ReactNode } from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { V4Media } from '@/components/studio/v4/types';
-import AiEditing from './AiEditing';
+import ListingWorkspace from '@/features/marketing-studio/ListingWorkspace';
 
 const fixtures = vi.hoisted(() => ({
   role: 'superadmin',
@@ -22,9 +21,6 @@ vi.mock('@/components/auth/AuthProvider', () => ({
     isAuthenticated: true,
     isImpersonating: false,
   }),
-}));
-vi.mock('@/components/layout/DashboardLayout', () => ({
-  DashboardLayout: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
 vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ can: () => true }) }));
 vi.mock('@/services/studioProviderService', () => ({
@@ -51,7 +47,7 @@ function LocationSearch() {
 }
 
 function open(search = '') {
-  render(<MemoryRouter initialEntries={[`/ai-editing${search}`]}><Routes><Route path="/ai-editing" element={<AiEditing />} /><Route path="*" element={null} /></Routes><LocationSearch /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[`/marketing-studio/listing${search}`]}><Routes><Route path="/marketing-studio/listing" element={<ListingWorkspace />} /><Route path="*" element={null} /></Routes><LocationSearch /></MemoryRouter>);
 }
 
 beforeEach(() => {
@@ -62,7 +58,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('AI Editing sections', () => {
+describe('Listing editor modes', () => {
   it.each(['image', 'video'])('opens the seasonal %s preset on the listing gallery', async mode => {
     fixtures.capabilities.mockResolvedValue({ presets: {}, holidayUntil: '2099-01-07T05:00:00Z' });
     open('?section=' + mode);

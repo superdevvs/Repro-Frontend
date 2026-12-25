@@ -4,7 +4,7 @@
  * The active Studio_Destination lives in URL query state so it is visible,
  * shareable, and restorable through browser history (Req 1.10):
  *
- *   /ai-editing?d={destinationId}&rec={recordType}:{recordId}&wf={workflowId}
+ *   /marketing-studio/listing?d={destinationId}&rec={recordType}:{recordId}&wf={workflowId}
  *
  * This module reads and writes only those params. `resolveDestination`, the
  * Studio_Deep_Link encode/decode pair, record authorization, and `popstate`

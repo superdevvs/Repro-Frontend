@@ -15,6 +15,7 @@ import type { StudioWorkspaceSummary } from '@/services/studioWorkspaceService';
 
 export type HomeView = 'home' | 'presets' | 'history';
 interface Props {
+  initialPrompt?: string;
   capabilities?: StudioCapabilities | null;
   active: boolean; name: string; view: HomeView; onView: (view: HomeView) => void; mode: V4Preset['kind'];
   media: V4Media[]; label: string; preset: V4Preset; onPreset: (preset: V4Preset) => void;
@@ -29,7 +30,7 @@ interface Props {
 }
 const stateLabel = (s: V4Workspace['status']) => ({ draft: 'Draft', preparing: 'Preparing frames', ready: 'Frames ready', generating: 'Generating', completed: 'Ready', failed: 'Needs attention', cancelled: 'Cancelled' })[s];
 export function StudioHome(p: Props) {
-  const [prompt, setPrompt] = useState('');
+  const [prompt, setPrompt] = useState(p.initialPrompt ?? '');
   const [filter, setFilter] = useState('Most used');
   const [search, setSearch] = useState('');
   const submitted = useRef('');
@@ -73,7 +74,7 @@ export function StudioHome(p: Props) {
   const historyButton = <Button variant="ghost" size="icon" className="rounded-full" aria-label="Editing history" onClick={() => { p.onView('history'); setSearch(''); }}><History size={19} /></Button>;
   return <div className="v4-home mx-auto w-full max-w-[1180px] px-1 pb-6 pt-3 sm:px-6">
     <PageSearch hidden active={p.active && p.view === 'home'} searchId="studio-home" scope="studio" searchLoading={p.view !== "presets" && p.historyLoading} searchError={p.view !== "presets" && p.historyError} scopeLabel="Studio" priority={30} value={search} onChange={event => setSearch(event.target.value)}
-      searchResults={pageSearchResults([...presets, ...history], 'studio', '/ai-editing')}
+      searchResults={pageSearchResults([...presets, ...history], 'studio', '/marketing-studio/listing')}
       onResultOpen={result => { if (history.some(workspace => workspace.id === result.id)) p.onResume(result.id); else p.onPreset(findPreset(result.id)); }} />
     {p.view !== 'home' && <div className="mb-3 flex items-center justify-between gap-3">
       <Button variant="ghost" size="icon" aria-label="Back to Studio" onClick={() => { p.onView('home'); setSearch(''); }}><ArrowLeft size={18} /></Button>
@@ -99,7 +100,7 @@ export function StudioHome(p: Props) {
         <span className="min-w-0 flex-1"><span className="block text-sm font-medium sm:text-base leading-snug">Create a video from your photos</span><span className="mt-1 block text-xs leading-relaxed text-muted-foreground sm:text-[13px]">Arrange photos on a timeline, add AI motion effects, animated text and music, and watch it play as you edit.</span></span>
         <ArrowRight size={18} className="shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none" />
       </button>}
-    </> : <div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-tight">{p.view === 'presets' ? 'Find your next edit.' : 'Your editing history'}</h1><p className="mt-1 text-sm text-muted-foreground">{p.view === 'presets' ? 'A starting point for every property.' : 'Every shoot, every version. Pick up where you left off.'}</p></div><div data-page-search-container className="relative w-full sm:w-64"><Search size={16} className="absolute left-3 top-3 text-muted-foreground" /><PageSearch active={p.active} scope="studio" searchLoading={p.view !== "presets" && p.historyLoading} searchError={p.view !== "presets" && p.historyError} onResultOpen={result => { if (p.view === "history") p.onResume(result.id); else { p.onPreset(findPreset(result.id)); p.onView("home"); } }}   priority={20} searchId={"studio-" + p.view} scopeLabel={p.view === "history" ? "Studio history" : "Studio presets"} searchResults={pageSearchResults(p.view === "history" ? history : presets, 'studio', '/ai-editing?workspace={id}')} className="pl-9" value={search} onChange={e => setSearch(e.target.value)} placeholder={p.view === 'history' ? 'Search shoot or preset…' : 'Search presets…'} aria-label="Search" /></div></div>}
+    </> : <div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-tight">{p.view === 'presets' ? 'Find your next edit.' : 'Your editing history'}</h1><p className="mt-1 text-sm text-muted-foreground">{p.view === 'presets' ? 'A starting point for every property.' : 'Every shoot, every version. Pick up where you left off.'}</p></div><div data-page-search-container className="relative w-full sm:w-64"><Search size={16} className="absolute left-3 top-3 text-muted-foreground" /><PageSearch active={p.active} scope="studio" searchLoading={p.view !== "presets" && p.historyLoading} searchError={p.view !== "presets" && p.historyError} onResultOpen={result => { if (p.view === "history") p.onResume(result.id); else { p.onPreset(findPreset(result.id)); p.onView("home"); } }}   priority={20} searchId={"studio-" + p.view} scopeLabel={p.view === "history" ? "Studio history" : "Studio presets"} searchResults={pageSearchResults(p.view === "history" ? history : presets, 'studio', '/marketing-studio/listing?workspace={id}')} className="pl-9" value={search} onChange={e => setSearch(e.target.value)} placeholder={p.view === 'history' ? 'Search shoot or preset…' : 'Search presets…'} aria-label="Search" /></div></div>}
     {p.view !== 'history' && <section className="mt-7 sm:mt-8"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><h2 className="text-lg font-medium">{p.view === 'home' ? 'Create for this shoot' : `${presets.length + Number(Boolean(showHoliday))} presets`}</h2>{p.view === 'home' && <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => p.onView('presets')}>View all <ArrowRight size={13} /></button>}</div><div className="flex gap-1 overflow-auto">{['Most used', 'New', 'Popular', 'Recent'].map(f => <button key={f} onClick={() => setFilter(f)} className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] ${f === filter ? 'bg-muted text-foreground' : 'text-muted-foreground'}`}>{f}</button>)}</div></div><div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{holidayCard}{presets.slice(0, p.view === 'home' ? (showHoliday ? 7 : 8) : undefined).map(presetCard)}</div>{!presets.length && !showHoliday && <EmptyState icon="search" title={<>No presets match your search.</>} size="compact" />}</section>}
     {p.mode === 'video' && p.view !== 'history' && presetListed('video-editor', p.capabilities) && (
       <VideoLibraryShelf search={search} busy={p.busy} expanded={p.view === 'presets'}

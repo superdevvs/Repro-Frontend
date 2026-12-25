@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Images, Loader2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useStudioMedia, type StudioMediaItem } from '@/features/marketing-studio/media';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { MobileListing } from '@/features/marketing-studio/MobileListing';
 import { ListingComparison } from '@/features/marketing-studio/ListingComparison';
 import s from '@/features/marketing-studio/Listing.module.css';
 import { listingStudioClient } from '@/services/listingStudioClientService';
@@ -20,6 +22,7 @@ export function StudioClientHome({ accountId, catalog, onListing, onFile, onHist
   accountId: string; name: string; catalog: StudioCatalog; onFile: (file: File, service: StudioService) => void;
   onHistory: () => void; onOrder: (id: string) => void; readOnly?: boolean;
 }) {
+  const mobile = useIsMobile();
   const [service, setService] = useState<StudioService>('staging'); const input = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState('All edits'); const [error, setError] = useState('');
   const orders = useQuery({ queryKey: ['studio-client', accountId, 'orders', 1], queryFn: () => listingStudioClient.orders(1), refetchInterval: query => query.state.data?.orders.some(studioOrderActive) ? 10000 : false });
@@ -49,6 +52,10 @@ export function StudioClientHome({ accountId, catalog, onListing, onFile, onHist
   const browse = () => {
     if (!readOnly && onListing) openMedia({ max: 1, onApply: ([photo]) => review(photo) });
   };
+  if (mobile && !readOnly && onListing) return <MobileListing onReview={review}>
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    <StudioGenerationBalance remaining={generations} readOnly={readOnly} />
+  </MobileListing>;
   return <div className={s.listing}>
     <div className={s.row}>
       <h1>Edit listing photos</h1>

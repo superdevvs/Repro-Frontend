@@ -61,6 +61,17 @@ describe('Listing Studio navigation', () => {
     expect(result.current.filteredItems.some(item => item.label === 'Listing Studio')).toBe(false);
   });
 
+  it.each(['admin','editing_manager','editor'])('consolidates editing into one menu item for %s', role => {
+    auth.role = role;
+    render(<SidebarLinks role={role} isCollapsed={false} />, { wrapper });
+    expect(screen.queryByRole('link', { name: 'AI Editing' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Marketing Studio' })).toHaveAttribute('href',
+      role === 'editor' ? '/marketing-studio/listing?section=image' : '/marketing-studio');
+    const { result } = renderHook(useMobileMenu, { wrapper });
+    expect(result.current.filteredItems.filter(item => item.to?.startsWith('/marketing-studio'))).toHaveLength(1);
+    expect(result.current.filteredItems.some(item => item.to === '/ai-editing')).toBe(false);
+  });
+
   it.each(['admin', 'superadmin', 'editing_manager', 'editor'])('keeps revisions out of desktop and mobile menus for %s', role => {
     auth.role = role;
     render(<SidebarLinks role={role} isCollapsed={false} />, { wrapper });
@@ -117,7 +128,7 @@ describe('Listing Studio navigation', () => {
     expect(result.current.filteredItems.find(item => item.label === 'Marketing Studio')?.to).toBeUndefined();
   });
 
-  it.each(['photographer', 'editor'])('hides both entries for %s', role => {
+  it.each(['photographer', 'editor'])('hides legacy Listing Studio entries for %s', role => {
     auth.role = role;
     render(<SidebarLinks role={role} isCollapsed={false} />, { wrapper });
     expect(screen.queryByRole('link', { name: 'Listing Studio' })).not.toBeInTheDocument();

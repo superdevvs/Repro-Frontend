@@ -2,15 +2,14 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { usePageLoading } from '@/hooks/use-page-loading';
 import { canViewStudioPricing } from '@/lib/studioBillingAccess';
 import { usePermission } from '@/hooks/usePermission';
-import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertCircle, RefreshCw } from 'lucide-react';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
-import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LISTING_STUDIO_CLIENT_PATH, LISTING_STUDIO_EDITOR_SECTION, listingStudioManageHref } from '@/config/listingStudio';
-import { canUseListingStudioRevisions, isMarketingStaff } from '@/utils/listingStudio';
+import { canOpenMarketing, canUseListingStudioRevisions, isMarketingStaff } from '@/utils/listingStudio';
 import { studioRevisionsDashboardHref } from '@/utils/studioRevisionNavigation';
 import { readShootStudioEntry } from '@/components/studio/shootStudioDeepLink';
 import { studioError, studioWorkspaceService, workspaceSources, type StudioWorkspaceSummary } from '@/services/studioWorkspaceService';
@@ -32,7 +31,7 @@ const StudioVideoEditor = lazy(() => import('@/features/studio-video/editor/Stud
 type EditingMode = V4Preset['kind'];
 const sectionClass = 'rounded-full px-3 py-2 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:px-6 sm:text-sm';
 
-export default function AiEditing() {
+export default function ListingWorkspace() {
   const { user, role, isAuthenticated, isImpersonating } = useAuth();
   const permission = usePermission();
   const [params, setParams] = useSearchParams();
@@ -66,11 +65,16 @@ export default function AiEditing() {
   };
 
   return (
-    <DashboardLayout hideFooter>
+    <section className={inWorkspace ? 'flex h-full min-h-0 flex-col' : 'mx-auto w-full max-w-[1200px] px-4 pb-10'}>
+      {!inWorkspace && <div className="flex items-center justify-between gap-3 pt-4 text-sm">
+        {canOpenMarketing(user?.role ?? role, isImpersonating, user?.isActive) &&
+          <Link className="inline-flex min-h-11 items-center gap-1 font-semibold" to={LISTING_STUDIO_CLIENT_PATH}><ArrowLeft size={16} /> Luxury Listing Studio</Link>}
+        <Link className="inline-flex min-h-11 items-center gap-1 text-muted-foreground" to="/dashboard">Back to dashboard</Link>
+      </div>}
       <Tabs value={section} onValueChange={changeSection} className={inWorkspace ? 'flex h-full min-h-0 flex-col' : 'min-w-0'}>
         {!inWorkspace && (
           <div className="flex justify-center pt-4 sm:pt-7">
-            <TabsList aria-label="AI Editing sections" className="h-auto max-w-full rounded-full bg-muted/40 p-1">
+            <TabsList aria-label="Listing editor modes" className="h-auto max-w-full rounded-full bg-muted/40 p-1">
               <TabsTrigger value="image" className={sectionClass}>
                 Image
               </TabsTrigger>
@@ -89,7 +93,7 @@ export default function AiEditing() {
           <MediaEditingWorkflow key={user?.id} mode={mode} active />
         </TabsContent>
       </Tabs>
-    </DashboardLayout>
+    </section>
   );
 }
 
@@ -97,6 +101,7 @@ export default function AiEditing() {
 function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; active: boolean }) {
   const { user, isImpersonating } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [params, setParams] = useSearchParams();
   const workspaceId = params.get('workspace');
   const entryKey = JSON.stringify(['d', 'rec', 'media', 'preset'].map(key => params.get(key)));
@@ -339,7 +344,7 @@ function MediaEditingWorkflow({ mode, active: isActive }: { mode: EditingMode; a
       {loading ? <div className="flex min-h-64 flex-1 items-center justify-center gap-3 text-muted-foreground" role="status"><Loader2 size={22} className="" />Opening your workspace…</div> : props ? props.preset.id === 'video-editor' ? <Suspense fallback={<div className="flex min-h-64 flex-1 items-center justify-center gap-3 text-muted-foreground" role="status"><Loader2 size={22} />Loading the video editor…</div>}><StudioVideoEditor key={props.workspace.id} {...props}
         initialStyleSlug={params.get('videoStyle')} initialEffectSlug={params.get('videoEffect')} onIntentHandled={clearVideoIntent} /></Suspense> : props.preset.kind === 'video' ? <VideoWorkspace {...props} /> : <PhotoWorkspace {...props} /> : <>
         {(error || historyError) && <div role="alert" className="mx-auto mb-3 flex max-w-[1132px] items-center gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm"><AlertCircle size={17} className="shrink-0 text-destructive" /><span className="flex-1">{error || historyError}</span><Button variant="ghost" size="sm" onClick={() => workspaceId ? void refreshWorkspace(workspaceId) : void refreshHistory()}><RefreshCw size={14} className="mr-1" />Retry</Button>{workspaceId && <Button variant="outline" size="sm" onClick={back}>Back</Button>}</div>}
-        {!workspaceId && <StudioHome active={isActive} onSearch={isActive ? refreshHistory : undefined} historyLoading={historySearching} historyError={!!historyError} capabilities={capabilities} name={user?.name?.split(' ')[0] || 'there'} view={view} onView={setView} mode={mode} media={media} label={label} preset={preset} onPreset={setPreset} onMedia={() => setPicker(true)} onStart={(prompt, p) => void start(prompt, p)}
+        {!workspaceId && <StudioHome initialPrompt={typeof state?.studioPrompt === 'string' ? state.studioPrompt : ''} active={isActive} onSearch={isActive ? refreshHistory : undefined} historyLoading={historySearching} historyError={!!historyError} capabilities={capabilities} name={user?.name?.split(' ')[0] || 'there'} view={view} onView={setView} mode={mode} media={media} label={label} preset={preset} onPreset={setPreset} onMedia={() => setPicker(true)} onStart={(prompt, p) => void start(prompt, p)}
           onHoliday={!isImpersonating && isMarketingStaff(user?.role) && capabilities?.holidayUntil && Date.parse(capabilities.holidayUntil) > Date.now() ? openHoliday : undefined}
           onVideoStyle={style => pickVideoPreset({ style, prompt: '' })} onVideoEffect={(effect, prompt) => pickVideoPreset({ effect, prompt })}
           busy={busy} workspaces={history} onResume={openWorkspace} onRefresh={() => void refreshHistory()} />}

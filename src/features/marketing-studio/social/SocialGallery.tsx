@@ -1,7 +1,11 @@
+import { useIsMobile } from '@/hooks/use-mobile';
+import { StudioShootPill } from '../StudioSwitcher';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  ArrowUpRight,
   Bookmark,
+  FolderOpen,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -30,7 +34,11 @@ import {
 } from './templateArt';
 import './gallery.css';
 
-const Videos = lazy(() => import('../reels/VerticalGallery').then((m) => ({ default: m.VerticalGallery })));
+const Videos = lazy(() =>
+  import('../reels/VerticalGallery').then((m) => ({
+    default: m.VerticalGallery,
+  })),
+);
 const tabs = [
   ['post', 'Posts', Square],
   ['carousel', 'Carousels', Copy],
@@ -141,7 +149,11 @@ type Props = {
   listing: () => void;
   recent: () => void;
 };
-const titles = { post: 'Create a post', carousel: 'Create a carousel', story: 'Create a story' };
+const titles = {
+  post: 'Create a post',
+  carousel: 'Create a carousel',
+  story: 'Create a story',
+};
 function favoriteIds(key: string): string[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(key) || '[]');
@@ -151,13 +163,16 @@ function favoriteIds(key: string): string[] {
   }
 }
 export function SocialGallery({ scope, format, blank, listing, recent }: Props) {
+  const mobile = useIsMobile();
+  const [params] = useSearchParams();
+  const [searching, toggle] = useState(() => !!params.get('q'));
   const navigate = useNavigate();
   const { selection, restoring, openMedia, clearMedia } = useStudioMedia();
   const storage = 'marketing-studio:ideas:' + scope;
   const [favorites, setFavorites] = useState<string[]>(() => favoriteIds(storage));
   const [saved, showSaved] = useState(false);
   const [category, filter] = useState('');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => params.get('q') || '');
   const [size, setSize] = useState(0);
   const [preview, show] = useState<SocialIdea>();
   const [page, go] = useState(0);
@@ -208,7 +223,12 @@ export function SocialGallery({ scope, format, blank, listing, recent }: Props) 
     fail('');
     try {
       const picks = selection.slice(0, preview.pages.length);
-      const media = picks.map((item) => ({ id: item.id, name: item.name, url: '', kind: 'image' as const }));
+      const media = picks.map((item) => ({
+        id: item.id,
+        name: item.name,
+        url: '',
+        kind: 'image' as const,
+      }));
       const design = designFromIdea(preview, media, postSizes[size]);
       const listing = designListing(picks);
       const result = await studio.create(packDesign(preview.title, design, listing));
@@ -230,67 +250,120 @@ export function SocialGallery({ scope, format, blank, listing, recent }: Props) 
   );
   return (
     <section className="sg-gallery" data-format={format}>
-      <div className="sg-top">
-        <h1>{titles[format]}</h1>
-        <div className="sg-actions">
-          <button onClick={recent}>
-            <Layers size={16} />
-            My designs
-          </button>
-          <button onClick={listing}>
-            <Images size={16} />
-            From a listing
-          </button>
-          <button className="sg-primary" onClick={blank}>
-            <Plus size={16} />
-            Start from scratch
+      {mobile ? (
+        <>
+          <div className="sg-mobile-heading">
+            <Link
+              to={
+                root + (params.get('listing') ? '?listing=' + encodeURIComponent(params.get('listing')!) : '')
+              }
+              aria-label="Back to Social Studio"
+            >
+              <ChevronLeft />
+            </Link>
+            <h1>{tabs.find(([id]) => id === format)?.[1]}</h1>
+            <button
+              aria-expanded={searching}
+              aria-label={searching ? 'Close search' : 'Search ideas'}
+              onClick={() => {
+                toggle(!searching);
+                setSearch('');
+              }}
+            >
+              {searching ? <X /> : <Search />}
+            </button>
+          </div>
+          <StudioShootPill />
+          <div className="sg-mobile-size">
+            {sizes || <span>{format === 'carousel' ? '1080 × 1350' : '1080 × 1920'}</span>}
+            <button onClick={recent}>
+              <FolderOpen size={17} /> My designs
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="sg-top">
+          <h1>{titles[format]}</h1>
+          <div className="sg-actions">
+            <button onClick={recent}>
+              <Layers size={16} />
+              My designs
+            </button>
+            <button onClick={listing}>
+              <Images size={16} />
+              From a listing
+            </button>
+            <button className="sg-primary" onClick={blank}>
+              <Plus size={16} />
+              Start from scratch
+            </button>
+          </div>
+        </div>
+      )}
+      {(!mobile || searching) && (
+        <div className="sg-options">
+          <label>
+            <Search size={17} />
+            <input
+              type="search"
+              autoFocus={mobile}
+              placeholder="Search ideas"
+              aria-label="Search ideas"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                expand(20);
+              }}
+            />
+          </label>
+          {!mobile && sizes}
+          {!mobile && (
+            <select
+              aria-label="All categories"
+              value={category}
+              onChange={(e) => {
+                filter(e.target.value);
+                expand(20);
+              }}
+            >
+              <option value="">All categories</option>
+              {categories.map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+          )}
+          <button className="sg-save" aria-pressed={saved} onClick={() => showSaved(!saved)}>
+            <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
+            Saved
           </button>
         </div>
-      </div>
-      <div className="sg-options">
-        <label>
-          <Search size={17} />
-          <input
-            type="search"
-            placeholder="Search ideas"
-            aria-label="Search ideas"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              expand(20);
-            }}
-          />
-        </label>
-        {sizes}
-        <select
-          aria-label="All categories"
-          value={category}
-          onChange={(e) => {
-            filter(e.target.value);
-            expand(20);
-          }}
-        >
-          <option value="">All categories</option>
-          {categories.map((k) => (
-            <option key={k}>{k}</option>
-          ))}
-        </select>
-        <button className="sg-save" aria-pressed={saved} onClick={() => showSaved(!saved)}>
-          <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
-          Saved
-        </button>
-      </div>
+      )}
       <div className="sg-groups">
+        {mobile && (
+          <>
+            <button onClick={blank}>
+              <Plus size={16} /> Blank
+            </button>
+            <button onClick={listing}>
+              <Images size={16} /> From a listing
+            </button>
+            <button aria-pressed={saved} onClick={() => showSaved(!saved)}>
+              <Bookmark size={16} /> Saved
+            </button>
+          </>
+        )}
         {['', ...categories].map((k) => (
           <button
             key={k}
-            aria-pressed={category === k}
+            className="sg-category"
+            aria-pressed={category === k && !saved}
             onClick={() => {
               filter(k);
+              showSaved(false);
               expand(20);
             }}
           >
-            {k || 'All ideas'}{' '}
+            {k || (mobile ? 'For you' : 'All ideas')}{' '}
             <span>{k ? available.filter((i) => i.group === k).length : available.length}</span>
           </button>
         ))}
@@ -326,6 +399,7 @@ export function SocialGallery({ scope, format, blank, listing, recent }: Props) 
                     )}
                   </span>
                   <strong>{i.title}</strong>
+                  {mobile && <ArrowUpRight size={16} aria-hidden />}
                   <small>{i.group}</small>
                 </button>
                 <button

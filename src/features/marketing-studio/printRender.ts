@@ -1,10 +1,24 @@
 import { composeEdition } from './printCompositions';
 import { printEditions, type PrintEdition } from './printEditions';
-import { drawLayers } from './layers';
+import { drawLayers, ensureFamily, fontFamily } from './layers';
 import { formats, inkText, paper, type Artwork } from './printModel';
 import { readImage } from './printStore';
 
+export async function loadPrintFonts(art: Artwork) {
+  await Promise.all(
+    [art.headingFont, art.bodyFont, art.accentFont].filter(Boolean).map((f) => ensureFamily(fontFamily(f))),
+  );
+}
+
 export type Proof = { dpi: number; warnings: string[] };
+export type PrintHit = {
+  section: 'Text' | 'Photos' | 'Brand';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  address?: boolean;
+};
 export type Photos = { hero?: HTMLImageElement; second?: HTMLImageElement; logo?: HTMLImageElement };
 export async function getPhotos(
   scope: string,
@@ -31,6 +45,7 @@ export function drawPage(
   back = false,
   dpi = 90,
   guides = false,
+  targets?: PrintHit[],
 ): Proof {
   const sheet = paper(art),
     format = formats[art.format],
@@ -49,13 +64,32 @@ export function drawPage(
     white = '#ffffff',
     black = '#182327';
   const family = art.serif ? 'Georgia, serif' : 'Arial, sans-serif';
+  const body = art.bodyFont ? '"' + fontFamily(art.bodyFont) + '", sans-serif' : 'Arial';
   const warnings: string[] = [];
   let resolution = Infinity;
+  function target(
+    section: PrintHit['section'],
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    address = false,
+  ) {
+    targets?.push({
+      section,
+      x: (x + edge) / (w + edge * 2),
+      y: (y + edge) / (h + edge * 2),
+      width: width / (w + edge * 2),
+      height: height / (h + edge * 2),
+      address,
+    });
+  }
   function rect(x: number, y: number, width: number, height: number, color: string) {
     c.fillStyle = color;
     c.fillRect(x, y, width, height);
   }
   function photo(x: number, y: number, width: number, height: number, source: 'hero' | 'second' = 'hero') {
+    target('Photos', x, y, width, height);
     const img = images[source];
     if (!img) throw new Error('Missing local photo. Choose a replacement to continue.');
     const crop = source === 'hero' ? art : art.backCrop;
@@ -86,18 +120,41 @@ export function drawPage(
   ) {
     if (!value.trim()) return;
     const [weight, ...name] = style.split(' ');
-    c.font = weight + ' ' + size + 'px ' + name.join(' ');
+    const setting =
+      style === headline || value === art.address
+        ? art.headingFont
+        : value.toLowerCase() === art.title.toLowerCase() || value === art.price
+          ? art.accentFont
+          : art.bodyFont;
+    const typeface = setting ? '"' + fontFamily(setting) + '", sans-serif' : name.join(' ');
+    c.font = weight + ' ' + size + 'px ' + typeface;
     const factor = Math.min(1, max / c.measureText(value).width);
     if (factor < 0.58) warnings.push('Shorten “' + value.slice(0, 23) + '…” to improve legibility.');
-    c.font = weight + ' ' + size * factor + 'px ' + name.join(' ');
+    c.font = weight + ' ' + size * factor + 'px ' + typeface;
     c.fillStyle = color;
     c.textAlign = center ? 'center' : 'left';
     c.textBaseline = 'middle';
     c.fillText(value, x, y);
+    if (targets) {
+      const width = Math.min(max, c.measureText(value).width + 32);
+      const height = Math.max(54, size * factor * 1.4);
+      const brand =
+        art.format === 'card' ||
+        [art.agent, art.firm, art.website, art.phone].some((field) => field && value.includes(field));
+      target(
+        brand ? 'Brand' : 'Text',
+        center ? x - width / 2 : x - 10,
+        y - height / 2,
+        width,
+        height,
+        value === art.address,
+      );
+    }
   }
   function logo(x: number, y: number, width: number, height: number) {
     const img = images.logo;
     if (!img) return;
+    target('Brand', x, y, width, height);
     const s = Math.min(width / img.width, height / img.height);
     c.drawImage(
       img,
@@ -109,7 +166,7 @@ export function drawPage(
     resolution = Math.min(resolution, Math.floor(1000 / inchW / s));
   }
   function paragraph(x: number, y: number, width: number, rows: number, size: number) {
-    c.font = '400 ' + size + 'px Arial';
+    c.font = '400 ' + size + 'px ' + body;
     const words = art.description.trim().split(/\s+/);
     for (let i = 0; i < rows && words.length; i++) {
       let row = words.shift()!;

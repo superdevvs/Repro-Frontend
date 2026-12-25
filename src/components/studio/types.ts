@@ -1,7 +1,7 @@
 /**
  * Shared types for the Studio Landing components (ai-editing-default-page).
  *
- * These mirror the navigation model defined in `frontend/src/pages/AiEditing.tsx`
+ * These mirror the navigation model defined in `frontend/src/features/marketing-studio/ListingWorkspace.tsx`
  * so the Studio shell can pass `routeToCapability` and the active-subtab state
  * down to the landing without coupling the components to the page module.
  */

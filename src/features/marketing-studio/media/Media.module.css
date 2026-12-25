@@ -105,3 +105,38 @@
 .preview{padding:6px}
 }
 @media(max-height:560px){.sidebar{overflow:auto}.list{flex:none;overflow:visible}.header{min-height:50px;height:50px;padding-bottom:0}.header nav{height:50px;position:static}.footer{padding-block:7px}}
+
+@media(max-width:767px){
+.dialog{padding-top:env(safe-area-inset-top)}
+.dialog .header>button,.dialog .outline,.dialog .back{min-height:42px;min-width:42px}
+.controls :is(input,select){font-size:16px;height:40px}
+.controls .filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+.controls .filters label:last-child{grid-column:1/-1}
+.controls .search{background:hsl(var(--muted)/.8);border-radius:13px;min-height:46px;border-color:transparent}
+.list{padding:4px 16px 15px}
+.dialog .shoot{min-height:88px;gap:12px;border-radius:14px}
+.dialog .shoot:first-child{position:relative;isolation:isolate;overflow:hidden;color:white;min-height:clamp(158px,51vw,265px);display:flex;justify-content:space-between;align-items:flex-end;padding:17px;margin-bottom:10px}
+.shoot:first-child .image,.shoot:first-child:before{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+.shoot:first-child:before{content:'';background:linear-gradient(transparent 18%,#081427ec);z-index:-1}
+.shoot:first-child strong{font-size:20px;letter-spacing:-.035em}
+.shoot:first-child>span{min-width:0}
+.shoot:first-child small,.shoot:first-child svg{color:#fff}
+.shoot:first-child b{flex:none}
+.shoot strong{font-size:15px}
+.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dialog .tile .photo{aspect-ratio:1}
+.tile:not([draggable=true]) figcaption{display:none}
+.tile .enlarge,.photo b{top:5px;right:5px;width:28px;height:28px;border-radius:50%}
+.photo b{left:5px}
+.photo[aria-pressed=false] b{background:#0003;border:1.5px solid #fff;width:21px;height:21px}
+.footer{flex-wrap:wrap;gap:5px}
+.footer>.row{width:100%}
+.footer .primary{width:100%;height:47px;border-radius:14px;font-size:15px}
+.footer .summary>span{display:flex}
+.footer .summary,.footer .clear{display:flex;gap:7px;font-size:14px}
+.footer .cancel{display:none}
+}
+@media(max-height:500px) and (max-width:767px){
+.footer>.row{width:auto}.footer .summary>span,.footer .clear{display:none}.footer .primary{padding:0 8px;font-size:13px}
+.dialog .header nav{transform:none;position:static}
+}
