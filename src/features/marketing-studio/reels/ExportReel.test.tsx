@@ -127,3 +127,11 @@ it('keeps caption input out of a draft that cannot be rendered', async () => {
   expect(button('Create Social draft').disabled).toBe(true);
   expect(screen.queryByLabelText('Social caption')).toBeNull();
 });
+
+it('checks the landscape deck encoder at the actual output resolution', async () => {
+  vi.mocked(canEncodeVideo).mockResolvedValue(true);
+  const frame = { width: 1920, height: 1080 };
+  expect(await canExportReel(false, undefined, frame)).toBe(true);
+  expect(canEncodeVideo).toHaveBeenCalledWith('avc', expect.objectContaining(frame));
+  expect(canEncodeAudio).not.toHaveBeenCalled();
+});

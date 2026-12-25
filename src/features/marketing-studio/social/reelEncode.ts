@@ -72,9 +72,13 @@ async function supportsCodecs(width: number, height: number, bitrate: number, au
 }
 
 /** Check both export paths without opening a stream or rendering the soundtrack. */
-export async function canExportReel(audio: boolean, bitrate = defaultBitrate) {
+export async function canExportReel(
+  audio: boolean,
+  bitrate = defaultBitrate,
+  frame = { width: 1080, height: 1920 },
+) {
   if (audio && typeof OfflineAudioContext !== 'function') return false;
-  if (await supportsCodecs(1080, 1920, bitrate, audio).catch(() => false)) return true;
+  if (await supportsCodecs(frame.width, frame.height, bitrate, audio).catch(() => false)) return true;
   return typeof HTMLCanvasElement.prototype.captureStream === 'function' && !!recorderType(audio);
 }
 

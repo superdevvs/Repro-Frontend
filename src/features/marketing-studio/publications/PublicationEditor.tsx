@@ -68,6 +68,40 @@ type Props = {
   format: Publication['edition'];
   animated?: boolean;
 };
+function TimedExport({
+  doc,
+  save,
+  children,
+}: {
+  doc: Publication;
+  save?: () => void;
+  children: React.ReactNode;
+}) {
+  const audio = doc.motion && doc.sections.some((s) => !!s.clipId && s.clipMode !== 'silent');
+  const tooLong = doc.sections.reduce((total, s) => total + s.seconds, 0) > 180;
+  const [supported, setSupported] = useState<boolean>();
+  useEffect(() => {
+    if (tooLong) return;
+    let active = true;
+    setSupported(undefined);
+    void import('../social/reelEncode')
+      .then(({ canExportReel }) => canExportReel(audio, undefined, { width: 1920, height: 1080 }))
+      .then((ok) => { if (active) setSupported(ok); })
+      .catch(() => { if (active) setSupported(false); });
+    return () => { active = false; };
+  }, [audio, tooLong]);
+  if (tooLong) return <p role="status">Shorten this deck to three minutes or less to export MP4.</p>;
+  if (supported === undefined) return <p role="status">Checking MP4 support…</p>;
+  if (supported) return <>{children}</>;
+  return (
+    <div className="pub-tip" role="status">
+      This browser can’t export MP4. Save a draft and open it in a browser with MP4 support, or download the
+      editable PowerPoint here.
+      {save && <button onClick={save}>Save draft</button>}
+    </div>
+  );
+}
+
 export default function PublicationEditor(props: Props) {
   const { user } = useAuth();
   const [params] = useSearchParams();
@@ -106,7 +140,7 @@ function Workspace({
 }: Props & { scope: string; name: string }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { selection, openMedia } = useStudioMedia();
+  const { selection, openMedia, restoring, recovery, clearMedia } = useStudioMedia();
   const { expired, check } = useStudioSession(scope);
   const controller = usePublication(
     scope,
@@ -130,6 +164,14 @@ function Workspace({
     restored,
     hasRecovery,
   } = controller;
+  // Freeze the selection only after restoration. Later picker changes must never restart
+  // template setup and replace a saved project, a recovered draft or edits in progress.
+  const [templateSelection, setTemplateSelection] = useState<typeof selection | null>(() =>
+    !project && !hasRecovery && params.has('design') ? null : [],
+  );
+  useEffect(() => {
+    if (!templateSelection && !restoring && !recovery) setTemplateSelection(selection);
+  }, [templateSelection, restoring, recovery, selection]);
   const listingId = project || hasRecovery ? null : params.get('listing');
   const [panel, setPanel] = useState<Panel>(params.get('robbie') === '1' ? 'robbie' : 'main');
   const [position, select] = useState(0);
@@ -160,7 +202,7 @@ function Workspace({
   const spreads = useMemo(() => (loaded ? pagesFor(viewed) : null), [viewed, loaded]) ?? pagesFor(viewed);
   const book = d.edition === 'book';
   const proof = panel === 'proof' && (!phone || mobile);
-  const busy = working || studio.busy || progress !== undefined;
+  const busy = !templateSelection || working || studio.busy || progress !== undefined;
   const { sources, retry } = usePreviews(
     viewed,
     panel === 'photos'
@@ -193,16 +235,16 @@ function Workspace({
     : 'Presentation';
   const locked = s.locked && ['text', 'notes', 'photos', 'motion'].includes(panel);
   const initial = useRef(d);
-  const templateSelection = useRef(!project && !hasRecovery && params.has('design') ? selection : []);
   const placed = useRef(false);
   const applyInitial = useRef(change);
   useEffect(() => {
+    if (!templateSelection) return;
     if (!listingId) {
-      if (!placed.current && templateSelection.current.length) {
+      if (!placed.current && templateSelection.length) {
         placed.current = true;
         try {
           check();
-          applyInitial.current(placePhotos(initial.current, templateSelection.current));
+          applyInitial.current(placePhotos(initial.current, templateSelection));
         } catch (error) {
           fail(error instanceof Error ? error.message : 'Choose photos for this design.');
         }
@@ -217,7 +259,7 @@ function Workspace({
         if (disposed) return;
         check();
         const doc = linkListing(initial.current, listing);
-        const picks = templateSelection.current.filter((m) => !m.listingId || m.listingId === listing.id);
+        const picks = templateSelection.filter((m) => !m.listingId || m.listingId === listing.id);
         applyInitial.current(
           picks.length
             ? placePhotos({ ...doc, sections: doc.sections.map((s) => ({ ...s, photos: [] })) }, picks)
@@ -233,7 +275,7 @@ function Workspace({
     return () => {
       disposed = true;
     };
-  }, [listingId, check]);
+  }, [listingId, check, templateSelection]);
   useEffect(() => {
     if (document.fonts)
       void Promise.all([document.fonts.load('18px PubMarcellus'), document.fonts.load('16px PubJost')])
@@ -791,7 +833,9 @@ function Workspace({
           {output('pdf', 'Searchable PDF')}
           {output('handout', 'Two-slide handout')}
           {output('pptx', 'Editable PowerPoint')}
-          {output('mp4', 'Timed video · MP4')}
+          <TimedExport doc={d} save={dirty && !studio.pending ? () => save('draft') : undefined}>
+            {output('mp4', 'Timed video · MP4')}
+          </TimedExport>
           {d.sections.some((v) => v.caption.trim()) && output('srt', 'Slide captions · SRT')}
           <p>
             PDF and PowerPoint use static layouts. Video uses slide timing and captions. Speaker notes stay
@@ -807,6 +851,23 @@ function Workspace({
     </>
   );
 
+  if (!templateSelection) {
+    return (
+      <div className="pub">
+        <section className="pub-recover">
+          {recovery ? (
+            <>
+              <h2 role="alert">{recovery.message}</h2>
+              <button className="pub-primary" onClick={recovery.retry}>Retry photos</button>
+              <button onClick={() => openMedia({ min: 1, max: 40 })}>Review selection</button>
+              <button onClick={clearMedia}>Clear photo selection</button>
+            </>
+          ) : <p role="status">Opening selected photos…</p>}
+          <button onClick={onExit}>Back to Print Studio</button>
+        </section>
+      </div>
+    );
+  }
   const closePanel = () => {
     show(false);
     compare(undefined);
@@ -824,8 +885,6 @@ function Workspace({
           {...{
             phone,
             mobile,
-            format,
-            animated,
             listingId,
             panel,
             d,
@@ -842,7 +901,6 @@ function Workspace({
             book,
           }}
           preview={!!preview}
-          project={!!project}
         />
         <aside hidden={phone && !mobile}>
           <div className="pub-row">

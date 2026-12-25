@@ -145,6 +145,12 @@ for (const [tab, unit] of [
     await expect(button(page, /Section 2 · A brighter room/)).toBeAttached();
     await button(page, 'Project actions and save').tap();
     await expect(button(page, 'Save draft')).toBeVisible();
+    await page.setViewportSize({ width: 667, height: 375 });
+    const preview = button(page, tab === 'Property books' ? 'Digital edition' : 'Present');
+    await expect(preview).toBeInViewport({ ratio: 0.99 });
+    await preview.tap();
+    await button(page, 'Exit').tap();
+    await page.setViewportSize({ width: 390, height: 844 });
     await button(page, 'Done').tap();
     await button(page, 'Export').tap();
     await expect(

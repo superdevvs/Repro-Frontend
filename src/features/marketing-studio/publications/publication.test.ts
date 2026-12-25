@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { shootPhotos } from '../media/mediaApi';
+import { placePhotos } from './placePhotos';
 import {
   addressOf,
   bindingIssues,
@@ -56,6 +58,29 @@ function plan(): StudioPlan {
   };
 }
 describe('Publication structure', () => {
+  it('keeps media picker address fields for export and preserves crops when confirming the same photo', async () => {
+    const fresh = { ...listing, zip: '78701' };
+    const picks = shootPhotos({
+      ...fresh,
+      shootId: 42,
+      assets: fresh.assets.map((item, index) => ({ ...item, fileId: index + 1 })),
+    });
+    const draft = placePhotos(initialDocument('presentation'), picks.slice(0, 1));
+    const selected = draft.sections[0].photos[0];
+    Object.assign(selected, { zoom: 165, x: 23, y: 44, alt: 'Front porch at twilight' });
+    const same = placePhotos(draft, picks.slice(0, 1), { index: 0, slot: 0 });
+    expect(same).toBe(draft);
+    expect(addressOf(same)).toBe('18 Hawthorne Lane, Austin, TX, 78701');
+    const load = vi.spyOn(studio, 'listing').mockResolvedValueOnce(fresh);
+    try {
+      await expect(verifyListing(same, new AbortController().signal)).resolves.toBeUndefined();
+      load.mockResolvedValueOnce({ ...fresh, zip: '78702' });
+      await expect(verifyListing(same, new AbortController().signal)).rejects.toThrow('listing changed');
+    } finally {
+      load.mockRestore();
+    }
+  });
+
   it('refreshes the same listing without replacing approved crops, voice takes or a custom project title', () => {
     const d = create();
     d.title = 'Buyer presentation';

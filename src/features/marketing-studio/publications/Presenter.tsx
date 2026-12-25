@@ -5,7 +5,7 @@ import { faces, type Picture, type Spread } from './layout';
 import type { Sources } from './photos';
 import Artboard from './Artboard';
 import { studio } from '../social/studioApi';
-import { addressOf } from './publication';
+import { addressOf, countLeaves } from './publication';
 
 export default function Presenter({
   d,
@@ -177,8 +177,8 @@ export default function Presenter({
           <X size={16} />
           Exit
         </button>
-        <span aria-live="polite">
-          {index + 1} / {spreads.length}
+        <span aria-live="polite" className="pub-position">
+          {single ? chosen[0].number : index + 1} / {single ? countLeaves(d) : spreads.length}
         </span>
         <span className="pub-grow" />
         {failure && <span role="status">Clip unavailable</span>}
@@ -201,7 +201,9 @@ export default function Presenter({
         )}
         {book && (
           <>
-            <button onClick={() => read(!reading)}>{reading ? 'Page view' : 'Reading view'}</button>
+            <button className="pub-read" onClick={() => read(!reading)}>
+              {reading ? 'Page view' : 'Reading view'}
+            </button>
             <button
               aria-label="Zoom out"
               disabled={zoom <= 1}

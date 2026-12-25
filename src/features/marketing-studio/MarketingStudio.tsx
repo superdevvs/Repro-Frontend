@@ -51,8 +51,10 @@ function StudioRoute({ scope, agent }: { scope: string; agent: string }) {
   const videos =
     '/marketing-studio/social?format=vertical-videos' +
     (params.get('listing') ? '&listing=' + encodeURIComponent(params.get('listing')!) : '');
+  const printTab = format === 'book' ? 'Property books' :
+    params.get('motion') === '1' || project?.document?.motion === true ? 'Motion decks' : 'Slides';
   const onExit = () => nav(format === 'reel' ? videos :
-    '/marketing-studio/print?tab=' + (format === 'book' ? 'Books' : 'Slides') +
+    '/marketing-studio/print?tab=' + encodeURIComponent(printTab) +
     (params.get('listing') ? '&listing=' + encodeURIComponent(params.get('listing')!) : ''));
   if (
     format === 'reel' &&

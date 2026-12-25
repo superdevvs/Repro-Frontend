@@ -234,6 +234,14 @@ it('advances one chapter per tap in the phone reading view', () => {
   }));
   open(initialDocument('book'));
   press('Digital edition');
+  const player = screen.getByRole('dialog');
+  expect(player).toHaveTextContent('1 / 8');
+  press('Next page');
+  expect(player).toHaveTextContent('2 / 8');
+  press('Next page');
+  expect(player).toHaveTextContent('3 / 8');
+  press('Previous page');
+  press('Previous page');
   press('Reading view');
   const next = screen.getByLabelText('Next page');
   fireEvent.click(next);

@@ -21,8 +21,6 @@ import Artboard from './Artboard';
 type Common = { phone: boolean; book: boolean; preview: boolean; open: (panel: Panel) => void };
 type Header = Common & {
   mobile: boolean;
-  format: Publication['edition'];
-  animated?: boolean;
   listingId?: string | null;
   panel: Panel;
   d: Publication;
@@ -35,13 +33,10 @@ type Header = Common & {
   canRedo: boolean;
   state: string;
   save: (mode: 'draft' | 'save') => void;
-  project: boolean;
 };
 export function PublicationHeader({
   phone,
   mobile,
-  format,
-  animated,
   listingId,
   panel,
   d,
@@ -57,11 +52,12 @@ export function PublicationHeader({
   save,
   book,
   preview,
-  project,
 }: Header) {
-  const backTab = format === 'book' ? 'Property books' : animated ? 'Motion decks' : 'Slides';
+  const backTab = book ? 'Property books' : d.motion ? 'Motion decks' : 'Slides';
   const backParams = new URLSearchParams({ tab: backTab });
-  if (listingId) backParams.set('listing', listingId);
+  const property = d.listing?.id || listingId;
+  if (property) backParams.set('listing', property);
+  const goBack = () => leave('/marketing-studio/print?' + backParams);
   const unit = book ? 'pages' : 'slides';
   const heading = book ? 'Property book' : 'Presentation';
   const panelHeading = panel === 'outline' ? 'All ' + unit : panels[panel] || 'Project settings';
@@ -73,8 +69,8 @@ export function PublicationHeader({
         <PrintMobileHeader
           format={mobile ? panelHeading : heading}
           name={d.title}
-          onBack={() => (project ? leave() : leave('/marketing-studio/print?' + backParams))}
-          backLabel={project ? 'Back to Marketing Studio' : 'Back to ' + backTab}
+          onBack={goBack}
+          backLabel={'Back to ' + backTab}
           editing={mobile}
           onDone={closePanel}
           onProject={() => open('main')}
@@ -82,7 +78,7 @@ export function PublicationHeader({
         />
       ) : (
         <header className="pub-row">
-          <button aria-label="Back to Marketing Studio" onClick={() => leave()}>
+          <button aria-label={'Back to ' + backTab} onClick={goBack}>
             <ArrowLeft size={16} />
           </button>
           <img className="pub-wide" alt="R/E Pro Photos" src="/images/repro-logo-dark.png" />

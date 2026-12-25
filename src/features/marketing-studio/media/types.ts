@@ -7,6 +7,9 @@ export interface StudioMediaItem {
   shootId?: number;
   fileId?: number;
   address?: string;
+  city?: string;
+  state?: string;
+  zip?: string;
   mime?: string;
   listingId?: string;
   file?: File;

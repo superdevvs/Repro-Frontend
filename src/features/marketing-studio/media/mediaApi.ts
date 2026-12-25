@@ -30,7 +30,7 @@ export async function mediaShoots(params: MediaFilters, signal?: AbortSignal) {
 export function shootPhotos(shoot: MediaShoot): StudioMediaItem[] {
   return shoot.assets.filter(a => !!a.fileId && a.mime.startsWith('image/')).map(asset => ({
     id: asset.id, name: asset.name, mime: asset.mime, listingId: shoot.id, fileId: asset.fileId,
-    address: shoot.address, shootId: shoot.shootId,
+    address: shoot.address, city: shoot.city, state: shoot.state, zip: shoot.zip, shootId: shoot.shootId,
     url: asset.preview || asset.thumbnail || '',
     thumbnail: asset.thumbnail || asset.preview || '',
   }));
