@@ -1,4 +1,4 @@
-import type { Artwork } from './printModel';
+import { inkOnPaper, type Artwork } from './printModel';
 import type { PrintEdition } from './printEditions';
 
 type Paint = {
@@ -32,11 +32,13 @@ export function composeEdition(
     paper = '#fbf8f0',
     black = '#182327',
     sans = '400 Arial';
-  const label = (x: number, y: number, max: number, color = ink, center = false) =>
+  const lettering = inkOnPaper(ink, paper);
+  const onWhite = inkOnPaper(ink, '#ffffff');
+  const label = (x: number, y: number, max: number, color = lettering, center = false) =>
     line(title, x, y, 29, max, color, '700 Arial', center);
   const name = (x: number, y: number, max: number, color = black, center = false, size = 78) =>
     line(address, x, y, size * scale, max, color, headline, center);
-  const cost = (x: number, y: number, max: number, color = ink, center = false) =>
+  const cost = (x: number, y: number, max: number, color = lettering, center = false) =>
     line(price, x, y, 40, max, color, headline, center);
   const bleed = 1000 + 2 * e;
   const field = (color: string) => rect(-e, -e, bleed, h + 2 * e, color);
@@ -50,7 +52,7 @@ export function composeEdition(
       label(62, 81, 530);
       cost(936 - 264, 81, 264);
       rect(62, 134, 876, 2, ink);
-      name(62, 216, 876, ink);
+      name(62, 216, 876, lettering);
       photo(62, 304, 876, 576);
       facts(946);
       desc(1024);
@@ -61,7 +63,7 @@ export function composeEdition(
       label(60, 697, 530, contrast);
       cost(681, 697, 259, contrast);
       name(61, 838, 875);
-      line(details, 63, 920, 29, 874, ink);
+      line(details, 63, 920, 29, 874, onWhite);
       desc(1009);
       break;
     case 'evening':
@@ -76,10 +78,10 @@ export function composeEdition(
       field(paper);
       rect(44, 43, 912, 710, ink);
       photo(59, 58, 882, 680);
-      label(500, 815, 810, ink, true);
-      name(500, 895, 862, ink, true);
+      label(500, 815, 810, lettering, true);
+      name(500, 895, 862, lettering, true);
       facts(986);
-      cost(500, 1064, 570, ink, true);
+      cost(500, 1064, 570, lettering, true);
       break;
     case 'terrace':
       rect(-e, -e, 395 + e, 730 + e, ink);
@@ -88,7 +90,7 @@ export function composeEdition(
       rect(52, 344, 76, 4, contrast);
       cost(52, 443, 286, contrast);
       name(61, 827, 877);
-      line(details, 64, 913, 31, 876, ink, sans);
+      line(details, 64, 913, 31, 876, onWhite, sans);
       desc(1000);
       break;
     case 'monochrome':
@@ -101,11 +103,11 @@ export function composeEdition(
       break;
     case 'square':
       field(paper);
-      label(500, 70, 850, ink, true);
+      label(500, 70, 850, lettering, true);
       photo(168, 145, 664, 664);
-      name(500, 899, 850, ink, true);
+      name(500, 899, 850, lettering, true);
       facts(987);
-      cost(500, 1065, 510, ink, true);
+      cost(500, 1065, 510, lettering, true);
       break;
     case 'margin':
       field(ink);
@@ -113,7 +115,7 @@ export function composeEdition(
       rect(76, 774, 924 + e, 298, paper);
       label(125, 834, 510);
       cost(661, 834, 275);
-      name(125, 921, 801, ink);
+      name(125, 921, 801, lettering);
       line(details, 125, 1008, 29, 800, black, sans);
       break;
     case 'corner':
@@ -122,7 +124,7 @@ export function composeEdition(
       label(63, 737, 727, contrast);
       name(63, 827, 727, contrast);
       line(details, 61, 1032, 31, 533, black, sans);
-      cost(656, 1032, 280);
+      cost(656, 1032, 280, onWhite);
       break;
     case 'ribbon':
       full();
@@ -134,8 +136,8 @@ export function composeEdition(
     case 'border':
       field(paper);
       photo(40, 40, 920, 402);
-      label(500, 496, 828, ink, true);
-      name(500, 575, 876, ink, true, 67);
+      label(500, 496, 828, lettering, true);
+      name(500, 575, 876, lettering, true, 67);
       return;
     case 'note':
       field(ink);
@@ -154,7 +156,7 @@ export function composeEdition(
       return;
     case 'reveal':
       field(paper);
-      name(500, 85, 878, ink, true, 68);
+      name(500, 85, 878, lettering, true, 68);
       photo(-e, 163, bleed, h - 163 + e);
       rect(45, 512, 422, 97, ink);
       label(256, 560, 366, contrast, true);
@@ -170,9 +172,9 @@ export function composeEdition(
     case 'opening':
       full();
       rect(189, 169, 622, 328, paper);
-      label(500, 239, 532, ink, true);
-      name(500, 332, 529, ink, true, 59);
-      cost(500, 423, 503, ink, true);
+      label(500, 239, 532, lettering, true);
+      name(500, 332, 529, lettering, true, 59);
+      cost(500, 423, 503, lettering, true);
       return;
     case 'weekend':
       field(paper);

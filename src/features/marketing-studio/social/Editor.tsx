@@ -1,4 +1,4 @@
-import { makeLayer } from '../layers';
+import { ensureFamily, makeLayer } from '../layers';
 import type { Brand } from '../printModel';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
@@ -55,6 +55,50 @@ import { usePlayback } from './editorPlayback';
 import './editor.css';
 import './socialEditor.css';
 import './mobileEditor.css';
+
+const brandType = { headingFont: 'Heading', bodyFont: 'Body', accentFont: 'Accent' } as const;
+const typeKeys = Object.keys(brandType) as (keyof typeof brandType)[];
+
+// Only apply a font after it loads. A change of layer or panel cancels the selection.
+function BrandFonts({ brand, apply }: { brand: Brand; apply: (name: string) => void }) {
+  const [pending, setPending] = useState('');
+  const [error, setError] = useState('');
+  const current = useRef<typeof apply>();
+  useLayoutEffect(() => {
+    current.current = apply;
+    return () => {
+      current.current = undefined;
+    };
+  }, [apply]);
+
+  async function choose(name: string) {
+    setError('');
+    setPending(name);
+    try {
+      await ensureFamily(name);
+      current.current?.(name);
+    } catch (e) {
+      if (current.current) setError(e instanceof Error ? e.message : 'Unable to load this font.');
+    } finally {
+      if (current.current) setPending('');
+    }
+  }
+
+  return (
+    <>
+      <h3>Font for selected text</h3>
+      {typeKeys.map((key) => {
+        const name = brand[key];
+        return name ? (
+          <button key={key} className="se-outline" disabled={!!pending} onClick={() => choose(name)}>
+            {brandType[key]} · {name}{pending === name && '…'}
+          </button>
+        ) : null;
+      })}
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
 
 const tools = [
   ['Templates', LayoutTemplate],
@@ -123,6 +167,10 @@ export function Editor({
     ?.filter((item) => item.kind === 'text' && !item.hidden && !item.locked)
     .sort((a, b) => (b.size || 0) - (a.size || 0))[0];
   const [brand, setBrand] = useState<Brand>();
+  const contacts = brand
+    ? [...new Set([brand.agent, brand.firm, brand.phone, brand.website].filter(Boolean))]
+    : [];
+  const hasFonts = brand && typeKeys.some((key) => brand[key]);
   useEffect(() => {
     if (panel !== 'Brand' || !scope) return;
     let live = true;
@@ -848,7 +896,7 @@ export function Editor({
               assets
             ) : (
               <div className={panel === 'Photos' ? 'se-photo-design' : undefined}>
-                {panel === 'Brand' && brand && (brand.ink || brand.firm || brand.agent) && (
+                {panel === 'Brand' && brand && (brand.ink || contacts.length > 0 || hasFonts) && (
                   <div className="se-group se-brand-kit">
                     <h3>Brand kit</h3>
                     {brand.ink && (
@@ -867,7 +915,19 @@ export function Editor({
                         )}
                       </>
                     )}
-                    {[...new Set([brand.agent, brand.firm])].filter(Boolean).map((text) => (
+                    {hasFonts && (
+                      activeLayer && !activeLayer.locked && ['text', 'badge'].includes(activeLayer.kind) ? (
+                        <BrandFonts
+                          key={s.id + ':' + activeLayer.id}
+                          brand={brand}
+                          apply={(font) => toolsForScene.edit(activeLayer.id, { font })}
+                        />
+                      ) : (
+                        <p>Select an unlocked text layer to use your brand fonts.</p>
+                      )
+                    )}
+                    {contacts.length > 0 && <h3>Add contact details</h3>}
+                    {contacts.map((text) => (
                       <button
                         key={text}
                         className="se-outline"

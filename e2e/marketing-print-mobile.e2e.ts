@@ -167,6 +167,7 @@ test('brand identity and type choices persist on device', async ({ page }) => {
   await button(page, 'Back to Brand Kit').tap();
   await button(page, 'Use #103d3d').tap();
   await button(page, /Typography/).tap();
+  await button(page, 'Accent').tap();
   await button(page, /Font family/).tap();
   await page.getByLabel('Find a font').fill('Verdana');
   await page.getByRole('dialog').getByText('Verdana', { exact: true }).tap();
@@ -180,6 +181,19 @@ test('brand identity and type choices persist on device', async ({ page }) => {
   await button(page, 'Preview brand').first().tap();
   await expect(page.locator('.pb-preview canvas').first()).toHaveAttribute('width', /\d+/);
   await check(page, 'print-preview-brand');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.getByLabel('Custom brand color').fill('#777777');
+  await expect(button(page, 'Use #103d3d')).toBeVisible();
+  await button(page, 'Use #f5efe3').tap();
+  await button(page, 'Flyer').tap();
+  await expect(page.locator('.pb-preview canvas')).toHaveCount(1);
+  await check(page, 'brand-flyer');
+  await button(page, 'Card').tap();
+  await button(page, 'Show card front').tap();
+  await expect(page.getByLabel('Business card front')).toBeVisible();
+  await button(page, 'Postcard').tap();
+  await expect(page.getByLabel('Postcard front')).toBeVisible();
+  await check(page, 'brand-postcard');
 });
 
 test('direct postcard waits for selected photos and retries a partial restore before saving', async ({ page }) => {
@@ -222,4 +236,29 @@ test('direct postcard waits for selected photos and retries a partial restore be
     };
   }));
   expect(art).toMatchObject({ hero: 'asset:' + ids[2], second: 'asset:' + ids[1] });
+});
+
+test('keeps a logo across reload when local storage rejects File objects', async ({ page }) => {
+  await page.goto(root + '?tab=Brand+kit');
+  await button(page, /Logo and agent details/).tap();
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.transaction.db.name === 'repro-print' && value instanceof Blob) {
+        throw new DOMException('File storage is unavailable', 'DataCloneError');
+      }
+      return put.call(this, value, key);
+    };
+  });
+  const upload = page.locator('input[type=file]').first();
+  await upload.setInputFiles(resolve('public/images/repro-logo-dark.png'));
+  await expect(button(page, 'Remove logo')).toBeVisible();
+  await expect(page.getByText('Saved on this device', { exact: false })).toBeVisible();
+  await upload.setInputFiles({ name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('broken') });
+  await expect(page.getByText(/Could not read this image/)).toBeVisible();
+  await page.reload();
+  await button(page, /Logo and agent details/).tap();
+  await expect(button(page, 'Remove logo')).toBeVisible();
+  await expect(page.getByLabel('Business card back')).toHaveAttribute('width', '1500');
+  await check(page, 'restored-logo');
 });

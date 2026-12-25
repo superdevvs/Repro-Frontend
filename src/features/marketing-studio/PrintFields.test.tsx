@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { BrandFields } from './PrintFields';
 import { PrintStudio } from './PrintStudio';
 import { blankBrand, createArt } from './printModel';
 import { importImage, loadLibrary, saveLibrary } from './printStore';
@@ -40,7 +41,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function choosePhoto() {
+function choosePhoto(label = 'Replace main photo') {
   type ImageId = Awaited<ReturnType<typeof importImage>>;
   let finish!: (id: ImageId) => void;
   let fail!: (error: Error) => void;
@@ -51,7 +52,7 @@ function choosePhoto() {
     }),
   );
   const file = new File(['photo'], 'listing.jpg', { type: 'image/jpeg' });
-  fireEvent.change(screen.getByLabelText('Replace main photo'), { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
   return { finish, fail };
 }
 
@@ -119,4 +120,19 @@ it('waits for an in-flight write before exiting and offers recovery on failure',
   fireEvent.click(await screen.findByRole('button', { name: 'Discard unsaved changes' }));
   expect(await screen.findByRole('button', { name: 'Open First' })).toBeVisible();
   expect(vi.mocked(saveLibrary)).toHaveBeenCalledTimes(1);
+});
+
+it('keeps a logo removed when a replacement finishes late', async () => {
+  const save = vi.fn();
+  const fields = (logo: string) => (
+    <BrandFields brand={{ ...blankBrand, logo }} scope="7" save={save} />
+  );
+  const view = render(fields('old'));
+  const pending = choosePhoto('Replace logo');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove logo' }));
+  expect(save).toHaveBeenCalledWith({ logo: '' });
+  view.rerender(fields(''));
+  await act(async () => pending.finish(crypto.randomUUID()));
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText('Add logo')).toBeInTheDocument();
 });

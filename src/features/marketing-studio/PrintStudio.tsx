@@ -67,6 +67,7 @@ export function PrintStudio({
   const go = useNavigate();
   const navigateRef = useRef(setParams);
   navigateRef.current = setParams;
+  const [retrying, setRetrying] = useState(false);
   const [storage, setStorage] = useState<'ready' | 'writing' | 'failed'>('ready');
   const [leaving, setLeaving] = useState(false);
   const [library, setLibrary] = useState<Library>();
@@ -244,6 +245,7 @@ export function PrintStudio({
   const persist = (updated: Library) => {
     setLibrary(updated);
     if (paused) return;
+    if (storage === 'failed') setRetrying(true);
     setStorage('writing');
     setStatus('Saving…');
     const version = ++seq.current;
@@ -252,12 +254,14 @@ export function PrintStudio({
         await saveLibrary(scope, updated, baseline.current!);
         baseline.current = updated;
         if (seq.current !== version) return false;
+        setRetrying(false);
         setStorage('ready');
         setStatus('Saved on this device');
         return true;
       })
       .catch((error) => {
         if (seq.current !== version) return false;
+        setRetrying(false);
         if (error instanceof PrintConflict) {
           setStorage('ready');
           setLeaving(false);
@@ -487,10 +491,10 @@ export function PrintStudio({
           if (node) node.inert = paused;
         }}
       >
-        {storage === 'failed' && (
+        {(storage === 'failed' || retrying) && (
           <div role="alert" className="ps-recover">
-            <strong>{status}</strong>
-            <button className="ps-blue" onClick={retry}>Retry save</button>
+            <strong>{retrying ? 'Saving changes on this device…' : status}</strong>
+            <button className="ps-blue" disabled={retrying} onClick={retry}>Retry save</button>
           </div>
         )}
         {gallery ? (

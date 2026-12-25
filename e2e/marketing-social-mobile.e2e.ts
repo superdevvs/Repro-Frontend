@@ -197,3 +197,36 @@ test('Social mobile · small screen touch drag and layer stacking', async ({ pag
   await expect(button(page, 'Review')).toBeInViewport();
   await capture(page, 'landscape');
 });
+
+test('Social mobile applies saved contact details and type without a brand color', async ({ page, baseURL }) => {
+  await install(page, baseURL);
+  const tap = (name: string) => button(page, name).tap();
+  await page.goto('/marketing-studio/print?tab=Brand+kit');
+  await page.getByRole('button', { name: /Logo and agent details/ }).tap();
+  await page.getByLabel('Phone', { exact: true }).fill('202-555-0177');
+  await page.getByLabel('Website or email').fill('agent@example.org');
+  await tap('Back to Brand Kit');
+  await page.getByRole('button', { name: /Typography/ }).tap();
+  await tap('Body');
+  await page.getByRole('button', { name: /Font family/ }).tap();
+  await page.getByLabel('Find a font').fill('Verdana');
+  await page.getByRole('dialog').getByText('Verdana', { exact: true }).tap();
+  await tap('Back to Brand Kit');
+  await expect(page.getByText('Saved on this device', { exact: false })).toBeVisible();
+
+  await page.goto('/marketing-studio/social');
+  await page.getByRole('link', { name: 'Post', exact: true }).tap();
+  await page.locator('.sg-card').first().tap();
+  await tap('Use this template');
+  await tap('More actions');
+  await tap('Brand');
+  await expect(button(page, 'agent@example.org')).toBeVisible();
+  await tap('Body · Verdana');
+  await tap('202-555-0177');
+  await tap('Save');
+  await expect(page.getByText('Saved to drafts')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Font family.*Verdana/ })).toBeVisible();
+  await button(page, 'Layers').first().tap();
+  await expect(page.getByText('202-555-0177', { exact: true }).first()).toBeVisible();
+});

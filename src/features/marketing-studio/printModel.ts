@@ -92,12 +92,24 @@ export const dimensions = (format: Format) =>
     : format === 'poster'
       ? 'A3'
       : formats[format].size.join(' × ') + ' in';
-export const inkText = (color: string) => {
+function luminance(color: string) {
   const values = [1, 3, 5]
     .map((i) => parseInt(color.slice(i, i + 2), 16) / 255)
     .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
-  return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722 > 0.179 ? '#111111' : '#ffffff';
-};
+  return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722;
+}
+
+// Text on a brand fill and brand lettering on a page need separate contrast checks.
+export function inkText(color: string) {
+  const bg = luminance(color) + 0.05;
+  if (bg / (luminance('#111111') + 0.05) >= 4.5) return '#111111';
+  return 1.05 / bg >= 4.5 ? '#ffffff' : '#000000';
+}
+
+export function inkOnPaper(ink: string, paper: string) {
+  return (luminance(paper) + 0.05) / (luminance(ink) + 0.05) >= 4.5 ? ink : '#182327';
+}
+
 export type Brand = {
   headingFont?: string;
   bodyFont?: string;

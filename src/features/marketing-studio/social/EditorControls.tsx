@@ -476,7 +476,7 @@ export function EditorControls(props: Controls) {
             })
           }
         >
-          Apply brand to all
+          Apply label, colors and typeface to all pages
         </button>
       </div>
     );

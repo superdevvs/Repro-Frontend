@@ -58,7 +58,7 @@ function UploadField({ label, scope, save }: { label: string; scope: string; sav
             if (!file) return;
             const request = Symbol();
             selection.current = request;
-            setStatus('Saving photo…');
+            setStatus(label.endsWith('logo') ? 'Saving logo…' : 'Saving photo…');
             try {
               const key = await importImage(scope, file);
               if (request !== selection.current) return;
@@ -99,6 +99,7 @@ export function BrandFields({
       {logo && (
         <>
           <UploadField
+            key={brand.logo}
             label={brand.logo ? 'Replace logo' : 'Add logo'}
             scope={scope}
             save={(id) => save({ logo: id })}

@@ -1,7 +1,7 @@
 import { composeEdition } from './printCompositions';
 import { printEditions, type PrintEdition } from './printEditions';
 import { drawLayers, ensureFamily, fontFamily } from './layers';
-import { formats, inkText, paper, type Artwork } from './printModel';
+import { formats, inkOnPaper, inkText, paper, type Artwork } from './printModel';
 import { readImage } from './printStore';
 
 export async function loadPrintFonts(art: Artwork) {
@@ -263,6 +263,7 @@ export function drawPage(
     line(art.agent, 54, 558, 27, 296, contrast);
   } else if (art.format === 'heritage') {
     const cream = '#faf6eb';
+    const lettering = inkOnPaper(ink, cream);
     rect(-edge, -edge, w + edge * 2, h + edge * 2, cream);
     rect(-edge, -edge, w + 2 * edge, 82 + edge, ink);
     line((art.firm || art.agent).toUpperCase(), 50, 41, 25, 550, contrast);
@@ -276,7 +277,7 @@ export function drawPage(
       rect(51, 134, 302, 68, '#f6e6b5');
       line(art.title.toUpperCase(), 202, 169, 26, 259, '#103d34', '700 Arial', true);
     }
-    line(art.address, 500, 730 + extra + (!facts && !copy ? 16 : 0), 87 * large, 895, ink, headline, true);
+    line(art.address, 500, 730 + extra + (!facts && !copy ? 16 : 0), 87 * large, 895, lettering, headline, true);
     if (facts || copy) rect(58, 803 + extra, 884, 2, '#d5d0c4');
     if (facts) {
       line(
@@ -289,7 +290,7 @@ export function drawPage(
         '400 Arial',
         true,
       );
-      line(art.price, art.details ? 792 : 500, 862 + extra, 42, art.details ? 289 : 875, ink, headline, true);
+      line(art.price, art.details ? 792 : 500, 862 + extra, 42, art.details ? 289 : 875, lettering, headline, true);
     }
     if (copy) paragraph(65, facts ? 942 : 874, 870, facts ? 5 : 6, 28);
     footer();

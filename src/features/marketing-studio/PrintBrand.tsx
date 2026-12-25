@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Check, Eye, FolderOpen, Type, UserRound } from 'lucide-react';
 import { BrandFields } from './PrintFields';
 import { PrintPreview } from './PrintPreview';
 import { LayerFontPicker } from './LayerFontPicker';
 import { createArt, inkText, type Brand } from './printModel';
-import { fontFamily } from './layers';
+import { ensureFamily, fontFamily } from './layers';
 
 const roles = { headingFont: 'Heading', bodyFont: 'Body', accentFont: 'Accent' } as const;
+const proofs = ['All', 'Flyer', 'Card', 'Postcard'] as const;
 const palette = ['#103d3d', '#f5efe3', '#ebcfa0', '#c5d5c9', '#795341'];
 type View = 'Brand Kit' | 'Logo and agent details' | 'Typography' | 'Brand preview';
 
@@ -24,12 +25,38 @@ export default function PrintBrand({
 }) {
   const [view, open] = useState<View>('Brand Kit');
   const [role, choose] = useState<keyof typeof roles>('headingFont');
+  const [proof, setProof] = useState<(typeof proofs)[number]>('All');
+  const [front, setFront] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [fontError, setFontError] = useState('');
+  const title = useRef<HTMLHeadingElement>(null);
+  const previous = useRef(view);
+  useLayoutEffect(() => {
+    if (previous.current === view) return;
+    previous.current = view;
+    title.current?.focus({ preventScroll: true });
+    title.current?.parentElement?.scrollIntoView({ block: 'start' });
+  }, [view]);
+  const { headingFont, bodyFont, accentFont } = brand;
+  useEffect(() => {
+    let active = true;
+    setFontError('');
+    const selected = [headingFont, bodyFont, accentFont].filter(Boolean);
+    Promise.all(selected.map((f) => ensureFamily(fontFamily(f)))).catch((error) => {
+      if (active) setFontError(error instanceof Error ? error.message : 'Could not load brand fonts.');
+    });
+    return () => {
+      active = false;
+    };
+  }, [headingFont, bodyFont, accentFont, retry]);
   const navigate = useNavigate();
   const home = view === 'Brand Kit';
   const preview = view === 'Brand preview';
   const typography = view === 'Typography';
   const ink = brand.ink || palette[0];
-  const name = brand.firm || brand.agent || agent || 'Your brand';
+  const contact = brand.agent || agent;
+  const name = brand.firm || contact || 'Your brand';
+  const swatches = palette.includes(ink) ? palette : [ink, ...palette];
   const heading = brand.headingFont || 'Georgia';
   const body = brand.bodyFont || 'Arial';
   const type = (key: keyof typeof roles) => brand[key] || (key === 'headingFont' ? 'Georgia' : 'Arial');
@@ -42,7 +69,7 @@ export default function PrintBrand({
             <ChevronLeft size={22} />
           </button>
         )}
-        <h1>{view}</h1>
+        <h1 tabIndex={-1} ref={title}>{view}</h1>
         {!preview && (
           <button aria-label="Preview brand" onClick={() => open('Brand preview')}>
             <Eye size={20} />
@@ -57,6 +84,12 @@ export default function PrintBrand({
           </button>
         )}
       </header>
+      {fontError && (home || typography) && (
+        <div className="ps-recover" role="alert">
+          {fontError}
+          <button onClick={() => setRetry((n) => n + 1)}>Retry fonts</button>
+        </div>
+      )}
       {home && (
         <button
           className="pb-hero"
@@ -65,22 +98,42 @@ export default function PrintBrand({
         >
           <span>
             <strong style={{ fontFamily: fontFamily(heading) }}>{name}</strong>
-            <span style={{ fontFamily: fontFamily(body) }}>{brand.agent || agent || 'Real estate'}</span>
+            {contact && contact !== name && (
+              <span style={{ fontFamily: fontFamily(body) }}>{contact}</span>
+            )}
           </span>
           <img alt="" src="/studio-assets/workflow-photo-enhancement.webp" />
         </button>
       )}
       {preview && (
         <>
-          <div className="pb-preview">
-            <PrintPreview art={createArt('folio', theme)} scope={scope} />
-            <PrintPreview art={createArt('card', theme)} back scope={scope} />
-            <PrintPreview art={createArt('ribbon', theme)} scope={scope} />
+          <div className="pg-categories pb-proofs" role="group" aria-label="Brand preview format">
+            {proofs.map((option) => (
+              <button key={option} aria-pressed={proof === option} onClick={() => setProof(option)}>
+                {option}
+              </button>
+            ))}
           </div>
+          <div className={'pb-preview' + (proof === 'All' ? '' : ' pb-single')}>
+            {(proof === 'Flyer' || proof === 'All') && (
+              <PrintPreview art={createArt('folio', theme)} scope={scope} />
+            )}
+            {(proof === 'Card' || proof === 'All') && (
+              <PrintPreview art={createArt('card', theme)} back={proof === 'All' || !front} scope={scope} />
+            )}
+            {(proof === 'Postcard' || proof === 'All') && (
+              <PrintPreview art={createArt('ribbon', theme)} scope={scope} />
+            )}
+          </div>
+          {proof === 'Card' && (
+            <button className="pb-reset" onClick={() => setFront(!front)}>
+              Show card {front ? 'back' : 'front'}
+            </button>
+          )}
           <h2>{name}</h2>
           <p>
-            New print designs on this device use your saved colors, fonts and contact details. Existing
-            designs keep their settings.
+            New flyers, postcards, brochures, cards and signs use your brand on this device.
+            Existing designs keep their settings.
           </p>
         </>
       )}
@@ -98,8 +151,8 @@ export default function PrintBrand({
               />
             </label>
           </div>
-          <div className="pb-swatches">
-            {(palette.includes(ink) ? palette : [ink, ...palette.slice(1)]).map((color) => (
+          <div className={'pb-swatches' + (swatches.length > palette.length ? ' pb-custom' : '')}>
+            {swatches.map((color) => (
               <button
                 key={color}
                 aria-pressed={brand.ink === color}
@@ -136,7 +189,7 @@ export default function PrintBrand({
             <span>
               Typography
               <small>
-                {brand.headingFont || brand.bodyFont ? heading + ' + ' + body : 'Use template fonts'}
+                {[...new Set([headingFont, bodyFont, accentFont].filter(Boolean))].join(' + ') || 'Use template fonts'}
               </small>
             </span>
             <ChevronRight size={17} />

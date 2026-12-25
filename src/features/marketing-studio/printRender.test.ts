@@ -63,21 +63,60 @@ describe('Print Studio image selection', () => {
   });
 });
 
+function mockPaint() {
+  return {
+    fillStyle: '',
+    scale: vi.fn(),
+    translate: vi.fn(),
+    rect: vi.fn(),
+    fillRect: vi.fn(),
+    save: vi.fn(),
+    beginPath: vi.fn(),
+    clip: vi.fn(),
+    drawImage: vi.fn(),
+    restore: vi.fn(),
+    measureText: (s: string) => ({ width: s.length * 12 }),
+    fillText: vi.fn(),
+  };
+}
+
+describe('Brand lettering on print proofs and exports', () => {
+  it.each(keys)('never paints pale ink as text in %s', (format) => {
+    const ctx = mockPaint();
+    const lettering: string[] = [];
+    ctx.fillText.mockImplementation(() => lettering.push(ctx.fillStyle));
+    const canvas = Object.assign(document.createElement('canvas'), { getContext: () => ctx });
+    const image = new Image(3000, 2000);
+    const images = { hero: image, second: image, logo: image };
+    const draft = { ...art(format), agent: 'Alex', phone: '555', ink: '#f5efe3' };
+    for (let side = 0; side < formats[format].sides; side++) {
+      for (const dpi of [90, 300]) drawPage(canvas, draft, images, side === 1, dpi);
+    }
+    expect(lettering.length).toBeGreaterThan(0);
+    expect(lettering).not.toContain(draft.ink);
+  });
+
+  it.each(['folio', 'heritage'] as const)('retains brand fills and readable %s lettering', (format) => {
+    const ctx = mockPaint();
+    const canvas = Object.assign(document.createElement('canvas'), { getContext: () => ctx });
+    const fills: string[] = [];
+    const lettering = new Map<string, string>();
+    ctx.fillRect.mockImplementation(() => fills.push(ctx.fillStyle));
+    ctx.fillText.mockImplementation((text: string) => lettering.set(text, ctx.fillStyle));
+    for (const ink of ['#103d3d', '#ebcfa0', '#c5d5c9', '#f5efe3']) {
+      const draft = { ...art(format), ink };
+      drawPage(canvas, draft, { hero: new Image(3000, 2000) });
+      expect(fills).toContain(ink);
+      const expected = ink === '#103d3d' ? ink : '#182327';
+      expect(lettering.get(draft.address)).toBe(expected);
+      expect(lettering.get(draft.price)).toBe(expected);
+    }
+  });
+});
+
 describe('Print Studio trim and bleed', () => {
   it.each(keys)('keeps %s tap targets aligned through zoom, trim and export on every side', (format) => {
-    const ctx = {
-      scale: vi.fn(),
-      translate: vi.fn(),
-      rect: vi.fn(),
-      fillRect: vi.fn(),
-      save: vi.fn(),
-      beginPath: vi.fn(),
-      clip: vi.fn(),
-      drawImage: vi.fn(),
-      restore: vi.fn(),
-      measureText: (s: string) => ({ width: s.length * 12 }),
-      fillText: vi.fn(),
-    };
+    const ctx = mockPaint();
     const canvas = Object.assign(document.createElement('canvas'), { getContext: () => ctx });
     const photo = new Image(3000, 2000);
     for (const bleed of [false, true]) {

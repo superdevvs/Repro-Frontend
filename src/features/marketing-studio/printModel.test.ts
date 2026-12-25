@@ -6,6 +6,7 @@ import {
   createArt,
   edit,
   formats,
+  inkOnPaper,
   inkText,
   keys,
   paper,
@@ -62,6 +63,11 @@ describe('Print Studio', () => {
   });
   it('selects light or dark lettering for brand contrast', () => {
     expect(inkText('#ffffff')).toBe('#111111');
+    expect(inkText('#777777')).toBe('#000000');
+    expect(inkText('#757575')).toBe('#ffffff');
+    expect(inkOnPaper('#103d3d', '#fbf8f0')).toBe('#103d3d');
+    expect(inkOnPaper('#757575', '#ffffff')).toBe('#757575');
+    expect(inkOnPaper('#757575', '#fbf8f0')).toBe('#182327');
     expect(inkText('#162846')).toBe('#ffffff');
   });
   it('limits undo history without mutating the last draft', () => {
