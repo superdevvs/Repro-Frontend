@@ -17,8 +17,10 @@ export const canUseListingStudio = (role?: string, secondaryRoles?: string[]): b
 export const isMarketingStaff = (role?: string | null) =>
   ['admin', 'superadmin', 'editingmanager'].includes(studioBillingRole(role));
 
+export const isMarketingRep = (role?: string | null) => studioBillingRole(role) === 'salesrep';
+
 export const canOpenMarketing = (role?: string, impersonating = false, active = true) =>
-  !impersonating && active !== false && (role === 'client' || isMarketingStaff(role));
+  !impersonating && active !== false && (role === 'client' || isMarketingStaff(role) || isMarketingRep(role));
 
 export const canUseListingStudioDashboard = (role?: string, secondaryRoles?: string[]): boolean =>
   ['salesrep', 'admin', 'superadmin', 'editingmanager'].includes(listingStudioRole(role, secondaryRoles) ?? '');
@@ -41,7 +43,7 @@ export const listingStudioHref = (location: { pathname: string; search: string; 
   return `${location.pathname}?${params.toString()}${location.hash}`;
 };
 
-// Sales reps keep their delegated workflow. A superadmin preview only exposes the read-only listing tab.
+// A superadmin preview only exposes the read-only listing tab.
 export function marketingDestination(
   location: { pathname: string; search: string; hash: string },
   role: string | undefined, secondary: string[] | undefined, impersonating: boolean,

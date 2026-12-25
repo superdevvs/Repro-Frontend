@@ -4,12 +4,12 @@ import { useAuth } from '@/components/auth/AuthProvider';
 import { LISTING_STUDIO_CLIENT_PATH, listingStudioManageHref } from '@/config/listingStudio';
 import { usePermission } from '@/hooks/usePermission';
 import { canViewStudioPricing, studioClientScope } from '@/lib/studioBillingAccess';
-import { isMarketingStaff } from '@/utils/listingStudio';
+import { isMarketingRep, isMarketingStaff } from '@/utils/listingStudio';
 import { studioRevisionsDashboardHref } from '@/utils/studioRevisionNavigation';
 import ListingStudioClient from '@/pages/ListingStudioClient';
 import ListingStudioManage from '@/pages/ListingStudioManage';
 import { ListingGallery } from './ListingGallery';
-import { DashboardReturn, StudioSwitcher } from './StudioSwitcher';
+import { StudioSwitcher } from './StudioSwitcher';
 import styles from './StudioSwitcher.module.css';
 
 export default function MarketingListing({ manage = false }: { manage?: boolean }) {
@@ -23,34 +23,33 @@ export default function MarketingListing({ manage = false }: { manage?: boolean 
   if (!manage && studioClientScope(auth)) return <ListingStudioClient />;
   if (isImpersonating || !canViewStudioPricing(user.role)) return <Navigate replace to="/dashboard" />;
   const staff = isMarketingStaff(user.role);
-  if (!staff && !manage) return <Navigate replace to={listingStudioManageHref()} />;
+  const rep = isMarketingRep(user.role);
   const property = params.get('listing');
-  const home = staff && !manage && !property && !params.has('preset');
+  const home = !manage && !property && !params.has('preset');
   const search = property ? '?listing=' + encodeURIComponent(property) : '';
   return (
     <div className={styles.page}>
-      {home ? <StudioSwitcher compact /> : staff ? (
+      {home ? <StudioSwitcher compact /> : (
         <StudioSwitcher label="Listing tools">
           <NavLink end to={LISTING_STUDIO_CLIENT_PATH + search}>
             <Images size={16} />
             Photo studio
           </NavLink>
-          {permission.can('ai-editing', 'view') && (
+          {rep && <Link to={LISTING_STUDIO_CLIENT_PATH + '?section=video'}>Video editor</Link>}
+          {staff && permission.can('ai-editing', 'view') && (
             <Link to={LISTING_STUDIO_CLIENT_PATH + '?section=image'}>Edit with Robbie</Link>
           )}
           <NavLink to={listingStudioManageHref({ search })}>
             <ReceiptText size={16} />
             Plans &amp; accounts
           </NavLink>
-          {permission.can('dashboard', 'view') && (
+          {staff && permission.can('dashboard', 'view') && (
             <Link to={studioRevisionsDashboardHref('')}>
               <FileCheck2 size={16} />
               Studio revisions
             </Link>
           )}
         </StudioSwitcher>
-      ) : (
-        <DashboardReturn />
       )}
       {home ? (
         <ListingGallery key={user.id + ':' + user.role} scope={String(user.id)} />

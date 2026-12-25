@@ -7,7 +7,7 @@ import {
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useOptionalTheme } from '@/hooks/useTheme';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { isMarketingStaff } from '@/utils/listingStudio';
+import { isMarketingRep, isMarketingStaff } from '@/utils/listingStudio';
 import { LISTING_STUDIO_CLIENT_PATH, listingStudioManageHref } from '@/config/listingStudio';
 import { useStudioMedia } from './media';
 import { DeskShoot } from './DeskHeader';
@@ -42,6 +42,7 @@ export function StudioSwitcher({
   const mobile = useIsMobile();
   const theme = useOptionalTheme();
   const staff = isMarketingStaff(user?.role ?? role) && !isImpersonating;
+  const rep = isMarketingRep(user?.role ?? role) && !isImpersonating;
   const params = new URLSearchParams(search);
   const property = selection[0]?.listingId || listingId || params.get('listing');
   const link = (path: string) => root + path + (property
@@ -104,7 +105,7 @@ export function StudioSwitcher({
             </button>
           )}
           {compact && (
-            <Link to={staff ? listingStudioManageHref() : LISTING_STUDIO_CLIENT_PATH + '?tab=billing'}
+            <Link to={staff || rep ? listingStudioManageHref() : LISTING_STUDIO_CLIENT_PATH + '?tab=billing'}
               title="Credits and plans" aria-label="Credits and plans"><CreditCard size={17} /></Link>
           )}
           {staff && (

@@ -12,12 +12,13 @@ import { usePermission } from '@/hooks/usePermission';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { studioRevisionsDashboardHref } from '@/utils/studioRevisionNavigation';
-import { isMarketingStaff } from '@/utils/listingStudio';
+import { isMarketingRep, isMarketingStaff } from '@/utils/listingStudio';
 import { studioGenerationLabel } from '@/components/listing-studio/client/studioPresentation';
 import type { StudioCatalog, StudioService } from '@/types/listingStudioClient';
 import { useStudioMedia, type StudioMediaItem } from './media';
 import { ListingCard, ListingPreview } from './ListingReveal';
 import { ListingDock } from './ListingDock';
+import { RepGenerationBalance } from './RepGenerationBalance';
 import { categories, listingIdeas, uploadServices, type Category, type ListingIdea, type ListingPreset } from './ListingIdeas';
 import s from './ListingDesk.module.css';
 
@@ -40,6 +41,7 @@ export function ListingDesk({ scope, choose, client }: {
   const { user } = useAuth();
   const { can } = usePermission();
   const staff = isMarketingStaff(user?.role);
+  const rep = isMarketingRep(user?.role);
   const editor = staff && can('ai-editing', 'view');
   const mobile = useIsMobile();
   const narrow = useMediaQuery('(max-width:639px)');
@@ -59,8 +61,8 @@ export function ListingDesk({ scope, choose, client }: {
     try { sessionStorage.setItem(draftKey, value); } catch { /* Keep the in-memory draft. */ }
   };
   const openEditor = (video = false) => {
-    if (!editor || blocked) return;
-    const href = photo?.shootId && buildShootStudioHref({ shootId: photo.shootId, media: video ? 'videos' : 'images' });
+    if (blocked || (!editor && !(rep && video))) return;
+    const href = !rep && photo?.shootId && buildShootStudioHref({ shootId: photo.shootId, media: video ? 'videos' : 'images' });
     navigate(href || root + '?section=' + (video ? 'video' : 'image'), { state: {
       studioPrompt: draft.trim(),
       studioFileIds: selection.flatMap(item => item.shootId === photo?.shootId && item.fileId ? [item.fileId] : []),
@@ -113,13 +115,13 @@ export function ListingDesk({ scope, choose, client }: {
   const columns = Array.from({ length: count }, (_, index) => visible.filter((_, i) => i % count === index));
   const videos = '/marketing-studio/social?format=vertical-videos' +
     (photo?.listingId ? '&listing=' + encodeURIComponent(photo.listingId) : '');
-  const shoot = <button className={s.shoot} disabled={restoring} onClick={() => openMedia({ shootsOnly: staff })}>
+  const shoot = <button className={s.shoot} disabled={restoring} onClick={() => openMedia({ shootsOnly: staff || rep })}>
     {photo ? <img src={photo.thumbnail || photo.url} alt="" /> : <Images size={16} />}
-    <span>{restoring ? 'Restoring photos…' : photo?.address || (photo ? photo.name : staff ? 'Select shoot' : 'My shoots')}</span>
+    <span>{restoring ? 'Restoring photos…' : photo?.address || (photo ? photo.name : staff || rep ? 'Select shoot' : 'My shoots')}</span>
     {selection.length > 1 && <small>{selection.length} selected</small>}
     <ChevronDown size={13} />
   </button>;
-  const history = editor ? root + '?d=projects' : client ? root + '?tab=photos' : undefined;
+  const history = editor ? root + '?d=projects' : rep ? root + '?section=video&d=projects' : client ? root + '?tab=photos' : undefined;
 
   return <section ref={section} className={s.desk} aria-label="Listing photos">
     <header className={s.header}>
@@ -136,14 +138,16 @@ export function ListingDesk({ scope, choose, client }: {
             max: 1, shootsOnly: true, onApply: ([item]) => { if (item?.listingId && item.fileId) choose(item); }
           })}><Images size={16} />Choose a listing photo</DropdownMenuItem>
           {client && <DropdownMenuItem asChild><Link to={root + '?tab=new'}><Upload size={16} />Upload or review a photo</Link></DropdownMenuItem>}
-          {editor && <>
+          {editor &&
             <DropdownMenuItem disabled={blocked} onSelect={() => openEditor()}><WandSparkles size={16} />Photo editor</DropdownMenuItem>
+          }
+          {(editor || rep) &&
             <DropdownMenuItem disabled={blocked} onSelect={() => openEditor(true)}><Clapperboard size={16} />Video editor</DropdownMenuItem>
-          </>}
+          }
           <DropdownMenuItem asChild><Link to={videos}><Clapperboard size={16} />Vertical videos</Link></DropdownMenuItem>
           <DropdownMenuItem onSelect={() => filter('Seasonal')}><Snowflake size={16} />Seasonal ideas</DropdownMenuItem>
-          <DropdownMenuItem asChild><Link to={staff ? listingStudioManageHref() : root + '?tab=billing'}><CreditCard size={16} />
-            {staff ? 'Plans & accounts' : 'Credits & plans'}{client?.credits ? ' · ' + studioGenerationLabel(client.credits) : ''}</Link></DropdownMenuItem>
+          <DropdownMenuItem asChild><Link to={staff || rep ? listingStudioManageHref() : root + '?tab=billing'}><CreditCard size={16} />
+            {staff || rep ? 'Plans & accounts' : 'Credits & plans'}{client?.credits ? ' · ' + studioGenerationLabel(client.credits) : ''}</Link></DropdownMenuItem>
           {staff && can('dashboard','view') && <DropdownMenuItem asChild><Link to={studioRevisionsDashboardHref('')}>
             <FileCheck2 size={16} />Studio revisions</Link></DropdownMenuItem>}
         </DropdownMenuContent>
@@ -160,6 +164,7 @@ export function ListingDesk({ scope, choose, client }: {
         <Bookmark size={17} fill={category === 'Saved' ? 'currentColor' : 'none'} />
       </button>
     </div>}
+    <RepGenerationBalance />
     <label className={s.search} hidden={!searching && !search}>
       <Search size={16} />
       <input ref={input} aria-label="Search photo ideas" type="search" value={search} onChange={event => setSearch(event.target.value)}

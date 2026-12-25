@@ -71,10 +71,10 @@ it('leaves mobile Listing navigation to the combined Robbie dock', () => {
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
 });
 
-it.each(['admin', 'client'])('links %s to their own plans destination', role => {
+it.each(['admin', 'salesRep', 'client'])('links %s to their own plans destination', role => {
   session.role = role;
   setup('/marketing-studio/listing', true);
   expect(screen.getByRole('link', { name: 'Credits and plans' })).toHaveAttribute(
-    'href', '/marketing-studio/listing' + (role === 'admin' ? '/manage' : '?tab=billing'),
+    'href', '/marketing-studio/listing' + (role === 'client' ? '?tab=billing' : '/manage'),
   );
 });

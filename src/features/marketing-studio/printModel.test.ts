@@ -82,12 +82,12 @@ describe('Print Studio', () => {
     expect(canOpenMarketing('client')).toBe(true);
     expect(canOpenMarketing('client', true)).toBe(false);
     expect(canOpenMarketing('client', false, false)).toBe(false);
-    for (const role of ['admin', 'superadmin', 'editing_manager']) {
+    for (const role of ['admin', 'superadmin', 'editing_manager', 'salesRep', 'sales_rep', 'sales-rep', 'rep', 'representative']) {
       expect(canOpenMarketing(role)).toBe(true);
       expect(canOpenMarketing(role, true)).toBe(false);
       expect(canOpenMarketing(role, false, false)).toBe(false);
     }
-    for (const role of ['photographer', 'editor', 'salesRep', 'rep', 'unknown']) {
+    for (const role of ['photographer', 'editor', 'unknown']) {
       expect(canOpenMarketing(role)).toBe(false);
     }
   });

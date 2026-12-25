@@ -3,6 +3,7 @@ import { Player, type PlayerRef } from '@remotion/player';
 import { Clapperboard, Film, Images, Loader2, Music2, Pause, Play, Plus, Redo2, Settings2, Sparkles, Type, Undo2, Wand2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { isMarketingRep } from '@/utils/listingStudio';
 import { EditorShell } from '@/components/ai-editing/v4/EditorShell';
 import { useStudioImageUrls } from '@/components/studio/v4/StudioImage';
 import type { V4WorkspaceProps } from '@/components/studio/v4/types';
@@ -90,7 +91,8 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
   useEffect(() => {
     let live = true;
     studioVideoService.catalog().then((c) => { if (live) setCatalog(c); }).catch(() => { if (live) setCatalogError(true); });
-    studioService.getBrand().then((b) => { if (live) setBrand(brandFrom(b.settings, user)); }).catch(() => { if (live) setBrand(brandFrom(undefined, user)); });
+    if (isMarketingRep(user?.role)) setBrand(brandFrom(undefined, user));
+    else studioService.getBrand().then((b) => { if (live) setBrand(brandFrom(b.settings, user)); }).catch(() => { if (live) setBrand(brandFrom(undefined, user)); });
     return () => { live = false; };
   }, [user]);
 

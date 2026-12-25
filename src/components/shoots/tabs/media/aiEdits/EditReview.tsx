@@ -2,6 +2,8 @@ import { SantaVideo } from '@/components/listing-studio/client/SantaVideo';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeftRight, Download, Ellipsis, Loader2, X } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { useAuth } from '@/components/auth/AuthProvider';
+import { isMarketingRep } from '@/utils/listingStudio';
 import { canStartEdit, currentRecipe, editLabels, lightboxAiEdits, editStyleLabel, type EditJob } from '@/services/lightboxAiEdits';
 import { normalizeApiError } from '@/services/apiError';
 import { saveDownloadBlob } from '@/utils/shootDownloadTransfer';
@@ -16,6 +18,8 @@ export function EditReview({ session, job, original, filename, close, configure,
   session: LightboxAiSession; job: EditJob; original: string; filename: string;
   close: () => void; configure: () => void; onUpdated: () => void;
 }) {
+  const { user, role } = useAuth();
+  const privateOnly = isMarketingRep(user?.role ?? role);
   const [compare, setCompare] = useState(false);
   const [reload, setReload] = useState(0);
   const [decoded, setDecoded] = useState(false);
@@ -58,6 +62,7 @@ export function EditReview({ session, job, original, filename, close, configure,
   const status = job.undone_at ? 'Gallery restored' : saved ? (ordered ? 'Ready for staff review' : isGallery ? 'Published to gallery' : 'Saved in Versions') : date ? 'Draft until ' + date : 'Private draft';
   const closeButton = <button type="button" className="ai-close-review" onClick={close} aria-label="Close edit review"><X aria-hidden /></button>;
   const changed = async (action: 'publish' | 'undo') => {
+    if (privateOnly) return;
     if (await session.update(job, action, confirmed)) { setConfirmed(false); onUpdated(); }
   };
   const download = async () => {
@@ -93,14 +98,14 @@ export function EditReview({ session, job, original, filename, close, configure,
         load={signal => lightboxAiEdits.video(session.path!, job.id, signal)} />}
       {issue && <p role="alert">{issue} <button type="button" onClick={() => { setError(''); setReload(n => n + 1); }}>Reload preview</button></p>}
       {(!decoded || (showingBefore && !sourcePhoto)) && !issue && <p role="status"><Loader2 className="animate-spin" aria-hidden />{showingBefore ? 'Loading original…' : 'Loading preview…'}</p>}
-      {job.status === 'ready' && requiresConsent && <label className="ai-size-warning"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
+      {!privateOnly && job.status === 'ready' && requiresConsent && <label className="ai-size-warning"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
         <span>{unknownSize ? 'Publish with unverified dimensions.' : 'Use ' + size + ' output. The source is ' + sourceSize + '.'}</span></label>}
       <div className="ai-review-buttons">{originalAvailable && <button type="button" aria-label={compareLabel} aria-pressed={showingBefore} disabled={!decoded} onClick={() => { setError(''); setCompare(!compare); }}>
         <ArrowLeftRight aria-hidden />{compact && !showingBefore ? 'Compare' : compareLabel}</button>}
         {job.has_download && <button type="button" className="ai-review-download" disabled={downloading} onClick={() => void download()} aria-label="Download edited photo"><Download aria-hidden /></button>}
-        {job.status === 'ready' && <button type="button" className="ai-primary" disabled={!decoded || Boolean(preview.error) || session.busy || (requiresConsent && !confirmed)}
+        {!privateOnly && job.status === 'ready' && <button type="button" className="ai-primary" disabled={!decoded || Boolean(preview.error) || session.busy || (requiresConsent && !confirmed)}
           onClick={() => void changed('publish')}>{ordered ? 'Save for review' : isGallery ? 'Publish to gallery' : 'Save to Versions'}</button>}
-        {job.can_undo && !job.undone_at && <button type="button" disabled={session.busy} onClick={() => void changed('undo')}>Undo publish</button>}
+        {!privateOnly && job.can_undo && !job.undone_at && <button type="button" disabled={session.busy} onClick={() => void changed('undo')}>Undo publish</button>}
       </div>
       {hasMore && <div id={moreId} hidden={compact && !moreOpen} className="ai-review-secondary">
         <button type="button" disabled={session.busy || (!offer && !canStartEdit(tool)) || !currentRecipe(job, tool, catalog.scene)}

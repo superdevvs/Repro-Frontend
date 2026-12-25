@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Images } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useShootFiles } from '@/hooks/useShootFiles';
 import { getMediaImageUrl } from '@/components/shoots/tabs/media/mediaPreviewUtils';
 import { ListingDesk, type ClientEdits } from './ListingDesk';
+import { RepGenerationBalance } from './RepGenerationBalance';
 import { listingIdeas, type ListingPreset } from './ListingIdeas';
 import { studio, type Listing } from './social/studioApi';
 import { useStudioMedia, type StudioMediaItem } from './media';
@@ -47,6 +48,7 @@ export function ListingGallery({ scope, client }: { scope: string; client?: Clie
   });
   if (!id && !preset) return <ListingDesk {...{ scope, client, choose }} />;
   if (!id) return <section aria-label="Listing photos" className={s.listing}>
+    <RepGenerationBalance />
     <div>
       <button className={s.link} onClick={() => choose()}><ChevronLeft size={16} />All ideas</button>
       <h1>{requested === 'holiday' ? 'Christmas weather' : listingIdeas.find(idea => idea.tool === preset)?.title}</h1>
@@ -62,6 +64,7 @@ export function ListingGallery({ scope, client }: { scope: string; client?: Clie
   </section>;
 
   return <section aria-label="Listing photos" className={s.listing}>
+      <RepGenerationBalance />
       <div className={s.row}>
         <div>
           <button className={s.link} onClick={() => choose()}><ChevronLeft size={16} />All ideas</button>
@@ -80,7 +83,8 @@ export function ListingGallery({ scope, client }: { scope: string; client?: Clie
 function ListingPhotos({ listing, initialFile, preset }: {
   listing: Listing; initialFile?: string; preset?: ListingPreset;
 }) {
-  const { role } = useAuth();
+  const { role, user } = useAuth();
+  const queryClient = useQueryClient();
   const [activeId, setActive] = useState<string | undefined>(initialFile);
   const files = useShootFiles(listing.shootId, 'edited');
   if (!listing.shootId || files.isError) return <p role="alert">Could not load these photos. <Button variant="outline" onClick={() => void files.refetch()}>Retry</Button></p>;
@@ -104,7 +108,10 @@ function ListingPhotos({ listing, initialFile, preset }: {
     </div>
     {index >= 0 && <Suspense fallback={<p role="status">Opening photo…</p>}>
       <Viewer isOpen openAiEdits={preset || true} sourceTab="edited" files={photos} currentIndex={index} isClient={role === 'client'}
-        onClose={() => setActive(undefined)} onIndexChange={i => setActive(photos[i]?.id)}
+        onClose={() => {
+          setActive(undefined);
+          void queryClient.invalidateQueries({ queryKey: ['studio-generation-credits', 'rep', String(user.id)] });
+        }} onIndexChange={i => setActive(photos[i]?.id)}
         getImageUrl={getMediaImageUrl} onShootUpdate={() => void files.refetch()} />
     </Suspense>}
   </>;

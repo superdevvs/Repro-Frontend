@@ -10,11 +10,18 @@ export interface GenerationAccount {
 export interface GenerationBalance extends GenerationAccount {
   shared_remaining: number;
   unlimited: boolean;
+  monthly_limit?: number;
+  included_remaining?: number;
+  top_up_remaining?: number;
+  resets_at?: string;
 }
 
 const root = '/admin/robbie-settings/listing-studio/credit-accounts';
 
 export const studioGenerationCredits = {
+  async ownBalance(signal?: AbortSignal) {
+    return (await apiClient.get<{ data: GenerationBalance }>('/marketing-studio/generation-credits', { signal })).data.data;
+  },
   async search(search: string, signal?: AbortSignal) {
     return (await apiClient.get<{ data: GenerationAccount[] }>(root, { params: { search }, signal })).data.data;
   },

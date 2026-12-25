@@ -42,7 +42,7 @@ describe('staff Studio pricing overview', () => {
     expect(screen.queryByLabelText('Find an active client')).not.toBeInTheDocument();
     expect(listingStudioStaff.clients).not.toHaveBeenCalled();
   });
-  it.each(['salesRep', 'admin','editing_manager'])('keeps account grants private on a direct credit URL for %s', async role => {
+  it.each(['salesRep', 'editing_manager'])('keeps account grants private on a direct credit URL for %s', async role => {
     view(role, '/marketing-studio/listing/manage?tab=credits');
     expect(await screen.findByRole('heading', { name: 'Monthly client plans' })).toBeVisible();
     expect(screen.queryByRole('tab', { name: 'Generation credits' })).not.toBeInTheDocument();
@@ -52,6 +52,13 @@ describe('staff Studio pricing overview', () => {
     view('super_admin', '/marketing-studio/listing/manage?tab=credits');
     expect(screen.getByRole('tab', { name: 'Generation credits' })).toHaveAttribute('data-state', 'active');
     expect(screen.getByLabelText('Find an account')).toBeVisible();
+  });
+  it('opens only rep grants for an admin without adding client billing access', () => {
+    view('admin', '/marketing-studio/listing/manage?tab=credits');
+    expect(screen.getByRole('tab', { name: 'Generation credits' })).toHaveAttribute('data-state', 'active');
+    expect(screen.getByLabelText('Find a sales rep')).toBeVisible();
+    expect(screen.queryByLabelText('Find an account')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Client accounts' })).not.toBeInTheDocument();
   });
   it('gives primary admin read-only canonical pricing and subscriptions', async () => {
     view();

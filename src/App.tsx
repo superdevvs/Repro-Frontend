@@ -1,4 +1,4 @@
-import { canOpenMarketing } from '@/utils/listingStudio';
+import { canOpenMarketing, isMarketingRep } from '@/utils/listingStudio';
 import '@/services/api'; // Register auth/impersonation interceptors before dashboard effects.
 import { initializeDashboardInstall } from '@/hooks/useDashboardInstall';
 import { AppMediaDialogHosts } from '@/app/AppMediaDialogHosts';
@@ -212,8 +212,18 @@ function LegacyEditingLink() {
 
 function ListingEntry() {
   const query = new URLSearchParams(useLocation().search);
+  const { user, isImpersonating } = useAuth();
   // Preserve the original permission boundary for staff workspaces and shoot links.
   if (['workspace', 'section', 'rec', 'wf', 'd'].some(key => query.has(key))) {
+    if (isMarketingRep(user?.role)) {
+      if (!user?.id || !canOpenMarketing(user.role, isImpersonating, user.isActive)) {
+        return <Navigate replace to="/dashboard" />;
+      }
+      // Card checkout returns with only the workspace ID. The server checks ownership and preset.
+      return query.get('workspace') || query.get('section') === 'video'
+        ? <ListingWorkspace videoOnly />
+        : <Navigate replace to="/marketing-studio/listing" />;
+    }
     return <PermissionRoute resource="ai-editing"><ListingWorkspace /></PermissionRoute>;
   }
   return <MarketingListing />;

@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { robbieDurations } from '@/components/icons/robbieStates';
 import ChatWithReproAi from './ChatWithReproAi';
 
-const mocks = vi.hoisted(() => ({ send: vi.fn(), action: vi.fn(), history: vi.fn(), toast: vi.fn() }));
-vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'me', name: 'Avery', role: 'admin' } }) }));
+const mocks = vi.hoisted(() => ({ role: 'admin', send: vi.fn(), action: vi.fn(), history: vi.fn(), toast: vi.fn() }));
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'me', name: 'Avery', role: mocks.role } }) }));
 vi.mock('@/components/layout/DashboardLayout', () => ({ DashboardLayout: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock('@/components/search/PageSearch', () => ({ PageSearch: () => null }));
 vi.mock('@/components/ai/RobbieGuideDrawer', () => ({ RobbieGuideDrawer: () => null }));
@@ -51,11 +51,12 @@ const goHome = () => {
   fireEvent.click(home);
 };
 
-beforeEach(() => { vi.clearAllMocks(); mocks.history.mockResolvedValue(reply('An older reply')); });
+beforeEach(() => { vi.clearAllMocks(); mocks.role = 'admin'; mocks.history.mockResolvedValue(reply('An older reply')); });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('Robbie in the dashboard chat', () => {
-  it('hands a creative request to the director without submitting a paid plan or sending chat', async () => {
+  it.each(['admin', 'salesRep'])('hands a %s creative request to the director without submitting a paid plan or sending chat', async role => {
+    mocks.role = role;
     await mount();
     const value = 'Make a cinematic Reel where our dog explores the new house';
     fireEvent.change(screen.getByRole('textbox', { name: 'Message Robbie' }), { target: { value } });

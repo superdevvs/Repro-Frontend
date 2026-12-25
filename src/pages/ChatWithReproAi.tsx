@@ -337,7 +337,7 @@ const ChatWithReproAi = () => {
     return undefined;
   }, [helpOnly]);
 
-  const canDirect = !!user?.id && !helpOnly && canOpenMarketing(user.role, isImpersonating, user.isActive);
+  const canDirect = !!user?.id && canOpenMarketing(user.role, isImpersonating, user.isActive);
   const openReel = useCallback((idea: string) => {
     if (!canDirect) return;
     if (idea.trim()) storeBrief(briefKey(String(user.id)), idea.trim());

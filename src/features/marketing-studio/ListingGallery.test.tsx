@@ -6,11 +6,13 @@ import { MemoryRouter } from 'react-router-dom';
 import { ListingGallery } from './ListingGallery';
 
 const session = vi.hoisted(() => ({
+  role: 'admin',
   selection: [{ id: 'one', listingId: 'lTest', shootId: 18, fileId: 1, thumbnail: '/one.jpg', address: '18 Oak Street' }],
   files: [{ id: '1', filename: 'Front', is_client_hidden: false }, { id: '2', filename: 'Private', is_client_hidden: true }],
   openMedia: vi.fn(),
 }));
-vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { role: 'admin' } }) }));
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { role: session.role } }) }));
+vi.mock('./RepGenerationBalance', () => ({ RepGenerationBalance: () => null }));
 vi.mock('./media', () => ({ useStudioMedia: () => session }));
 vi.mock('@/hooks/useShootFiles', () => ({ useShootFiles: () => ({ data: session.files }) }));
 vi.mock('@/components/shoots/tabs/media/mediaPreviewUtils', () => ({ getMediaImageUrl: () => '/photo.jpg' }));
@@ -29,10 +31,11 @@ const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }
 const renderGallery = (path = '/') => render(<MemoryRouter initialEntries={[path]}>
   <QueryClientProvider client={client}><ListingGallery scope="44" /></QueryClientProvider>
 </MemoryRouter>);
-beforeEach(() => { localStorage.clear(); sessionStorage.clear(); session.openMedia.mockClear(); });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); session.openMedia.mockClear(); session.role = 'admin'; });
 afterEach(() => { cleanup(); client.clear(); });
 
-it('finds, bookmarks and opens a listing preset on a selected released photo', async () => {
+it.each(['admin', 'salesRep'])('lets %s open a listing preset on a selected released photo', async role => {
+  session.role = role;
   renderGallery();
   fireEvent.change(screen.getByLabelText('Search photo ideas'), { target: { value: 'empty room' } });
   fireEvent.click(screen.getByRole('button', { name: 'Bookmark Virtual staging' }));
@@ -48,7 +51,8 @@ it('preserves the Christmas weather video deep link and explicit manual review',
   expect(await screen.findByText('Preview holiday-video')).toBeVisible();
 });
 
-it('blocks a hidden file even if present in a previously saved listing link', async () => {
+it.each(['admin', 'rep'])('blocks %s from opening a hidden file via a previously saved listing link', async role => {
+  session.role = role;
   renderGallery('/?listing=lTest&file=2&preset=twilight');
   expect(await screen.findByText(/This photo is unavailable/)).toBeVisible();
   expect(screen.queryByText('Preview twilight')).toBeNull();

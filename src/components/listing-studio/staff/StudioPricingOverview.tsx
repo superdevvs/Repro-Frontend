@@ -15,8 +15,8 @@ export function StudioPricingOverview({ actorId, role }: { actorId: string; role
   const [params, setParams] = useSearchParams();
   const billingRole = studioBillingRole(role);
   const canManage = canManageStudioBilling(role);
-  const canGrant = billingRole === 'superadmin';
-  const internalStaff = canGrant || billingRole === 'admin' || billingRole === 'editingmanager';
+  const canGrant = billingRole === 'superadmin' || billingRole === 'admin';
+  const internalStaff = canGrant || billingRole === 'editingmanager';
   const requestedTab = params.get('tab');
   const tab = requestedTab === 'credits' && canGrant ? 'credits' : requestedTab === 'clients' && canManage ? 'clients' : 'pricing';
   const changeTab = (value: string) => setParams(current => {
@@ -89,7 +89,7 @@ export function StudioPricingOverview({ actorId, role }: { actorId: string; role
       )}
       {canGrant && (
         <TabsContent value="credits">
-          <StudioGenerationCredits actorId={actorId} />
+          <StudioGenerationCredits key={actorId + ':' + billingRole} actorId={actorId} repsOnly={billingRole === 'admin'} />
         </TabsContent>
       )}
     </Tabs>

@@ -86,7 +86,7 @@ describe('Listing Studio navigation', () => {
     const links = screen.getAllByRole('link');
     const exclusiveIndex = links.indexOf(screen.getByRole('link', { name: 'Exclusive Listings' }));
     expect(links[exclusiveIndex + 1]).toHaveTextContent('Marketing Studio');
-    expect(links[exclusiveIndex + 1]).toHaveAttribute('href', role === 'salesRep' ? '/marketing-studio/listing/manage' : '/marketing-studio');
+    expect(links[exclusiveIndex + 1]).toHaveAttribute('href', '/marketing-studio');
     expect(links[exclusiveIndex + 1]).not.toHaveAttribute('target', '_blank');
   });
 
@@ -97,7 +97,7 @@ describe('Listing Studio navigation', () => {
     const items = result.current.filteredItems;
     const exclusiveIndex = items.findIndex(item => item.label === 'Exclusive Listings');
     const item = items[exclusiveIndex + 1];
-    expect(item).toMatchObject({ label: 'Marketing Studio', to: role === 'salesRep' ? '/marketing-studio/listing/manage' : '/marketing-studio' });
+    expect(item).toMatchObject({ label: 'Marketing Studio', to: '/marketing-studio' });
     expect(Boolean(item.external)).toBe(false);
     render(<MenuItem {...item} onClick={vi.fn()} />, { wrapper });
     const link = screen.getByRole('link', { name: 'Marketing Studio' });

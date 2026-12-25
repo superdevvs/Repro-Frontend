@@ -6,7 +6,8 @@ import type { MediaFile } from '@/hooks/useShootFiles';
 import { editLabels, lightboxAiEdits, type EditCatalog, type EditJob } from '@/services/lightboxAiEdits';
 import { MediaViewer } from '../MediaViewer';
 
-vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 7 }, role: 'admin' }) }));
+const auth = vi.hoisted(() => ({ role: 'admin' }));
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 7, role: auth.role }, role: auth.role }) }));
 vi.mock('@/services/api', () => ({ getApiHeaders: () => ({}), getImpersonatedUserId: () => null, apiClient: { get: vi.fn(async () => ({ data: { data: {} } })) } }));
 vi.mock('framer-motion', async original => ({ ...await original<typeof import('framer-motion')>(), useReducedMotion: () => true }));
 
@@ -25,6 +26,7 @@ async function openReview() {
   return screen.getByRole('region', { name: 'Review AI edit' });
 }
 beforeEach(() => {
+  auth.role = 'admin';
   catalog = { source: { kind: 'raw', version: 2, signature: 'group', width: 6000, height: 4000 }, destination: 'versions', jobs: [],
     scene: { scene: 'exterior', status: 'ready', tools: ['sky-replacement', 'green-grass', 'twilight', 'golden-hour'], suggestions: ['sky-replacement', 'green-grass', 'twilight', 'golden-hour'] },
     tools: (Object.entries(editLabels) as [keyof typeof editLabels, string][]).map(([id, label]) => ({ id, label, enabled: true, remaining: id === 'twilight' ? 0 : 3, limit: 3, resets_at: null })) };
@@ -40,6 +42,20 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('Lightbox AI edits', () => {
+  it('lets reps review and download private edits of released photos without publishing to the gallery', async () => {
+    auth.role = 'salesRep';
+    catalog.jobs = [{ ...ready, can_undo: true }];
+    catalog.source.kind = 'delivered';
+    catalog.destination = 'gallery';
+    const delivered = { ...source, filename: 'delivered.jpg', media_type: 'edited', fileType: 'image/jpeg' };
+    render(<MediaViewer {...base} files={[delivered]} isAdmin={false} sourceTab="edited" />);
+    const review = within(await openReview());
+    expect(review.getByRole('button', { name: 'Download edited photo' })).toBeVisible();
+    expect(review.queryByRole('button', { name: /Publish to gallery|Undo publish|Save to Versions/i })).toBeNull();
+    expect(review.queryByRole('checkbox')).toBeNull();
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
+  });
+
   it('opens the listing video preset with motion selected but no automatic render', async () => {
     catalog.scene.tools.push('holiday');
     render(<MediaViewer {...base} openAiEdits="holiday-video" />);

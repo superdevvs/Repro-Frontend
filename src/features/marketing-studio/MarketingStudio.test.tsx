@@ -65,7 +65,8 @@ it('switches between the existing social calendar and local print projects', asy
 it.each([
   ['admin', true, true],
   ['superadmin', false, false],
-  ['salesRep', false, true],
+  ['salesRep', true, true],
+  ['rep', false, false],
   ['client', true, true],
   ['client', false, false],
 ] as const)('keeps print libraries closed for %s (impersonating %s, active %s)', async (role, impersonating, active) => {
@@ -76,6 +77,16 @@ it.each([
   expect(await screen.findByText('Dashboard')).toBeInTheDocument();
   expect(loadLibrary).not.toHaveBeenCalled();
   expect(studio.posts).not.toHaveBeenCalled();
+});
+
+it.each(['salesRep', 'representative', 'rep'])('allows primary %s to use print and social without staff insights', async role => {
+  session.role = role;
+  openStudio('/marketing-studio/print');
+  expect(await screen.findByText(/Saved on this device/)).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Insights' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Listings' })).toHaveAttribute('href', '/marketing-studio/listing');
+  fireEvent.click(screen.getByRole('link', { name: 'Social Media Studio' }));
+  expect(await screen.findByRole('heading', { name: 'Create a post' })).toBeInTheDocument();
 });
 
 it.each(['admin','superadmin','editing_manager'])('allows %s to use print and social with insights and listing navigation', async role => {
