@@ -22,6 +22,8 @@ export interface SocialScene extends Required<SceneCopy> {
   layers?: Layer[];
   /** Only local template asset keys are resolved. User photos always use private media IDs. */
   art?: {
+    /** Label, headline and details stay attached to their original layers as the stack changes. */
+    textLayerIds?: string[];
     sample?: string;
     second?: string;
     shade?: number;
@@ -130,6 +132,32 @@ export function createDesign(
     cover: 0,
     scenes: sources.map((m, i) => createScene(m, i ? { eyebrow: text.eyebrow } : text)),
   };
+}
+
+export function bindTemplateText(scene: SocialScene): SocialScene {
+  if (!scene.art || Array.isArray(scene.art.textLayerIds)) return scene;
+  // Earlier templates used the original stack position as an ID suffix. Added and
+  // duplicated layers have plain UUIDs. Never guess roles for an incomplete set.
+  const templateIds = (scene.layers ?? [])
+    .filter((layer) => layer.kind === 'text' && /-\d{1,2}$/.test(layer.id))
+    .map((layer) => layer.id)
+    .sort((a, b) => Number(a.split('-').pop()) - Number(b.split('-').pop()));
+  const textLayerIds = templateIds.length === 3 ? templateIds : [];
+  return { ...scene, art: { ...scene.art, textLayerIds } };
+}
+
+export function templateTextFields(scene: SocialScene) {
+  const fields = ['Label', 'Headline', 'Details'];
+  const ids = scene.art?.textLayerIds ?? [];
+  const layers = (scene.layers ?? []).filter((layer) => layer.kind === 'text' || layer.kind === 'badge');
+  const primary = ids.slice(0, fields.length).flatMap((id, index) => {
+    const layer = layers.find((item) => item.id === id);
+    return layer ? [{ layer, label: fields[index] }] : [];
+  });
+  const extras = layers
+    .filter((layer) => !primary.some((field) => field.layer === layer))
+    .map((layer, i) => ({ layer, label: 'Text ' + (i + 1) }));
+  return [...primary, ...extras];
 }
 
 /**

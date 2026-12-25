@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Editor } from './Editor';
-import { createDesign, type SocialDesign, type SocialMedia } from './editorModel';
+import { bindTemplateText, createDesign, type SocialDesign, type SocialMedia } from './editorModel';
 import { describeError, designListing, root, studio, packDesign, type Saved, type Asset } from './studioApi';
 import { Review } from './StudioReview';
 import { sessionChanged, useStudioSession } from './useStudioSession';
+
+type SaveTarget = 'back' | 'review' | 'stay';
 
 export default function Workspace({ scope }: { scope: string }) {
   const { id } = useParams();
@@ -22,6 +24,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
   const [media, library] = useState<SocialMedia[]>([]),
     [more, sources] = useState<Asset[]>([]);
   const [conflict, setConflict] = useState<Saved>();
+  const [retryTarget, setRetryTarget] = useState<SaveTarget>();
   const [error, fail] = useState(''),
     [saving, busy] = useState(false),
     [review, show] = useState(false),
@@ -107,7 +110,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
               ...doc,
               scenes: doc.scenes.map((s) => {
                 return {
-                  ...s,
+                  ...bindTemplateText(s),
                   media: s.media
                     ? {
                         ...(byId.get(s.media.id) ?? {
@@ -210,7 +213,13 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       fetching(false);
     }
   }
-  async function save(next: 'back' | 'review' | 'stay', mode: 'save' | 'draft' = 'save', updated = design) {
+  function markEdited() {
+    dirty.current = true;
+    // A new edit cancels the previous navigation request.
+    setRetryTarget(undefined);
+    notify('Unsaved changes');
+  }
+  async function save(next: SaveTarget, mode: 'save' | 'draft' = 'save', updated = design) {
     if (!saved || !updated || savingNow.current || !current()) return;
     if (updated.scenes.some((s) => s.media && !s.media.url)) {
       fail('Replace unavailable media before saving, exporting or scheduling.');
@@ -233,6 +242,7 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
     }
     savingNow.current = true;
     busy(true);
+    setRetryTarget(undefined);
     fail('');
     notify('');
     try {
@@ -270,7 +280,11 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       else if (next === 'review') show(true);
       else notify('Saved to drafts');
     } catch (e) {
-      fail(describeError(e));
+      const status = (e as { response?: { status?: number } } | null)?.response?.status;
+      // Keep revision conflicts and Robbie approvals on their existing resolution paths.
+      if (dirty.current && !robbie.pending && (!status || status >= 500 || status === 408 || status === 429)) {
+        setRetryTarget(next);
+      } else fail(describeError(e));
     } finally {
       busy(false);
       savingNow.current = false;
@@ -326,6 +340,14 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
   return (
     <>
       {robbie.dialog}
+      {retryTarget && (
+        <div className="ss-error ss-save-error" role="alert">
+          <span>Couldn’t save changes. Try again.</span>
+          <button type="button" onClick={() => save(retryTarget)}>
+            {retryTarget === 'back' ? 'Retry & exit' : retryTarget === 'review' ? 'Retry review' : 'Retry save'}
+          </button>
+        </div>
+      )}
       {error && (
         <p className="ss-error" role="alert">
           {error}{' '}
@@ -354,19 +376,17 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
               media={media}
               saving={saving}
               savedVersion={saved.version}
-              status={saving ? 'Saving…' : notice}
+              status={saving ? 'Saving…' : notice || (dirty.current ? 'Unsaved changes' : '')}
               loadMore={loadMore}
               loadingMore={loading}
               remaining={more.length}
               onTitleChange={(t) => {
-                dirty.current = true;
+                markEdited();
                 rename(t.slice(0, 160));
-                notify('Unsaved changes');
               }}
               onChange={(d) => {
-                dirty.current = true;
+                markEdited();
                 change(d);
-                notify('Unsaved changes');
               }}
               onBack={() => save('back')}
               onSave={(mode) => save('stay', mode)}

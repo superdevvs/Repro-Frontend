@@ -1,4 +1,4 @@
-import { resizeDesign } from './editorModel';
+import { resizeDesign, templateTextFields } from './editorModel';
 import { useState } from 'react';
 import {
   ArrowDown,
@@ -296,24 +296,22 @@ export function EditorControls(props: Controls) {
   const artText = s.art && (
     <>
       <h3>Template text</h3>
-      {s.layers
-        ?.filter((l) => l.kind === 'text' || l.kind === 'badge')
-        .map((layer, i) => (
-          <label key={layer.id}>
-            {i === 0 ? 'Label' : i === 1 ? 'Headline' : i === 2 ? 'Details' : 'Text ' + (i + 1)}
-            <textarea
-              rows={2}
-              disabled={layer.locked}
-              maxLength={450}
-              value={layer.text || ''}
-              onChange={(e) =>
-                edit({
-                  layers: s.layers.map((l) => (l.id === layer.id ? { ...l, text: e.target.value } : l)),
-                })
-              }
-            />
-          </label>
-        ))}
+      {templateTextFields(s).map(({ layer, label }) => (
+        <label key={layer.id}>
+          {label}
+          <textarea
+            rows={2}
+            disabled={layer.locked}
+            maxLength={450}
+            value={layer.text || ''}
+            onChange={(e) =>
+              edit({
+                layers: s.layers?.map((l) => (l.id === layer.id ? { ...l, text: e.target.value } : l)),
+              })
+            }
+          />
+        </label>
+      ))}
       <button className="se-outline" onClick={() => open('Elements')}>
         <Layers />
         Edit layers and fonts

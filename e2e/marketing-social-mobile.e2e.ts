@@ -90,6 +90,11 @@ for (const format of ['Post', 'Carousel', 'Story']) {
       await page.locator('.se-dock').getByRole('button', { name: 'Layers' }).tap();
       await capture(page, 'post-layers');
       await button(page, 'Bring forward').tap();
+      await button(page, 'Close controls').tap();
+      await button(page, 'Text').tap();
+      await expect(page.getByRole('textbox', { name: 'Headline', exact: true })).toHaveValue('18 Willow Lane');
+      await button(page, 'Close controls').tap();
+      await page.locator('.se-dock').getByRole('button', { name: 'Layers' }).tap();
       await button(page, 'Send backward').tap();
       await button(page, 'Delete layer').tap();
       await button(page, 'Undo').tap();
@@ -111,11 +116,26 @@ for (const format of ['Post', 'Carousel', 'Story']) {
       await timing.blur();
       await button(page, 'Close controls').tap();
       await expect(page.getByText('8s · Timing')).toBeVisible();
+      await page.setViewportSize({ width: 667, height: 375 });
+      await button(page, 'Play').tap();
+      await button(page, 'Pause').tap();
+      await capture(page, 'story-landscape-playback');
+      await page.setViewportSize({ width: 390, height: 844 });
     }
     await button(page, 'Text').tap();
     await page.getByRole('textbox', { name: 'Headline', exact: true }).fill('Custom property');
     await button(page, 'Close controls').tap();
-    await button(page, 'Save').tap();
+    if (format === 'Post') {
+      await page.route('**/api/social-studio/designs/1', (route) =>
+        route.fulfill({ status: 503, json: { message: 'Temporarily unavailable' } }), { times: 1 });
+      await button(page, 'Save').tap();
+      const retry = button(page, 'Retry save');
+      await expect(retry).toBeInViewport();
+      await expect(button(page, 'Save')).toHaveText('Unsaved changes');
+      await expect(button(page, 'Save').locator('svg')).toHaveCount(0);
+      await capture(page, 'post-retry');
+      await retry.tap();
+    } else await button(page, 'Save').tap();
     await expect(page.getByText('Saved to drafts')).toBeVisible();
     await page.reload();
     if (format === 'Carousel') await button(page, 'Select page 2').tap();
@@ -123,6 +143,7 @@ for (const format of ['Post', 'Carousel', 'Story']) {
     await expect(page.getByRole('textbox', { name: 'Headline', exact: true })).toHaveValue('Custom property');
     await button(page, 'Close controls').tap();
     if (format === 'Post') {
+      await expect(page.locator('.se-art canvas')).toHaveAttribute('width', '1360');
       await button(page, 'More actions').tap();
       await button(page, 'Download').tap();
       const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'Download PNG').tap()]);

@@ -661,29 +661,6 @@ export function Editor({
                 </div>
               </div>
               {vertical && (!mobile || !sheet) && <Playback {...{ d, index, player, blocked }} />}
-              {mobile && !sheet && (
-                <div className="se-mobile-row se-mobile-status">
-                  <button
-                    className="se-save-state"
-                    onClick={() => (pending ? open('More') : onSave())}
-                    aria-label="Save"
-                  >
-                    {!status || status.startsWith('Saved') ? <CheckCircle2 /> : null}
-                    <span role="status">{status || 'Draft saved'}</span>
-                  </button>
-                  {d.scenes.length > 1 || vertical ? (
-                    <button onClick={() => open('Pages')}>
-                      <Layers />
-                      {index + 1} / {d.scenes.length} · Arrange
-                    </button>
-                  ) : (
-                    <button onClick={() => scale(zoom === 1 ? 1.5 : 1)}>
-                      <Maximize2 />
-                      {zoom === 1 ? 'Zoom' : 'Fit'}
-                    </button>
-                  )}
-                </div>
-              )}
             </div>
             {mobile && (sheet || (!vertical && d.scenes.length === 1)) ? null : vertical ? (
               <Timeline {...{ d, index, open, player, pages, add }} />
@@ -708,6 +685,27 @@ export function Editor({
           </main>
           {mobile && !sheet && (
             <>
+              <div className="se-mobile-row se-mobile-status">
+                <button
+                  className="se-save-state"
+                  onClick={() => (pending ? open('More') : onSave())}
+                  aria-label="Save"
+                >
+                  {!status || status.startsWith('Saved') ? <CheckCircle2 /> : null}
+                  <span role="status">{status || 'Draft saved'}</span>
+                </button>
+                {d.scenes.length > 1 || vertical ? (
+                  <button onClick={() => open('Pages')}>
+                    <Layers />
+                    {index + 1} / {d.scenes.length} · Arrange
+                  </button>
+                ) : (
+                  <button onClick={() => scale(zoom === 1 ? 1.5 : 1)}>
+                    <Maximize2 />
+                    {zoom === 1 ? 'Zoom' : 'Fit'}
+                  </button>
+                )}
+              </div>
               {!vertical && d.scenes.length === 1 && <QuickTools {...{ open, toolsForScene, d }} />}
               <MobileTools {...{ open, vertical }} />
             </>

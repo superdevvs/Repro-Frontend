@@ -255,6 +255,7 @@ function layout(idea: SocialIdea, index: number, media?: SocialMedia): SocialSce
       shape(80, h * 0.5 - 183, 840, 366, background);
       trio(h * 0.5 - 127, 103, 794, ink);
   }
+  scene.art.textLayerIds = layers.filter((layer) => layer.kind === 'text').map((layer) => layer.id);
   return scene;
 }
 

@@ -97,8 +97,20 @@
   .se-save-state svg {
     color: #028368;
   }
+  .se-editor .se-mobile-status {
+    padding-inline: 12px;
+    background: var(--base);
+  }
+  .se-editor .se-mobile-status button {
+    font-size: 13px !important;
+  }
   .se-editor .se-mobile-status button:last-child {
     flex: none;
+  }
+  .se-editor .se-mobile-status .se-save-state span {
+    white-space: normal;
+    line-height: 1.2;
+    text-align: left;
   }
   .se-editor .se-fit {
     clip-path: inset(-9px);
@@ -122,7 +134,8 @@
     gap: 7px;
     padding: 9px 0;
     font-weight: 500;
-    font-size: 12px;
+    white-space: nowrap;
+    font-size: 12px !important;
   }
   .se-editor .se-dock button svg {
     width: 21px;
@@ -346,28 +359,64 @@
     max-height: 100%;
     border-radius: 0;
   }
-  .se-editor .se-main {
-    position: relative;
+  /* Keep controls off the artwork and the video transport in landscape. */
+  .se-editor .se-workspace:has(.se-dock) {
+    grid-template-rows: auto minmax(0, 1fr);
   }
-  .se-editor .se-mobile-row {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    width: calc(100% - 16px);
+  .se-editor .se-main {
+    grid-row: 1 / -1;
+    min-width: 0;
+  }
+  .se-editor .se-stage .se-mobile-row {
+    display: none;
   }
   .se-editor .se-mobile-status {
-    top: auto;
-    bottom: 8px;
+    padding: 4px 6px;
+    gap: 4px;
+    background: var(--panel);
+    border-left: 1px solid var(--line);
   }
   .se-editor .se-mobile-status .se-save-state {
-    background: var(--panel);
-    padding: 6px;
+    padding: 4px;
+    min-width: 0;
+  }
+  .se-editor .se-mobile-status button:last-child {
+    padding-inline: 6px;
   }
   .se-editor .se-dock {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-content: center;
+    grid-auto-rows: minmax(48px, 1fr);
+    overflow-y: auto;
+    border-left: 1px solid var(--line);
   }
   .se-editor .se-dock button {
-    min-height: 54px;
+    min-height: 48px;
+  }
+}
+@media (max-height: 500px) and (max-width: 660px) {
+  .se-editor .se-mobile-status svg {
+    display: none;
+  }
+}
+
+/* Keep the safe-area boundary, but omit its clipped caption on tiny previews. */
+.se-editor .se-guides {
+  container: preview-guides / inline-size;
+}
+@container preview-guides (max-width: 92px) {
+  .se-editor .se-fit .se-guides span {
+    display: none;
+  }
+}
+
+@media (max-height: 350px) and (max-width: 1024px) {
+  .se-editor .se-dock {
+    grid-auto-rows: minmax(44px, 1fr);
+    padding-block: 2px;
+  }
+  .se-editor .se-shell:has(.se-dock) .se-dock button {
+    min-height: 44px;
+    padding-block: 0;
+    gap: 2px;
   }
 }

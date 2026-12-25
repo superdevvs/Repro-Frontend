@@ -10,9 +10,11 @@ import Workspace from './StudioWorkspace';
 vi.mock('@/services/api', () => ({ apiClient: {} }));
 vi.mock('./StudioReview', () => ({ Review: () => null }));
 vi.mock('./Editor', () => ({
-  Editor: ({ title, onTitleChange, onSave, isSessionCurrent, onUpload, onImportMedia, onChange }: EditorProps) => (
+  Editor: ({ title, status, onTitleChange, onSave, onBack, isSessionCurrent, onUpload, onImportMedia, onChange }: EditorProps) => (
     <>
       <input aria-label="Title" value={title} onChange={(e) => onTitleChange?.(e.target.value)} />
+      <span data-testid="save-state">{status}</span>
+      <button onClick={onBack}>Back</button>
       <button onClick={() => onSave?.()}>Save</button>
       {['lane', 'road'].map((listingId) => (
         <button key={listingId} onClick={async () => {
@@ -158,4 +160,45 @@ it.each([503, 404, 403])('restores edits across navigation after a %i listing lo
     ),
   );
   await waitFor(() => expect(sessionStorage.getItem('social-edits:client:one')).toBeNull());
+});
+
+it('keeps a rejected draft dirty until retry succeeds at the same revision', async () => {
+  const row = { id: 'one', version: 1, updatedAt: '', ...packDesign('Post', createDesign('image'), null) };
+  const key = 'social-edits:client:one';
+  vi.spyOn(studio, 'load').mockResolvedValue(row);
+  const save = vi.spyOn(studio, 'save')
+    .mockRejectedValueOnce({ response: { status: 503 } })
+    .mockImplementation(async (_id, changes) => ({ ...row, ...changes, version: 2 }));
+  open();
+  fireEvent.change(await screen.findByDisplayValue('Post'), { target: { value: 'Northgate' } });
+  fireEvent.click(screen.getByText('Save'));
+  const retry = await screen.findByRole('button', { name: 'Retry save' });
+  expect(screen.getByTestId('save-state').textContent).toBe('Unsaved changes');
+  expect(sessionStorage.getItem(key)).toContain('Northgate');
+  fireEvent.click(retry);
+  await screen.findByText('Saved to drafts');
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(save.mock.calls[1]).toEqual(save.mock.calls[0]);
+  expect(sessionStorage.getItem(key)).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('cancels a failed exit when editing resumes and never offers blind retry on a version conflict', async () => {
+  const row = { id: 'one', version: 1, updatedAt: '', ...packDesign('Story', createDesign('story'), null) };
+  vi.spyOn(studio, 'load').mockResolvedValue(row);
+  vi.spyOn(studio, 'save')
+    .mockRejectedValueOnce(new Error('Connection lost'))
+    .mockRejectedValueOnce({ response: { status: 409, data: { message: 'Another version exists.' } } });
+  open();
+  const title = await screen.findByDisplayValue('Story');
+  fireEvent.change(title, { target: { value: 'First change' } });
+  fireEvent.click(screen.getByText('Back'));
+  await screen.findByRole('button', { name: 'Retry & exit' });
+  fireEvent.change(title, { target: { value: 'Latest change' } });
+  expect(screen.queryByText('Retry & exit')).toBeNull();
+  fireEvent.click(screen.getByText('Save'));
+  await screen.findByText('Another version exists.');
+  expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+  expect(screen.getByTestId('save-state').textContent).toBe('Unsaved changes');
+  expect(sessionStorage.getItem('social-edits:client:one')).toContain('Latest change');
 });

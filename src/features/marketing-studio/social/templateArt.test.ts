@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { designFromIdea, ideas, postSizes, samplePhoto } from './templateArt';
-import { resizeDesign, type SocialMedia } from './editorModel';
+import { bindTemplateText, resizeDesign, templateTextFields, type SocialMedia } from './editorModel';
 import { fontFamily, googleFamilies, makeLayer } from '../layers';
 
 describe('Social templates', () => {
@@ -23,6 +23,29 @@ describe('Social templates', () => {
       }
     }
     expect(samplePhoto('../../unknown')).toBeUndefined();
+  });
+
+  it('keeps template text tied to its layer through restacking, deletion and legacy reloads', () => {
+    for (const idea of ideas) {
+      const design = designFromIdea(idea);
+      for (const [i, scene] of design.scenes.entries()) {
+        const stacked = { ...scene, layers: [...scene.layers].reverse() };
+        const expected = [
+          ['Label', idea.pages[i].kicker.toUpperCase()],
+          ['Headline', idea.pages[i].headline],
+          ['Details', idea.pages[i].detail],
+        ];
+        const legacy = bindTemplateText({ ...stacked, art: { ...stacked.art, textLayerIds: undefined } });
+        for (const page of [stacked, legacy]) {
+          const fields = templateTextFields(page);
+          expect(fields.map(({ label, layer }) => [label, layer.text])).toEqual(expected);
+          const remaining = page.layers.filter((layer) => layer.id !== fields[1].layer.id);
+          const after = templateTextFields({ ...page, layers: [makeLayer('text'), ...remaining] });
+          expect(after.map(({ label }) => label)).toEqual(['Label', 'Details', 'Text 1']);
+          expect(after[1].layer.text).toBe(idea.pages[i].detail);
+        }
+      }
+    }
   });
 
   it('uses the chosen shoot images in order, without mixed sample media', () => {

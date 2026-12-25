@@ -459,6 +459,29 @@
   color: #aa2539;
   background: #fff1f2;
 }
+.ss-error.ss-save-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.dark .ss-error.ss-save-error {
+  background: #381d27;
+  color: #ffd6df;
+}
+.ss-save-error button {
+  min-height: 44px;
+  padding: 0 12px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #a02239;
+  color: white;
+  font-weight: 600;
+}
 .ss-brand {
   display: inline-flex;
   width: 35px;
