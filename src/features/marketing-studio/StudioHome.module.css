@@ -1,5 +1,6 @@
 .home {
   display: grid;
+  padding-top: 17px;
   gap: 18px;
   font:
     500 13px/1.4 Inter,
@@ -9,8 +10,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .home h1 {
-  font-size: clamp(21px, 2.4cqw, 29px);
-  font-weight: 680;
+  font: 400 33px/1.2 'Desk Serif', Georgia, serif;
   letter-spacing: -0.04em;
 }
 .row,
@@ -58,7 +58,7 @@
   width: 100%;
 }
 .search:focus-within {
-  outline: 2px solid #2276fc;
+  outline: 2px solid var(--desk-accent);
 }
 .hero {
   position: relative;
@@ -67,6 +67,13 @@
   color: white;
   border-radius: 16px;
   overflow: hidden;
+}
+:global(.dark) .hero {
+  background: var(--desk-panel);
+  box-shadow: inset 0 0 0 1px var(--desk-line);
+}
+:global(.dark) .hero .copy span {
+  color: var(--desk-accent);
 }
 .photo {
   position: absolute;
@@ -92,7 +99,7 @@
 }
 .copy h2 {
   font:
-    normal clamp(26px, 3vw, 40px) / 1.15 Georgia,
+    normal clamp(26px, 3vw, 40px) / 1.15 'Desk Serif', Georgia,
     serif;
   margin: 7px 0;
   text-wrap: balance;
@@ -123,7 +130,7 @@
   width: 14px;
 }
 .links a:hover {
-  color: #2077ed;
+  color: var(--desk-accent);
 }
 .tiles,
 .grid {
@@ -138,7 +145,7 @@
 }
 .tiles svg,
 .choice svg {
-  color: #2077ed;
+  color: var(--desk-accent, currentColor);
   flex-shrink: 0;
 }
 .tiles small,
@@ -162,7 +169,7 @@
 .choice:hover,
 .buttons button:hover,
 .grid a:hover {
-  border-color: #1b7cf4;
+  border-color: var(--desk-accent, currentColor);
   box-shadow: 0 3px 9px #17395716;
 }
 .grid {

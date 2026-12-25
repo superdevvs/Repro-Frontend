@@ -1,29 +1,22 @@
 import { useIsMobile } from '@/hooks/use-mobile';
-import { StudioShootPill } from '../StudioSwitcher';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  ArrowUpRight,
   Bookmark,
-  FolderOpen,
   Check,
   ChevronLeft,
   ChevronRight,
-  Clapperboard,
   Copy,
+  FolderOpen,
   Images,
-  Layers,
-  Plus,
   Search,
-  Smartphone,
-  Square,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { DeskHeader } from '../DeskHeader';
 import { useStudioMedia } from '../media';
-import { type SocialDesign } from './editorModel';
 import { describeError, designListing, packDesign, root, studio } from './studioApi';
-import { drawScene, SceneSources } from './renderScene';
 import {
   designFromIdea,
   ideas,
@@ -33,127 +26,41 @@ import {
   type SocialIdea,
 } from './templateArt';
 import { listingIdea } from './listingTemplate';
+import { IdeaCanvas } from './IdeaCanvas';
+import { FeaturedReel, RecentDesigns, SocialDesk, type SocialOverview } from './SocialDesk';
 import './gallery.css';
 
-const Videos = lazy(() =>
-  import('../reels/VerticalGallery').then((m) => ({
-    default: m.VerticalGallery,
-  })),
-);
 const tabs = [
-  ['post', 'Posts', Square],
-  ['carousel', 'Carousels', Copy],
-  ['story', 'Stories', Smartphone],
-  ['vertical-videos', 'Vertical Videos', Clapperboard],
+  ['home', 'For you'],
+  ['post', 'Posts'],
+  ['carousel', 'Carousels'],
+  ['story', 'Stories'],
+  ['vertical-videos', 'Videos'],
 ] as const;
-
-export function SocialFormats({ format }: { format: GalleryFormat }) {
-  const [params] = useSearchParams();
-  const { selection, restoring, openMedia } = useStudioMedia();
-  return (
-    <>
-      <div className="sg-toolbar">
-        <nav aria-label="Social formats">
-          {tabs.map(([id, title, Icon]) => {
-            const next = new URLSearchParams(params);
-            next.set('format', id);
-            next.delete('create');
-            next.delete('robbie');
-            next.delete('view');
-            return (
-              <Link key={id} to={root + '?' + next} aria-current={format === id ? 'page' : undefined}>
-                <Icon size={16} aria-hidden />
-                {title}
-              </Link>
-            );
-          })}
-        </nav>
-        {format !== 'vertical-videos' && (
-          <button
-            className="sg-source"
-            disabled={restoring}
-            onClick={() => openMedia()}
-            title="Select photos from your shoots or uploads"
-          >
-            {selection[0]?.thumbnail ? <img src={selection[0].thumbnail} alt="" /> : <Images size={17} />}
-            <span>
-              {restoring
-                ? 'Restoring photos…'
-                : selection.length
-                  ? selection.length +
-                    ' selected' +
-                    (selection[0].address ? ' · ' + selection[0].address : '')
-                  : 'Choose photos'}
-            </span>
-            <ChevronRight size={15} />
-          </button>
-        )}
-      </div>
-      {format === 'vertical-videos' && (
-        <Suspense fallback={<p role="status">Loading vertical videos…</p>}>
-          <Videos />
-        </Suspense>
-      )}
-    </>
-  );
-}
-
-export function IdeaCanvas({
-  design,
-  index = 0,
-  large = false,
-}: {
-  design: SocialDesign;
-  index?: number;
-  large?: boolean;
-}) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const [error, fail] = useState(false);
-  useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas || !window.IntersectionObserver) return;
-    const source = new SceneSources(),
-      lifetime = new AbortController();
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        observer.disconnect();
-        fail(false);
-        void drawScene(canvas, source, design, index, 0, lifetime.signal)
-          .catch(() => {
-            if (!lifetime.signal.aborted) fail(true);
-          })
-          .finally(() => source.close());
-      },
-      { rootMargin: '150px' },
-    );
-    observer.observe(canvas);
-    return () => {
-      observer.disconnect();
-      lifetime.abort();
-      source.close();
-    };
-  }, [design, index]);
-  const w = large ? 850 : 480;
-  return (
-    <>
-      <canvas aria-hidden ref={ref} width={w} height={Math.round((w * design.height) / design.width)} />
-      {error && <span className="sg-failed">Preview unavailable</span>}
-    </>
-  );
-}
+const highlights = ['p18', 'p27', 'p21', 'p08', 'p28', 'p05'].map(
+  (id) => ideas.find((idea) => idea.id === id)!,
+);
+const post = ideas.find((idea) => idea.id === 'p01')!;
+const courtyard = ideas.find((idea) => idea.id === 'c02')!;
+const openHouse = {
+  ...courtyard,
+  id: 'c81',
+  title: 'Open house',
+  description: 'Invite visitors to explore the rooms around the courtyard.',
+  pages: [
+    { ...courtyard.pages[0], kicker: 'You’re invited', headline: 'Open house', detail: 'Ask for tour times' },
+    ...courtyard.pages.slice(1),
+  ],
+};
+const catalog = [...ideas, openHouse];
 
 type Props = {
   scope: string;
-  format: ArtworkFormat;
+  format: ArtworkFormat | 'home';
   blank: () => void;
   listing: () => void;
   recent: () => void;
-};
-const titles = {
-  post: 'Create a post',
-  carousel: 'Create a carousel',
-  story: 'Create a story',
+  desk: SocialOverview;
 };
 function favoriteIds(key: string): string[] {
   try {
@@ -163,7 +70,7 @@ function favoriteIds(key: string): string[] {
     return [];
   }
 }
-export function SocialGallery({ scope, format, blank, listing, recent }: Props) {
+export function SocialGallery({ scope, format, blank, listing, recent, desk }: Props) {
   const mobile = useIsMobile();
   const [params] = useSearchParams();
   const [searching, toggle] = useState(() => !!params.get('q'));
@@ -188,21 +95,32 @@ export function SocialGallery({ scope, format, blank, listing, recent }: Props) 
       active.current = false;
     };
   }, []);
-  const available = useMemo(() => ideas.filter((i) => i.format === format), [format]);
+  const home = format === 'home';
+  const available = useMemo(
+    () => (home ? catalog : catalog.filter((i) => i.format === format)),
+    [format, home],
+  );
+  const selectedListing = selection.find((item) => item.listingId)?.listingId || params.get('listing');
+  function path(id: GalleryFormat | 'home') {
+    const next = new URLSearchParams();
+    if (id !== 'home') next.set('format', id);
+    else if (selectedListing) next.set('view', 'home');
+    if (selectedListing) next.set('listing', selectedListing);
+    return root + (next.size ? '?' + next : '');
+  }
   const categories = [...new Set(available.map((i) => i.group))];
   const matched = available.filter(
     (i) =>
       (!category || i.group === category) &&
       (!saved || favorites.includes(i.id)) &&
-      [i.title, i.description, i.group, ...i.pages.map((p) => p.headline)]
+      [i.title, i.format, i.description, i.group, ...i.pages.map((p) => p.headline)]
         .join(' ')
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   );
-  const cards = useMemo(
-    () => new Map(available.map((i) => [i.id, designFromIdea(i, [], postSizes[size])])),
-    [available, size],
-  );
+  const overview = home && !saved && !category && !search.trim();
+  const visible = overview ? highlights : matched.slice(0, limit);
+  const sample = useMemo(() => preview && designFromIdea(preview, [], postSizes[size]), [preview, size]);
   const draft = useMemo(() => {
     if (!preview || !selection.length) return;
     const picks = selection.slice(0, preview.pages.length);
@@ -243,7 +161,7 @@ export function SocialGallery({ scope, format, blank, listing, recent }: Props) 
     try {
       if (draft?.problem) return fail(draft.problem);
       const idea = draft?.idea ?? preview;
-      const design = draft?.design ?? cards.get(preview.id);
+      const design = draft?.design ?? sample!;
       const result = await studio.create(packDesign(idea.title, design, draft?.listing ?? null));
       if (active.current) navigate(root + '/designs/' + result.id);
     } catch (e) {
@@ -252,7 +170,7 @@ export function SocialGallery({ scope, format, blank, listing, recent }: Props) 
       if (active.current) busy(false);
     }
   }
-  const sizes = format === 'post' && (
+  const sizes = (preview?.format ?? format) === 'post' && (
     <select aria-label="Post size" value={size} onChange={(e) => setSize(+e.target.value)}>
       {postSizes.map((s, i) => (
         <option key={s.title} value={i}>
@@ -261,76 +179,115 @@ export function SocialGallery({ scope, format, blank, listing, recent }: Props) 
       ))}
     </select>
   );
+  function open(idea: SocialIdea) {
+    show(idea);
+    go(0);
+    fail('');
+  }
+  function bookmark(id: string, name: string) {
+    const marked = favorites.includes(id);
+    return (
+      <button
+        className="sd-bookmark"
+        onClick={() => favorite(id)}
+        aria-pressed={marked}
+        aria-label={(marked ? 'Unsave ' : 'Save ') + name}
+      >
+        <Bookmark size={15} fill={marked ? 'currentColor' : 'none'} />
+      </button>
+    );
+  }
+  const showVideo =
+    home &&
+    !category &&
+    (!saved || favorites.includes('private-tour')) &&
+    'reel step inside a private tour vertical video'.includes(search.trim().toLowerCase());
+  const grid = (
+    <div className="sg-grid">
+      {!overview && showVideo && <FeaturedReel videos={path('vertical-videos')} bookmark={bookmark} />}
+      {visible.map((idea) => (
+        <article key={idea.id}>
+          <button className="sg-card" onClick={() => open(idea)}>
+            <span className="sg-preview">
+              <Preview idea={idea} size={size} />
+              {idea.pages.length > 1 && (
+                <span className="sg-count">
+                  <Copy size={13} />
+                  {idea.pages.length}
+                </span>
+              )}
+            </span>
+            <strong>{idea.title}</strong>
+            <small>{idea.group}</small>
+          </button>
+          {bookmark(idea.id, idea.title)}
+        </article>
+      ))}
+    </div>
+  );
   return (
-    <section className="sg-gallery" data-format={format}>
-      {mobile ? (
-        <>
-          <div className="sg-mobile-heading">
+    <>
+      <DeskHeader
+        title="Social Studio"
+        createLabel="Create"
+        onCreate={blank}
+        onSearch={() => {
+          if (searching) reset();
+          toggle(!searching);
+        }}
+      />
+      <div className="sd-bar">
+        <nav aria-label="Social formats">
+          {tabs.map(([id, label]) => (
             <Link
-              to={
-                root + (params.get('listing') ? '?listing=' + encodeURIComponent(params.get('listing')!) : '')
-              }
-              aria-label="Back to Social Studio"
-            >
-              <ChevronLeft />
-            </Link>
-            <h1>{tabs.find(([id]) => id === format)?.[1]}</h1>
-            <button
-              aria-expanded={searching}
-              aria-label={searching ? 'Close search' : 'Search ideas'}
+              key={id}
+              to={path(id)}
+              aria-current={id === format ? 'page' : undefined}
+              aria-label={id === 'vertical-videos' ? 'Vertical Videos' : undefined}
               onClick={() => {
-                toggle(!searching);
-                setSearch('');
+                reset();
+                toggle(false);
               }}
             >
-              {searching ? <X /> : <Search />}
+              {mobile && id === 'home' ? 'All' : label}
+            </Link>
+          ))}
+        </nav>
+        <div className="sd-actions">
+          {mobile && !saved && (
+            <button onClick={recent} aria-label="My designs">
+              <FolderOpen size={17} />
             </button>
-          </div>
-          <StudioShootPill />
-          <div className="sg-mobile-size">
-            {sizes || <span>{format === 'carousel' ? '1080 × 1350' : '1080 × 1920'}</span>}
-            <button onClick={recent}>
-              <FolderOpen size={17} /> My designs
+          )}
+          {(!mobile || saved) && (
+            <button aria-label="Saved" aria-pressed={saved} onClick={() => showSaved(!saved)}>
+              <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
+              {!mobile && 'Saved'}
             </button>
-          </div>
-        </>
-      ) : (
-        <div className="sg-top">
-          <h1>{titles[format]}</h1>
-          <div className="sg-actions">
-            <button onClick={recent}>
-              <Layers size={16} />
-              My designs
-            </button>
-            <button onClick={listing}>
-              <Images size={16} />
-              From a listing
-            </button>
-            <button className="sg-primary" onClick={blank}>
-              <Plus size={16} />
-              Start from scratch
-            </button>
-          </div>
+          )}
+          <button aria-label="Filters and more" aria-expanded={searching} onClick={() => toggle(!searching)}>
+            <SlidersHorizontal size={17} />
+          </button>
         </div>
-      )}
-      {(!mobile || searching) && (
-        <div className="sg-options">
-          <label>
-            <Search size={17} />
-            <input
-              type="search"
-              autoFocus={mobile}
-              placeholder="Search ideas"
-              aria-label="Search ideas"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                expand(20);
-              }}
-            />
-          </label>
-          {!mobile && sizes}
-          {!mobile && (
+      </div>
+      <section className="sg-gallery" data-format={format}>
+        {(searching || category || search || (!mobile && !home)) && (
+          <div className="sg-options">
+            <label>
+              <Search size={17} />
+              <input
+                type="search"
+                autoFocus={searching}
+                placeholder="Search ideas"
+                aria-label="Search ideas"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  expand(20);
+                }}
+              />
+            </label>
+            {sizes}
             <select
               aria-label="All categories"
               value={category}
@@ -344,158 +301,130 @@ export function SocialGallery({ scope, format, blank, listing, recent }: Props) 
                 <option key={k}>{k}</option>
               ))}
             </select>
-          )}
-          <button className="sg-save" aria-pressed={saved} onClick={() => showSaved(!saved)}>
-            <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
-            Saved
-          </button>
-        </div>
-      )}
-      <div className="sg-groups">
-        {mobile && (
-          <>
-            <button onClick={blank}>
-              <Plus size={16} /> Blank
-            </button>
-            <button onClick={listing}>
-              <Images size={16} /> From a listing
-            </button>
-            <button aria-pressed={saved} onClick={() => showSaved(!saved)}>
-              <Bookmark size={16} /> Saved
-            </button>
-          </>
+            {mobile && !saved && (
+              <button className="sg-save" onClick={() => showSaved(true)}>
+                <Bookmark size={15} />
+                Saved
+              </button>
+            )}
+            {(search || category) && (
+              <button className="sg-save" onClick={reset}>
+                Clear
+              </button>
+            )}
+          </div>
         )}
-        {['', ...categories].map((k) => (
-          <button
-            key={k}
-            className="sg-category"
-            aria-pressed={category === k && !saved}
-            onClick={() => {
-              filter(k);
-              showSaved(false);
-              expand(20);
-            }}
+        {searching && (
+          <div className="sd-shortcuts">
+            <button onClick={listing}>From a listing</button>
+            <button onClick={blank}>Start from scratch</button>
+            {mobile && (
+              <>
+                <Link to={root + '/calendar'}>Calendar</Link>
+                <Link to={root + '/automations'}>Automations</Link>
+                <Link to={root + '/accounts'}>Accounts</Link>
+              </>
+            )}
+          </div>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        {home && search.trim() && !saved && <RecentDesigns desk={desk} recent={recent} query={search} />}
+        {overview ? (
+          <SocialDesk
+            desk={desk}
+            open={open}
+            recent={recent}
+            bookmark={bookmark}
+            videos={path('vertical-videos')}
+            post={post}
+            carousel={openHouse}
+            postsPath={path('post')}
           >
-            {k || (mobile ? 'For you' : 'All ideas')}{' '}
-            <span>{k ? available.filter((i) => i.group === k).length : available.length}</span>
-          </button>
-        ))}
-      </div>
-      {notice && <p role="status">{notice}</p>}
-      {!matched.length ? (
-        <div className="sg-empty">
-          <h2>{saved ? 'No saved ideas here yet' : 'No matching ideas'}</h2>
-          <p>{saved ? 'Bookmark an idea to find it here.' : 'Try another search or category.'}</p>
-          <button onClick={reset}>Show all ideas</button>
-        </div>
-      ) : (
-        <div className="sg-grid">
-          {matched.slice(0, limit).map((i) => {
-            const bookmarked = favorites.includes(i.id);
-            return (
-              <article key={i.id}>
-                <button
-                  className="sg-card"
-                  onClick={() => {
-                    show(i);
-                    go(0);
-                    fail('');
-                  }}
-                >
-                  <span className="sg-preview">
-                    <IdeaCanvas design={cards.get(i.id)} />
-                    {i.pages.length > 1 && (
-                      <span className="sg-count">
-                        <Copy size={13} />
-                        {i.pages.length}
-                      </span>
-                    )}
-                  </span>
-                  <strong>{i.title}</strong>
-                  {mobile && <ArrowUpRight size={16} aria-hidden />}
-                  <small>{i.group}</small>
-                </button>
-                <button
-                  className="sg-bookmark"
-                  onClick={() => favorite(i.id)}
-                  aria-pressed={bookmarked}
-                  aria-label={(bookmarked ? 'Unsave ' : 'Save ') + i.title}
-                >
-                  <Bookmark size={16} fill={bookmarked ? 'currentColor' : 'none'} />
-                </button>
-              </article>
-            );
-          })}
-        </div>
-      )}
-      {matched.length > limit && (
-        <button className="sg-more" onClick={() => expand(limit + 20)}>
-          Show more ideas · {matched.length - limit} left
-        </button>
-      )}
-      <Dialog
-        open={!!preview}
-        onOpenChange={(v) => {
-          if (!v && !saving) show(undefined);
-        }}
-      >
-        {preview && (
-          <DialogContent className="sg-dialog">
-            <div className="sg-stage">
-              <IdeaCanvas large design={draft?.design ?? cards.get(preview.id)} index={page} />
-              {preview.pages.length > 1 && (
-                <div className="sg-pagination">
-                  <button aria-label="Previous page" disabled={!page} onClick={() => go(page - 1)}>
-                    <ChevronLeft size={18} />
-                  </button>
-                  {page + 1} / {preview.pages.length}
-                  <button
-                    aria-label="Next page"
-                    disabled={page === preview.pages.length - 1}
-                    onClick={() => go(page + 1)}
-                  >
-                    <ChevronRight size={18} />
-                  </button>
-                </div>
-              )}
-            </div>
-            <div className="sg-details">
-              <small>
-                {preview.group} · {preview.pages.length === 1 ? '1 page' : preview.pages.length + ' pages'}
-              </small>
-              <DialogTitle>{draft?.idea?.title ?? preview.title}</DialogTitle>
-              <DialogDescription>
-                {draft?.idea ? 'Preview with your photos in the order you chose.' : preview.description}
-              </DialogDescription>
-              {sizes}
-              <button disabled={saving} onClick={() => openMedia({ max: preview.pages.length })}>
-                <Images size={16} />
-                {selection.length ? 'Change photos' : 'Choose photos'}
-              </button>
-              {selection.length ? (
-                <div className="sg-selection">
-                  {selection.slice(0, Math.min(preview.pages.length, 5)).map((item) => (
-                    <img key={item.id} alt={item.name} src={item.thumbnail || item.url} />
-                  ))}
-                  <button aria-label="Clear selection" onClick={clearMedia}>
-                    <X size={14} />
-                  </button>
-                </div>
-              ) : null}
-              <p>
-                {draft?.idea
-                  ? 'Check the wording, listing status and tour details before sharing.'
-                  : 'This design uses sample photos. Check the sample text and property details before sharing.'}
-              </p>
-              {error && <p role="alert">{error}</p>}
-              <button className="sg-primary" disabled={saving || restoring} onClick={() => void create()}>
-                <Check size={16} />
-                {saving ? 'Creating design…' : 'Use this template'}
-              </button>
-            </div>
-          </DialogContent>
+            {grid}
+          </SocialDesk>
+        ) : !matched.length && !showVideo ? (
+          <div className="sg-empty">
+            <h2>{saved ? 'No saved ideas here yet' : 'No matching ideas'}</h2>
+            <p>{saved ? 'Bookmark an idea to find it here.' : 'Try another search or category.'}</p>
+            <button onClick={reset}>Show all ideas</button>
+          </div>
+        ) : (
+          grid
         )}
-      </Dialog>
-    </section>
+        {!overview && matched.length > limit && (
+          <button className="sg-more" onClick={() => expand(limit + 20)}>
+            Show more ideas · {matched.length - limit} left
+          </button>
+        )}
+        <Dialog
+          open={!!preview}
+          onOpenChange={(v) => {
+            if (!v && !saving) show(undefined);
+          }}
+        >
+          {preview && (
+            <DialogContent className="sg-dialog">
+              <div className="sg-stage">
+                <IdeaCanvas large design={draft?.design ?? sample!} index={page} />
+                {preview.pages.length > 1 && (
+                  <div className="sg-pagination">
+                    <button aria-label="Previous page" disabled={!page} onClick={() => go(page - 1)}>
+                      <ChevronLeft size={18} />
+                    </button>
+                    {page + 1} / {preview.pages.length}
+                    <button
+                      aria-label="Next page"
+                      disabled={page === preview.pages.length - 1}
+                      onClick={() => go(page + 1)}
+                    >
+                      <ChevronRight size={18} />
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="sg-details">
+                <small>
+                  {preview.group} · {preview.pages.length === 1 ? '1 page' : preview.pages.length + ' pages'}
+                </small>
+                <DialogTitle>{draft?.idea?.title ?? preview.title}</DialogTitle>
+                <DialogDescription>
+                  {draft?.idea ? 'Preview with your photos in the order you chose.' : preview.description}
+                </DialogDescription>
+                {sizes}
+                <button disabled={saving} onClick={() => openMedia({ max: preview.pages.length })}>
+                  <Images size={16} />
+                  {selection.length ? 'Change photos' : 'Choose photos'}
+                </button>
+                {selection.length ? (
+                  <div className="sg-selection">
+                    {selection.slice(0, Math.min(preview.pages.length, 5)).map((item) => (
+                      <img key={item.id} alt={item.name} src={item.thumbnail || item.url} />
+                    ))}
+                    <button aria-label="Clear selection" onClick={clearMedia}>
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : null}
+                <p>
+                  {draft?.idea
+                    ? 'Check the wording, listing status and tour details before sharing.'
+                    : 'This design uses sample photos. Check the sample text and property details before sharing.'}
+                </p>
+                {error && <p role="alert">{error}</p>}
+                <button className="sg-primary" disabled={saving || restoring} onClick={() => void create()}>
+                  <Check size={16} />
+                  {saving ? 'Creating design…' : 'Use this template'}
+                </button>
+              </div>
+            </DialogContent>
+          )}
+        </Dialog>
+      </section>
+    </>
   );
+}
+
+function Preview({ idea, size }: { idea: SocialIdea; size: number }) {
+  const design = useMemo(() => designFromIdea(idea, [], postSizes[size]), [idea, size]);
+  return <IdeaCanvas design={design} />;
 }

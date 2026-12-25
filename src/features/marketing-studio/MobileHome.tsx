@@ -200,9 +200,9 @@ export function MobileHome({
                       <figure className={s.format} data-format={title}>
                         <img
                           src={
-                            title === 'Vertical video'
-                              ? '/studio-video/verticals/3.jpg'
-                              : '/studio-assets/' + asset + '.webp'
+                            title === 'Photo' ? '/studio-video/verticals/186.jpg' :
+                            title === 'Vertical video' ? '/studio-video/verticals/182.jpg' :
+                            '/studio-assets/' + asset + '.webp'
                           }
                           alt=""
                         />

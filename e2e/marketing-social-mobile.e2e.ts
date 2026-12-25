@@ -62,7 +62,7 @@ for (const format of ['Post', 'Carousel', 'Story']) {
     page.on('pageerror', (e) => errors.push(e.message));
     await install(page, baseURL);
     if (format === 'Post') await capture(page, 'hub');
-    await page.getByRole('link', { name: format, exact: true }).tap();
+    await page.getByRole('link', { name: format === 'Story' ? 'Stories' : format + 's', exact: true }).tap();
     const card = page.locator('.sg-card').first();
     await expect(card).toBeVisible();
     await expect
@@ -163,7 +163,7 @@ for (const format of ['Post', 'Carousel', 'Story']) {
 test('Social mobile · small screen touch drag and layer stacking', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await install(page, baseURL);
-  await page.getByRole('link', { name: 'Post', exact: true }).tap();
+  await page.getByRole('link', { name: 'Posts', exact: true }).tap();
   await page.locator('.sg-card').first().tap();
   await button(page, 'Use this template').tap();
   await expect(button(page, 'Review')).toBeVisible();
@@ -215,7 +215,7 @@ test('Social mobile applies saved contact details and type without a brand color
   await expect(page.getByText('Saved on this device', { exact: false })).toBeVisible();
 
   await page.goto('/marketing-studio/social');
-  await page.getByRole('link', { name: 'Post', exact: true }).tap();
+  await page.getByRole('link', { name: 'Posts', exact: true }).tap();
   await page.locator('.sg-card').first().tap();
   await tap('Use this template');
   await tap('More actions');

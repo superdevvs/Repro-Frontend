@@ -302,13 +302,13 @@ export function StudioHome({ scope }: { scope: string }) {
               <img src="/studio-assets/workflow-twilight.webp" alt="" />
             </figure>
             <b>
-              Luxury Listing Studio <span>↗</span>
+              Listing Studio <span>↗</span>
             </b>
             <small>Edit listing photos and create videos.</small>
           </Link>
-          <Link to={href('social')}>
+          <Link to={href('social?view=home')}>
             <figure>
-              {[3, 1, 99].map((k) => (
+              {[182, 183, 181].map((k) => (
                 <img key={k} src={'/studio-video/verticals/' + k + '.jpg'} alt="" />
               ))}
             </figure>

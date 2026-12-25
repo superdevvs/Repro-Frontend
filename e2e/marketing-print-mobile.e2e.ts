@@ -76,7 +76,10 @@ async function check(page: Page, name: string) {
 }
 test('print home, gallery, flyer editing, export and local recovery', async ({ page }) => {
   await page.goto(root);
-  await expect(page.locator('.pg-formats canvas').first()).toHaveAttribute('width', /\d+/);
+  await expect(page.locator('.pd-select canvas')).toHaveAttribute('width', /\d+/);
+  await expect(button(page, 'Customize flyer')).toBeVisible();
+  await expect(button(page, 'Preview PDF')).toBeInViewport();
+  await expect(page.locator('.pd-featured .pd-example')).toHaveCount(3);
   await check(page, 'print-home');
   await button(page, /Flyers US Letter/).tap();
   await button(page, 'Luxury').tap();
@@ -105,7 +108,26 @@ test('print home, gallery, flyer editing, export and local recovery', async ({ p
   await page.reload();
   await expect(page.locator('.pm-edit')).toContainText('42 Orchard Lane');
   await button(page, 'Back to Print Studio').tap();
-  await expect(page.getByRole('heading', { name: 'Flyers' })).toBeVisible();
+  await expect(button(page, 'Flyers US Letter')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.pg-grid .pg-tile').first()).toBeVisible();
+});
+
+test('desk keeps artwork, proof details and bookmarks available across screens', async ({ page }) => {
+  await page.goto(root);
+  await expect(page.locator('.pd-select canvas')).toHaveAttribute('width', /\d+/);
+  await button(page, 'Save The private showing').tap();
+  for (const [width, height] of [[390, 844], [320, 640], [1366, 560], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator('.pd-select strong')).toHaveText('Sample flyer');
+    const text = page.locator('.pd-select strong');
+    await expect.poll(() => text.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(button(page, 'Save The private showing')).toHaveAttribute('aria-pressed', 'true');
+    await check(page, 'print-desk-' + width);
+  }
+  await page.reload();
+  await button(page, 'Saved').tap();
+  await expect(page.locator('.pg-grid .pg-item')).toHaveCount(1);
+  await expect(button(page, 'Preview The private showing')).toBeVisible();
 });
 
 test('postcard side switch, photo controls, narrow screens and landscape', async ({ page }) => {

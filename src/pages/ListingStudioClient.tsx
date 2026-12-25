@@ -15,7 +15,6 @@ import { listingStudioClient, studioCheckoutUrl } from '@/services/listingStudio
 import type { StudioOrder, StudioService } from '@/types/listingStudioClient';
 import { useStudioAccount } from '@/hooks/useStudioAccount';
 import { studioClientScope } from '@/lib/studioBillingAccess';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { DashboardReturn, StudioSwitcher } from '@/features/marketing-studio/StudioSwitcher';
 import type { StudioMediaItem } from '@/features/marketing-studio/media';
 import { ListingGallery } from '@/features/marketing-studio/ListingGallery';
@@ -36,7 +35,6 @@ export default function ListingStudioClient() {
 function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly: boolean }) {
   const queryClient = useQueryClient(); const [params, setParams] = useSearchParams();
   const { user } = useAuth();
-  const mobile = useIsMobile();
   const tab = params.get('tab');
   const activeTab = tab && tabs.includes(tab) ? tab
     : !readOnly && (tab === 'listing' || (!tab && params.has('listing'))) ? 'listing' : 'new';
@@ -112,16 +110,26 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
 
   const canvas = (activeTab === 'photos' && Boolean(selectedOrderId)) || (activeTab === 'new' && Boolean(file) && !revision);
   const newEdit = () => { setRevision(null); setFile(null); changeTab('new'); };
-  const landing = mobile && !readOnly && activeTab === 'new' && !file && !revision && !recovering;
+  const landing = !readOnly && !file && !revision && !recovering && !returnedFromOffer &&
+    !params.has('listing') && !params.has('preset') && (!tab || tab === 'listing');
+  const upload = (photo: File, preset: StudioService) => {
+    setService(preset);
+    setFile(photo);
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      next.set('tab', 'new'); next.set('edit', '1'); next.delete('order');
+      return next;
+    });
+  };
   const pageRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     // The dashboard keeps the same scroll container across tab query changes.
     const main = pageRef.current?.closest('main');
     if (main && !canvas) main.scrollTop = 0;
-  }, [activeTab, canvas]);
+  }, [activeTab, canvas, landing]);
 
-  return <div ref={pageRef} className={canvas ? 'studio-client-page flex h-full min-h-0 flex-1 flex-col' : [studioStyles.page, landing ? studioStyles.hub : studioStyles.inset, 'studio-client-page flex min-w-0 flex-auto flex-col'].join(' ')}>
-    {!canvas && !readOnly && <StudioSwitcher />}
+  return <div ref={pageRef} className={canvas ? 'studio-client-page flex h-full min-h-0 flex-1 flex-col' : [studioStyles.page, landing ? '' : studioStyles.inset, 'studio-client-page flex min-w-0 flex-auto flex-col'].join(' ')}>
+    {!canvas && !readOnly && <StudioSwitcher compact={landing} />}
     {readOnly && <DashboardReturn/>}
     {readOnly && <div className="flex shrink-0 items-center gap-2 rounded-xl border bg-muted/40 px-3 py-2 text-xs leading-5 text-muted-foreground sm:text-sm">
       <Eye aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -134,8 +142,10 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
       {account.data.notice && <p role="status" className="rounded-xl border bg-muted/50 p-4 text-sm leading-6">{account.data.notice}</p>}
       {error && <p role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">{error}</p>}
       {paymentNotice && <p role="status" className="rounded-xl border bg-muted/50 p-4 text-sm">{paymentNotice}</p>}
-      <Tabs value={activeTab} onValueChange={tab => changeTab(tab)} className={canvas ? 'flex min-h-0 flex-1 flex-col' : 'studio-client-tabs flex flex-auto flex-col'}>
-        {!canvas && !landing && (
+      {landing ? <ListingGallery scope={accountId} client={{
+        catalog: catalog.data, credits: account.data.generationCredits?.sharedRemaining, upload,
+      }} /> : <Tabs value={activeTab} onValueChange={tab => changeTab(tab)} className={canvas ? 'flex min-h-0 flex-1 flex-col' : 'studio-client-tabs flex flex-auto flex-col'}>
+        {!canvas && (
           <TabsList aria-label="Listing Studio" className="studio-client-dock">
             <TabsTrigger value="new"><House />Studio home</TabsTrigger>
             {!readOnly && <TabsTrigger value="listing"><Images />Photo ideas</TabsTrigger>}
@@ -145,9 +155,9 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
         )}
         {!readOnly && <TabsContent value="listing" className="m-0"><ListingGallery scope={accountId} /></TabsContent>}
         <TabsContent value="photos" className={canvas ? 'm-0 flex min-h-0 flex-1 flex-col' : 'm-0'}><StudioPhotos readOnly={readOnly} accountId={accountId} catalog={catalog.data} selectedOrderId={selectedOrderId} onSelectOrder={id => changeTab('photos', id)} onBack={() => changeTab('photos')} onRevision={beginRevision} onNewEdit={newEdit} onCheckout={order => void checkout(order)} checkoutBusy={checkoutBusy} /></TabsContent>
-        <TabsContent value="new" className={canvas ? 'm-0 flex min-h-0 flex-1 flex-col' : 'm-0'}>{!readOnly && (file || revision || recovering) ? <StudioNewEdit key={revision ? `${revision.source.kind}:${revision.source.id}` : file ? `${file.name}:${file.lastModified}` : 'recover'} accountId={accountId} account={account.data} catalog={catalog.data} revision={revision} presentation={canvas ? 'canvas' : 'default'} initialFile={file ?? undefined} initialService={service} onBack={() => { setFile(null); changeTab('photos'); }} onCancelRevision={newEdit} onCreated={created} /> : <StudioClientHome onListing={openListing} generations={account.data.generationCredits?.sharedRemaining} readOnly={readOnly} accountId={accountId} catalog={catalog.data} name={user?.name?.split(' ')[0] || 'there'} onFile={(photo, preset) => { setService(preset); setFile(photo); setParams(current => { const next = new URLSearchParams(current); next.set('tab', 'new'); next.set('edit', '1'); next.delete('order'); return next; }); }} onHistory={() => changeTab('photos')} onOrder={id => changeTab('photos', id)} />}</TabsContent>
+        <TabsContent value="new" className={canvas ? 'm-0 flex min-h-0 flex-1 flex-col' : 'm-0'}>{!readOnly && (file || revision || recovering) ? <StudioNewEdit key={revision ? `${revision.source.kind}:${revision.source.id}` : file ? `${file.name}:${file.lastModified}` : 'recover'} accountId={accountId} account={account.data} catalog={catalog.data} revision={revision} presentation={canvas ? 'canvas' : 'default'} initialFile={file ?? undefined} initialService={service} onBack={() => { setFile(null); changeTab('photos'); }} onCancelRevision={newEdit} onCreated={created} /> : <StudioClientHome onListing={openListing} generations={account.data.generationCredits?.sharedRemaining} readOnly={readOnly} accountId={accountId} catalog={catalog.data} name={user?.name?.split(' ')[0] || 'there'} onFile={upload} onHistory={() => changeTab('photos')} onOrder={id => changeTab('photos', id)} />}</TabsContent>
         <TabsContent value="billing" className="m-0"><StudioBilling readOnly={readOnly} onNewEdit={newEdit} accountId={accountId} account={account.data} catalog={catalog.data} lightbox={params.get('source') === 'lightbox'} initialPlanCode={params.get('plan')} onPlanConsumed={() => setParams(current => { const next = new URLSearchParams(current); next.delete('plan'); return next; }, { replace: true })} /></TabsContent>
-      </Tabs>
+      </Tabs>}
     </>}
   </div>;
 }

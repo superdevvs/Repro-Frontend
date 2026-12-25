@@ -9,14 +9,11 @@ import { studioRevisionsDashboardHref } from '@/utils/studioRevisionNavigation';
 import ListingStudioClient from '@/pages/ListingStudioClient';
 import ListingStudioManage from '@/pages/ListingStudioManage';
 import { ListingGallery } from './ListingGallery';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { MobileListing } from './MobileListing';
 import { DashboardReturn, StudioSwitcher } from './StudioSwitcher';
 import styles from './StudioSwitcher.module.css';
 
 export default function MarketingListing({ manage = false }: { manage?: boolean }) {
   const auth = useAuth();
-  const mobile = useIsMobile();
   const { user, isLoading, isImpersonating } = auth;
   const { clientId } = useParams();
   const [params] = useSearchParams();
@@ -28,11 +25,11 @@ export default function MarketingListing({ manage = false }: { manage?: boolean 
   const staff = isMarketingStaff(user.role);
   if (!staff && !manage) return <Navigate replace to={listingStudioManageHref()} />;
   const property = params.get('listing');
-  const home = mobile && staff && !manage && !property && !params.has('preset') && !params.has('tab');
+  const home = staff && !manage && !property && !params.has('preset');
   const search = property ? '?listing=' + encodeURIComponent(property) : '';
   return (
     <div className={styles.page}>
-      {staff ? (
+      {home ? <StudioSwitcher compact /> : staff ? (
         <StudioSwitcher label="Listing tools">
           <NavLink end to={LISTING_STUDIO_CLIENT_PATH + search}>
             <Images size={16} />
@@ -56,19 +53,9 @@ export default function MarketingListing({ manage = false }: { manage?: boolean 
         <DashboardReturn />
       )}
       {home ? (
-        <div className={styles.hub}>
-          <MobileListing />
-        </div>
+        <ListingGallery key={user.id + ':' + user.role} scope={String(user.id)} />
       ) : (
         <div className={styles.inset}>
-          {mobile && staff && (
-            <Link
-              className="inline-flex min-h-11 items-center text-sm font-medium"
-              to={LISTING_STUDIO_CLIENT_PATH}
-            >
-              ‹ Luxury Listing Studio
-            </Link>
-          )}
           {manage ? (
             <ListingStudioManage clientId={clientId} />
           ) : (

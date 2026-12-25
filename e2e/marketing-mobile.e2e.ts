@@ -111,7 +111,7 @@ for (const [role, width, height] of [
     });
     await expect(page.getByTestId('application-sidebar')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Back to dashboard' })).toHaveAttribute('href', '/dashboard');
-    await expect(nav.getByRole('link')).toHaveCount(mobile ? 5 : 4);
+    await expect(nav.getByRole('link')).toHaveCount(5);
     await expect(page.getByRole('heading', { name: '8704 Margaret Lane' })).toBeVisible();
     await check(page, 'home-' + width);
     if (mobile) {
@@ -142,18 +142,19 @@ for (const [role, width, height] of [
       await check(page, 'resume-' + width);
     }
     await nav.getByRole('link', { name: 'Listings' }).tap();
-    if (mobile) await expect(page.getByRole('heading', { name: 'Luxury Listing Studio' })).toBeVisible();
-    else await expect(page.getByRole('heading', { name: 'Edit listing photos' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Listing Studio', exact: true })).toBeVisible();
+    await expect(page.getByRole('slider', { name: /before and after/ })).toHaveCount(12);
     await check(page, 'listing-' + width);
     if (mobile) {
       if (role === 'client') {
         // This fixture can use listing tools but has no access to the Robbie chat route.
         await expect(page.getByRole('button', { name: 'Send to Robbie' })).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Photo', exact: true })).toBeEnabled();
+        await expect(page.getByRole('button', { name: 'New edit' })).toBeEnabled();
       }
-      await page.getByRole('link', { name: 'See all', exact: true }).tap();
-      await expect(page.getByRole('heading', { name: 'Photo ideas' })).toBeVisible();
+      await page.getByRole('button', { name: /^Compare Twilight/ }).first().tap({position: {x: 40, y: 55}});
+      await expect(page.getByRole('dialog').getByRole('slider')).toBeVisible();
       await check(page, 'ideas-' + width);
+      await page.keyboard.press('Escape');
     }
     await nav.getByRole('link', { name: 'Marketing Studio home' }).tap();
     await page.getByRole('link', { name: 'Back to dashboard' }).tap();
@@ -161,6 +162,50 @@ for (const [role, width, height] of [
     expect(errors).toEqual([]);
   });
 }
+for (const [width, height, theme] of [
+  [1366, 560, 'dark'],
+  [1280, 800, 'light'],
+  [390, 844, 'dark'],
+  [320, 640, 'light'],
+  [900, 760, 'dark'],
+] as const) {
+  test('property desk navigation and comparison draft ' + width, async ({ page, baseURL }) => {
+    const { errors, drafts } = await setup(page, baseURL, 'client');
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(mode => localStorage.setItem('theme', mode), theme);
+    await page.goto('/marketing-studio/social');
+    const nav = page.getByRole('navigation', { name: 'Marketing Studio', exact: true });
+    for (const [name, link] of [
+      ['Social Studio', 'Social Media Studio'],
+      ['Print Studio', 'Print Studio'],
+      ['Listing Studio', 'Listings'],
+    ]) {
+      if (name !== 'Social Studio') await nav.getByRole('link', { name: link, exact: true }).click();
+      await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
+      await expect(nav).toHaveCount(1);
+      if (name === 'Social Studio') await expect(page.getByRole('heading', {name:'This week'})).toBeVisible();
+      if (name === 'Listing Studio') await expect(page.getByRole('slider')).toHaveCount(12);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.all(Array.from(document.images, img => img.loading !== 'lazy' ? img.decode() : undefined));
+      });
+      await check(page, name.split(' ')[0] + '-' + theme + '-' + width);
+    }
+    const input = page.getByRole('textbox', { name: 'Describe your edit' });
+    await input.fill('Change the sky');
+    await input.press('Enter');
+    const draft = page.getByRole('textbox', {name: 'Edit request'});
+    await expect(draft).toHaveValue('Change the sky');
+    await draft.fill('Stage the empty room');
+    await page.keyboard.press('Escape');
+    await expect(input).toHaveValue('Stage the empty room');
+    await page.reload();
+    await expect(input).toHaveValue('Stage the empty room');
+    expect(drafts).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+}
+
 test('old studio links redirect to listing without losing workspace or hash', async ({ page, baseURL }) => {
   const { errors } = await setup(page, baseURL, 'admin');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -171,9 +216,11 @@ test('old studio links redirect to listing without losing workspace or hash', as
   await check(page, 'workspace');
   await page.goto('/ai-editing');
   await expect(page).toHaveURL(/marketing-studio\/listing$/);
-  await expect(page.getByRole('heading', { name: 'Luxury Listing Studio' })).toBeVisible();
-  await page.getByRole('textbox', { name: 'Ask Robbie about this listing' }).fill('Keep the existing roof');
-  await page.getByRole('button', { name: 'Send to Robbie' }).tap();
+  await expect(page.getByRole('heading', { name: 'Listing Studio', exact: true })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Describe your edit' }).fill('Keep the existing roof');
+  await page.getByRole('button', { name: 'Review your edit' }).tap();
+  await page.getByRole('button', { name: 'Open request in photo editor' }).tap();
+  await expect(page.getByRole('tab', { name: 'Image', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('textbox', { name: 'Describe your edit' })).toHaveValue(
     'Keep the existing roof',
   );
@@ -264,7 +311,7 @@ test('retry a listing before sending Robbie the selected photos, their order and
   await page.setViewportSize({ width: 390, height: 844 });
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const input = page.getByRole('textbox', {
-    name: 'Ask Robbie about this listing',
+    name: 'Describe your edit',
   });
   const prompt = 'Start in the foyer and move toward the garden';
   await page.goto('/marketing-studio');
@@ -294,13 +341,17 @@ test('retry a listing before sending Robbie the selected photos, their order and
   await page.reload();
   await expect(button('Restoring photos…')).toBeVisible();
   await input.fill(prompt);
-  for (const name of ['Photo', 'Video', 'Send to Robbie', 'Choose media'])
-    await expect(button(name)).toBeDisabled();
+  await expect(button('Review your edit')).toBeDisabled();
+  await expect(button('Restoring photos…')).toBeDisabled();
+  await button('New edit').tap();
+  for (const name of ['Photo editor', 'Video editor', 'Choose a listing photo'])
+    await expect(page.getByRole('menuitem', { name })).toBeDisabled();
+  await page.keyboard.press('Escape');
   await input.press('Enter');
   await expect(input).toHaveValue(prompt);
   release();
   await expect(button('Try again')).toBeVisible();
-  await expect(button('Send to Robbie')).toBeDisabled();
+  await expect(button('Review your edit')).toBeDisabled();
   offline = false;
   await button('Try again').tap();
   await expect(pill).toBeVisible();
@@ -323,7 +374,8 @@ test('retry a listing before sending Robbie the selected photos, their order and
       json: { data: { libraryVersion: 1, effects: [] } },
     }),
   );
-  await button('Video').tap();
+  await button('New edit').tap();
+  await page.getByRole('menuitem', { name: 'Video editor' }).tap();
   await expect(page.getByRole('dialog', { name: '8704 Margaret Lane' })).toBeVisible();
   await button('Use 4 photos').tap();
   await expect(page.getByRole('textbox', { name: 'Describe your edit' })).toHaveValue(prompt);

@@ -1,15 +1,15 @@
 import { useIsMobile } from '@/hooks/use-mobile';
-import { MobileSocialBack, MobileSocialHub } from './SocialMobile';
+import { MobileSocialBack } from './SocialMobile';
 import { canOpenMarketing } from '@/utils/listingStudio';
 import { lazy, Suspense, useState } from 'react';
-import { Link, NavLink, Navigate, Routes, Route, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, Routes, Route, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { CalendarDays, Link2, SquarePen, Zap } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { createDesign, type SocialFormat } from './editorModel';
-import { SocialFormats, SocialGallery } from './SocialGallery';
+import { SocialGallery } from './SocialGallery';
 import { socialFormats } from './templateArt';
+import { useStudioMedia } from '../media';
 import { Icon, MediaThumb } from './StudioParts';
 import {
   root,
@@ -28,12 +28,10 @@ import './studio.css';
 import './socialMobile.css';
 
 const Workspace = lazy(() => import('./StudioWorkspace'));
-const tabs = [
-  ['', SquarePen, 'Create'],
-  ['/calendar', CalendarDays, 'Calendar'],
-  ['/automations', Zap, 'Automations'],
-  ['/accounts', Link2, 'Accounts'],
-] as const;
+const Videos = lazy(() =>
+  import('../reels/VerticalGallery').then(({ VerticalGallery }) => ({ default: VerticalGallery })),
+);
+const sections = { calendar: 'Calendar', automations: 'Automations', accounts: 'Accounts' };
 export default function SocialStudio() {
   const { user, role, isImpersonating } = useAuth();
   if (!user?.id || !canOpenMarketing(user.role ?? role, isImpersonating, user.isActive))
@@ -41,9 +39,21 @@ export default function SocialStudio() {
   return <StudioShell key={user.id} scope={String(user.id)} />;
 }
 export function StudioShell({ scope }: { scope: string }) {
-  const mobile = useIsMobile();
   const [params] = useSearchParams();
-  const gallery = params.has('format') && !params.has('view');
+  const { pathname } = useLocation();
+  if (params.get('format') === 'vertical-videos' && pathname.replace(/\/$/, '') === root)
+    return (
+      <div className="sg-video-page">
+        <Suspense fallback={<p role="status">Loading vertical videos…</p>}>
+          <Videos />
+        </Suspense>
+      </div>
+    );
+  return <SocialPages scope={scope} />;
+}
+
+function SocialPages({ scope }: { scope: string }) {
+  const mobile = useIsMobile();
   const { data, hasNextPage, fetchNextPage, isFetching, error, refetch } = useInfiniteQuery({
     queryKey: ['social', scope, 'posts'],
     initialPageParam: 1,
@@ -54,7 +64,6 @@ export function StudioShell({ scope }: { scope: string }) {
     gcTime: 0,
   });
   const posts = [...new Map((data?.pages.flat() ?? []).map((post) => [post.id, post])).values()];
-  const ready = posts.filter((p) => p.status === 'manual_ready').length;
   return (
     <div className="ss-shell">
       <Routes>
@@ -69,22 +78,12 @@ export function StudioShell({ scope }: { scope: string }) {
         <Route
           path="*"
           element={
-            <div className={mobile ? 'sg-shell-mobile' + (gallery ? ' sg-full-page' : '') : styles.page}>
-              {(!mobile || !gallery) && (
-                <StudioSwitcher label="Social Media Studio">
-                  {tabs.map(([path, TabIcon, label]) => (
-                    <NavLink key={label} end to={root + path}>
-                      <TabIcon size={17} aria-hidden="true" />
-                      {label}
-                      {path === '/calendar' && ready > 0 && <b>{ready}</b>}
-                    </NavLink>
-                  ))}
-                </StudioSwitcher>
-              )}
+            <div className={styles.page}>
+              <StudioSwitcher />
               {mobile && (
                 <Routes>
-                  {tabs.slice(1).map(([path, , title]) => (
-                    <Route key={path} path={path.slice(1)} element={<MobileSocialBack title={title} />} />
+                  {Object.entries(sections).map(([path, title]) => (
+                    <Route key={path} path={path} element={<MobileSocialBack title={title} />} />
                   ))}
                   <Route path="*" element={null} />
                 </Routes>
@@ -95,7 +94,17 @@ export function StudioShell({ scope }: { scope: string }) {
                 </button>
               )}
               <Routes>
-                <Route index element={<Home scope={scope} posts={posts} />} />
+                <Route
+                  index
+                  element={
+                    <Home
+                      scope={scope}
+                      posts={posts}
+                      calendarLoading={!data && !error}
+                      calendarFailed={!!error}
+                    />
+                  }
+                />
                 <Route
                   path="calendar"
                   element={
@@ -119,27 +128,46 @@ export function StudioShell({ scope }: { scope: string }) {
   );
 }
 
-function Home({ scope, posts }: { scope: string; posts: Post[] }) {
+function Home({
+  scope,
+  posts,
+  calendarLoading,
+  calendarFailed,
+}: {
+  scope: string;
+  posts: Post[];
+  calendarLoading: boolean;
+  calendarFailed: boolean;
+}) {
   const mobile = useIsMobile();
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
+  const { selection } = useStudioMedia();
+  const chosen = socialFormats.find((k) => k === params.get('format'));
   const format =
-    socialFormats.find((k) => k === params.get('format')) ??
-    (params.get('create') === 'carousel' ? 'carousel' : 'post');
-  const hub =
-    mobile && !params.has('format') && !params.has('create') && !params.has('view') && !params.has('robbie');
-  const screen = hub
-    ? 'home'
-    : params.get('view') ||
-      (params.has('create') || (params.has('listing') && !params.has('format')) ? 'listing' : 'ideas');
+    chosen && chosen !== 'vertical-videos'
+      ? chosen
+      : params.get('create') === 'carousel'
+        ? 'carousel'
+        : 'post';
+  const screen =
+    params.get('view') ||
+    (params.has('create') || (params.has('listing') && !params.has('format'))
+      ? 'listing'
+      : chosen
+        ? 'ideas'
+        : 'home');
+  const hub = screen === 'home';
+  const requested = params.get('listing');
   function showView(view: string) {
     const next = new URLSearchParams(params);
-    next.set('format', format);
+    if (!hub) next.set('format', format);
+    const shoot = selection.find((item) => item.listingId)?.listingId;
+    if (shoot) next.set('listing', shoot);
     next.set('view', view);
     next.delete('create');
     setParams(next);
   }
-  const requested = params.get('listing');
   const target = useQuery({
     queryKey: ['social', scope, 'selected', requested],
     queryFn: () => studio.listing(requested!),
@@ -218,49 +246,36 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
       setSaving(false);
     }
   }
-  if (hub)
-    return (
-      <>
-        <MobileSocialHub
-          drafts={drafts.data ?? []}
-          posts={posts}
-          loading={drafts.isLoading}
-          failed={drafts.isError}
-          retry={drafts.refetch}
+  const gallery = screen !== 'listing' && screen !== 'recent';
+  return (
+    <div className={gallery ? 'social-desk' : 'ss-page sg-page'}>
+      {gallery && (
+        <SocialGallery
+          key={hub ? 'home' : format}
+          scope={scope}
+          format={hub ? 'home' : format}
           recent={() => {
             setDraftPage(1);
             showView('recent');
           }}
-        />
-        <nav className="sg-manage" aria-label="Manage publishing">
-          {tabs.slice(1).map(([path, TabIcon, label]) => (
-            <Link key={path} to={root + path}>
-              <TabIcon size={18} />
-              {label}
-            </Link>
-          ))}
-        </nav>
-      </>
-    );
-  return (
-    <div className={format === 'vertical-videos' ? 'sg-video-page' : 'ss-page sg-page'}>
-      {(!mobile || format === 'vertical-videos') && <SocialFormats format={format} />}
-      {format !== 'vertical-videos' && screen !== 'listing' && screen !== 'recent' && (
-        <SocialGallery
-          key={format}
-          scope={scope}
-          format={format}
-          recent={() => showView('recent')}
           listing={() => showView('listing')}
           blank={() => openBlank(true)}
+          desk={{
+            posts,
+            drafts: drafts.data || [],
+            loading: drafts.isLoading,
+            failed: drafts.isError,
+            retry: drafts.refetch,
+            calendarLoading,
+            calendarFailed,
+          }}
         />
       )}
-      {format !== 'vertical-videos' &&
-        (screen === 'listing' || screen === 'recent') &&
+      {!gallery &&
         (mobile ? (
           <MobileSocialBack title={screen === 'recent' ? 'My designs' : 'From a listing'} />
         ) : (
-          <button className="ss-btn sg-back" onClick={() => showView('ideas')}>
+          <button className="ss-btn sg-back" onClick={() => showView(chosen ? 'ideas' : 'home')}>
             <Icon name="ArrowLeft" />
             Back to ideas
           </button>
@@ -270,7 +285,7 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
           {error}
         </p>
       )}
-      {format !== 'vertical-videos' && screen === 'listing' && (
+      {screen === 'listing' && (
         <>
           <div className="ss-lead">
             <div>
@@ -409,7 +424,7 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
           </div>
         </>
       )}
-      {format !== 'vertical-videos' && (screen === 'listing' || screen === 'recent') && (
+      {(screen === 'listing' || screen === 'recent') && (
         <>
           <div className="ss-between">
             <h2>Recent designs</h2>
@@ -459,9 +474,19 @@ function Home({ scope, posts }: { scope: string; posts: Post[] }) {
       )}
       <Dialog open={blank} onOpenChange={openBlank}>
         <DialogContent className="ss-shell">
-          <DialogTitle>Start from scratch</DialogTitle>
+          <DialogTitle>Create a design</DialogTitle>
           <DialogDescription>Choose a format. Add your own text and media in the editor.</DialogDescription>
           <div className="ss-stack">
+            <button
+              className="ss-btn"
+              onClick={() => {
+                openBlank(false);
+                showView('listing');
+              }}
+            >
+              <Icon name="Images" /> From a listing
+            </button>
+            <p>Start from scratch</p>
             {Object.entries({
               image: 'Square post · 1080 × 1080',
               carousel: 'Carousel · 1080 × 1350',

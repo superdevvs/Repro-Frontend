@@ -1,0 +1,191 @@
+.desk{
+  --iris:#823ab9;
+  --field:#faf6ff;
+  --field-ink:#685574;
+  --space:14px;
+  padding-bottom:70px;
+  color:var(--desk-ink);
+  font:500 13px/1.35 Inter,system-ui,sans-serif;
+}
+:global(.dark) .desk{
+  --iris:#d8b8f5;
+  --field:#201b26;
+  --field-ink:#ded9e5;
+}
+.header,.tools,.header :is(button,a),.tools :is(button,label),.dock>div,.dock :is(a,button),.prompt,.notice,.search:not([hidden]){
+  display:flex;
+  align-items:center;
+  gap:7px;
+}
+.header{
+  height:73px;
+  gap:12px;
+}
+.header h1{
+  flex:1;
+  font-weight:680;
+  font-size:23px;
+  letter-spacing:-.047em;
+  white-space:nowrap;
+}
+.header :is(button,a),.tools :is(button,label){
+  justify-content:center;
+  min-height:37px;
+  min-width:36px;
+  border-radius:10px;
+  white-space:nowrap;
+}
+.desk :is(button,a):focus-visible{
+  outline:2px solid var(--desk-accent);
+  outline-offset:2px;
+}
+.header :is(button,a):hover,.dock>div :is(button,a):hover{
+  background:color-mix(in srgb,var(--desk-muted) 12%,transparent);
+}
+.shoot,.history {
+  border:1px solid var(--desk-line);
+  padding:0 12px;
+}
+.shoot{
+  max-width:min(28vw,265px);
+  padding:4px 10px 4px 6px;
+  background:color-mix(in srgb,var(--desk-muted) 9%,transparent);
+}
+.shoot span{
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.shoot img {width:26px;height:26px;border-radius:7px;object-fit:cover}
+.shoot :is(img,svg) {flex:none}
+.shoot small {flex:none;font-size:11px;color:var(--desk-muted)}
+.shoot svg:last-child {color:var(--desk-muted)}
+.header .create,.header .create:hover {background:var(--desk-accent);color:var(--desk-on-accent);font-weight:580;padding:0 15px}
+.header .create:hover{filter:brightness(1.1)}
+.tools{padding-bottom:11px;gap:8px}
+.tools .shoot{max-width:52%;min-height:35px}
+.tools .shoot img {width:24px;height:24px}
+.filter{position:relative;margin-left:auto;color:var(--desk-muted)}
+.filter select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.filter:focus-within {outline:2px solid var(--desk-accent)}
+.notice,.search{padding:10px 14px;background:var(--desk-panel);border:1px solid var(--desk-line);border-radius:12px;margin-bottom:12px}
+.notice{flex-wrap:wrap;gap:14px}
+.notice button{text-decoration:underline;text-underline-offset:3px;min-height:34px}
+.search input{background:transparent;flex:1;min-width:0;outline:0}
+.search:focus-within{border-color:var(--desk-accent)}
+.grid,.column {display:grid;align-items:start;gap:var(--space)}
+.column{min-width:0;grid-template-columns:minmax(0,1fr)}
+.dock{
+  position:fixed;
+  bottom:max(18px,env(safe-area-inset-bottom));
+  left:calc(50% + var(--desk-rail) / 2);
+  transform:translateX(-50%);
+  width:min(960px,calc(100vw - var(--desk-rail) - 30px));
+  display:grid;
+  align-items:center;
+  grid-template-columns:minmax(0,1fr) minmax(228px,38%) minmax(0,1fr);
+  gap:9px;
+  padding:7px 9px;
+  border-radius:34px;
+  border:1px solid var(--desk-line);
+  background:color-mix(in srgb,var(--desk-panel) 96%,transparent);
+  box-shadow:0 6px 30px #0003;
+  backdrop-filter:blur(20px);
+  z-index:32;
+}
+.dock>div{justify-content:space-around;gap:0}
+.dock>div :is(button,a){
+  min-height:42px;
+  flex:1;
+  justify-content:center;
+  border-radius:24px;
+  padding-inline:10px;
+  white-space:nowrap;
+}
+.dock>div button[aria-pressed=true]{background:color-mix(in srgb,var(--iris) 14%,transparent);color:var(--iris)}
+.prompt{
+  position:relative;
+  background:var(--field);
+  color:var(--field-ink);
+  height:48px;
+  min-width:0;
+  padding:0 5px 0 8px;
+  border-radius:26px;
+  border:1px solid #ba92df;
+  box-shadow:0 0 12px #b686ff30;
+}
+.prompt:focus-within{
+  border-color:var(--iris);
+  box-shadow:0 0 15px #b686ff66;
+}
+.prompt input{
+  min-width:0;
+  flex:1;
+  font-size:15px;
+  background:none;
+  font-weight:400;
+  outline:0;
+  color:var(--desk-ink);
+  caret-color:var(--iris);
+  padding:0 0 0 4px;
+  border-left:1px solid transparent;
+}
+.prompt input:placeholder-shown:not(:focus){border-color:var(--iris)}
+.prompt input::placeholder{color:var(--field-ink)}
+.prompt button{
+  width:36px;
+  height:36px;
+  flex:none;
+  border-radius:50%;
+  justify-content:center;
+  background:#d8b8f5;
+  color:#21132e;
+}
+.prompt button:hover{background:#e6caff}
+.icon{position:relative;flex:none}
+.icon i {position:absolute;top:-2px;right:0;font:14px/1 Georgia,serif;color:var(--iris)}
+.icon i:nth-of-type(2){font-size:9px;right:-4px;top:8px}
+.icon i:last-child{font-size:9px;left:-3px;top:auto;bottom:2px}
+@media(prefers-reduced-motion:no-preference) {
+  .icon{animation:arrive .65s backwards}
+  .icon i{animation:glint .85s .25s both}
+  @keyframes arrive {from{opacity:0;transform:scale(.35)}70%{opacity:1;transform:scale(1.12)}to{transform:none}}
+  @keyframes glint {from{opacity:0;transform:scale(.1) rotate(-45deg)}60%{transform:scale(1.35)}to{opacity:1;transform:none}}
+}
+@media(max-width:985px){
+  .dock{gap:4px;grid-template-columns:minmax(0,1fr) minmax(200px,34%) minmax(0,1fr)}
+  .dock>div button{padding-inline:5px;font-size:12px;gap:4px}
+  .header{gap:8px}
+  .prompt input{font-size:13px}
+}
+@media(max-width:860px){.dock>div button svg{display:none}}
+@media(max-width:767px),(max-height:500px) and (max-width:1024px){
+  .desk{--space:9px;padding-bottom:0;font-size:12px}
+  .header{height:56px;gap:4px}
+  .header h1{font-size:clamp(18px,5.3vw,24px)}
+  .header a:first-child {min-width:29px;margin-right:2px}
+  .header .history{border:0;padding:0}
+  .header .create{padding:0;width:36px;border-radius:12px}
+  .shoot small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .search input{font-size:16px}
+  .dock{
+    width:min(calc(100vw - 24px),545px);
+    grid-template-columns:clamp(72px,20vw,100px) minmax(0,1fr) clamp(72px,20vw,100px);
+    padding:7px;
+    bottom:max(12px,env(safe-area-inset-bottom));
+  }
+  .dock>div a{padding:0;flex-direction:column;gap:4px;font-size:10.5px;min-height:46px}
+  .prompt{padding-left:3px;gap:2px}
+  .prompt input{font-size:16px;letter-spacing:-.04em;padding-left:2px}
+  .prompt input::placeholder{font-size:clamp(11px,3vw,12px);letter-spacing:-.02em}
+  .prompt button{width:32px;height:32px}
+  .icon{transform:scale(.84)}
+  .dock:has(.prompt:focus-within){display:flex}
+  .dock:has(.prompt:focus-within)>div{display:none}
+  .prompt:focus-within{flex:1}
+}
+@media(max-width:365px){
+  .dock{width:calc(100vw - 12px);gap:0;padding:5px}
+  .prompt:not(:focus-within) .icon{width:30px}
+  .prompt:not(:focus-within) button{width:29px;height:29px}
+}

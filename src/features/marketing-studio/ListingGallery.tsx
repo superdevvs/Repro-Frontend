@@ -1,67 +1,29 @@
 import { lazy, Suspense, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Bookmark, ChevronLeft, Clapperboard, Images, Search } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { ChevronLeft, Images } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { useShootFiles } from '@/hooks/useShootFiles';
 import { getMediaImageUrl } from '@/components/shoots/tabs/media/mediaPreviewUtils';
-import { editLabels, type EditTool } from '@/services/lightboxAiEdits';
+import { ListingDesk, type ClientEdits } from './ListingDesk';
+import { listingIdeas, type ListingPreset } from './ListingIdeas';
 import { studio, type Listing } from './social/studioApi';
 import { useStudioMedia, type StudioMediaItem } from './media';
-import { ListingComparison } from './ListingComparison';
 import s from './Listing.module.css';
 
 const Viewer = lazy(() => import('@/components/shoots/tabs/media/MediaViewer').then(m => ({ default: m.MediaViewer })));
 
-const photosByTool: Record<EditTool, string> = {
-  twilight: '/studio-assets/listing-studio/twilight.png',
-  'virtual-staging': '/studio-assets/listing-studio/staging-bedroom-v2.webp',
-  declutter: '/studio-assets/listing-studio/declutter-kitchen-v2.webp',
-  'green-grass': '/studio-assets/listing-studio/grass-farmhouse-v2.webp',
-  'sky-replacement': '/studio-assets/selected-shoot.webp',
-  'golden-hour': '/images/lightbox-edits/golden-hour-exterior.webp',
-  'extend-vertically': '/studio-assets/workflow-reel-generator.webp',
-  holiday: '/images/lightbox-edits/holiday.webp',
-};
-
-const ideas: { key: EditTool; category: string; description: string }[] = [
-  { key: 'twilight', category: 'Exterior', description: 'Bring out the windows and turn daylight into dusk.' },
-  { key: 'virtual-staging', category: 'Interior', description: 'Furnish an empty room in a style you choose.' },
-  { key: 'declutter', category: 'Interior', description: 'Remove distracting items from a room.' },
-  { key: 'green-grass', category: 'Exterior', description: 'Refresh a dry lawn within its existing borders.' },
-  { key: 'sky-replacement', category: 'Exterior', description: 'Replace an overcast sky with a clear one.' },
-  { key: 'golden-hour', category: 'Lighting', description: 'Warm up a scene with soft late afternoon light.' },
-  { key: 'extend-vertically', category: 'Framing', description: 'Extend a landscape photo for a portrait layout.' },
-];
-
-type Preset = EditTool | 'holiday-image' | 'holiday-video';
-
-function bookmarks(key: string): EditTool[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(key) || '[]');
-    return ideas.filter(idea => Array.isArray(list) && list.includes(idea.key)).map(idea => idea.key);
-  } catch { return []; }
-}
-
-export function ListingGallery({ scope }: { scope: string }) {
+export function ListingGallery({ scope, client }: { scope: string; client?: ClientEdits }) {
   const [params, setParams] = useSearchParams();
   const id = params.get('listing');
-  const holiday = params.get('preset') === 'holiday';
-  const motion = params.get('output') === 'video';
   const { user } = useAuth();
-  const { selection, openMedia, restoring } = useStudioMedia();
-  const photos = selection.filter(item => item.listingId && item.fileId);
-  const current = photos[0];
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('All');
-  const key = 'listing-ideas:' + scope + ':' + user?.role;
-  const [saved, setSaved] = useState(() => bookmarks(key));
-  const [temporary, setTemporary] = useState(false);
-  const [hero, setHero] = useState<EditTool>('twilight');
+  const { selection, openMedia, restoring, recovery, clearMedia } = useStudioMedia();
   const requested = params.get('preset');
-  const preset: Preset | undefined = holiday ? motion ? 'holiday-video' : 'holiday-image' : ideas.find(i => i.key === requested)?.key;
-  const choose = (photo?: StudioMediaItem, tool?: Preset) => setParams(previous => {
+  const preset: ListingPreset | undefined = requested === 'holiday'
+    ? params.get('output') === 'video' ? 'holiday-video' : 'holiday-image'
+    : listingIdeas.find(idea => idea.tool === requested)?.tool;
+  const choose = (photo?: StudioMediaItem, tool?: ListingPreset) => setParams(previous => {
     const next = new URLSearchParams(previous);
     next.set('tab', 'listing');
     if (photo?.listingId) next.set('listing', photo.listingId); else next.delete('listing');
@@ -71,94 +33,52 @@ export function ListingGallery({ scope }: { scope: string }) {
     if (tool === 'holiday-video') next.set('output', 'video'); else next.delete('output');
     return next;
   });
-  const launch = (tool?: Preset, replace = false) => {
-    if (current && !replace) { choose(current, tool); return; }
-    openMedia({ max: 1, shootsOnly: true, onApply: items => choose(items[0], tool) });
+  const launch = (replace = false) => {
+    const current = selection.find(item => item.listingId && item.fileId);
+    if (!replace && current && !recovery) { choose(current, preset); return; }
+    openMedia({ max: 1, shootsOnly: true, onApply: ([item]) => {
+      if (item?.fileId && item.listingId) choose(item, preset);
+    } });
   };
   const selected = useQuery({
     queryKey: ['marketing', scope, user?.role, 'released-listing', id],
     queryFn: () => studio.listing(id!),
     enabled: !!id, gcTime: 0, retry: false,
   });
-  const toggleSaved = (tool: EditTool) => {
-    const next = saved.includes(tool) ? saved.filter(v => v !== tool) : [...saved, tool];
-    setSaved(next);
-    try { localStorage.setItem(key, JSON.stringify(next)); } catch { setTemporary(true); }
-  };
-  const visible = ideas.filter(idea => (category === 'All' || category === idea.category || (category === 'Saved' && saved.includes(idea.key))) &&
-    search.trim().toLowerCase().split(/\s+/).every(word => [editLabels[idea.key], idea.description, idea.category].join(' ').toLowerCase().includes(word)));
+  if (!id && !preset) return <ListingDesk {...{ scope, client, choose }} />;
+  if (!id) return <section aria-label="Listing photos" className={s.listing}>
+    <div>
+      <button className={s.link} onClick={() => choose()}><ChevronLeft size={16} />All ideas</button>
+      <h1>{requested === 'holiday' ? 'Christmas weather' : listingIdeas.find(idea => idea.tool === preset)?.title}</h1>
+      <p>{preset === 'holiday-video' ? 'Choose an exterior to review the photo and video settings.' :
+        'Choose a released photo and review the available AI edits before generating.'}</p>
+    </div>
+    {recovery && <div role="alert">{recovery.message} <Button onClick={recovery.retry}>Retry</Button>
+      <Button onClick={clearMedia}>Clear selection</Button></div>}
+    <div className={s.actions}>
+      <Button variant="outline" disabled={restoring} onClick={() => launch(true)}><Images size={16} />Select shoot</Button>
+      <Button disabled={restoring} onClick={() => launch()}>Continue</Button>
+    </div>
+  </section>;
 
   return <section aria-label="Listing photos" className={s.listing}>
-    {id ? <>
       <div className={s.row}>
         <div>
           <button className={s.link} onClick={() => choose()}><ChevronLeft size={16} />All ideas</button>
           <h1>{!selected.isError && selected.data?.address || 'Listing photos'}</h1>
           <p>{preset ? 'Choose a photo to review this edit. Available tools depend on the photo.' : 'Choose a photo to review available edits and variations.'}</p>
         </div>
-        <Button variant="outline" onClick={() => launch(preset, true)}><Images size={16} />Change photo</Button>
+        <Button variant="outline" onClick={() => launch(true)}><Images size={16} />Change photo</Button>
       </div>
       {selected.isPending && <p role="status">Loading listing…</p>}
       {selected.isError && <div role="alert">This listing is unavailable. <Button variant="outline" onClick={() => void selected.refetch()}>Retry</Button></div>}
       {!selected.isError && selected.data && <ListingPhotos key={id + params.get('file') + preset} listing={selected.data}
         initialFile={params.get('file') || undefined} preset={preset} />}
-    </> : <>
-      <div className={s.row}>
-        <h1>Edit listing photos</h1>
-        <Link className={s.link} to={'/marketing-studio/social?format=vertical-videos' + (current?.listingId ? '&listing=' + encodeURIComponent(current.listingId) : '')}>
-          <Clapperboard size={16} />Vertical videos<ArrowRight size={15} />
-        </Link>
-      </div>
-      <div className={s.launch}>
-        <div className={s.composer}>
-          <h2>{holiday ? 'Christmas weather' : 'Start with a listing photo'}</h2>
-          <p>{holiday ? (motion ? 'Choose an exterior to review the photo and video settings.' : 'Choose an exterior to review the holiday settings.') :
-            'Choose a released photo and review the available AI edits before generating.'}</p>
-          <div className={s.actions}>
-            <Button variant="outline" disabled={restoring} onClick={() => openMedia({ max: 1, shootsOnly: true })}>
-              {current ? <img src={current.thumbnail} alt="" /> : <Images size={16} />}
-              <span>{restoring ? 'Restoring photos…' : current?.address || 'Select shoot'}</span>
-            </Button>
-            {!holiday && <select aria-label="Photo edit" value={hero} onChange={e => setHero(e.target.value as EditTool)}>
-              {ideas.map(i => <option value={i.key} key={i.key}>{editLabels[i.key]}</option>)}
-            </select>}
-            <Button className={s.primary} disabled={restoring} onClick={() => launch(holiday ? preset : hero)}>
-              Continue<ArrowRight size={16} />
-            </Button>
-          </div>
-        </div>
-        {!holiday && hero === 'twilight' ? <ListingComparison /> : <button className={s.feature} onClick={() => launch(holiday ? preset : hero)} aria-label="Review this edit">
-          <img src={photosByTool[holiday ? 'holiday' : hero]} alt="" />
-          <span>{holiday ? 'Christmas weather' : editLabels[hero]} · Example</span>
-        </button>}
-      </div>
-      <div className={s.row}>
-        <h2>Photo ideas</h2>
-        <label className={s.search}><Search size={17} />
-          <input aria-label="Search photo ideas" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search ideas" /></label>
-      </div>
-      <div className={s.filters} role="group" aria-label="Photo idea category">
-        {['All', 'Interior', 'Exterior', 'Lighting', 'Framing', 'Saved'].map(value =>
-          <button key={value} aria-pressed={value === category} onClick={() => setCategory(value)}>{value}</button>)}
-      </div>
-      {temporary && <p role="status">Bookmarks will last for this visit only.</p>}
-      {visible.length > 0 ? <div className={s.grid}>
-        {visible.map(idea => <article className={s.idea} key={idea.key}>
-          <button className={s.card} onClick={() => launch(idea.key)}>
-            <img src={photosByTool[idea.key]} alt="" loading="lazy" />
-            <strong>{editLabels[idea.key]}</strong><span>{idea.description}</span>
-          </button>
-          <button className={s.save} aria-pressed={saved.includes(idea.key)} aria-label={'Bookmark ' + editLabels[idea.key]} onClick={() => toggleSaved(idea.key)}>
-            <Bookmark size={17} fill={saved.includes(idea.key) ? 'currentColor' : 'none'} /></button>
-        </article>)}
-      </div> : <p>{category === 'Saved' && !saved.length ? 'Bookmark an idea to find it here.' : 'No matching ideas.'}
-        <Button variant="link" onClick={() => { setSearch(''); setCategory('All'); }}>Browse all</Button></p>}
-    </>}
   </section>;
 }
 
 function ListingPhotos({ listing, initialFile, preset }: {
-  listing: Listing; initialFile?: string; preset?: Preset;
+  listing: Listing; initialFile?: string; preset?: ListingPreset;
 }) {
   const { role } = useAuth();
   const [activeId, setActive] = useState<string | undefined>(initialFile);

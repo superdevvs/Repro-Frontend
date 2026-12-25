@@ -1,20 +1,22 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { StudioShootPill } from './StudioSwitcher';
+import { DeskHeader } from './DeskHeader';
+import { PrintDesk } from './PrintDesk';
+import type { Listing } from './social/studioApi';
+import type { ProjectInfo } from './studioProject';
 import {
   ArrowRight,
+  Bookmark,
+  SlidersHorizontal,
   ChevronLeft,
   ChevronRight,
   Eye,
-  FolderOpen,
   LayoutGrid,
   List,
-  PanelsTopLeft,
   Pause,
   Play,
   Search,
-  X,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { createArt, formats, dimensions, keys, type Brand, type Format, type Project } from './printModel';
@@ -27,8 +29,9 @@ import { spreadFor } from './publications/layout';
 import { publicationFonts } from './publications/typography';
 import './publications/publication.css';
 import './PrintGallery.css';
+import './PrintDesk.css';
 
-type Choice = {
+export type Choice = {
   group: string;
   title: string;
   sub: string;
@@ -37,12 +40,21 @@ type Choice = {
   pages: number;
 };
 const labels = ['Flyers', 'Postcards', 'Slides', 'Motion decks', 'Property books'];
-const phoneFormats = [
-  ['Flyers', 'US Letter'],
-  ['Postcards', '6 × 4 in'],
-  ['Slides', 'Presentation'],
-  ['Books', 'Property book'],
-] as const;
+const phoneFormats: Record<string, string> = {
+  Flyers: 'Flyers US Letter', Postcards: 'Postcards 6 × 4 in', Slides: 'Slides Presentation',
+  'Property books': 'Books Property book',
+};
+function templateId(choice: Choice) {
+  return choice.group + ':' + (choice.key || choice.collection?.id);
+}
+function readBookmarks(key: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((entry) => typeof entry === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 const styles: Record<string, string[]> = {
   Minimal: ['modern', 'monochrome', 'terrace', 'corner', 'note', 'update', 'postcard', 'Framed', 'Classic'],
   Luxury: [
@@ -208,9 +220,9 @@ function Card({
   sub,
   click,
   peek,
-  aria,
+  bookmark,
 }: {
-  aria?: string;
+  bookmark: ReactNode;
   children: ReactNode;
   title: string;
   sub: string;
@@ -219,7 +231,7 @@ function Card({
 }) {
   return (
     <article className="pg-item">
-      <button onClick={click} aria-label={aria} className="pg-tile">
+      <button onClick={click} className="pg-tile">
         {children}
         <span>
           <strong>{title}</strong>
@@ -227,6 +239,7 @@ function Card({
         </span>
         {!peek && <ArrowRight size={16} />}
       </button>
+      {bookmark}
       {peek && (
         <button className="pg-peek" onClick={peek} aria-label={'Preview ' + title} title="Preview">
           <Eye size={17} />
@@ -238,6 +251,9 @@ function Card({
 
 type Props = {
   scope: string;
+  agent?: string;
+  cloud?: ProjectInfo[];
+  listing?: Listing;
   brand: Brand;
   projects: Project[];
   tab: string;
@@ -245,7 +261,7 @@ type Props = {
   start: (key: Format) => void;
   edit: (id: string) => void;
 };
-export function PrintGallery({ scope, brand, projects, tab, navigate, start, edit }: Props) {
+export function PrintGallery({ scope, brand, projects, tab, navigate, start, edit, agent, cloud, listing }: Props) {
   const phone = useIsMobile();
   const [typeReady, setTypeReady] = useState(!document.fonts);
   useEffect(() => {
@@ -260,7 +276,28 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
   }, []);
   const [searchOpen, setSearchOpen] = useState(tab === 'Templates');
   const [style, setStyle] = useState('Featured');
-  const { openMedia, selection } = useStudioMedia();
+  const { selection } = useStudioMedia();
+  const storageKey = 'marketing:print:bookmarks:' + scope;
+  const [saved, setSaved] = useState(() => readBookmarks(storageKey));
+  const [temporary, setTemporary] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const bookmark = (choice: Choice) => {
+    const id = templateId(choice);
+    const marked = saved.includes(id);
+    return (
+      <button className="pd-save" aria-label={'Save ' + choice.title} aria-pressed={marked}
+        onClick={() => {
+          const next = marked ? saved.filter((v) => v !== id) : [...saved, id];
+          setSaved(next);
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(next));
+            setTemporary(false);
+          } catch { setTemporary(true); }
+        }}>
+        <Bookmark size={15} fill={marked ? 'currentColor' : 'none'} />
+      </button>
+    );
+  };
   const [params] = useSearchParams(),
     go = useNavigate();
   const [preview, setPreview] = useState<Choice>(),
@@ -272,14 +309,8 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
     [compact, setCompact] = useState(false);
   const all = useMemo(() => catalog(), []);
   const home = tab === 'Overview';
-  const recent = projects
-    .filter((p) => !p.archived)
-    .sort((a, b) => b.modified - a.modified)
-    .slice(0, 6);
-  const featured = ['folio', 'opening', 'residence', 'dusk', 'rooms'].map(
-    (id, i) => all.find((o) => o.group === labels[i] && (o.key === id || o.collection?.id === id))!,
-  );
-  const active = tab === 'Templates' ? filter : tab;
+  const mixed = tab === 'Templates' || home;
+  const active = mixed ? filter : tab;
   const categories = [
     'Featured',
     ...Object.keys(styles).filter((t) => all.some((c) => c.group === active && matchesStyle(c, t))),
@@ -287,7 +318,8 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
   const list = all.filter(
     (o) =>
       (active === 'All' || o.group === active) &&
-      (!phone || matchesStyle(o, style)) &&
+      (!savedOnly || saved.includes(templateId(o))) &&
+      matchesStyle(o, style) &&
       [o.title, o.group, o.sub, o.collection?.line, o.collection?.style]
         .join(' ')
         .toLowerCase()
@@ -315,7 +347,8 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
   };
   const render = (o: Choice) => (
     <Card
-      key={o.group + o.title}
+      key={templateId(o)}
+      bookmark={bookmark(o)}
       title={o.title}
       sub={
         phone && o.key && tab !== 'Templates'
@@ -350,140 +383,56 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
       </button>
     </div>
   );
+  const overview = home && !savedOnly && !searchOpen;
+  const groups = phone ? ['Flyers', 'Postcards', 'Slides', 'Property books'] : labels;
+  const reset = () => {
+    search('');
+    setFilter('All');
+    setStyle('Featured');
+    setSavedOnly(false);
+    setSearchOpen(false);
+  };
+  const toggleSearch = () => {
+    if (home && !savedOnly && !searchOpen) navigate('Templates');
+    else if (searchOpen) reset();
+    else setSearchOpen(true);
+  };
   return (
-    <div className="pg">
-      {phone ? (
-        <>
-          <header className={'pg-phone-head' + (home ? ' pg-index' : '')}>
-            {!home && (
-              <button aria-label="Back to Print Studio" onClick={() => navigate('Overview')}>
-                <ChevronLeft size={22} />
-              </button>
-            )}
-            <h1>{home ? 'Print Studio' : tab === 'Templates' ? 'All templates' : tab}</h1>
-            <button
-              aria-label={home ? 'Search all templates' : searchOpen ? 'Close search' : 'Search templates'}
-              onClick={() => {
-                if (home) navigate('Templates');
-                else {
-                  setSearchOpen(!searchOpen);
-                  search('');
-                }
-              }}
-            >
-              {!home && searchOpen ? <X size={20} /> : <Search size={20} />}
+    <>
+      <DeskHeader title="Print Studio" onSearch={toggleSearch} onProjects={() => navigate('Projects')}
+        createLabel="New design" onCreate={() => navigate('Templates')} />
+      <nav className="pd-tabs" aria-label="Print formats">
+        <div>
+          <button aria-pressed={overview} onClick={() => home ? reset() : navigate('Overview')}>
+            {phone ? 'All' : 'For you'}
+          </button>
+          {groups.map((group) => (
+            <button key={group} aria-label={phone ? phoneFormats[group] : undefined}
+              aria-pressed={tab === group && !savedOnly} onClick={() => tab === group ? reset() : navigate(group)}>
+              {group === 'Property books' ? <><span className="sr-only">Property books</span><span aria-hidden>Books</span></> : group}
             </button>
-            {home && (
-              <button aria-label="All studio projects" onClick={() => go('/marketing-studio?view=projects')}>
-                <FolderOpen size={20} />
-              </button>
-            )}
-          </header>
-          <StudioShootPill />
-        </>
+          ))}
+        </div>
+        {phone && <button aria-pressed={tab === 'Motion decks' && !savedOnly}
+          onClick={() => navigate('Motion decks')}>Motion decks</button>}
+        <button className="pd-saved" aria-pressed={savedOnly} onClick={() => {
+          reset();
+          setSavedOnly(!savedOnly);
+        }}>
+          <Bookmark size={16} fill={savedOnly ? 'currentColor' : 'none'} /> Saved
+        </button>
+        <button aria-label="Filter designs" aria-pressed={searchOpen} onClick={() => {
+          if (searchOpen) reset();
+          else setSearchOpen(true);
+        }}><SlidersHorizontal size={17} /></button>
+      </nav>
+      {temporary && <p role="status">Bookmarks are available for this visit only.</p>}
+      {overview ? (
+        <PrintDesk {...{ scope, agent, brand, cloud, projects, listing, all, navigate, choose, peek, edit, bookmark }} />
       ) : (
-        <header className="pg-head">
-          <div>
-            <h1>{home ? 'Print Studio' : tab === 'Templates' ? 'All templates' : tab}</h1>
-            <p>
-              {home
-                ? 'Choose a format to start a design.'
-                : 'Preview a design or open it to customize your own copy.'}
-            </p>
-          </div>
-          <div className="ps-flex">
-            <button onClick={() => openMedia({ min: 1, max: 40 })}>
-              {selection.length
-                ? selection.length + ' selected ' + (selection.length === 1 ? 'photo' : 'photos')
-                : 'Choose photos'}
-            </button>
-            {home && (
-              <button className="ps-blue" onClick={() => navigate('Templates')}>
-                <PanelsTopLeft size={16} />
-                Browse templates
-              </button>
-            )}
-          </div>
-        </header>
-      )}
-      {home ? (
-        <>
-          {phone && (
-            <div className="pg-phone-caption">
-              <h2>Choose a format</h2>
-              <button onClick={() => navigate('Projects')}>My projects</button>
-            </div>
-          )}
-          <div className="pg-grid pg-formats">
-            {(phone ? [featured[0], featured[1], featured[2], featured[4]] : featured).map((o, i) => (
-              <Card
-                key={o.group}
-                aria={phone ? phoneFormats[i].join(' ') : undefined}
-                title={phone ? phoneFormats[i][0] : o.group}
-                sub={phone ? phoneFormats[i][1] : all.filter((c) => c.group === o.group).length + ' designs'}
-                click={() => navigate(o.group)}
-              >
-                {phone && i < 3 ? (
-                  <div className="pg-stack">
-                    <Preview
-                      choice={o.key && i === 0 ? printChoices.find((c) => c.key === 'terrace')! : o}
-                      page={i === 0 ? 0 : 1}
-                      {...{ scope, brand, typeReady }}
-                    />
-                    <Preview choice={o} {...{ scope, brand, typeReady }} />
-                  </div>
-                ) : (
-                  <Preview choice={o} {...{ scope, brand, typeReady }} />
-                )}
-              </Card>
-            ))}
-          </div>
-          {phone && (
-            <div className="pg-phone-links">
-              <button onClick={() => navigate('Motion decks')}>
-                <Play size={17} />
-                Motion decks
-              </button>
-              <button onClick={() => navigate('Templates')}>
-                <PanelsTopLeft size={17} />
-                All templates
-              </button>
-            </div>
-          )}
-          <div className="pg-head pg-divider">
-            <h2>{recent.length ? 'Recent designs' : 'Featured designs'}</h2>
-            <button onClick={() => navigate(recent.length ? 'Projects' : 'Templates')}>
-              {recent.length ? 'All projects' : 'All designs'}
-              <ArrowRight size={15} />
-            </button>
-          </div>
-          <div className="pg-grid pg-compact">
-            {recent.length
-              ? recent.map((p) => (
-                  <Card
-                    key={p.id}
-                    aria={'Open ' + p.name}
-                    title={p.name || 'Untitled'}
-                    sub={formats[p.art.format].kind + ' · ' + new Date(p.modified).toLocaleDateString()}
-                    click={() => edit(p.id)}
-                  >
-                    <div className="pg-art">
-                      <PrintPreview small art={p.art} scope={scope} />
-                    </div>
-                  </Card>
-                ))
-              : [
-                  printChoices.find((o) => o.key === 'terrace')!,
-                  printChoices.find((o) => o.key === 'weekend')!,
-                  all.find((o) => o.collection?.id === 'architecture')!,
-                  printChoices.find((o) => o.key === 'brochure')!,
-                  printChoices.find((o) => o.key === 'card')!,
-                  all.find((o) => o.group === 'Property books' && o.collection?.id === 'table')!,
-                ].map(render)}
-          </div>
-        </>
-      ) : (
-        <>
+        <div className={'ps-root pd-catalog' + (phone ? ' ps-library-phone' : '')}>
+          <div className="pg">
+          {(tab === 'Templates' || savedOnly) && <h2>{savedOnly ? 'Saved designs' : 'All templates'}</h2>}
           {(!phone || searchOpen) && (
             <div className="pg-tools">
               <label className="ps-search">
@@ -497,7 +446,7 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
                   onChange={(e) => search(e.target.value)}
                 />
               </label>
-              {tab === 'Templates' && !phone && (
+              {mixed && !phone && (
                 <select aria-label="Format" value={filter} onChange={(e) => setFilter(e.target.value)}>
                   {['All', ...labels, 'More print'].map((t) => (
                     <option key={t} value={t}>
@@ -517,36 +466,28 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
               {mode}
             </div>
           )}
-          {phone && (
-            <div role="group" aria-label="Filter designs" className="pg-categories">
-              {(tab === 'Templates' ? ['All', ...labels, 'More print'] : categories).map((t) => (
+          {(phone || (searchOpen && !mixed)) && (
+            <div role="group" aria-label="Design filters" className="pg-categories">
+              {(mixed ? ['All', ...labels, 'More print'] : categories).map((t) => (
                 <button
                   key={t}
-                  aria-pressed={t === (tab === 'Templates' ? filter : style)}
-                  onClick={() => (tab === 'Templates' ? setFilter(t) : setStyle(t))}
+                  aria-pressed={t === (mixed ? filter : style)}
+                  onClick={() => (mixed ? setFilter(t) : setStyle(t))}
                 >
                   {t}
                 </button>
               ))}
-              {tab === 'Slides' && <button onClick={() => navigate('Motion decks')}>Motion decks</button>}
             </div>
           )}
           <div className={'pg-grid' + (compact ? ' pg-compact' : '')}>{list.map(render)}</div>
           {!list.length && (
             <div className="ps-empty">
-              <h2>No matching designs</h2>
-              <button
-                onClick={() => {
-                  search('');
-                  setFilter('All');
-                  setStyle('Featured');
-                }}
-              >
-                Clear filters
-              </button>
+              <h2>{savedOnly ? 'No saved designs here' : 'No matching designs'}</h2>
+              <button onClick={reset}>Clear filters</button>
             </div>
           )}
-        </>
+          </div>
+        </div>
       )}
       <Dialog
         open={!!preview}
@@ -618,6 +559,6 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
           </DialogContent>
         )}
       </Dialog>
-    </div>
+    </>
   );
 }

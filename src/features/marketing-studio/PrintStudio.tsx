@@ -3,19 +3,11 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useQuery } from '@tanstack/react-query';
 import { PrintGallery } from './PrintGallery';
 import { useStudioMedia } from './media';
-import type { StudioProject } from './studioProject';
+import { projectApi, type StudioProject } from './studioProject';
 import { studio } from './social/studioApi';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  FileText,
   ChevronLeft,
-  FolderOpen,
-  LayoutGrid,
-  Mail,
-  PanelsTopLeft,
-  Presentation,
-  Video,
-  BookOpen,
   Archive,
   ArchiveRestore,
   ArrowRight,
@@ -43,16 +35,7 @@ import PrintBrand from './PrintBrand';
 import { StudioSwitcher } from './StudioSwitcher';
 import './print.css';
 
-const printTabs = [
-  ['Overview', LayoutGrid],
-  ['Flyers', FileText],
-  ['Postcards', Mail],
-  ['Slides', Presentation],
-  ['Motion decks', Video],
-  ['Property books', BookOpen],
-  ['Templates', PanelsTopLeft],
-  ['Projects', FolderOpen],
-] as const;
+const printTabs = ['Overview', 'Flyers', 'Postcards', 'Slides', 'Motion decks', 'Property books', 'Templates', 'Projects'];
 export function PrintStudio({
   scope,
   agent,
@@ -88,8 +71,15 @@ export function PrintStudio({
   const [status, setStatus] = useState('Loading projects…');
   const requested = params.get('tab') || 'Overview';
   const tab =
-    requested === 'Brand kit' || printTabs.some(([name]) => name === requested) ? requested : 'Overview';
+    requested === 'Brand kit' || printTabs.includes(requested) ? requested : 'Overview';
   const { selection, restoring, recovery, clearMedia, openMedia } = useStudioMedia();
+  const recent = useQuery({
+    queryKey: ['marketing', scope, 'projects', 1],
+    queryFn: ({ signal }) => projectApi.list(1, signal),
+    enabled: tab === 'Overview' && !project && !params.has('edit') && !params.has('template'),
+    retry: false,
+    gcTime: 0,
+  });
   const template = params.get('template') as Format;
   const launching = !project && !params.has('edit') && keys.includes(template);
   const listingId = (launching && params.get('listing')) || selection[0]?.listingId || params.get('listing') || '';
@@ -468,14 +458,7 @@ export function PrintStudio({
   );
   return (
     <>
-      <StudioSwitcher label="Print Studio">
-        {printTabs.map(([name, Icon]) => (
-          <button key={name} aria-pressed={tab === name} onClick={() => navigate(name)}>
-            <Icon size={17} />
-            {name}
-          </button>
-        ))}
-      </StudioSwitcher>
+      <StudioSwitcher />
       {paused && (
         <p role="alert">
           Another tab changed your library. Local recovery is paused.{' '}
@@ -485,21 +468,22 @@ export function PrintStudio({
         </p>
       )}
       <section
-        className={'ps-root' + (phone ? ' ps-library-phone' : '')}
+        className={gallery && !mediaState ? 'pd-library' : 'ps-root ps-secondary' + (phone ? ' ps-library-phone' : '')}
         ref={(node) => {
           content.current = node;
           if (node) node.inert = paused;
         }}
       >
         {(storage === 'failed' || retrying) && (
-          <div role="alert" className="ps-recover">
+          <div role="alert" className="ps-recover ps-retry">
             <strong>{retrying ? 'Saving changes on this device…' : status}</strong>
             <button className="ps-blue" disabled={retrying} onClick={retry}>Retry save</button>
           </div>
         )}
         {gallery ? (
           mediaState || (
-            <PrintGallery key={tab} {...{ scope, brand, projects, tab, start, navigate }} edit={setId} />
+            <PrintGallery key={tab} {...{ scope, brand, projects, tab, start, navigate, agent }}
+              listing={listing.data} cloud={recent.data?.projects} edit={setId} />
           )
         ) : phone && tab === 'Brand kit' ? (
           <PrintBrand

@@ -29,7 +29,7 @@ const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }
 const renderGallery = (path = '/') => render(<MemoryRouter initialEntries={[path]}>
   <QueryClientProvider client={client}><ListingGallery scope="44" /></QueryClientProvider>
 </MemoryRouter>);
-beforeEach(() => { localStorage.clear(); });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); session.openMedia.mockClear(); });
 afterEach(() => { cleanup(); client.clear(); });
 
 it('finds, bookmarks and opens a listing preset on a selected released photo', async () => {
@@ -52,4 +52,43 @@ it('blocks a hidden file even if present in a previously saved listing link', as
   renderGallery('/?listing=lTest&file=2&preset=twilight');
   expect(await screen.findByText(/This photo is unavailable/)).toBeVisible();
   expect(screen.queryByText('Preview twilight')).toBeNull();
+});
+
+it('renders twelve comparisons with independent sliders, saves individual ideas and opens a larger preview', () => {
+  renderGallery();
+  const sliders = screen.getAllByRole('slider');
+  expect(sliders).toHaveLength(12);
+  const otherValue = sliders[1].getAttribute('aria-valuenow');
+  fireEvent.keyDown(sliders[0], { key: 'End' });
+  expect(sliders[0]).toHaveAttribute('aria-valuenow', '100');
+  fireEvent.keyDown(sliders[0], { key: 'Home' });
+  expect(sliders[0]).toHaveAttribute('aria-valuenow', '0');
+  expect(sliders[1]).toHaveAttribute('aria-valuenow', otherValue);
+  fireEvent.click(screen.getByRole('button', { name: 'Bookmark Virtual staging · Bedroom' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
+  expect(screen.getAllByRole('slider')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Compare Virtual staging · Bedroom' }));
+  expect(screen.getByRole('dialog')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'After' }));
+  expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '0');
+  expect(session.openMedia).not.toHaveBeenCalled();
+});
+
+it('preserves a scoped edit draft across closing and reopening, and requires an explicit preset review', async () => {
+  const first = renderGallery();
+  const request = 'Please change the sky to a clear sky';
+  fireEvent.change(screen.getByLabelText('Describe your edit'), { target: { value: request } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review your edit' }));
+  expect(screen.getByLabelText('Edit request')).toHaveValue(request);
+  expect(screen.getByLabelText('Photo edit')).toHaveValue('sky-replacement');
+  expect(screen.queryByText('Preview sky-replacement')).toBeNull();
+  expect(screen.queryByText('Open request in photo editor')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.getByLabelText('Describe your edit')).toHaveValue(request);
+  first.unmount();
+  renderGallery();
+  expect(screen.getByLabelText('Describe your edit')).toHaveValue(request);
+  fireEvent.click(screen.getByRole('button', { name: 'Review your edit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Review sky replacement settings' }));
+  expect(await screen.findByText('Preview sky-replacement')).toBeVisible();
 });

@@ -521,6 +521,9 @@
   gap: 22px;
   min-width: 0;
 }
-.sg-video-page > section {
-  padding: 0 0 40px;
+.sg-page.ss-page {
+  padding-top: 18px;
+}
+.social-desk .sg-gallery .sg-options select {
+  text-overflow: ellipsis;
 }
