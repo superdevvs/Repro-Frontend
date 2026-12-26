@@ -1,4 +1,5 @@
 import { cameras, continuesTake, sourceWindow, sourceKey, type Recipe, type Shot } from './reelModel';
+import { reelDisclosure } from './reelDisclosure';
 import {diagramKey, drawMap} from './reelMap';
 // Timeline time is authoritative for playback, still previews and export.
 export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, string>, scale = 1) {
@@ -590,6 +591,19 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     active = new Set();
     picture(recipe, s, playing, jump);
     title(recipe, s, timeSeconds);
+    const disclosure = recipe.showText !== false && reelDisclosure(recipe, s.shot);
+    if (disclosure) {
+      // Stay clear of the title and the right-hand social controls.
+      ctx.save();
+      ctx.font = typeface('clean', 16);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const y = recipe.placement === 'lower' ? 141 : 686;
+      pill(34, y - 16, ctx.measureText(disclosure).width + 26, 32, 8, 'rgba(12,18,25,.82)');
+      ctx.fillStyle = paper;
+      ctx.fillText(disclosure, 47, y);
+      ctx.restore();
+    }
     if(recipe.floorplan && diagram?.naturalWidth) {
       drawMap(ctx,diagram,recipe.floorplan.points[s.index],s.local,recipe.placement==='lower');
     }

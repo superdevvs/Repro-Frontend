@@ -5,6 +5,7 @@ import { useVideoBeta, VideoBetaNotice } from '@/features/studio-video/VideoBeta
 import { createDesign } from '../social/editorModel';
 import { studio, packDesign, describeError, root } from '../social/studioApi';
 import { rememberTransferredVideo } from '../social/transferredVideo';
+import { reelDisclosure } from './reelDisclosure';
 import { createMotion } from './motion';
 import { mix } from './sound';
 import { deliveryBitrate, duration, hasReelAudio, stamp, type Recipe } from './reelModel';
@@ -197,6 +198,11 @@ export function ExportReel({ scope, recipe, urls, time, check, close, replace, s
         <p>
           Review the property details and disclose any virtual staging. Save an editable draft to keep your
           original shots.
+        </p>
+      )}
+      {recipe.showText === false && recipe.shots.some((shot) => reelDisclosure(recipe, shot)) && (
+        <p className="rs-notice">
+          Captions are off, including the visualization label. Turn captions on or add a disclosure before sharing.
         </p>
       )}
       {!!count && !busy && (

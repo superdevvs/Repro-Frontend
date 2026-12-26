@@ -17,6 +17,7 @@ function tourDirection(recipe: Recipe, presenter?: VideoHost, propertyCheck?: st
     ?.replace(/@Image\d+|<[^>]+>/gi, '')
     .replace(/across views 4, 5 and 6/gi, 'throughout the connected rooms')
     .replace(/\b(?:Label the (?:cutaway|model|visualization)|Disclose staging)[.,]\s*/gi, '')
+    .replace(/Disclose the virtual staging in the editor\.\s*| and label this as a miniature/gi, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 500);

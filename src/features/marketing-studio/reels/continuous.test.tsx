@@ -18,9 +18,10 @@ import {
   sameContinuousOrder,
 } from './continuous';
 import { continuesTake, duration, sourceWindow, startAt, validRecipe } from './reelModel';
+import { reelDisclosure } from './reelDisclosure';
 import { matchPhotos, shootPhoto } from './takePhotos';
 import { Takes } from './Takes';
-import { allVerticalCards, classicCards, defaultHost, editorTemplateId, filmCard, orderTemplateId, previewFilms, verticalCards } from './verticals';
+import { allVerticalCards, classicCards, defaultHost, editorTemplateId, filmCard, orderTemplateId, previewFilms, verticalById, verticalCards } from './verticals';
 
 vi.mock('@/services/api', () => ({ apiClient: {} }));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { role: 'superadmin' } }) }));
@@ -318,4 +319,18 @@ it('never orders a set of separately priced shots as a fallback for a disabled t
   expect(await screen.findByText(/continuous tours are temporarily unavailable/i)).toBeTruthy();
   expect(screen.queryByText('All 6 shots')).toBeNull();
   expect(create).not.toHaveBeenCalled();
+});
+
+it('adds disclosure labels only in the editor for the matching generated shots', () => {
+  const ids = [1, 1042, 1125, 1105, 1109, 1110, 1117, 1122];
+  for (const id of [...ids, 1003]) {
+    const {recipe, propertyCheck} = verticalById.get(id);
+    const order = continuousTimeline(recipe, media.slice(0, recipe.shots.length),
+      recipe.shots.map((s) => s.motion), defaultHost(id), needsFloorplan(id) ? floorplan : undefined, propertyCheck);
+    const result = importMaster(recipe, completedMaster(job(order, 'completed')));
+    expect(order.continuousReel.direction).not.toMatch(/disclose|label the|label this/i);
+    expect(Boolean(reelDisclosure(result, result.shots[0]))).toBe(ids.includes(id));
+    expect(reelDisclosure(result, recipe.shots[0])).toBeUndefined();
+    expect(reelDisclosure({...result, category: 'Robbie remix'}, result.shots[0])).toBeUndefined();
+  }
 });
