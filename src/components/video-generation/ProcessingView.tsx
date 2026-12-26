@@ -51,7 +51,7 @@ export function ProcessingView({ jobId, onCreateAnother }: ProcessingViewProps) 
     } else if (job.status === 'awaiting_approval') {
       toast({ title: 'Variants ready', description: 'Please select the best vertical variants to continue.' });
     }
-  }, [job?.status]);
+  }, [job, toast]);
 
   if (isLoading || !job) {
     return (

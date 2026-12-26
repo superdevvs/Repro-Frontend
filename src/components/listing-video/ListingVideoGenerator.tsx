@@ -12,7 +12,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { apiClient } from '@/services/api';
 import { API_BASE_URL } from '@/config/env';
-import { getImageUrl, type ImageUrlFields } from '@/utils/imageUrl';
+import { getImageUrl } from '@/utils/imageUrl';
+import {
+  parseShoots, parseImages, generatorError, type MediaFile, type ShootOption,
+} from '@/components/video-generation/generatorSelection';
 import {
   useCancelListingVideoJob,
   useListingVideoJob,
@@ -26,23 +29,6 @@ const MIN_PICK = 6;
 const MAX_PICK = 10;
 const LENGTHS = [30, 40, 45] as const;
 const LONG_RUNNING_JOB_MS = 10 * 60 * 1000;
-
-interface ShootOption {
-  id: number;
-  address: string;
-  status: string;
-  photo_count?: number;
-  thumbnail?: string | null;
-  created_at: string;
-}
-
-interface MediaFile extends ImageUrlFields {
-  id: number;
-  filename: string;
-  fileType?: string;
-  mediaType?: string;
-  created_at?: string;
-}
 
 const STATUS_LABEL: Record<ListingVideoJob['status'], string> = {
   queued: 'Queued',
@@ -85,47 +71,6 @@ const formatJobElapsed = (job: ListingVideoJob) => {
 
 const isLongRunningJob = (job: ListingVideoJob) =>
   isActiveJob(job) && getJobElapsedMs(job) >= LONG_RUNNING_JOB_MS;
-
-const parseShoots = (responses: any[]): ShootOption[] => {
-  const shootsById = new Map<number, ShootOption>();
-  responses.forEach((response) => {
-    const items = Array.isArray(response?.data) ? response.data : Array.isArray(response) ? response : [];
-    items.forEach((shoot: any) => {
-      const id = Number(shoot.id);
-      if (!Number.isFinite(id)) return;
-      shootsById.set(id, {
-        id,
-        address: shoot.address || shoot.property_address || `Shoot #${id}`,
-        status: shoot.workflowStatus || shoot.workflow_status || shoot.status || 'pending',
-        photo_count:
-          shoot.photo_count ??
-          shoot.photoCount ??
-          shoot.edited_photo_count ??
-          shoot.raw_photo_count ??
-          shoot.media_summary?.editedUploaded ??
-          shoot.files_count ??
-          0,
-        thumbnail:
-          shoot.thumbnail ||
-          shoot.hero_image ||
-          shoot.heroImage ||
-          shoot.cover_image ||
-          (Array.isArray(shoot.preview_images) ? shoot.preview_images[0] : null),
-        created_at: shoot.created_at || shoot.createdAt || new Date().toISOString(),
-      });
-    });
-  });
-
-  return Array.from(shootsById.values()).sort(
-    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-  );
-};
-
-const isSupportedImageFile = (file: any) => {
-  const name = String(file.filename || file.stored_filename || '').toLowerCase();
-  const mime = String(file.fileType || file.file_type || file.mime_type || '').toLowerCase();
-  return mime.startsWith('image/') || /\.(jpg|jpeg|png|webp|tiff|tif|heic|heif)$/i.test(name);
-};
 
 function ListingVideoJobPanel({ jobId }: { jobId: number | null }) {
   const { data: job } = useListingVideoJob(jobId);
@@ -377,28 +322,7 @@ export function ListingVideoGenerator() {
           apiClient.get(`/shoots/${selectedShoot.id}/files`, { params: { type: 'raw' } }),
           apiClient.get(`/shoots/${selectedShoot.id}/files`, { params: { type: 'edited' } }),
         ]);
-        const filesById = new Map<number, MediaFile>();
-        responses.forEach((response) => {
-          const items = Array.isArray(response.data?.data) ? response.data.data : Array.isArray(response.data) ? response.data : [];
-          items.filter(isSupportedImageFile).forEach((file: any) => {
-            const id = Number(file.id);
-            if (!Number.isFinite(id) || filesById.has(id)) return;
-            filesById.set(id, {
-              id,
-              filename: file.filename || file.stored_filename || `file-${id}`,
-              url: file.url,
-              path: file.path,
-              thumb_url: file.thumb_url || file.thumb || file.thumbnail_url,
-              medium_url: file.medium_url || file.medium || file.web_url,
-              large_url: file.large_url || file.large || file.original_url,
-              original_url: file.original_url || file.original,
-              fileType: file.fileType || file.file_type,
-              mediaType: file.mediaType || file.media_type,
-              created_at: file.created_at || file.createdAt,
-            });
-          });
-        });
-        if (mounted) setFiles(Array.from(filesById.values()));
+        if (mounted) setFiles(parseImages(responses.map((response) => response.data)));
       } catch (error) {
         console.error('Failed to load listing video files', error);
         toast({ title: 'Error', description: 'Failed to load shoot photos.', variant: 'destructive' });
@@ -448,10 +372,10 @@ export function ListingVideoGenerator() {
         title: 'Listing video started',
         description: `Generating ${selectedFileIds.length} clips for a ${targetSeconds}s video.`,
       });
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: 'Failed to start listing video',
-        description: error?.response?.data?.message || error?.message || 'Please try again.',
+        description: generatorError(error).message,
         variant: 'destructive',
       });
     }
