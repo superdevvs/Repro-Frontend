@@ -6,6 +6,8 @@ import { SocialGallery } from '../social/SocialGallery';
 import { studio, type Listing } from '../social/studioApi';
 import { VerticalGallery } from './VerticalGallery';
 import { filmCard, previewFilms, verticalById } from './verticals';
+import { canFilmContinuous } from './continuous';
+import { duration } from './reelModel';
 import * as media from './reelShowcaseMedia';
 import ReelEditor from './ReelEditor';
 
@@ -80,9 +82,46 @@ function start(home: boolean, mobile = false) {
   );
 }
 
-it.each(['editing_manager', 'superadmin'])('starts %s with the exact featured classic and listing', async role => {
+it.each(['editing_manager', 'superadmin'])('opens the featured continuous tour for %s', async role => {
   session.user.role = role;
   start(true, role === 'editing_manager');
+  const card = verticalById.get(1026);
+  const film = previewFilms(1026)[0];
+  const remix = screen.getByRole('link', { name: 'Remix One Last Light' });
+  const search = new URL((remix as HTMLAnchorElement).href).searchParams;
+  expect(Object.fromEntries(search)).toEqual({
+    template: '1026',
+    listing: listing.id,
+    film: film.sha256,
+    start: 'generate',
+  });
+  expect(remix.querySelector('img')?.getAttribute('src')).toBe(card.cover);
+  expect(card.recipe.name).toBe('One Last Light');
+  expect(card.recipe.shots).toHaveLength(6);
+  expect(duration(card.recipe)).toBe(30);
+  expect(canFilmContinuous(card.recipe)).toBe(true);
+  expect(screen.getByRole('link', { name: 'Vertical Videos' }).getAttribute('href')).toBe(
+    '/marketing-studio/social?format=vertical-videos&listing=lane+%26+park',
+  );
+  fireEvent.click(remix);
+  await waitFor(() => expect(takes).toHaveBeenCalled());
+  expect(takes.mock.calls.at(-1)?.[0]).toMatchObject({
+    recipe: card.recipe,
+    startWithPhotos: true,
+    listingId: listing.id,
+    autoAttach: true,
+  });
+});
+
+it('keeps a previously saved classic distinct from the new featured tour', async () => {
+  localStorage.setItem('marketing-studio:ideas:7', JSON.stringify(['private-tour']));
+  start(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Save One Last Light' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
+  expect(screen.getByRole('link', { name: 'Remix One Last Light' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Unsave One Last Light' }));
+  expect(screen.queryByRole('link', { name: 'Remix One Last Light' })).toBeNull();
+  expect(JSON.parse(localStorage.getItem('marketing-studio:ideas:7'))).toEqual(['private-tour']);
   fireEvent.click(screen.getByRole('link', { name: 'Remix Step inside' }));
   await waitFor(() => expect(takes).toHaveBeenCalled());
   expect(takes.mock.calls.at(-1)?.[0]).toMatchObject({

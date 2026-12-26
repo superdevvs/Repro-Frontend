@@ -17,6 +17,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DeskHeader } from '../DeskHeader';
 import { reelRoute } from '../reels/reelRoute';
+import reviewedFilms from '../reels/reviewedFilms.json';
 import { useStudioMedia } from '../media';
 import { describeError, designListing, packDesign, root, studio } from './studioApi';
 import {
@@ -200,18 +201,38 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
       </button>
     );
   }
-  const videos = {
+  // Keep the original bookmark tied to the four-shot classic, even for staff.
+  const classic = {
+    id: 'private-tour',
+    title: 'Step inside',
+    label: 'A private tour',
     href: tester ? reelRoute(0, selectedListing, { generate: true }) : path('vertical-videos'),
     remix: tester,
   };
-  const showVideo =
-    home &&
-    !category &&
-    (!saved || favorites.includes('private-tour')) &&
-    'reel step inside a private tour vertical video'.includes(search.trim().toLowerCase());
+  const staffTour = {
+    id: 'reel-1026',
+    title: 'One Last Light',
+    label: 'Continuous tour',
+    cover: '/studio-video/verticals/26.jpg',
+    detail: '6 scenes · 30 sec · 9:16',
+    href: reelRoute(1026, selectedListing, { film: reviewedFilms[1026]?.[0]?.sha256, generate: true }),
+    remix: true,
+  };
+  const featuredVideos = tester ? [staffTour, classic] : [classic];
+  const matchingVideos = home && !category
+    ? featuredVideos.filter(
+        (video) =>
+          (!saved || favorites.includes(video.id)) &&
+          ('reel ' + video.title + ' ' + video.label + ' vertical video')
+            .toLowerCase()
+            .includes(search.trim().toLowerCase()),
+      )
+    : [];
   const grid = (
     <div className="sg-grid">
-      {!overview && showVideo && <FeaturedReel videos={videos} bookmark={bookmark} />}
+      {!overview && matchingVideos.map((video) => (
+        <FeaturedReel key={video.id} videos={video} bookmark={bookmark} />
+      ))}
       {visible.map((idea) => (
         <article key={idea.id}>
           <button className="sg-card" onClick={() => open(idea)}>
@@ -342,14 +363,14 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
             open={open}
             recent={recent}
             bookmark={bookmark}
-            videos={videos}
+            videos={featuredVideos[0]}
             post={post}
             carousel={openHouse}
             postsPath={path('post')}
           >
             {grid}
           </SocialDesk>
-        ) : !matched.length && !showVideo ? (
+        ) : !matched.length && !matchingVideos.length ? (
           <div className="sg-empty">
             <h2>{saved ? 'No saved ideas here yet' : 'No matching ideas'}</h2>
             <p>{saved ? 'Bookmark an idea to find it here.' : 'Try another search or category.'}</p>

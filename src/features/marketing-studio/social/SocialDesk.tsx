@@ -27,7 +27,15 @@ type DeskActions = {
   recent: () => void;
   open: (idea: SocialIdea) => void;
   bookmark: (id: string, name: string) => ReactNode;
-  videos: { href: string; remix: boolean };
+  videos: {
+    id: string;
+    title: string;
+    label: string;
+    cover?: string;
+    detail?: string;
+    href: string;
+    remix: boolean;
+  };
 };
 
 function calendar(day: Date) {
@@ -250,12 +258,12 @@ function ShootPhotos() {
 export function FeaturedReel({ videos, bookmark }: Pick<DeskActions, 'videos' | 'bookmark'>) {
   const { selection } = useStudioMedia();
   return (
-    <article className="sd-feature sd-film">
+    <article className="sd-feature sd-film" data-reel={videos.id}>
       <Link
         to={videos.href}
-        aria-label={videos.remix ? 'Remix Step inside' : 'Step inside · Browse vertical videos'}
+        aria-label={videos.remix ? 'Remix ' + videos.title : videos.title + ' · Browse vertical videos'}
       >
-        <img alt="" src={samplePhoto('sofa').url} />
+        <img alt="" src={videos.cover ?? samplePhoto('sofa').url} />
         <span className="sd-chip">
           <Film size={13} />
           Reel <VideoBetaPill />
@@ -264,12 +272,12 @@ export function FeaturedReel({ videos, bookmark }: Pick<DeskActions, 'videos' | 
           {videos.remix ? <><WandSparkles size={15} /> Remix</> : <Play size={19} />}
         </span>
         <span className="sd-cover">
-          <span>A private tour</span>
-          <em>Step inside</em>
-          <span>{selection.length ? selection[0].address || 'A closer look' : '18 Willow Lane'}</span>
+          <span>{videos.label}</span>
+          <em>{videos.title}</em>
+          <span>{videos.detail ?? (selection.length ? selection[0].address || 'A closer look' : '18 Willow Lane')}</span>
         </span>
       </Link>
-      {bookmark('private-tour', 'Step inside')}
+      {bookmark(videos.id, videos.title)}
     </article>
   );
 }
