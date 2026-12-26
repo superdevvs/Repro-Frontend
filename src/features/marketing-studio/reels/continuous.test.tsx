@@ -246,7 +246,7 @@ it('checks only the selected shoot and keeps the floor plan out of the photo pic
   await openTour(false, { ...palm, id: 1111 });
   await screen.findByText('Approve and generate tour');
   expect(load).toHaveBeenCalledWith(24, expect.any(AbortSignal));
-  expect(screen.getByText(/animated map in this example was added by hand/)).toBeTruthy();
+  expect(screen.getByText(/example map was finished by hand/)).toBeTruthy();
   const input = vi.mocked(work.create).mock.calls[0][0];
   expect(input.config.timeline.continuousReel.floorplanMediaId).toBe('file:99');
   expect(input.media.map((m) => m.id)).not.toContain('file:99');
