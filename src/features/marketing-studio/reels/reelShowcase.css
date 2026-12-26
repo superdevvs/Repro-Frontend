@@ -312,6 +312,12 @@
   text-transform: capitalize;
   font-weight: 600;
 }
+.rs-remix-note {
+  color: var(--rs-soft);
+  font-size: 13px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
 .rs-preview footer {
   margin-top: 10px;
   flex-wrap: wrap;

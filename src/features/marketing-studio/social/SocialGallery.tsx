@@ -1,4 +1,5 @@
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useVideoBeta } from '@/features/studio-video/VideoBeta';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DeskHeader } from '../DeskHeader';
+import { reelRoute } from '../reels/reelRoute';
 import { useStudioMedia } from '../media';
 import { describeError, designListing, packDesign, root, studio } from './studioApi';
 import {
@@ -72,6 +74,7 @@ function favoriteIds(key: string): string[] {
 }
 export function SocialGallery({ scope, format, blank, listing, recent, desk }: Props) {
   const mobile = useIsMobile();
+  const { tester } = useVideoBeta();
   const [params] = useSearchParams();
   const [searching, toggle] = useState(() => !!params.get('q'));
   const navigate = useNavigate();
@@ -197,6 +200,10 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
       </button>
     );
   }
+  const videos = {
+    href: tester ? reelRoute(0, selectedListing, { generate: true }) : path('vertical-videos'),
+    remix: tester,
+  };
   const showVideo =
     home &&
     !category &&
@@ -204,7 +211,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
     'reel step inside a private tour vertical video'.includes(search.trim().toLowerCase());
   const grid = (
     <div className="sg-grid">
-      {!overview && showVideo && <FeaturedReel videos={path('vertical-videos')} bookmark={bookmark} />}
+      {!overview && showVideo && <FeaturedReel videos={videos} bookmark={bookmark} />}
       {visible.map((idea) => (
         <article key={idea.id}>
           <button className="sg-card" onClick={() => open(idea)}>
@@ -335,7 +342,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
             open={open}
             recent={recent}
             bookmark={bookmark}
-            videos={path('vertical-videos')}
+            videos={videos}
             post={post}
             carousel={openHouse}
             postsPath={path('post')}

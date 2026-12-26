@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, ArrowUpRight, ChevronDown, Clock, Film, Image, Images, Layers, Play, Square,
+  ArrowRight, ArrowUpRight, ChevronDown, Clock, Film, Image, Images, Layers, Play, Square, WandSparkles,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useStudioMedia } from '../media';
@@ -27,7 +27,7 @@ type DeskActions = {
   recent: () => void;
   open: (idea: SocialIdea) => void;
   bookmark: (id: string, name: string) => ReactNode;
-  videos: string;
+  videos: { href: string; remix: boolean };
 };
 
 function calendar(day: Date) {
@@ -251,14 +251,17 @@ export function FeaturedReel({ videos, bookmark }: Pick<DeskActions, 'videos' | 
   const { selection } = useStudioMedia();
   return (
     <article className="sd-feature sd-film">
-      <Link to={videos} aria-label="Step inside · Browse vertical videos">
+      <Link
+        to={videos.href}
+        aria-label={videos.remix ? 'Remix Step inside' : 'Step inside · Browse vertical videos'}
+      >
         <img alt="" src={samplePhoto('sofa').url} />
         <span className="sd-chip">
           <Film size={13} />
-            Reel <VideoBetaPill />
+          Reel <VideoBetaPill />
         </span>
-        <span className="sd-play">
-          <Play size={19} />
+        <span className={videos.remix ? 'sd-play sd-remix' : 'sd-play'}>
+          {videos.remix ? <><WandSparkles size={15} /> Remix</> : <Play size={19} />}
         </span>
         <span className="sd-cover">
           <span>A private tour</span>

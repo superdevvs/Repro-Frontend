@@ -408,6 +408,16 @@
   background: #10171975;
   border: 1px solid currentColor;
 }
+.sd-play.sd-remix {
+  display: flex;
+  height: 34px;
+  width: max-content;
+  padding-inline: 14px;
+  font-size: 13px;
+  color: var(--desk-on-accent);
+  background: var(--desk-accent);
+  border: none;
+}
 .sd-cover {
   position: absolute;
   display: grid;

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { ArrowLeft, ArrowRight, Bookmark, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bookmark, Pause, Play, Volume2, VolumeX, WandSparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { filmCard, previewFilms, type VerticalCard } from './verticals';
 import { studioVideoService } from '@/features/studio-video/studioVideoService';
-import { VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
+import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { duration, indexAt, samplePath, sourceKey, stamp, type Recipe } from './reelModel';
 import { approvedShowcase, storyboard, storyboardFrame } from './reelShowcaseMedia';
 import { usePlayer } from './usePlayer';
@@ -21,14 +21,20 @@ type Props = {
 };
 
 export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved, route: base }: Props) {
+  const { tester } = useVideoBeta();
   const [selected, select] = useState(0);
   const list = previewFilms(initial.recipe.id);
-  const variant = list[selected]?.plan ? list[selected].sha256 : undefined;
+  const variant = tester || list[selected]?.plan ? list[selected]?.sha256 : undefined;
   const card = variant ? (filmCard(initial.recipe.id, variant) ?? initial) : initial;
   const route = base && base + (variant ? '&film=' + variant : '');
   const [opener] = useState(() => document.activeElement);
   const { recipe } = card;
   const story = storyboard(recipe.id);
+  const remix = tester && (
+    <>
+      <WandSparkles size={17} /> Remix
+    </>
+  );
   return (
     <Dialog.Root
       open
@@ -92,7 +98,8 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
               </div>
               <section className="rs-details">
                 <p className="rs-meta">
-                  {story ? 'Story reel' : card.tag} <span>/</span> {duration(recipe)} sec <span>/</span> 9:16
+                  {tester ? recipe.shots.length + ' scenes' : story ? 'Story reel' : card.tag}
+                  <span>/</span> {duration(recipe)} sec <span>/</span> 9:16
                 </p>
                 <Dialog.Title>{recipe.name}</Dialog.Title>
                 {story && <blockquote>“{story.hook}”</blockquote>}
@@ -129,14 +136,23 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
                   </ol>
                 </details>
                 <VideoBetaNotice source="reels" />
+                {tester && (
+                  <p className="rs-remix-note">
+                    Choose your photos and review the scenes and price before generating.
+                  </p>
+                )}
                 <footer>
-                  {route && !story ? (
+                  {route && (tester || !story) ? (
                     <Link className="rs-use" to={route + '&start=generate'}>
-                      {card.host ? 'Choose presenter' : 'Choose photos'} <ArrowRight size={17} />
+                      {remix || (
+                        <>
+                          {card.host ? 'Choose presenter' : 'Choose photos'} <ArrowRight size={17} />
+                        </>
+                      )}
                     </Link>
                   ) : (
                     <button type="button" className="rs-use" onClick={() => onUse(variant)}>
-                      Use this template <ArrowRight size={17} />
+                      {remix || <>Use this template <ArrowRight size={17} /></>}
                     </button>
                   )}
                   {route && <Link to={route}>Open editor</Link>}

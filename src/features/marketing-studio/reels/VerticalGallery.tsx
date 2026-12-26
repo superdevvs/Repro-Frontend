@@ -17,6 +17,7 @@ import { useMediaQuery } from '@/hooks/use-media-query';
 import { useStudioMedia } from '../media';
 import { root } from '../social/studioApi';
 import { ReelShowcase } from './ReelShowcase';
+import { reelRoute } from './reelRoute';
 import { showcasePoster, showcaseTitle } from './reelShowcaseMedia';
 import { StudioSwitcher } from '../StudioSwitcher';
 import { ReelDock } from './ReelDock';
@@ -329,8 +330,8 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
           onClose={() => select(undefined)}
           saved={saved.includes(active.key)}
           onBookmark={() => bookmark(active.key)}
-          route={route('template=' + active.key)}
-          onUse={(film) => navigate(route('template=' + active.key + (film ? '&film=' + film : '') + '&start=generate'))}
+          route={reelRoute(active.recipe.id, listing)}
+          onUse={(film) => navigate(reelRoute(active.recipe.id, listing, { film, generate: true }))}
         />
       )}
     </section>

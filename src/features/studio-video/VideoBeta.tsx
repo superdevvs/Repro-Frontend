@@ -30,7 +30,7 @@ export function useVideoBeta() {
   const active = useSyncExternalStore(onLaunch, beforeLaunch, beforeLaunch);
   const effectiveRole = user?.role ?? role;
   const tester = !isImpersonating && (effectiveRole === 'superadmin' || effectiveRole === 'editing_manager');
-  return { active, locked: active && !tester };
+  return { active, locked: active && !tester, tester };
 }
 
 export function VideoBetaPill() {
