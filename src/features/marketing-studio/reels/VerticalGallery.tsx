@@ -21,9 +21,8 @@ import { showcasePoster, showcaseTitle } from './reelShowcaseMedia';
 import { StudioSwitcher } from '../StudioSwitcher';
 import { ReelDock } from './ReelDock';
 import { designsPath, ReelLibrary, ReelProperty } from './ReelLibrary';
-import { series, verticalCards, classicHeroes, type VerticalCard } from './verticals';
-import { recipes } from './recipes';
-import { duration, samplePath } from './reelModel';
+import { series, allVerticalCards, type VerticalCard } from './verticals';
+import { duration } from './reelModel';
 import './cinematic.css';
 
 const pilots = ['1003', '1015', '1014', '1016', '1047'];
@@ -44,16 +43,7 @@ const mobileSeries = {
   ),
 };
 
-const videoGallery: VerticalCard[] = [
-  ...verticalCards,
-  ...recipes.map((recipe, i) => ({
-    recipe,
-    key: String(recipe.id),
-    group: 'Classics',
-    tag: recipe.category,
-    cover: samplePath(classicHeroes[i]),
-  })),
-];
+const videoGallery = allVerticalCards;
 function readSaved(key: string): string[] {
   try {
     const ids = JSON.parse(localStorage.getItem(key) || '[]');

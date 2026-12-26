@@ -57,7 +57,7 @@ describe('Vertical video production catalog', () => {
     writeRecovery(key);
     expect(validRecipe(asTemplate(r, 'Layout'))).toBe(true);
     const card = verticalById.get(r.id);
-    if (card) {
+    if (card && r.id >= 1001) {
       const plan = plans.find((p) => p.id === r.id - 1000);
       expect(duration(r)).toBe(plan.seconds);
       expect(card.recipe.shots.length).toBe(plan.beats.length);

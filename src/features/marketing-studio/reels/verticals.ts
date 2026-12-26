@@ -1,6 +1,7 @@
 import plans from './storyboards.json';
 import films from './reviewedFilms.json';
-import { recipes } from './recipes';
+import { recipes, samples } from './recipes';
+import classics from './classicTours.json';
 import type { Recipe, Shot } from './reelModel';
 import type { VideoHost } from '@/features/studio-video/types';
 
@@ -189,6 +190,27 @@ export function filmCard(id: number, hash?: string | null) {
 export const verticalCards: VerticalCard[] = plans
   .map(asCard)
   .sort((a, b) => Object.keys(series).indexOf(a.group) - Object.keys(series).indexOf(b.group));
-export const verticalById = new Map(verticalCards.map((c) => [c.recipe.id, c]));
+// Previously saved short projects use IDs 0–11. Keep those IDs in links, templates,
+// favorites and recovery, while giving the worker a contiguous, collision-free catalog.
+export const classicCards: VerticalCard[] = classics.map((tour) => {
+  const base = recipes[tour.id];
+  const poster = '/studio-video/effects/' + samples[classicPosters[tour.id]] + '.jpg';
+  const card = asCard({
+    id: tour.orderId - 1000, title: base.name, description: tour.description,
+    check: tour.check, tag: base.category, group: 'Classics', cover: '', seconds: 30, beats: tour.beats,
+  });
+  return {
+    ...card,
+    key: String(base.id),
+    cover: poster,
+    recipe: { ...base, brief: tour.description, sound: 'off', shots: card.recipe.shots },
+  };
+});
+export const allVerticalCards = [...verticalCards, ...classicCards];
+export const verticalById = new Map(allVerticalCards.map((c) => [c.recipe.id, c]));
 export const classicHeroes = classicPosters;
-export const allRecipes = [...recipes, ...verticalCards.map((c) => c.recipe)];
+export const allRecipes = [...classicCards.map((c) => c.recipe), ...verticalCards.map((c) => c.recipe)];
+const orderIds = new Map(classics.map(({id, orderId}) => [id, orderId]));
+const savedIds = new Map(classics.map(({id, orderId}) => [orderId, id]));
+export const orderTemplateId = (id: number) => orderIds.get(id) ?? id;
+export const editorTemplateId = (id: number) => savedIds.get(id) ?? id;
