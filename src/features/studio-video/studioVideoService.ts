@@ -20,6 +20,14 @@ export const studioVideoService = {
     return data.data;
   },
 
+  async reelDiagram(shootId: number, fileId: number, signal: AbortSignal): Promise<Blob> {
+    const { data } = await apiClient.get<Blob>(`/studio/videos/reel-floorplans/${shootId}/${fileId}`, {
+      responseType: 'blob', signal,
+    });
+    if (!data.size || data.type !== 'image/png') throw Error('Could not load a simplified floor plan.');
+    return data;
+  },
+
   async reelPreview(templateId: number, hash: string, signal: AbortSignal): Promise<Blob> {
     const { data } = await apiClient.get<Blob>(`/studio/videos/reel-previews/${templateId}/${hash}`, {
       responseType: 'blob', signal,

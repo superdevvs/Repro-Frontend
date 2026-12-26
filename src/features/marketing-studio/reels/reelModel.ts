@@ -3,6 +3,7 @@ import { verticalById } from './verticals';
 import type { VideoHost, VideoTimeline } from '@/features/studio-video/types';
 import { newId } from '@/features/studio-video/timeline';
 import { recipes, samples } from './recipes';
+import {validMap, type ReelMap} from './reelMap';
 
 export const effects = ['cut', 'fade', 'flash', 'wipe', 'push', 'snap', 'split'] as const;
 export const scores = ['cinema', 'lofi', 'pulse', 'foley', 'off'] as const;
@@ -28,6 +29,7 @@ export type Shot = {
   focalY?: number;
 };
 export type Recipe = {
+  floorplan?: ReelMap;
   id: number;
   name: string;
   category: string;
@@ -87,6 +89,7 @@ export function validRecipe(value: unknown): value is Recipe {
     Array.isArray(r.shots) &&
     r.shots.length > 0 &&
     r.shots.length <= maxShots &&
+    validMap(r) &&
     r.shots.every(
       (s) =>
         s &&
@@ -157,6 +160,7 @@ export function fromPlan(plan: StudioPlan, assets: Shot[], base: Recipe): Recipe
   });
   return {
     ...base,
+    floorplan: undefined,
     name: plan.title.slice(0, 120),
     brief: plan.summary.slice(0, 2000),
     category: 'Robbie remix',

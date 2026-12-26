@@ -7,6 +7,7 @@ import {
   Ellipsis,
   Film,
   LayoutGrid,
+  MapPin,
   Maximize2,
   Minimize2,
   Music2,
@@ -57,6 +58,9 @@ import { recipes } from './recipes';
 import type { Casting } from './PresenterControls';
 import { Takes } from './Takes';
 import { importMaster } from './continuous';
+import { useReelMap } from './useReelMap';
+import { ReelMapDialog } from './ReelMapDialog';
+import { routeAfterEdit, mapMaster } from './reelMap';
 import { ExportReel } from './ExportReel';
 import { ReelControls } from './ReelControls';
 import { MobileScenes } from './MobileScenes';
@@ -69,7 +73,17 @@ import './reelTheme.css';
 type Props = { onExit: () => void; project?: StudioProject };
 import { readRecovery, writeRecovery, recoveryKey, type Snapshot } from './reelRecovery';
 type Overlay =
-  'brief' | 'replace' | 'add' | 'takes' | 'photos' | 'export' | 'template' | 'save' | 'leave' | 'options';
+  | 'brief'
+  | 'replace'
+  | 'add'
+  | 'takes'
+  | 'photos'
+  | 'export'
+  | 'template'
+  | 'save'
+  | 'leave'
+  | 'options'
+  | 'map';
 const tabs = [
   ['Shots', Film],
   ['Text', Type],
@@ -154,8 +168,10 @@ export default function ReelEditor({ onExit, project }: Props) {
     future = useRef<Snapshot[]>([]);
   const drag = useRef<number>();
   const footage = useFootage(r, check);
-  const { urls } = footage;
-  const unavailable = footage.loading || !!footage.errors.length;
+  const map = useReelMap(r, overlay === 'map', check, footage.urls);
+  const { urls } = map;
+  const mapMissing = !!r?.floorplan && !map.diagram;
+  const unavailable = footage.loading || !!footage.errors.length || mapMissing;
   const player = usePlayer(r, urls, !!r && !unavailable);
   const { index, playing, time, select, seek, pause } = player;
   const dirty = !!r && r !== saved && r !== pristine;
@@ -222,6 +238,7 @@ export default function ReelEditor({ onExit, project }: Props) {
   }
   function update(next: Recipe, edit?: string, target?: number, selected?: Listing) {
     pause();
+    next = routeAfterEdit(r, next);
     if (current) past.current = [...past.current.slice(-59), current];
     future.current = [];
     const ids = current?.editIds || [];
@@ -349,6 +366,12 @@ export default function ReelEditor({ onExit, project }: Props) {
       </div>
     );
   const close = () => modal();
+  const mapButton = map.available && (
+    <button aria-label="Map route" aria-pressed={!!r.floorplan} onClick={() => modal('map')}>
+      <MapPin />
+      Map route
+    </button>
+  );
   const brief = () => modal('brief');
   const missingShot = r?.shots.findIndex((s) => footage.errors.includes(sourceKey(s))) ?? -1;
   function replaceMissing() {
@@ -467,6 +490,7 @@ export default function ReelEditor({ onExit, project }: Props) {
                 >
                   <Redo2 />
                 </button>
+                {mapButton}
                 <button aria-label="Robbie" onClick={brief}>
                   <Sparkles />
                   <span className="rs-hide">Robbie</span>
@@ -562,6 +586,11 @@ export default function ReelEditor({ onExit, project }: Props) {
                 <div className="rs-warning" role="alert">
                   Shot {missingShot + 1} is unavailable. <button onClick={footage.retry}>Retry</button>{' '}
                   <button onClick={replaceMissing}>Replace shot {missingShot + 1}</button>
+                </div>
+              ) : mapMissing ? (
+                <div className="rs-warning" role={map.error ? 'alert' : 'status'}>
+                  {map.error || 'Opening the simplified map…'}
+                  {map.error && <button onClick={() => modal('map')}>Review map</button>}
                 </div>
               ) : player.error ? (
                 <p className="rs-warning" role="alert">
@@ -722,8 +751,21 @@ export default function ReelEditor({ onExit, project }: Props) {
           }}
         />
       )}
+      {overlay === 'map' && map.available && (
+        <ReelMapDialog
+          recipe={r}
+          map={map}
+          close={close}
+          apply={(floorplan) => {
+            patch({ floorplan });
+            close();
+            notify(floorplan ? 'Map applied to the preview and export.' : 'Map removed.');
+          }}
+        />
+      )}
       {overlay === 'options' && (
         <ReelDialog title="Video options" close={close}>
+          {mapButton}
           <div className="rs-two">
             <button disabled={!past.current.length} onClick={() => restore(true)}>
               <Undo2 />
@@ -781,8 +823,15 @@ export default function ReelEditor({ onExit, project }: Props) {
           onClips={(start, clips, master) => {
             if (master) {
               try {
-                update(importMaster(r, master), undefined, 0);
+                const tour = importMaster(r, master);
+                update(tour, undefined, 0);
                 modal();
+                if (mapMaster(tour))
+                  notify(
+                    mobile
+                      ? 'Add a location marker in Video options → Map route.'
+                      : 'Select Map route to mark each scene on the floor plan.',
+                  );
               } catch (error) {
                 modal();
                 fail((error as Error).message);
@@ -833,7 +882,12 @@ export default function ReelEditor({ onExit, project }: Props) {
       )}
       {overlay === 'export' && !studio.pending && unavailable && (
         <ReelDialog title="Review & export" close={close}>
-          {footage.loading ? (
+          {mapMissing && map.error ? (
+            <>
+              <p role="alert">{map.error}</p>
+              <button onClick={() => modal('map')}>Review or remove map</button>
+            </>
+          ) : footage.loading || mapMissing ? (
             <>
               <p role="status">Opening footage… Your review will open automatically.</p>
               <button onClick={close}>Keep editing</button>

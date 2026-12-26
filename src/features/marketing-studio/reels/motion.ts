@@ -1,4 +1,5 @@
 import { cameras, continuesTake, sourceWindow, sourceKey, type Recipe, type Shot } from './reelModel';
+import {diagramKey, drawMap} from './reelMap';
 // Timeline time is authoritative for playback, still previews and export.
 export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, string>, scale = 1) {
   const W = 540,
@@ -9,6 +10,18 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
   const ctx = canvas.getContext('2d', { alpha: false });
   ctx.scale(scale, scale);
   const players = new Map();
+  let diagram: HTMLImageElement | undefined;
+  let diagramReady: Promise<boolean> | undefined;
+  function loadDiagram(recipe: Recipe) {
+    const src=videos[diagramKey(recipe.floorplan)];
+    if(!src) return Promise.resolve(false);
+    if(!diagram || diagram.src!==src){
+      diagram=new Image();
+      diagram.src=src;
+      diagramReady=diagram.decode().then(()=>true,()=>false);
+    }
+    return diagramReady;
+  }
   const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
   const ease = (x) => 1 - (1 - clamp(x)) ** 3;
   const span = (shot) => Math.max(0.1, Number(shot.sec) || 1);
@@ -177,6 +190,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     const s = locate(recipe, time);
     if (disposed || !s) return false;
     const waiting = sources(s.shots, s.index).map((x) => warm(x.player, x.camera, s.p));
+    if(recipe.floorplan) waiting.push(loadDiagram(recipe));
     if (needsTail(s)) {
       const old = s.index - 1;
       for (const x of sources(s.shots, old)) waiting.push(warm(x.player, x.camera, 1));
@@ -576,6 +590,9 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     active = new Set();
     picture(recipe, s, playing, jump);
     title(recipe, s, timeSeconds);
+    if(recipe.floorplan && diagram?.naturalWidth) {
+      drawMap(ctx,diagram,recipe.floorplan.points[s.index],s.local,recipe.placement==='lower');
+    }
     const next = (s.index + 1) % s.shots.length;
     if (decoder(s.shots, next) !== current && (!needsTail(s) || next !== s.index - 1)) {
       if (s.index !== lastIndex || jump || s.length - s.local < 0.45) {
@@ -606,6 +623,9 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     stop();
     for (const player of players.values()) release(player);
     layouts.clear();
+    if (diagram) diagram.removeAttribute('src');
+    diagram=undefined;
+    diagramReady=undefined;
   }
 
   return { draw, stop, ready, dispose };

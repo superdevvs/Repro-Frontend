@@ -2,12 +2,10 @@ import type { V4Media, V4Workspace } from '@/components/studio/v4/types';
 import type { ContinuousReel, VideoHost, VideoTimeline } from '@/features/studio-video/types';
 import { duration, startAt, takeTimeline, validRecipe, type Recipe, type Source } from './reelModel';
 import { defaultHost, verticalById } from './verticals';
+export { hasMapOption as handFinishedMap, mapNotice } from './reelMap';
 
 const planStories = new Set([1105, 1109, 1110, 1111, 1112, 1114, 1115, 1116, 1117]);
 export const needsFloorplan = (id: number) => planStories.has(id);
-export const handFinishedMap = (id: number) => id === 1111 || id === 1114;
-export const mapNotice =
-  'The animated map in this example was added by hand. Studio uses the floor plan to guide the camera and delivers the tour without a map overlay.';
 export type ReelFloorplan = { shootId: number; fileId: number; name: string };
 
 function tourDirection(recipe: Recipe, presenter?: VideoHost, propertyCheck?: string) {
@@ -186,6 +184,7 @@ export function importMaster(recipe: Recipe, { source, plan, directions }: Maste
   if (!base) throw Error('The template for this tour has changed.');
   const result: Recipe = {
     ...base,
+    floorplan: undefined,
     name: plan.title,
     shots: plan.beats.map((beat, i) => ({
       ...base.shots[Math.min(i, base.shots.length - 1)],

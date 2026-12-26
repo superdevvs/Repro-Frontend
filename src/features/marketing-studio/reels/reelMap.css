@@ -1,0 +1,71 @@
+.rs-map-editor {
+  display: grid;
+  gap: 12px;
+}
+.rs-map-scenes {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.rs-ui .rs-map-scenes button {
+  flex: 1 1 35px;
+  min-width: 35px;
+  padding: 5px 2px;
+  justify-content: center;
+}
+.rs-ui button.rs-route-diagram {
+  display: block;
+  background: white;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  margin: 6px auto;
+  border: 0;
+  border-radius: 8px;
+  min-height: 0;
+}
+.rs-route-diagram img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 36dvh;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.rs-route-diagram span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  font-weight: 700;
+  color: #fff;
+  background: #182921;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff;
+  pointer-events: none;
+}
+.rs-route-diagram span[data-active='true'] {
+  z-index: 1;
+  background: #1368e7;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 7px #1368e740;
+}
+.rs-ui label.rs-map-consent {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+.rs-ui .rs-map-consent input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
