@@ -10,6 +10,9 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
   canvas.height = H * scale;
   const ctx = canvas.getContext('2d', { alpha: false });
   ctx.scale(scale, scale);
+  // Inter is shipped with Studio. Wait for the typeface alongside the first video
+  // seek so the preview and the double-resolution export measure the same lines.
+  const fontReady = document.fonts?.load('580 26px Inter').catch(() => undefined);
   const players = new Map();
   let diagram: HTMLImageElement | undefined;
   let diagramReady: Promise<boolean> | undefined;
@@ -191,6 +194,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     const s = locate(recipe, time);
     if (disposed || !s) return false;
     const waiting = sources(s.shots, s.index).map((x) => warm(x.player, x.camera, s.p));
+    if (fontReady && recipe.showText !== false) waiting.push(fontReady.then(() => true));
     if(recipe.floorplan) waiting.push(loadDiagram(recipe));
     if (needsTail(s)) {
       const old = s.index - 1;
@@ -301,8 +305,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
   function typeface(style, size, emph = false) {
     const px = size + 'px ';
     if (style === 'serif') return (emph ? 'italic ' : '') + 'bold ' + px + 'Georgia, serif';
-    if (style === 'clean') return '600 ' + px + '"Segoe UI", Helvetica, Arial, sans-serif';
-    return '900 ' + px + '"Arial Black", "Segoe UI", Arial, sans-serif';
+    return (style === 'bold' ? '730 ' : '580 ') + px + 'Inter, "Segoe UI", Helvetica, Arial, sans-serif';
   }
 
   // Balance phrases before painting. Measure both the normal and italic cut
@@ -365,9 +368,8 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
         for (let i = words.length; i > 0; i = prev[i]) lines.unshift(words.slice(prev[i], i).join(' '));
         rows.push(...lines);
       }
-      step = size * (style === 'serif' ? 1.075 : 1.125);
-      const compact = text.length <= 26 && rows.length > 2 && size >= 38 && !text.includes('\n');
-      if (!compact && step * rows.length <= height) break;
+      step = size * 1.19;
+      if (step * rows.length <= height) break;
       size -= 2;
     }
     if (rows.length * step > height) {
@@ -389,189 +391,96 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     ctx.stroke();
   }
 
-  function dim(cy, depth, alpha) {
-    const g = ctx.createLinearGradient(0, cy - depth, 0, cy + depth);
-    const ink = 'rgba(7,11,23,' + alpha + ')';
-    g.addColorStop(0, 'rgba(7,11,23,0)');
-    g.addColorStop(0.32, ink);
-    g.addColorStop(0.68, ink);
-    g.addColorStop(1, 'rgba(7,11,23,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+  // Only the glyphs carry contrast. Canvas shadows use device pixels rather
+  // than the current transform, so scale them for the 1080p canvas too.
+  function lettering(text: string, x: number, y: number, width: number, size: number, color = paper) {
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(0,0,0,.82)';
+    ctx.shadowBlur = size * 0.14 * scale;
+    ctx.shadowOffsetY = size * 0.055 * scale;
+    ctx.strokeStyle = 'rgba(0,0,0,.43)';
+    ctx.lineWidth = size * 0.06;
+    ctx.strokeText(text, x, y, width);
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y, width);
+    ctx.restore();
   }
 
-  function title(recipe, s, time) {
+  function title(recipe: Recipe, s, time: number) {
     if (recipe.showText === false) return;
     const { shot, index, local, length, shots } = s;
-    const id = Number(recipe.id),
-      voting = cameras(shots, index).length === 2;
-    const bubble = id === 9 && index === 0;
-    const countdown = id === 7 && index === shots.length - 2;
+    const id = recipe.id;
     const winner = id === 7 && index === shots.length - 1;
-    const pulse = id === 10;
-    const quiet = id === 5;
-    const beat = (time * clamp(Number(recipe.bpm) || 96, 40, 220)) / 60;
-    const hit = Math.pow(1 - (beat % 1), 4);
-    const accent = /^#[0-9a-f]{6}$/i.test(recipe.accent) ? recipe.accent : '#FFE79B';
-    const rgb = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16));
-    const bright = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722 > 148;
-    const highlight = bright ? accent : paper,
-      onAccent = bright ? dark : paper;
-    const mode = ['bold', 'serif', 'clean'].includes(recipe.font)
-      ? recipe.font
-      : [0, 2, 6, 11].includes(id)
-        ? 'serif'
-        : [4, 5, 8, 9].includes(id)
-          ? 'clean'
-          : 'bold';
-
-    let content = String(shot.line || '').trim();
-    if (!content) return;
-    if (winner) content = content.replace(/\s+·\s+/, '\n');
-    if (mode === 'bold' && !winner) content = content.toUpperCase();
-    const anchor = ['top', 'center', 'lower'].includes(recipe.placement)
-      ? recipe.placement
-      : voting || pulse
-        ? 'center'
-        : quiet || id === 2 || (id === 11 && index > 1)
-          ? 'lower'
-          : 'top';
-    const cx = 249;
-    let cy = anchor === 'top' ? 206 : anchor === 'lower' ? 624 : voting ? 476 : 445;
-    const width = bubble ? 355 : 394;
-    let initial = bubble ? 35 : winner ? 66 : quiet ? 40 : pulse ? 68 : mode === 'bold' ? 52 : 48;
-    if (content.length > 18 && !pulse) initial = Math.min(initial, 45);
-    const { rows, size, step, h } = fit(content, mode, width, bubble ? 138 : pulse ? 176 : 154, initial);
+    const lineText = shot.line.trim();
+    if (!lineText) return;
+    const content = winner ? lineText.replace(/\s+·\s+/, '\n') : lineText;
+    const mode = recipe.font ?? 'clean';
+    // Leave the action rail clear on either side while centering on the image.
+    const cx = W / 2;
+    const cy = recipe.placement === 'top' ? 206 : recipe.placement === 'lower' ? 624 : H / 2;
+    const width = 358;
+    const { rows, size, step, h } = fit(content, mode, width, 126, mode === 'serif' ? 28 : 26);
     const intro = ease((local + 0.075) / Math.min(0.33, length * 0.38));
     const out = clamp((length - local) / 0.11);
-    const entered = 1 - intro;
-    const reply = id === 9 && index > 0;
-    const tag = [1, 4, 8, 10].includes(id) || reply;
-    const priceSpace = countdown ? 96 : 0;
-    const topInset = bubble ? 65 : 18;
-    cy = clamp(cy, 104 + h / 2 + topInset + priceSpace, 710 - h / 2 - 20);
     const top = cy - h / 2;
+    const accent = /^#[0-9a-f]{6}$/i.test(recipe.accent) ? recipe.accent : paper;
+    const beat = (time * clamp(Number(recipe.bpm) || 96, 40, 220)) / 60;
+    const hit = Math.pow(1 - (beat % 1), 4);
+
     ctx.save();
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
     ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    if (!bubble) dim(cy, Math.max(214, h * 1.1 + 74), quiet ? 0.48 : 0.55);
-    ctx.globalAlpha = (0.78 + 0.22 * intro) * (0.78 + 0.22 * out);
-
-    if (bubble) {
-      // A viewer question appears inside a speech bubble. Only the
-      // creator's editable hook and an illustrative reply mark are shown.
-      ctx.translate(0, entered * 20);
-      const bx = 38,
-        by = top - 56,
-        bw = 422,
-        bh = h + 78;
-      ctx.shadowColor = 'rgba(6,10,22,.26)';
-      ctx.shadowBlur = 24;
-      ctx.shadowOffsetY = 7;
-      pill(bx, by, bw, bh, 23, paper);
-      ctx.shadowBlur = ctx.shadowOffsetY = 0;
-      ctx.fillStyle = paper;
-      ctx.beginPath();
-      ctx.moveTo(bx + 36, by + bh - 3);
-      ctx.lineTo(bx + 32, by + bh + 19);
-      ctx.lineTo(bx + 66, by + bh - 3);
-      ctx.fill();
-      ctx.font = '600 18px "Segoe UI", sans-serif';
-      ctx.textAlign = 'left';
-      pill(bx + 24, by + 17, 11, 11, 6, accent);
-      ctx.fillStyle = '#41465C';
-      ctx.fillText('Viewer question', bx + 45, by + 23);
-      ctx.textAlign = 'center';
-    } else {
-      const scale = pulse
-        ? 1 + hit * 0.034 - 0.1 * entered
-        : id === 8
-          ? 1 + Math.sin(local * 18) * 0.08 * Math.exp(-local * 5)
-          : 1;
+    ctx.globalAlpha = (0.82 + 0.18 * intro) * (0.78 + 0.22 * out);
+    if (id === 10 || id === 8) {
+      const pulse = id === 10 ? hit * 0.02 : Math.sin(local * 18) * 0.035 * Math.exp(-local * 5);
       ctx.translate(cx, cy);
-      ctx.scale(scale, scale);
-      if (id === 8) ctx.rotate((index % 2 ? 1 : -1) * 0.037);
+      ctx.scale(1 + pulse, 1 + pulse);
       ctx.translate(-cx, -cy);
     }
-    if (countdown) {
-      const n = 3 * s.p,
-        y = top - 59;
+    if (id === 9 && index === 0) {
+      ctx.font = typeface('clean', 15);
+      lettering('Viewer question', cx, top - 20, width, 15);
+    } else if (id === 7 && index === shots.length - 2) {
+      const n = 3 * s.p;
+      const y = top - 34;
       ctx.strokeStyle = accent;
-      ctx.lineWidth = 5;
-      pill(cx - 39, y - 39, 78, 78, 39, 'rgba(9,12,20,.88)');
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(cx, y, 36, -Math.PI / 2, TAU * (1 - (n % 1)) - Math.PI / 2);
+      ctx.arc(cx, y, 20, -Math.PI / 2, TAU * (1 - (n % 1)) - Math.PI / 2);
       ctx.stroke();
-      ctx.fillStyle = paper;
-      ctx.font = typeface('bold', 38);
-      ctx.fillText(String(Math.max(1, 3 - Math.floor(n))), cx, y + 1);
-    }
-    if (quiet) {
-      for (let i = -9; i <= 9; ++i) {
-        const dy = 2 + (1 + Math.cos(i * 0.3)) * (4 + 3 * Math.sin(time * 8 + i * 2.1));
-        line(cx + i * 6, top - 31 - dy, cx + i * 6, top - 31 + dy, highlight, 3);
+      ctx.font = typeface('bold', 21);
+      lettering(String(Math.max(1, 3 - Math.floor(n))), cx, y, width, 21);
+    } else if (id === 5) {
+      for (let i = -8; i <= 8; ++i) {
+        const dy = 1.5 + (1 + Math.cos(i * 0.3)) * (2 + 1.6 * Math.sin(time * 8 + i * 2.1));
+        line(cx + i * 4, top - 18 - dy, cx + i * 4, top - 18 + dy, accent, 2);
       }
     } else if (id === 2 || id === 11) {
-      const y = top - 23;
-      line(cx - 59 * intro, y, cx - 15, y, highlight, 1.5);
-      line(cx + 15, y, cx + 59 * intro, y, highlight, 1.5);
+      const y = top - 18;
+      line(cx - 42 * intro, y, cx - 12, y, accent, 1.5);
+      line(cx + 12, y, cx + 42 * intro, y, accent, 1.5);
+      ctx.beginPath();
       if (id === 2) {
-        ctx.strokeStyle = highlight;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(cx, y + 1, 10, Math.PI, TAU);
+        ctx.strokeStyle = accent;
+        ctx.arc(cx, y, 7, Math.PI, TAU);
         ctx.stroke();
       } else {
-        ctx.fillStyle = highlight;
-        ctx.beginPath();
+        ctx.fillStyle = accent;
         for (let i = 0; i < 8; ++i) {
-          const a = (i * TAU) / 8,
-            r = i % 2 ? 3 : 11 + hit;
+          const a = (i * TAU) / 8, r = i % 2 ? 2 : 8 + hit;
           ctx.lineTo(cx + Math.cos(a) * r, y + Math.sin(a) * r);
         }
-        ctx.closePath();
         ctx.fill();
       }
     }
-    for (let i = 0; i < rows.length; ++i) {
-      const text = rows[i],
-        last = i === rows.length - 1;
-      const boldBand = !bubble && tag && last;
-      const emphasis = !bubble && last && (rows.length > 1 || winner);
-      const fontSize = winner && i > 0 ? size * 0.59 : size;
-      ctx.font = typeface(mode, fontSize, emphasis && mode === 'serif');
-      let x = cx;
-      if (!bubble && [1, 3, 6].includes(id)) {
-        ctx.textAlign = 'left';
-        x = 50;
-      }
-      const y = top + step * (i + 0.5) + (bubble ? 0 : entered * (12 + i * 5));
-      const len = Math.min(width, ctx.measureText(text).width);
-      const left = ctx.textAlign === 'left' ? x : x - len / 2;
-      const bandY = y - step * 0.485;
-      if (boldBand) {
-        pill(left - 11, bandY, len + 22, step * 1.04, id === 8 ? 14 : 5, accent);
-      } else if (id === 3 && last) {
-        line(left, y + step * 0.51, left + len * intro, y + step * 0.51, accent, 5);
-      } else if (id === 6 && i === 0) {
-        line(left, bandY - 12, left + 60 * intro, bandY - 12, highlight, 3);
-        line(left, bandY - 18, left, bandY - 6, highlight, 2);
-      }
-      const ink = bubble ? dark : boldBand ? onAccent : emphasis || winner ? highlight : paper;
-      if (!bubble && !boldBand) {
-        ctx.shadowColor = 'rgba(4,8,15,.62)';
-        ctx.shadowBlur = 10;
-        ctx.shadowOffsetY = 3;
-        ctx.strokeStyle = 'rgba(0,0,0,.25)';
-        ctx.lineWidth = mode === 'bold' ? 2.5 : 1;
-        ctx.strokeText(text, x, y, width);
-      }
-      ctx.fillStyle = ink;
-      ctx.fillText(text, x, y, width);
-      ctx.shadowBlur = ctx.shadowOffsetY = 0;
-      ctx.shadowColor = 'transparent';
+
+    for (const [i, text] of rows.entries()) {
+      const last = i === rows.length - 1;
+      ctx.font = typeface(mode, size, mode === 'serif' && last && i > 0);
+      const y = top + step * (i + 0.5);
+      lettering(text, cx, y, width, size, last && i > 0 ? accent : paper);
     }
     ctx.restore();
   }
@@ -595,13 +504,10 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     if (disclosure) {
       // Stay clear of the title and the right-hand social controls.
       ctx.save();
-      ctx.font = typeface('clean', 16);
-      ctx.textAlign = 'left';
+      ctx.font = typeface('clean', 15);
+      ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const y = recipe.placement === 'lower' ? 141 : 686;
-      pill(34, y - 16, ctx.measureText(disclosure).width + 26, 32, 8, 'rgba(12,18,25,.82)');
-      ctx.fillStyle = paper;
-      ctx.fillText(disclosure, 47, y);
+      lettering(disclosure, W / 2, recipe.placement === 'lower' ? 141 : 702, 358, 15);
       ctx.restore();
     }
     if(recipe.floorplan && diagram?.naturalWidth) {

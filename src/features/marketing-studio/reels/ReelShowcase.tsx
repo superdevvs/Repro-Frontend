@@ -274,7 +274,7 @@ function Storyboard({ recipe }: { recipe: Recipe }) {
         className={frames && index === 1 ? 'rs-door' : undefined}
       />
       {started && (
-        <div className={'rs-caption' + (frames ? '' : ' rs-script')}>
+        <div className="rs-caption">
           <span>
             {String(index + 1).padStart(2, '0')} / {shot.room}
           </span>
