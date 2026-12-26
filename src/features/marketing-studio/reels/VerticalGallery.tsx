@@ -17,6 +17,7 @@ import { useMediaQuery } from '@/hooks/use-media-query';
 import { useStudioMedia } from '../media';
 import { root } from '../social/studioApi';
 import { ReelShowcase } from './ReelShowcase';
+import { readStudioBookmarks, reelBookmarkId, reelBookmarkKeys, writeStudioBookmarks } from './reelBookmarks';
 import { reelRoute } from './reelRoute';
 import { showcasePoster, showcaseTitle } from './reelShowcaseMedia';
 import { StudioSwitcher } from '../StudioSwitcher';
@@ -45,14 +46,6 @@ const mobileSeries = {
 };
 
 const videoGallery = allVerticalCards;
-function readSaved(key: string): string[] {
-  try {
-    const ids = JSON.parse(localStorage.getItem(key) || '[]');
-    return Array.isArray(ids) ? ids.filter((i) => typeof i === 'string') : [];
-  } catch {
-    return [];
-  }
-}
 
 const stories = pilots.map((id) => videoGallery.find((c) => c.key === id)!);
 const catalog = [...stories, ...videoGallery.filter((c) => !pilots.includes(c.key))];
@@ -72,8 +65,8 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
   const mobile = useMediaQuery('(max-width: 767px)');
   const navigate = useNavigate();
   const top = useRef<HTMLElement>(null);
-  const store = 'studio-video-bookmarks:' + scope;
-  const [saved, setSaved] = useState(() => readSaved(store));
+  const [favorites, setFavorites] = useState(() => readStudioBookmarks(scope));
+  const saved = useMemo(() => reelBookmarkKeys(favorites), [favorites]);
   const [query, search] = useState(''),
     [group, setGroup] = useState(''),
     [savedOnly, only] = useState(false);
@@ -94,13 +87,10 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
     [group, saved, savedOnly, query],
   );
   function bookmark(key: string) {
-    const next = saved.includes(key) ? saved.filter((k) => k !== key) : [...saved, key];
-    setSaved(next);
-    try {
-      localStorage.setItem(store, JSON.stringify(next));
-    } catch {
-      /* Keep bookmarks in this session. */
-    }
+    const id = reelBookmarkId(key);
+    const next = favorites.includes(id) ? favorites.filter((k) => k !== id) : [...favorites, id];
+    setFavorites(next);
+    writeStudioBookmarks(scope, next);
   }
 
   function route(query: string, path = '/marketing-studio/reel') {
