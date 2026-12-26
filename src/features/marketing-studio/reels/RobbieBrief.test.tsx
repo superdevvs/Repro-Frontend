@@ -5,7 +5,8 @@ import type { ComponentProps } from 'react';
 import { RobbieBrief } from './RobbieBrief';
 import { MediaContext } from '../media/useStudioMedia';
 import type { Listing } from '../social/studioApi';
-import { reelIdeas } from './reelIdeas';
+import { asksForMontage, reelDirection, reelIdeas } from './reelIdeas';
+import { allVerticalCards } from './verticals';
 import { validRecipe } from './reelModel';
 import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import type { VideoCatalog } from '@/features/studio-video/types';
@@ -161,4 +162,38 @@ it('keeps the previous listing when a picker selection spans properties', () => 
   expect(screen.getByText('28 Boulevard')).toBeTruthy();
   expect(generate).not.toHaveBeenCalled();
   expect(adopt).not.toHaveBeenCalled();
+});
+
+it('keeps every named story selectable, including IDs without a film and ID zero', () => {
+  for (const {recipe} of allVerticalCards) {
+    const idea = reelIdeas('Use ' + recipe.name + ' here.', ['living.jpg']).ideas[0];
+    expect(idea.templateId,recipe.name).toBe(recipe.id);
+    expect(idea.cover,recipe.name).toBeTruthy();
+    const direction = reelDirection(idea,'living room',true,'photos');
+    expect(direction).toContain(recipe.shots[0].motion);
+    expect(direction.length).toBeLessThanOrEqual(3800);
+  }
+});
+
+it.each([1192,1194,10])('never confuses a named tour containing cut with a montage (%i)', async id=>{
+  const card = allVerticalCards.find((c)=>c.recipe.id===id);
+  const name = card.recipe.name;
+  const choice = reelIdeas(name,[]).ideas[0];
+  expect(asksForMontage(name,choice)).toBe(false);
+  expect(asksForMontage(name + ' with quick cuts',choice)).toBe(true);
+  vi.spyOn(studioVideoService,'catalog').mockResolvedValue({creation:{enabled:true,continuousReel:true}} as VideoCatalog);
+  const {generate,adopt}=mount({initialBrief:name});
+  click('Build shot plan');
+  fireEvent.click(await screen.findByRole('button',{name:'Review video order'}));
+  expect(generate.mock.calls[0][1]).toMatchObject({continuousReel:true});
+  expect(adopt.mock.calls[0][0].id).toBe(id);
+});
+it('preserves a named draft without offering a multi-clip order when continuous is disabled',async()=>{
+  vi.spyOn(studioVideoService,'catalog').mockResolvedValue({creation:{enabled:true,continuousReel:false}} as VideoCatalog);
+  const {adopt}=mount({initialBrief:'A Cut on Every Leaf'});
+  click('Build shot plan');
+  const save = await screen.findByRole('button',{name:'Use this plan'});
+  expect(screen.queryByRole('button',{name:'Review video order'})).toBeNull();
+  fireEvent.click(save);
+  expect(adopt.mock.calls[0][0].id).toBe(1194);
 });
