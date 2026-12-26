@@ -217,7 +217,7 @@ export function ReelControls({
               Cut accent · {shot.cutSound === false ? 'Off' : 'On'}
             </button>
           )}
-          {shot.source?.kind === 'social' && (
+          {shot.source && (
             <label>
               Clip audio · {Math.round((shot.clipVolume ?? 0) * 100)}%
               <input

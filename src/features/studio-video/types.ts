@@ -73,7 +73,17 @@ export interface TimelineVariant {
   audio: TimelineAudio | null;
 }
 
+/** One reviewed, uninterrupted camera pass. Clip boundaries are editable beats of one file. */
+export interface ContinuousReel {
+  templateId: number;
+  title: string;
+  direction?: string;
+  floorplanMediaId?: string;
+  beats: { seconds: number; caption: string }[];
+}
+
 export interface VideoTimeline {
+  continuousReel?: ContinuousReel;
   version: 2;
   format: VideoFormat;
   /** Reels only: 'full' keeps the photo's whole width (AI extends it above and below); 'fill' cuts the sides. Default 'full'. */
@@ -152,7 +162,7 @@ export interface VideoCatalog {
   textStyles: string[];
   textPositions: string[];
   /** Whether Create video can run on this server (paid generation switched on and the renderer installed). */
-  creation?: { enabled: boolean };
+  creation?: { enabled: boolean; continuousReel?: boolean };
 }
 
 /** A photo the editor can place, with whatever scene knowledge we have. */

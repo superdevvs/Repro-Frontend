@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { V4Workspace } from '@/components/studio/v4/types';
-import type { TimelineClip } from '@/features/studio-video/types';
+import type { VideoTimeline } from '@/features/studio-video/types';
 import type { Source } from './reelModel';
+import { completedMaster, orderSignature, sameContinuousOrder, type Master } from './continuous';
 
 type Delivery = {
   id: string;
@@ -11,16 +12,14 @@ type Delivery = {
   submitted: boolean;
 };
 
-// Compare the identity and sequence of approved takes, excluding temporary signed URLs.
-const orderKey = (clips: TimelineClip[]) =>
-  JSON.stringify(clips.map(({ id, mediaId, duration, effect }) => [id, mediaId, duration, effect]));
-
-export function confirmedOrder(job: V4Workspace, validated: TimelineClip[]) {
+export function confirmedOrder(job: V4Workspace, validated: VideoTimeline) {
   const variants = job.config.timeline?.variants;
   return (
     variants?.length === 1 &&
     variants[0].name === 'Reel takes' &&
-    orderKey(variants[0].clips) === orderKey(validated)
+    (validated.continuousReel
+      ? sameContinuousOrder(validated, job.config.timeline)
+      : orderSignature(job.config.timeline) === orderSignature(validated))
   );
 }
 
@@ -40,16 +39,16 @@ export function useTakeDelivery(
   scope: string | undefined,
   job: V4Workspace | undefined,
   check: () => AbortSignal,
-  onClips: (start: number, clips: Source[]) => void,
+  onClips: (start: number, clips: Source[], master?: Master) => void,
 ) {
   const delivery = useRef<Delivery>();
   const clear = () => {
     delivery.current = undefined;
   };
-  const reviewed = (draft: V4Workspace, clips: TimelineClip[], start: number) => {
+  const reviewed = (draft: V4Workspace, timeline: VideoTimeline, start: number) => {
     delivery.current =
       scope && draft.status === 'draft'
-        ? { id: draft.id, scope, order: orderKey(clips), start, submitted: false }
+        ? { id: draft.id, scope, order: orderSignature(timeline), start, submitted: false }
         : undefined;
   };
   const submit = () => {
@@ -72,14 +71,19 @@ export function useTakeDelivery(
     const clips = variants[0].clips;
     if (
       !clips.length ||
-      orderKey(clips) !== current.order ||
+      orderSignature(job.config.timeline) !== current.order ||
       new Set(clips.map((c) => c.id)).size !== clips.length ||
-      !clips.every((c) => job.videoFiles?.clips?.[c.id])
+      (!job.config.timeline.continuousReel && !clips.every((c) => job.videoFiles?.clips?.[c.id]))
     )
       return;
     try {
       if (check().aborted) return;
     } catch {
+      return;
+    }
+    if (job.config.timeline.continuousReel) {
+      const master = completedMaster(job);
+      if (master) onClips(0, [master.source], master);
       return;
     }
     onClips(

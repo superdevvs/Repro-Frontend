@@ -206,7 +206,8 @@ export function takeTimeline(
 
 // Bound both ends even when the source is shorter than the requested playback window.
 export function sourceWindow(shot: Shot, duration: number) {
-  const end = Math.max(0.01, duration - Math.min(0.043, duration * 0.05));
+  const master = shot.source?.kind === 'generated' && shot.source.duration === 30 && shot.speed === 1;
+  const end = Math.max(0.01, duration - (master ? 0 : Math.min(0.043, duration * 0.05)));
   const trim = clamp(shot.trim || 0, 0, Math.max(0, end - 0.15));
   const span = Math.min(end - trim, shot.sec * (shot.speed || (shot.source ? 1 : 8)));
   const rate = span / shot.sec;
@@ -220,6 +221,15 @@ export function sourceWindow(shot: Shot, duration: number) {
           ? 0.24
           : 0.15;
   return { trim, span, rate, ramp };
+}
+
+// Consecutive captions in a continuous take share a single running decoder. Splits,
+// trims, speed changes and editorial transitions can still use individual players.
+export function continuesTake(shots: Shot[], index: number) {
+  const a = shots[index - 1], b = shots[index];
+  return !!a && !!b && a.source?.kind === 'generated' && a.source.duration === 30 &&
+    a.speed === 1 && b.speed === 1 && a.fx !== 'split' && b.fx === 'cut' &&
+    sourceKey(a) === sourceKey(b) && Math.abs((a.trim ?? 0) + a.sec - (b.trim ?? 0)) < 0.001;
 }
 // Assign non-overlapping intervals when a walkthrough supplies multiple shots.
 // Shorter sources play proportionally slower; never pad an ending with a still frame.

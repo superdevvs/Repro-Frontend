@@ -1,8 +1,8 @@
-import { verticalById } from './verticals';
+import { previewFilms, verticalById, verticalCards } from './verticals';
 import { showcasePoster, storyboardFrame } from './reelShowcaseMedia';
 import { photoRoom } from './takePhotos';
 
-export type ReelIdea = { name: string; hook: string; payoff: string; cover: string };
+export type ReelIdea = { name: string; hook: string; payoff: string; cover: string; templateId: number };
 type Concept = [number, string, string, string];
 
 // These are creative starting points. Never claim a particular room, adjacency or daylight
@@ -24,7 +24,17 @@ export function reelIdeas(brief: string, names: string[]) {
   const steady = /\b(continuous|one[ -](take|shot)|unbroken|no (cuts|transitions)|single (take|shot))\b/i.test(brief);
   const ideas: Concept[] = [];
   const dog = !cat && /\b(dog|pet|puppy|milo|retriever|pup|corgi|poodle)\b/i.test(brief);
-  if (cat || dog) {
+  const gus = /\b(gus|crocodile|alligator|pool rules)\b/i.test(brief);
+  if (gus) {
+    ideas.push(
+      [5, 'Pool Rules', 'Gus has 30 seconds to sell you this house.',
+        'The lifelike crocodile looks back to see if we are following. Show the connected rooms before his swim if the property has a verified pool.'],
+      [5, 'The Nap Test', 'We let Gus pick his nap spot.',
+        'He rests his chin on the sofa, then keeps moving. His favorite bed is the water if the tour includes a pool.'],
+      [5, 'Wait for Me', 'Our guide keeps checking on us.',
+        'Follow a gentle crocodile at knee height. At the final view he turns to meet our eyes and waits.'],
+    );
+  } else if (cat || dog) {
     ideas.push(
       [cat ? 4 : 3, petName + ' Gets a Vote', 'We let our ' + pet + ' pick the house.',
         destination === 'backyard' ? 'Stay at paw height. The tail starts wagging the moment the yard comes into view.'
@@ -47,7 +57,7 @@ export function reelIdeas(brief: string, names: string[]) {
     ideas.push(
       [14, 'A Sunday on Pause', 'Did you see that move?',
         'Glide past a suspended moment. Bring it back to life on the last beat.'],
-      [13, 'One Second Early', 'Everyone’s about to arrive.',
+      [27, 'One Second Early', 'Everyone’s about to arrive.',
         'A tiny sound grows louder through the tour. End with a knock from out of frame.'],
       [27, 'The Longest Minute', 'What if we stayed right here?',
         'Slow the camera with every step until time seems to stop at ' + finish + '.'],
@@ -56,7 +66,7 @@ export function reelIdeas(brief: string, names: string[]) {
     ideas.push(
       [24, 'Room to Imagine', 'What would you put here?',
         'Reveal one styling choice at a time. Finish wide with the original walls and windows intact.'],
-      [2, 'A Table for Two', 'Who would you invite first?',
+      [24, 'A Table for Two', 'Who would you invite first?',
         'Follow a color through the space, then land on a pair of place settings.'],
       [28, 'One Small Change', 'Watch the corner of the frame.',
         'Hold the architecture still. Let a single accent transform the mood.'],
@@ -70,7 +80,7 @@ export function reelIdeas(brief: string, names: string[]) {
         ? [25, 'Beat the Clock', 'How far can we get in one breath?',
             'Build speed through each new view, then brake gently at ' + finish + '.']
         : food
-          ? [8, 'The Dinner Test', 'Where would everyone gather?',
+          ? [28, 'The Dinner Test', 'Where would everyone gather?',
               'Begin at the kitchen counter. Trace the path of a dinner guest and leave room for one more.']
           : [27, 'The First Five Steps', 'How soon do you know it’s home?',
               'Walk the available route at eye level. Save the widest look at ' + finish + ' for last.'],
@@ -87,10 +97,20 @@ export function reelIdeas(brief: string, names: string[]) {
     }
   }
   const route = rooms.join(' → ');
+  // A named, reviewed character or title takes priority over generic keywords.
+  const words = brief.toLowerCase();
+  const exact = verticalCards.find((c) =>
+    previewFilms(c.recipe.id).length &&
+    (words.includes(c.recipe.name.toLowerCase()) || (c.host && words.includes(c.host.toLowerCase()))),
+  );
+  if (exact && !gus && !dog && !cat) {
+    ideas[0] = [exact.recipe.id - 1000, exact.recipe.name, exact.recipe.shots[0].line, exact.recipe.brief];
+  }
   return {
     route,
     ideas: ideas.map(([id, name, hook, payoff], i): ReelIdea => ({
-      name, hook, payoff, cover: (dog ? storyboardFrame(1003, [0, 5, 7][i]) : showcasePoster(1000 + id))
+      templateId: gus ? 1005 : dog ? 1003 : cat ? 1004 : 1000 + id,
+      name, hook, payoff, cover: (dog && !gus ? storyboardFrame(1003, [0, 5, 7][i]) : showcasePoster(1000 + id))
         || verticalById.get(1000 + id).cover,
     })),
     steady,

@@ -1,0 +1,636 @@
+{
+  "1001": [
+    {
+      "home": "Mica Ridge",
+      "sha256": "56eb09443ae18b855eb65e92898938684eda13435a0d81088603a3f7bb1a2af4"
+    },
+    {
+      "home": "Citrus Court",
+      "sha256": "d130ae7c54abda5daf6cc55b880bea74cdc53985fa757a99daa5a88c66540654"
+    }
+  ],
+  "1002": [
+    {
+      "home": "Salt Loft",
+      "sha256": "887b52a84a8e7ef200ee78deb3af1caa68ac35c97d0f00cf914fa0446a78a5a9"
+    },
+    {
+      "home": "Blueplate House",
+      "sha256": "657e8da49ef990294fc5b41f770565a6da10506f7fb602795bee954055fa3496"
+    }
+  ],
+  "1003": [
+    {
+      "home": "Willow",
+      "sha256": "55a04511410243628c52e59f2963be0dac08e11eb1b094037d0d50263a4ba3d5"
+    }
+  ],
+  "1004": [
+    {
+      "home": "Fig Window",
+      "sha256": "e8db460c5d7184f1c641a1d335492d18085e2497aa4a1cf04e90e6e363a78c96"
+    },
+    {
+      "home": "Fern Sill",
+      "sha256": "04b4a19fd50e09aee8d1d3585bca265571e11c4abda4b1ffdfb00f6bf8961e18"
+    }
+  ],
+  "1005": [
+    {
+      "home": "Palm House",
+      "sha256": "4848b69ce24388a41fdf7078ca73391db8ed9ae9a1bced034f0ebf9b3916398e"
+    },
+    {
+      "home": "Citrus Villa",
+      "sha256": "a88fcc718681e5ba88d19f7e20e52da2fa21ec729a71990890e5d4b1c678b270",
+      "plan": {
+        "description": "Gus gets first pick of the nap spots. A sunny rug and a very soft sofa are up against some tough competition outside.",
+        "check": "Pick a home with a tiled path from the entrance to a sofa and a courtyard pool. Keep Gus a single realistic olive-grey crocodile. Keep his jaw closed and make the chin rest brief and gentle. Keep the furniture still through the turn.",
+        "beats": [
+          {
+            "shot": "Open on Gus under the orange tree by the green front door. He glances up and leads us through the entrance.",
+            "caption": "We let Gus pick his nap spot.",
+            "asset": "frontDoor",
+            "motion": "Push in",
+            "sec": 5
+          },
+          {
+            "shot": "Follow his tail across the woven runner. Take the open side of the dining table toward the lounge.",
+            "caption": "The rug was too scratchy.",
+            "asset": "diningRoom",
+            "motion": "Track forward",
+            "sec": 5
+          },
+          {
+            "shot": "Slow down beside his cheek as he briefly tests the edge of the cream sofa with his chin.",
+            "caption": "The sofa almost won.",
+            "asset": "livingRoom",
+            "motion": "Pan left",
+            "sec": 4
+          },
+          {
+            "shot": "Keep close to his back as he turns toward the bright courtyard. Let the stationary sofa leave the frame before revealing the arch.",
+            "caption": "Then he saw the courtyard.",
+            "asset": "hallway",
+            "motion": "Pan right",
+            "sec": 5
+          },
+          {
+            "shot": "Rise enough to see the plunge pool beneath the citrus trees. He slips in headfirst with a small splash, pushing off with his back feet.",
+            "caption": "One last mattress test…",
+            "asset": "pool",
+            "motion": "Track forward",
+            "sec": 6
+          },
+          {
+            "shot": "Widen to take in the orange trees. Follow his curve across the whole pool, then let him float quietly in the sun.",
+            "caption": "Gus picked the waterbed.",
+            "asset": "pool",
+            "motion": "Pull back",
+            "sec": 5
+          }
+        ]
+      }
+    }
+  ],
+  "1006": [
+    {
+      "home": "Juniper Stove",
+      "sha256": "713a83f2ff1b4ea2b91b1833ea2d4faeabb32590816cc14bbeee8f59949aaa60"
+    }
+  ],
+  "1007": [
+    {
+      "home": "Twilight Lawn",
+      "sha256": "641342783d54bc734a65662e7093765a04eb3abaeeefc2a6727d37488801c33d"
+    },
+    {
+      "home": "Linden Arcade",
+      "sha256": "1fda6ebcb4a497307559ca7c0c0f4f8bca3b96f647d52c7be8cd20362f6cbe12"
+    },
+    {
+      "home": "Indigo Mews",
+      "sha256": "ff578a984ea3a94814a9a50fdc8efe9d85efe6491de95bc7427040da89727ccc"
+    }
+  ],
+  "1008": [
+    {
+      "home": "Granite Bell",
+      "sha256": "6447665f01911ef18797b6fca4bc12ba207d695e4c3a1a0bbd51ccf676c9a990"
+    },
+    {
+      "home": "Mulberry Works",
+      "sha256": "a153dec5b3680d93f2a24f2a50911ae8022f29d1bd447e405a266e1ef9faf5ca"
+    }
+  ],
+  "1009": [
+    {
+      "home": "Moonstone Landing",
+      "sha256": "a2f7e1b8013d84e7671647e336832af19623a66f760660ed109d3e88a828aaa8"
+    },
+    {
+      "home": "Orbit Courtyard",
+      "sha256": "5e0b250f3a0844bb6ca6b35a82c0d167356ff0cbc17258e14b1afa3a8b75077c"
+    }
+  ],
+  "1010": [
+    {
+      "home": "Honey Spur",
+      "sha256": "9d15d5520180ec50dc002a3131c69ebbc7115092545d1f928436065677efbe76"
+    },
+    {
+      "home": "Red Bluff Cabin",
+      "sha256": "f2bbc7ae49b46527dc19c65055d9f2aeaa5ad1c9540466214b7d7baca4e19797"
+    }
+  ],
+  "1011": [
+    {
+      "home": "Kiln House",
+      "sha256": "c482c477634c9810aeb1c4cd251b330fd7d988b23cfe5b9ff4af915cad36d297"
+    },
+    {
+      "home": "Paper Lantern House",
+      "sha256": "94dc1fc4fab30ab122533191be9e5eeb8a25d5ef6d2f604d13ef06c5220fa6ef"
+    }
+  ],
+  "1012": [
+    {
+      "home": "Brick Arcade",
+      "sha256": "02c8c4f03c5025562b83ae5d774ee1fa5e712c7bdb7851a302f13221d2f2175e"
+    }
+  ],
+  "1013": [
+    {
+      "home": "Sage Courtyard",
+      "sha256": "b2c3a5cc658900aa4514c744411c79ce49aa613d0c3fa71ec15add37348b63ff"
+    }
+  ],
+  "1014": [
+    {
+      "home": "Birch Lake",
+      "sha256": "3ca9be7b3b178641ea620f08024e7ad1a3bea3625243afe1fddf4a60d9cffe25"
+    }
+  ],
+  "1015": [
+    {
+      "home": "Cypress Point",
+      "sha256": "50be80d6bfb9495272db48d1041c99e2d2c7ac7cf577524df697c45d65554082"
+    }
+  ],
+  "1016": [
+    {
+      "home": "Coral Court",
+      "sha256": "0bc3b628757fd9ca37b736295f3968eaa7b4ecbe1855c2160b829180b5cf5c5e"
+    }
+  ],
+  "1017": [
+    {
+      "home": "Pine Court",
+      "sha256": "7287715e890cf2b4c567ccce34bf857cb1b354ecfbec7f725c34294d5a30e6f5"
+    }
+  ],
+  "1018": [
+    {
+      "home": "Sea Glass House",
+      "sha256": "bfab8333ec17e9e401901c330237471f5925e3508b6077a37c987f894421dbdd"
+    }
+  ],
+  "1019": [
+    {
+      "home": "Apricot Court",
+      "sha256": "939dcf5b6e621ec03ec3d2d712b8039a9cea3f0282a237ffaf4e5532e0b616d9"
+    }
+  ],
+  "1020": [
+    {
+      "home": "Palm Pavilion",
+      "sha256": "a070df33904ab19a4dd4729b4d3412836b33914637b1b7c5f8002f599020c031"
+    }
+  ],
+  "1021": [
+    {
+      "home": "High Meadow",
+      "sha256": "90d59dc8dd14eb2d3e4d8330bd9a238eb25eaf4c668161f2696a9e9f7b39cd1f"
+    }
+  ],
+  "1022": [
+    {
+      "home": "Red Door Bungalow",
+      "sha256": "ce91c79642b6df42160e69dc5a515da8574a0bd68dee34dbe291e7977dddf32f"
+    }
+  ],
+  "1023": [
+    {
+      "home": "Poolside Pergola",
+      "sha256": "87d1abd74f73580c996236f4b3735a0e2d7d7780cacf50d9bd7548b89d7c834f"
+    }
+  ],
+  "1024": [
+    {
+      "home": "Maple Deck",
+      "sha256": "98f911d7723a07c8678224e369f0a8257fcc3ef123ffc91802df9e0766be6eae"
+    }
+  ],
+  "1025": [
+    {
+      "home": "Casa Oliva",
+      "sha256": "bac4fbb246da7da51149d2b38e65630811dcb7f8ca1a9535a7c3171cf6482524"
+    }
+  ],
+  "1026": [
+    {
+      "home": "Little Briar",
+      "sha256": "c88becde191f40a62fcd04ec87a9298d74d359218f297849bb8f863a841ab824"
+    }
+  ],
+  "1027": [
+    {
+      "home": "Olive Court",
+      "sha256": "1473e576dadbe39ccfa048d6548a66c5f773d605564cebb6ed08ba6d11f47ac9"
+    }
+  ],
+  "1028": [
+    {
+      "home": "Palm Reading Room",
+      "sha256": "63f3bd5b4a86a9225fcfca858205fa1ba3631a5cee109a79bf4adb6691811440"
+    }
+  ],
+  "1029": [
+    {
+      "home": "Lake Cottage",
+      "sha256": "016377b5a708e0cb304c22acd87e4dec32b863571fbbc7d7ccdbd8d550c9bf5b"
+    }
+  ],
+  "1030": [
+    {
+      "home": "Timber Kitchen",
+      "sha256": "e4c7a9fcfbea3314d467265936581f9113aa972498c8fcc6e9292ad13eb0670b"
+    }
+  ],
+  "1031": [
+    {
+      "home": "Blue Dining Room",
+      "sha256": "1882168f4445f97c4dcf7c58ceff45f6873a25a2f32935fe9f3c547b399075b9"
+    }
+  ],
+  "1032": [
+    {
+      "home": "Blue Door Cottage",
+      "sha256": "8ca5336e1fb3cc1c8f1fc2a5742e3c4d4346b3410e74dc704d511c6b75d10243"
+    }
+  ],
+  "1033": [
+    {
+      "home": "Clay Courtyard",
+      "sha256": "8366fb2ac612429eb288a15dca1c25d701430f653cdf63c99fd60f6ad9d17ca9"
+    }
+  ],
+  "1034": [
+    {
+      "home": "Rose Cottage",
+      "sha256": "4dbd1920aa5f753ebd83573b29a2f9287205b5392c4e78b9fafbaa6aaf3d5440"
+    }
+  ],
+  "1035": [
+    {
+      "home": "Cedar Coast",
+      "sha256": "6b2bc22a16a1db624aa108ebd3c7f291cd34d3a08c16fbbcd3220a63201e04a2"
+    }
+  ],
+  "1036": [
+    {
+      "home": "Ridge Terrace",
+      "sha256": "fc35e4f349783f0f95506350e94a98548ee38c408f43e196499ad6c9b34c950a"
+    }
+  ],
+  "1037": [
+    {
+      "home": "Blue Room Supper",
+      "sha256": "a0e67cd55ab9200acc34e58779034f7859e9a8f0de3d95ec828452a218c63b18"
+    }
+  ],
+  "1038": [
+    {
+      "home": "Tide House",
+      "sha256": "f2eb38795032c0e61ccddc23e644bb394ff732a4d29f0fb1ad0d660eb685133c"
+    }
+  ],
+  "1039": [
+    {
+      "home": "Slate Courtyard",
+      "sha256": "56186634a4c6dff8d163891f09d78fdca647609faceed9962325a0fb3038c82e"
+    }
+  ],
+  "1040": [
+    {
+      "home": "Cherry Red Loft",
+      "sha256": "05012b218056b4052f3c53ad3dfb18afeba7619172bdc588a4d1b49e00732382"
+    }
+  ],
+  "1041": [
+    {
+      "home": "Palm Glass Villa",
+      "sha256": "da3aaca0a538a3c77a820e21b1bfcf881bab32e4dc57a77aa70e668628c8e92c"
+    }
+  ],
+  "1042": [
+    {
+      "home": "Mint & Maple",
+      "sha256": "74726dd02417c5a6062af8484ea457e40fc00bc2cb474333ffabd0c3b8ef3dd9"
+    }
+  ],
+  "1043": [
+    {
+      "home": "Brick Lookout",
+      "sha256": "6747e98031cf5d44859298a59973b076b84ba679b8bdb4eaca40f978ff4fec00"
+    }
+  ],
+  "1044": [
+    {
+      "home": "Marigold Farm",
+      "sha256": "677198f4a1dc103d64adaa161fd9f9dea0a96ffb9703cc73d72d96dc0744e8ed"
+    }
+  ],
+  "1045": [
+    {
+      "home": "The Paper Parlor",
+      "sha256": "1d31e87abcf61766a64ff1799aac6369834c45c56295176e9f27a31ae149a081"
+    }
+  ],
+  "1046": [
+    {
+      "home": "Fireside Court",
+      "sha256": "56b5be8a89f90ea09bd3c3d7455eefd01d8ecb5c609b9e9127b15d16fb0933c8"
+    }
+  ],
+  "1047": [
+    {
+      "home": "Orchard House",
+      "sha256": "2b0b3c31371a18770422be01b1a9010fee5757e29acbefed763f55297e04af23"
+    }
+  ],
+  "1048": [
+    {
+      "home": "Cornflower Kitchen",
+      "sha256": "c2d28f1091b17362e099392b1db791399885fbd72fd7fe7c74bfa47fbe79dfa3"
+    }
+  ],
+  "1049": [
+    {
+      "home": "Blue Room",
+      "sha256": "24d2938d895fb45338178699e18a552e3721396f0ab0a2ebdeffa6d43730fffc"
+    }
+  ],
+  "1050": [
+    {
+      "home": "Leaf House",
+      "sha256": "3c36c562207de15396b4eb44e6cdd8eff163d3fa2cc35d13fe25c74e310a77b0"
+    }
+  ],
+  "1051": [
+    {
+      "home": "Meadow Porch",
+      "sha256": "f0fe6d88356750e618043f0fa770f55b3b11c711a9684d627c02ee637de2c38b"
+    }
+  ],
+  "1052": [
+    {
+      "home": "Sage House",
+      "sha256": "d33ef7eca9ed119f274351841b630c40a8c85d9887037da7d98a0b80f6a4ae56"
+    }
+  ],
+  "1053": [
+    {
+      "home": "Coastal Loft",
+      "sha256": "d4c770f122117641049a56bfea8aa7babcd2cac668b23c19350ed57c5478917a"
+    }
+  ],
+  "1054": [
+    {
+      "home": "Rose Cottage",
+      "sha256": "724cc2d717ca8f622789b6cb5e879886d44090b3d81822be852fa68f113df429"
+    }
+  ],
+  "1055": [
+    {
+      "home": "Sun Court",
+      "sha256": "bf80a8d1f07f4b621e9935cb4c1703f6189ed2afc420599501b340615a008efb"
+    }
+  ],
+  "1056": [
+    {
+      "home": "Red Pendant Loft",
+      "sha256": "86549c8cc26d18d42aeae4b182153d17a807491ddf938793e24fc40adb81da05"
+    }
+  ],
+  "1057": [
+    {
+      "home": "Cedar Pool Deck",
+      "sha256": "b1789f7224264bcc97323a2df56b1252f979cd204046f8660e1a58f4c1ddea2b"
+    }
+  ],
+  "1058": [
+    {
+      "home": "Palm View Lounge",
+      "sha256": "4444b4401cfaed7f462bf1585fddb7772c557b4920e74fc510380e9b532155f5"
+    }
+  ],
+  "1059": [
+    {
+      "home": "Pine Court Plunge",
+      "sha256": "1fee023de2e866cc7295b10b481c790db7fe8c2c57277ea6b73acaab3f0b247c"
+    }
+  ],
+  "1060": [
+    {
+      "home": "Amber Stone Vanity",
+      "sha256": "25f6939b78f27d08c07e9e95f3e24c2c2be6d35fa8795d1e89984afd4fdc2a37"
+    }
+  ],
+  "1061": [
+    {
+      "home": "Sun Tile Cottage",
+      "sha256": "e7e2b78775afbf733c666ff3cb7a68dc1266ebbf2f45b9f5f7c5d98703b70c0c"
+    }
+  ],
+  "1062": [
+    {
+      "home": "Citrus Courtyard",
+      "sha256": "be428acf795ca19aa4d0b5e31b810af86da676a518c1a2094d2ca4f1c5af0f81"
+    }
+  ],
+  "1063": [
+    {
+      "home": "Orchard House",
+      "sha256": "50b3249185b4e41cf9bb8b0a26f2b22dbfd499b6cf5fdfe232a5aa2781da6f45"
+    }
+  ],
+  "1065": [
+    {
+      "home": "The Orange Garden",
+      "sha256": "7110c0122badd18b92e01c0b9b0bcb2f552af070d2deda85abb7716b752312c9"
+    }
+  ],
+  "1066": [
+    {
+      "home": "The Tall House",
+      "sha256": "12c21b99d5f03f5358879c929c829681c441a035c8fbbc47d2de5a78d7a8d958"
+    }
+  ],
+  "1067": [
+    {
+      "home": "High Street Roof Garden",
+      "sha256": "72c8fe692ea962edc47565afc596ab31dcd683ddc0e5431a38e734bba36931a4"
+    }
+  ],
+  "1068": [
+    {
+      "home": "Pine Court",
+      "sha256": "c3ac2aae9b3834bdde91fe5bfaf90499ca962e6cad0a755d11819e07d6b64dcd"
+    }
+  ],
+  "1069": [
+    {
+      "home": "Limestone House",
+      "sha256": "5d2f97a5b455f2073fd7583d7edab8db1a18d169a40f034cdb297f8ac686cd45"
+    }
+  ],
+  "1070": [
+    {
+      "home": "Palazzo Azul",
+      "sha256": "ffd7f0fdf2b8a6fc7d208f316396e38c54f9a32938b945763afcf3cfafcebe8e"
+    }
+  ],
+  "1071": [
+    {
+      "home": "Wren Cottage",
+      "sha256": "70dee8eea5ad52a7d6c462e1b5f36fb7d0a3a2dd2ba26ef07ee5bdc3a475058b"
+    }
+  ],
+  "1072": [
+    {
+      "home": "Canyon House",
+      "sha256": "4b3748f642f6e9445642302921931f707682d38bd22865401d3e9cbfef78db0f"
+    }
+  ],
+  "1073": [
+    {
+      "home": "Mill Loft",
+      "sha256": "08c8efbd35eff370889250dfe3591c41f14aadd45f1bce2ee3d056fcb761d8ed"
+    }
+  ],
+  "1074": [
+    {
+      "home": "The Landing",
+      "sha256": "c06f68bf635bfe887b2de8b94719fb29054c3c48323f2db7f09f3b63ae03c372"
+    }
+  ],
+  "1076": [
+    {
+      "home": "Blue Door Kitchen",
+      "sha256": "7475c4d1e61fbc19e9f7ade8c2c99f6bc2914af5f4d4212d9d86f2c19dc112a5"
+    }
+  ],
+  "1080": [
+    {
+      "home": "Marina Bungalow",
+      "sha256": "4e814237d2cfca61d7d3fbc9d7593f785ef40d0a8079ab8fcf7d65913c112b1c"
+    }
+  ],
+  "1081": [
+    {
+      "home": "Picture House",
+      "sha256": "09217f82f7696791a3d7ebef75efe050992eb82351fe2ebc6e0ff7938812085f"
+    }
+  ],
+  "1082": [
+    {
+      "home": "Blue Hour Court",
+      "sha256": "830f894b3ace33ff70489dabb8999f9e8df69b310f2cfe3ab9cd9d6584f4f1fa"
+    }
+  ],
+  "1083": [
+    {
+      "home": "Saffron Lane",
+      "sha256": "6f03cdf4759d88fe17c9b098ba21f4d92475e9efc02009503ab9b2552f3e8dc5"
+    }
+  ],
+  "1086": [
+    {
+      "home": "Pine Hollow",
+      "sha256": "d67f907a8124796c191ab1f112fb11ef053b4aaa54b279a88bbe912a8170fe44"
+    }
+  ],
+  "1099": [
+    {
+      "home": "Red Door Bungalow",
+      "sha256": "67aca58040813141ef0c206a57dbde48f38e32602b30fb1ab93b30b7b16e1bf4"
+    }
+  ],
+  "1100": [
+    {
+      "home": "Pine Cabin",
+      "sha256": "8845dc32cab3dd3b2a9ea3efcbedfdf7ef4d75aa3f5f2e7a049fda52487d85bd"
+    }
+  ],
+  "1102": [
+    {
+      "home": "Forest Halt",
+      "sha256": "f3e4ac56430e6588a2dea6457ab79f370e3139baac7a01e2f57c3fd553a37744"
+    }
+  ],
+  "1103": [
+    {
+      "home": "Birthday Kitchen",
+      "sha256": "e64ae4d26c14b7ec1cfdaae1ec83aff5abec979bceef42f9bc6b9410af7ab62b"
+    }
+  ],
+  "1104": [
+    {
+      "home": "Lake Landing",
+      "sha256": "c7b6786c472dc5e72ecfbbee98186cd776c1873b17226f2f33a9fa8b7b417109"
+    }
+  ],
+  "1106": [
+    {
+      "home": "Maple Cottage",
+      "sha256": "307921f74b2ebfea6870f9209d97ce9a1301d36b30ad9f1afc45148ac81e57fe"
+    }
+  ],
+  "1107": [
+    {
+      "home": "Palm Villa",
+      "sha256": "32fcc74419bb256a46e61c48d90b12f5a87f441a958d07fdf2fbcaf7946b9b92"
+    }
+  ],
+  "1108": [
+    {
+      "home": "Orchard Rise",
+      "sha256": "cab9b56c5cb60768853ddaf17d2a47271156c84c0b59f9173d4aa6c44e93062a"
+    }
+  ],
+  "1113": [
+    {
+      "home": "Indigo Townhouse",
+      "sha256": "e9da5834de5f5a56c5a8aa348b1db72c5d5b7260a27dbfca0666124bd1c2f92a"
+    }
+  ],
+  "1116": [
+    {
+      "home": "Cedar Coast",
+      "sha256": "b6627f28c23a5a7e1b3eba7626a3daa63b099cfb3fa3311737db159f5a7643e9"
+    }
+  ],
+  "1118": [
+    {
+      "home": "Lakeside Cottage",
+      "sha256": "832c055beea556c4fb99268bf703b8737a8a1f8398bf15b17e007e28d21cab04"
+    }
+  ],
+  "1119": [
+    {
+      "home": "Citrus Court",
+      "sha256": "3facafdafe6ed0f58bacef3e9904a465672506085b5c8af67de16af5e6cb2715"
+    }
+  ]
+}

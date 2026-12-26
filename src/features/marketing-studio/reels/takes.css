@@ -10,6 +10,13 @@
   cursor: pointer;
   font-weight: 600;
 }
+.rs-ui .rs-tour-playback {
+  width: min(100%, 34dvh);
+  aspect-ratio: 9/16;
+  margin-inline: auto;
+  border-radius: 12px;
+  background: #101012;
+}
 .rs-ui .rs-take-review ol {
   margin: 8px 0 0;
   padding: 0;

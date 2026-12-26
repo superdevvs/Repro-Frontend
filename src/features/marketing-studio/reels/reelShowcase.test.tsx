@@ -1,20 +1,26 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ReelShowcase } from './ReelShowcase';
 import * as media from './reelShowcaseMedia';
 import { duration, startAt } from './reelModel';
 import { verticalById } from './verticals';
+import { studioVideoService } from '@/features/studio-video/studioVideoService';
+import { MemoryRouter } from 'react-router-dom';
+
+vi.mock('@/services/api', () => ({ apiClient: {} }));
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
 it.each([1003, 1014, 1015, 1016, 1047])('uses the reviewed story and local artwork for %i', (id) => {
+  vi.spyOn(media, 'approvedShowcase').mockReturnValue(undefined);
   const card = verticalById.get(id)!;
   expect(duration(card.recipe)).toBe(30);
   expect(card.recipe.shots).toHaveLength(8);
@@ -38,6 +44,7 @@ it.each([1003, 1014, 1015, 1016, 1047])('uses the reviewed story and local artwo
 });
 
 it('advances through the actual shot timings, pauses and stops at the last frame', () => {
+  vi.spyOn(media, 'approvedShowcase').mockReturnValue(undefined);
   vi.useFakeTimers();
   render(<ReelShowcase card={verticalById.get(1003)!} onClose={vi.fn()} onUse={vi.fn()} />);
   const play = () => fireEvent.click(screen.getByRole('button', { name: 'Play sample preview' }));
@@ -60,6 +67,7 @@ it('advances through the actual shot timings, pauses and stops at the last frame
 });
 
 it('pauses on seek, restarts at the end, and delegates use and escape', () => {
+  vi.spyOn(media, 'approvedShowcase').mockReturnValue(undefined);
   const use = vi.fn();
   const close = vi.fn();
   render(<ReelShowcase card={verticalById.get(1003)!} onClose={close} onUse={use} />);
@@ -75,14 +83,53 @@ it('pauses on seek, restarts at the end, and delegates use and escape', () => {
   expect(close).toHaveBeenCalledOnce();
 });
 
-it('uses an explicitly released video and falls back to the matching story on failure', () => {
-  vi.spyOn(media, 'approvedShowcase').mockReturnValue({ video: '/approved.mp4', poster: '/approved.webp' });
+it('requests a released demo with authorization and falls back to the matching story on failure', async () => {
+  const request = vi.spyOn(studioVideoService, 'reelPreview').mockResolvedValue(new Blob(['film']));
+  vi.stubGlobal('URL', { createObjectURL: () => 'blob:demo', revokeObjectURL: vi.fn() });
   render(<ReelShowcase card={verticalById.get(1015)!} onClose={vi.fn()} onUse={vi.fn()} />);
-  const video = document.querySelector('video')!;
-  expect(video.getAttribute('src')).toBe('/approved.mp4');
+  const video = (await screen.findByLabelText(
+    verticalById.get(1015)!.recipe.name + ' demo',
+  )) as HTMLVideoElement;
+  expect(request).toHaveBeenCalledWith(
+    1015,
+    expect.stringMatching(/^[a-f0-9]{64}$/),
+    expect.any(AbortSignal),
+  );
+  expect(video.getAttribute('src')).toBe('blob:demo');
   expect(video.controls).toBe(true);
   expect(video.autoplay).toBe(false);
   fireEvent.error(video);
   expect(screen.getByText('AI demo home · Storyboard')).toBeTruthy();
   expect(screen.getByRole('status')).toBeTruthy();
+});
+
+it('switches both the protected preview and editable plan between Gus tours', async () => {
+  const request = vi.spyOn(studioVideoService, 'reelPreview').mockResolvedValue(new Blob(['film']));
+  const make = vi.fn().mockReturnValueOnce('blob:palm').mockReturnValueOnce('blob:citrus');
+  const revoke = vi.fn();
+  vi.stubGlobal('URL', { createObjectURL: make, revokeObjectURL: revoke });
+  const { unmount } = render(
+    <MemoryRouter>
+      <ReelShowcase
+        card={verticalById.get(1005)!}
+        route="/marketing-studio/reel?template=1005"
+        onClose={vi.fn()}
+        onUse={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  const src = () => document.querySelector('video')?.getAttribute('src');
+  await waitFor(() => expect(src()).toBe('blob:palm'));
+  expect(screen.getAllByText(/Gus has 30 seconds to sell/).length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Citrus Villa' }));
+  await waitFor(() => expect(src()).toBe('blob:citrus'));
+  expect(revoke).toHaveBeenCalledWith('blob:palm');
+  expect(screen.getAllByText(/nap spots/).length).toBeGreaterThan(0);
+  const hash = media.approvedShowcase(1005, 1).sha256;
+  expect(request).toHaveBeenLastCalledWith(1005, hash, expect.any(AbortSignal));
+  expect(screen.getByRole('link', { name: 'Choose presenter' }).getAttribute('href')).toContain(
+    '&film=' + hash + '&start=generate',
+  );
+  unmount();
+  expect(revoke).toHaveBeenCalledWith('blob:citrus');
 });

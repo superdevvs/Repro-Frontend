@@ -15,6 +15,19 @@ export const studioVideoService = {
     return data.data as VideoCatalog;
   },
 
+  async reelFloorplans(shootId: number, signal: AbortSignal): Promise<{fileId: number; name: string}[]> {
+    const { data } = await apiClient.get('/studio/videos/reel-floorplans/' + shootId, { signal });
+    return data.data;
+  },
+
+  async reelPreview(templateId: number, hash: string, signal: AbortSignal): Promise<Blob> {
+    const { data } = await apiClient.get<Blob>(`/studio/videos/reel-previews/${templateId}/${hash}`, {
+      responseType: 'blob', signal,
+    });
+    if (!data.size || !data.type.startsWith('video/')) throw Error('Demo film unavailable.');
+    return data;
+  },
+
   /** Server-side preflight; returns the normalised timeline or throws a 422 with field errors. */
   async validateTimeline(timeline: Omit<VideoTimeline, 'version'>, mediaIds: string[]): Promise<VideoTimeline> {
     const { data } = await apiClient.post('/studio/videos/timeline/validate', { timeline, mediaIds });

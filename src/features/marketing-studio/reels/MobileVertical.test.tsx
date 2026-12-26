@@ -10,6 +10,7 @@ import { verticalById, allRecipes } from './verticals';
 import { duration, deliveryBitrate, sourceWindow, validRecipe } from './reelModel';
 import { recoveryKey, writeRecovery } from './reelRecovery';
 import { studio } from '../social/studioApi';
+import * as previews from './reelShowcaseMedia';
 
 vi.mock('@/services/api', () => ({ apiClient: {} }));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 7 } }) }));
@@ -38,6 +39,7 @@ afterEach(() => {
 });
 const button = (name: string) => screen.getByRole('button', { name });
 it('previews video without requiring Web Audio or dropping project audio', async () => {
+  vi.spyOn(previews, 'approvedShowcase').mockReturnValue(undefined);
   vi.stubGlobal('AudioContext', undefined);
   const { container } = render(
     <MemoryRouter initialEntries={['/marketing-studio/social?format=vertical-videos']}>
@@ -53,6 +55,7 @@ it('previews video without requiring Web Audio or dropping project audio', async
 });
 
 it('renders all 200 ideas, previews a presenter, preserves listing and filters full tours', () => {
+  vi.spyOn(previews, 'approvedShowcase').mockReturnValue(undefined);
   const { container } = render(
     <MemoryRouter initialEntries={['/marketing-studio/social?format=vertical-videos&listing=23']}>
       <VerticalGallery />

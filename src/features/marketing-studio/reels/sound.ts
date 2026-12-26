@@ -1,4 +1,4 @@
-import { duration, hasReelAudio, startAt, sourceKey, sourceWindow, type Recipe } from './reelModel';
+import { continuesTake, duration, hasReelAudio, startAt, sourceKey, sourceWindow, type Recipe } from './reelModel';
 // Original score for the Reel Studio. Nothing is fetched or sampled from a record.
 // Write eight bars of stereo PCM once. Seeking starts at the right point in the phrase,
 // including the tails of earlier notes. The audio clock drives both music and cut accents.
@@ -356,7 +356,7 @@ type Buffers = Map<string, AudioBuffer>;
 async function decodeSources(context: BaseAudioContext, r: Recipe, urls: Record<string, string>) {
   const tracks: Buffers = new Map();
   for (const [i, shot] of r.shots.entries()) {
-    if (!shot.clipVolume || shot.source?.kind !== 'social') continue;
+    if (!shot.clipVolume || !shot.source) continue;
     const key = sourceKey(shot);
     if (tracks.has(key)) continue;
     try {
@@ -389,10 +389,15 @@ function scheduleSources(ctx: BaseAudioContext, out: AudioNode, r: Recipe, offse
     const gain = ctx.createGain();
     node.connect(gain);
     gain.connect(out);
-    gain.gain.setValueAtTime(0, when);
-    gain.gain.linearRampToValueAtTime(shot.clipVolume, when + Math.min(0.012, remaining * 0.25));
-    gain.gain.linearRampToValueAtTime(shot.clipVolume, when + remaining - Math.min(0.04, remaining * 0.25));
-    gain.gain.linearRampToValueAtTime(0, when + remaining);
+    const joined = (at: number) => continuesTake(r.shots, at) &&
+      r.shots[at - 1].clipVolume === r.shots[at].clipVolume;
+    const fadeIn = elapsed > 0 || !joined(i);
+    gain.gain.setValueAtTime(fadeIn ? 0 : shot.clipVolume, when);
+    if (fadeIn) gain.gain.linearRampToValueAtTime(shot.clipVolume, when + Math.min(0.012, remaining * 0.25));
+    if (!joined(i + 1)) {
+      gain.gain.linearRampToValueAtTime(shot.clipVolume, when + remaining - Math.min(0.04, remaining * 0.25));
+      gain.gain.linearRampToValueAtTime(0, when + remaining);
+    }
     node.playbackRate.value = rate;
     node.buffer = buffer;
     node.start(when, trim + elapsed * rate);

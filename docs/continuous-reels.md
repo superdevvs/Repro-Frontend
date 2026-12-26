@@ -1,0 +1,25 @@
+# Continuous Reels in Marketing Studio
+
+## Prepare a reviewed batch
+
+Run this in the frontend checkout with Node and ffprobe available. Supply an approved gallery export and a private staging directory outside the site and both repositories.
+
+```sh
+node scripts/import-reviewed-reels.mjs /path/to/gallery/live.json /secure/studio-previews
+```
+
+Each template needs a Studio ID, its matching group, title, description, property check, 30 seconds of six or eight timed beats and at least one approved local film. Each film supplies a home label and relative MP4 path. An optional film plan replaces the beats, description and property check for that home. The importer skips pending entries. A partial export updates only the included ready stories. Review the footage, text, room sequence and publication rights before marking anything ready.
+
+Commit the resulting `storyboards.json` and `reviewedFilms.json` under `src/features/marketing-studio/reels`. The latter stores hashes and labeled variants. The private staging directory contains `manifest.json` and the H.264 sources as `{templateId}/{sha256}.mp4`. Reusing the staging directory includes existing, still-referenced films in its manifest. Keep those files out of git, public static assets and client uploads.
+
+## Release and verify
+
+1. Release the matching backend and workers with Studio video authorization and the generation gates intact. Install the reviewed bundle through the private backend preview installer before publishing the frontend. Preserve files referenced by the previous release for rollback.
+2. As an authorized test account, open a Story Reel and switch between the two Pool Rules homes. Check each preview, its matching shot plan and the presenter controls on phone and desktop. An unavailable demo falls back to a clearly labeled sample.
+3. In a test environment, select released photos from a single listing or choose uploads. For layout templates 1105, 1109, 1110, 1111, 1112, 1114, 1115, 1116 and 1117, choose listing photos and select a released floor plan for that shoot. Plans remain separate from editable photography. The animated map in examples 1111 and 1114 is a separate finishing pass. Generated versions have full-frame camera movement and captions that stand alone.
+4. Review the room matches and edit the directions. The preview footage never becomes a generation input. Confirm the price against the saved order before approving. A continuous order is one 30-second portrait master. A single-shot repair uses the separate take path only on eligible templates when enabled.
+5. Check that completed scenes use the same saved source with consecutive trim offsets and ambient sound. Edit a caption, save, reopen and check export before sharing. Use the saved order to recover a job if the original editor closed.
+
+Run `npx vitest run src/features/marketing-studio/reels/` after every import. The suite compiles each published variant and checks its editable source windows. Also run the backend validator and a production frontend build before release.
+
+For the cross-repository test, set `STUDIO_TEST_CONTINUOUS_ORDERS` to a new absolute JSON filename and run `npx vitest run src/features/marketing-studio/reels/continuous.test.tsx`. This exports 115 canonical orders with synthetic file IDs. Run the backend `tests/Integration/ContinuousReelContractTest.php` with that variable pointing to the generated fixture. In Docker, mount the file read-only and use its path inside the container.

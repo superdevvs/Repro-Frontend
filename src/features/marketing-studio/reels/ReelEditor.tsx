@@ -51,10 +51,11 @@ import { ReelDialog } from './ReelDialog';
 import { briefKey, useReelBrief } from './reelBriefDraft';
 import { RobbieBrief } from './RobbieBrief';
 import { Replace } from './Replace';
-import { defaultHost, verticalById } from './verticals';
+import { defaultHost, filmCard, verticalById } from './verticals';
 import { recipes } from './recipes';
 import type { Casting } from './PresenterControls';
 import { Takes } from './Takes';
+import { importMaster } from './continuous';
 import { ExportReel } from './ExportReel';
 import { ReelControls } from './ReelControls';
 import { MobileScenes } from './MobileScenes';
@@ -93,8 +94,9 @@ export default function ReelEditor({ onExit, project }: Props) {
   const [templateName, setName] = useState('');
   const templateKey = params.get('template');
   const templateId = templateKey && /^\d+$/.test(templateKey) ? Number(templateKey) : -1;
+  const variant = params.get('film');
   const requested = !project
-    ? (verticalById.get(templateId)?.recipe ?? recipes.find((item) => item.id === templateId))
+    ? (filmCard(templateId, variant)?.recipe ?? recipes.find((item) => item.id === templateId))
     : undefined;
   const initial = project?.document?.recipe ?? requested;
   const initialListing =
@@ -105,7 +107,7 @@ export default function ReelEditor({ onExit, project }: Props) {
   const [key] = useState(
     () =>
       recoveryKey(String(user.id), project?.project_id, initialListing) +
-      (requested ? ':template:' + requested.id : ''),
+      (requested ? ':template:' + requested.id + (variant ? ':' + variant : '') : ''),
   );
   const [resume] = useState(() => readRecovery(key, project?.project_id, project?.version));
   const [revision, setRevision] = useState(project?.version ?? 0);
@@ -757,6 +759,7 @@ export default function ReelEditor({ onExit, project }: Props) {
       {takes && !studio.pending && (
         <Takes
           autoAttach
+          propertyCheck={filmCard(r.id, variant)?.propertyCheck}
           listingId={listingId}
           listing={listing?.id === listingId ? listing : undefined}
           setupKey={key + ':shots:' + user.role + ':' + r.id + ':' + revision}
@@ -770,7 +773,17 @@ export default function ReelEditor({ onExit, project }: Props) {
           index={index}
           check={check}
           close={close}
-          onClips={(start, clips) => {
+          onClips={(start, clips, master) => {
+            if (master) {
+              try {
+                update(importMaster(r, master), undefined, 0);
+                modal();
+              } catch (error) {
+                modal();
+                fail((error as Error).message);
+              }
+              return;
+            }
             update(
               {
                 ...r,

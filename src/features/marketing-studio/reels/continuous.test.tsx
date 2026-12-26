@@ -1,0 +1,284 @@
+// @vitest-environment jsdom
+import { writeFileSync } from 'node:fs';
+import { isAbsolute } from 'node:path';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { V4Workspace } from '@/components/studio/v4/types';
+import { studioWorkspaceService as work } from '@/services/studioWorkspaceService';
+import { studioVideoService as video } from '@/features/studio-video/studioVideoService';
+import type { VideoCatalog, VideoPrice, VideoTimeline } from '@/features/studio-video/types';
+import { MediaContext } from '../media/useStudioMedia';
+import { shootPhotos } from '../media/mediaApi';
+import {
+  canFilmContinuous,
+  completedMaster,
+  continuousTimeline,
+  importMaster,
+  needsFloorplan,
+  sameContinuousOrder,
+} from './continuous';
+import { continuesTake, duration, sourceWindow, startAt, validRecipe } from './reelModel';
+import { shootPhoto } from './takePhotos';
+import { Takes } from './Takes';
+import { defaultHost, filmCard, previewFilms, verticalCards } from './verticals';
+
+vi.mock('@/services/api', () => ({ apiClient: {} }));
+vi.mock('@/components/studio/v4/StudioImage', () => ({ StudioImage: () => null }));
+vi.mock('@/components/studio/v4/MediaPicker', () => ({ MediaPicker: () => null }));
+
+const photos = shootPhotos({
+  id: 'listing',
+  address: 'Demo home',
+  city: '',
+  state: '',
+  zip: '',
+  assetCount: 8,
+  shootId: 24,
+  coverId: '1',
+  assets: ['Front', 'Living', 'Kitchen', 'Terrace', 'Pool', 'Pool 2', 'Dining', 'Yard'].map((name, i) => ({
+    id: String(i),
+    name,
+    fileId: i + 1,
+    thumbnail: 'private-' + i,
+    mime: 'image/jpeg',
+  })),
+});
+const media = photos.map(shootPhoto);
+const palm = filmCard(1005).recipe;
+const citrus = filmCard(1005, previewFilms(1005)[1].sha256).recipe;
+const direction = palm.shots.map((s) => s.motion);
+const floorplan = { shootId: 24, fileId: 99, name: 'Ground floor' };
+const tour = () => continuousTimeline(palm, media.slice(0, 6), direction, defaultHost(1005));
+function job(timeline: VideoTimeline, status: 'draft' | 'completed'): V4Workspace {
+  const first = timeline.variants[0].clips[0].id;
+  return {
+    id: 'workspace',
+    name: 'Demo',
+    presetId: 'video-editor',
+    version: 5,
+    status,
+    media,
+    config: { timeline },
+    videoFiles: { clips: status === 'completed' ? { [first]: 'private-media' } : {}, renders: {} },
+  } as V4Workspace;
+}
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+it('makes one native 30s order for every reviewed film and keeps its exact editable windows and sound', () => {
+  const films = verticalCards.flatMap(({ recipe }) =>
+    previewFilms(recipe.id).map((f) => filmCard(recipe.id, f.sha256)),
+  );
+  expect(films.length).toBeGreaterThanOrEqual(75);
+  for (const { recipe, propertyCheck } of films) {
+    expect(canFilmContinuous(recipe)).toBe(true);
+    const timeline = continuousTimeline(
+      recipe,
+      media.slice(0, recipe.shots.length),
+      recipe.shots.map((s) => s.motion),
+      defaultHost(recipe.id),
+      needsFloorplan(recipe.id) ? floorplan : undefined,
+      propertyCheck,
+    );
+    if (propertyCheck) expect(timeline.continuousReel.direction).toBeTruthy();
+    expect(timeline.continuousReel.direction?.length ?? 0).toBeLessThanOrEqual(500);
+    expect(timeline).toMatchObject({
+      format: 'portrait',
+      resolution: '720p',
+      continuousReel: { templateId: recipe.id },
+    });
+    expect(timeline.variants[0].clips.map((c) => c.duration)).toEqual(recipe.shots.map((s) => s.sec));
+    const result = importMaster(recipe, completedMaster(job(timeline, 'completed')));
+    expect(validRecipe(result)).toBe(true);
+    expect(duration(result)).toBe(30);
+    expect(new Set(result.shots.map((s) => s.source.id)).size).toBe(1);
+    result.shots.forEach((s, i) => {
+      expect(s).toMatchObject({
+        fx: 'cut',
+        clipVolume: 1,
+        line: recipe.shots[i].line,
+        trim: startAt(recipe, i),
+      });
+      expect(sourceWindow(s, 30).rate).toBeCloseTo(1);
+      expect(continuesTake(result.shots, i)).toBe(i > 0);
+    });
+    expect(JSON.stringify(result)).not.toContain('private-');
+  }
+});
+
+// Opt in to the cross-repository backend test. These fixtures contain only fake file IDs.
+const exportPath = process.env.STUDIO_TEST_CONTINUOUS_ORDERS;
+if (exportPath)
+  it('exports the complete set of canonical continuous orders for server validation', () => {
+    expect(isAbsolute(exportPath) && exportPath.endsWith('.json')).toBe(true);
+    const cards = verticalCards.filter(({ recipe }) => canFilmContinuous(recipe));
+    expect(cards).toHaveLength(115);
+    const orders = cards.map(({ recipe, propertyCheck }) => {
+      const selection = media.slice(0, recipe.shots.length);
+      selection[selection.length - 1] = selection.at(-2);
+      return continuousTimeline(
+        recipe,
+        selection,
+        recipe.shots.map((s) => s.motion),
+        defaultHost(recipe.id),
+        needsFloorplan(recipe.id) ? floorplan : undefined,
+        propertyCheck,
+      );
+    });
+    writeFileSync(exportPath, JSON.stringify(orders, null, 2), { flag: 'wx' });
+  });
+
+it('uses the selected crocodile plan, never mixes shoots, and declines changes after approval', () => {
+  expect(citrus.shots[5].line).toMatch(/waterbed/);
+  expect(palm.shots[5].line).toMatch(/deep end/);
+  const photos = [...media.slice(0, 5), { ...media[5], shootId: 40 }];
+  expect(() => continuousTimeline(palm, photos, direction)).toThrow(/one listing/);
+  const before = tour();
+  expect(before.variants[0].clips[0].effect).toMatchObject({
+    presenter: {
+      mode: 'character',
+      character: 5,
+      wardrobe: 'As pictured',
+      delivery: 'Warm',
+      framing: 'Waist up',
+    },
+  });
+  const after = structuredClone(before);
+  expect(sameContinuousOrder(before, after)).toBe(true);
+  expect(sameContinuousOrder(before, { ...after, framing: 'full' })).toBe(false);
+  const edited = structuredClone(before);
+  edited.variants[0].clips[0].linkedToNext = true;
+  expect(sameContinuousOrder(before, edited)).toBe(false);
+  expect(completedMaster(job(edited, 'completed'))).toBeUndefined();
+  after.continuousReel.beats[0].caption = 'Different opening';
+  expect(sameContinuousOrder(before, after)).toBe(false);
+  const saved = job(before, 'completed');
+  saved.videoFiles.clips = {};
+  expect(completedMaster(saved)).toBeUndefined();
+  expect(canFilmContinuous({ ...palm, shots: palm.shots.slice(0, 5) })).toBe(false);
+});
+
+it('requires a matching plan as separate spatial guidance for each layout tour', () => {
+  const layouts = [1105, 1109, 1110, 1111, 1112, 1114, 1115, 1116, 1117];
+  expect(
+    verticalCards
+      .filter((c) => needsFloorplan(c.recipe.id))
+      .map((c) => c.recipe.id)
+      .sort(),
+  ).toEqual(layouts);
+  for (const id of layouts) {
+    const story = { ...palm, id };
+    const shots = media.slice(0, 6);
+    expect(() => continuousTimeline(story, shots, direction)).toThrow(/matching floor plan/);
+    expect(() =>
+      continuousTimeline(story, shots, direction, undefined, { ...floorplan, shootId: 29 }),
+    ).toThrow(/same shoot/);
+    expect(() => continuousTimeline(story, shots, direction, undefined, { ...floorplan, fileId: 1 })).toThrow(
+      /same shoot/,
+    );
+    const timeline = continuousTimeline(story, shots, direction, undefined, floorplan);
+    expect(timeline.continuousReel.floorplanMediaId).toBe('file:99');
+    expect(timeline.variants[0].clips.map((c) => c.mediaId)).not.toContain('file:99');
+    const other = structuredClone(timeline);
+    other.continuousReel.floorplanMediaId = 'file:100';
+    expect(sameContinuousOrder(timeline, other)).toBe(false);
+  }
+  for (const id of [1111, 1114]) {
+    const { recipe } = filmCard(id);
+    expect([recipe.brief, ...recipe.shots.map((s) => s.line)].join(' ')).not.toMatch(
+      /\bdot\b|\bmap\b|eye on the roof/i,
+    );
+  }
+});
+
+async function openTour(changed = false, recipe = palm) {
+  const onClips = vi.fn();
+  let reviewed: VideoTimeline;
+  vi.spyOn(work, 'list').mockResolvedValue([]);
+  vi.spyOn(video, 'catalog').mockResolvedValue({
+    creation: { enabled: false, continuousReel: true },
+    effects: [],
+  } as VideoCatalog);
+  vi.spyOn(video, 'validateTimeline').mockImplementation(async (v) => {
+    reviewed = structuredClone(v as VideoTimeline);
+    if (changed) reviewed.continuousReel.beats[1].caption = 'Changed by server';
+    return reviewed;
+  });
+  vi.spyOn(work, 'create').mockImplementation(async () => job(reviewed, 'draft'));
+  vi.spyOn(work, 'run').mockImplementation(async () => job(reviewed, 'completed'));
+  vi.spyOn(video, 'price').mockResolvedValue({ required: false } as VideoPrice);
+  const signal = new AbortController().signal;
+  render(
+    <MediaContext.Provider
+      value={{
+        provided: true,
+        restoring: false,
+        openMedia: vi.fn(),
+        clearMedia: vi.fn(),
+        selection: photos.slice(0, 6),
+      }}
+    >
+      <Takes recipe={recipe} autoAttach check={() => signal} index={0} close={vi.fn()} onClips={onClips} />
+    </MediaContext.Provider>,
+  );
+  await screen.findByText(/Continuous tour · 30s/);
+  if (needsFloorplan(recipe.id)) {
+    const plan = await screen.findByLabelText('Floor plan for this shoot');
+    expect((screen.getByRole('button', { name: 'Review video order' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(work.create).not.toHaveBeenCalled();
+    fireEvent.change(plan, { target: { value: '99' } });
+  }
+  const choice = await screen.findByLabelText('Photo for shot 6');
+  fireEvent.change(choice, { target: { value: 'file:5' } });
+  fireEvent.change(screen.getByLabelText('Direction for shot 2'), { target: { value: 'Track the doorway' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review video order' }));
+  return onClips;
+}
+
+it('checks only the selected shoot and keeps the floor plan out of the photo picker and workspace', async () => {
+  const load = vi.spyOn(video, 'reelFloorplans').mockResolvedValue([floorplan]);
+  await openTour(false, { ...palm, id: 1111 });
+  await screen.findByText('Approve and generate tour');
+  expect(load).toHaveBeenCalledWith(24, expect.any(AbortSignal));
+  expect(screen.getByText(/animated map in this example was added by hand/)).toBeTruthy();
+  const input = vi.mocked(work.create).mock.calls[0][0];
+  expect(input.config.timeline.continuousReel.floorplanMediaId).toBe('file:99');
+  expect(input.media.map((m) => m.id)).not.toContain('file:99');
+  expect(video.validateTimeline).toHaveBeenCalledWith(
+    expect.anything(),
+    input.media.map((m) => m.id),
+  );
+  expect(work.run).not.toHaveBeenCalled();
+});
+
+it('approves once, deduplicates repeated photos, and delivers only the finished master', async () => {
+  const attach = await openTour();
+  const submit = await screen.findByText('Approve and generate tour');
+  expect(work.run).not.toHaveBeenCalled();
+  expect(work.create).toHaveBeenCalledOnce();
+  const input = vi.mocked(work.create).mock.calls[0][0];
+  expect(input.media.length).toBe(5);
+  expect(input.config.timeline.variants[0].clips[1].effect).toMatchObject({ prompt: 'Track the doorway' });
+  expect(attach).not.toHaveBeenCalled();
+  fireEvent.click(submit);
+  await waitFor(() => expect(attach).toHaveBeenCalledOnce());
+  expect(work.run).toHaveBeenCalledWith('workspace', 'generate', {
+    version: 5,
+    requestId: 'takes-workspace-5',
+  });
+  expect(attach.mock.calls[0][2].source).toMatchObject({ workspace: 'workspace', duration: 30 });
+  expect(attach.mock.calls[0][2].directions[1]).toBe('Track the doorway');
+  expect(JSON.stringify(attach.mock.calls)).not.toContain('private-media');
+});
+
+it('never opens checkout when validation silently changes the story', async () => {
+  await openTour(true);
+  expect(await screen.findByText(/could not confirm every shot/)).toBeTruthy();
+  expect(work.create).not.toHaveBeenCalled();
+  expect(video.price).not.toHaveBeenCalled();
+  expect(work.run).not.toHaveBeenCalled();
+});

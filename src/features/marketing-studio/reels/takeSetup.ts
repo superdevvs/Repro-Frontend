@@ -15,7 +15,12 @@ export function rememberShots(key: string | undefined, photos: V4Media[], direct
   }
 }
 
-export function restoreShots(key: string | undefined, photos: V4Media[], indices: number[]) {
+export function restoreShots(
+  key: string | undefined,
+  photos: V4Media[],
+  indices: number[],
+  allowReuse = false,
+) {
   if (!key || !photos.length || !photos.every(identity)) return;
   try {
     const draft = JSON.parse(sessionStorage.getItem(key) || 'null');
@@ -23,7 +28,7 @@ export function restoreShots(key: string | undefined, photos: V4Media[], indices
     if (
       !Array.isArray(draft?.order) ||
       draft.order.length !== indices.length ||
-      new Set(draft.order).size !== indices.length ||
+      (!allowReuse && new Set(draft.order).size !== indices.length) ||
       !draft.directions
     )
       return;

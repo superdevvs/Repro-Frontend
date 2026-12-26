@@ -29,7 +29,8 @@ describe('Vertical video production catalog', () => {
       if (recipe.shots.length === 6) expect(propertyCheck?.trim()).toBeTruthy();
       for (const shot of recipe.shots) {
         expect(shot.fx).toBe('cut');
-        expect(shot.sec).toBeLessThanOrEqual(5);
+        expect(shot.sec).toBeGreaterThanOrEqual(1.5);
+        expect(shot.sec).toBeLessThanOrEqual(15);
         expect(shot.room?.trim()).toBeTruthy();
         expect(shot.line.trim()).toBeTruthy();
         expect(shot.motion).not.toMatch(/undefined/);

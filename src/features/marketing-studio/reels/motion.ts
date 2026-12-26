@@ -1,4 +1,4 @@
-import { cameras, sourceWindow, sourceKey, type Recipe, type Shot } from './reelModel';
+import { cameras, continuesTake, sourceWindow, sourceKey, type Recipe, type Shot } from './reelModel';
 // Timeline time is authoritative for playback, still previews and export.
 export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, string>, scale = 1) {
   const W = 540,
@@ -70,10 +70,14 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     return player;
   }
 
+  function decoder(shots: Shot[], index: number) {
+    while (continuesTake(shots, index)) index--;
+    return index;
+  }
   function sources(shots: Shot[], index: number) {
     return cameras(shots, index).map((camera, role) => ({
       camera,
-      player: acquire(index, sourceKey(camera), role),
+      player: acquire(decoder(shots, index), sourceKey(camera), role),
     }));
   }
 
@@ -566,13 +570,14 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
       ctx.fillRect(0, 0, W, H);
       return;
     }
-    const key = recipe.id + ':' + s.index + ':' + sourceKey(s.shot);
+    const current = decoder(s.shots, s.index);
+    const key = recipe.id + ':' + current + ':' + sourceKey(s.shot);
     const jump = forceSeek || lastKey !== key || Math.abs(timeSeconds - lastTime) > 0.2;
     active = new Set();
     picture(recipe, s, playing, jump);
     title(recipe, s, timeSeconds);
     const next = (s.index + 1) % s.shots.length;
-    if (next !== s.index && (!needsTail(s) || next !== s.index - 1)) {
+    if (decoder(s.shots, next) !== current && (!needsTail(s) || next !== s.index - 1)) {
       if (s.index !== lastIndex || jump || s.length - s.local < 0.45) {
         for (const { player, camera } of sources(s.shots, next)) at(player, camera, 0, false, false);
       }

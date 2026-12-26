@@ -1,6 +1,7 @@
 import { ArrowLeft, Check, Clapperboard } from 'lucide-react';
 import { useState } from 'react';
 import { duration, samplePath, shotName, startAt, type Recipe, type Shot } from './reelModel';
+import { canFilmContinuous } from './continuous';
 
 export function RobbieBeatReview({
   plan, revise, approve, canOrderMotion, photoCount, thumbnails,
@@ -28,7 +29,9 @@ export function RobbieBeatReview({
         {!!missing && (
           <p className="rd-note">
             {missing === 1 ? '1 shot needs footage.' : missing + ' shots need footage.'} Sample clips show timing only.
-            {photoCount > 0 && photoCount < missing
+            {photoCount > 0 && canFilmContinuous(draft)
+              ? ' Review the photo path for a continuous tour. A close-up can use the same photo again.'
+              : photoCount > 0 && photoCount < missing
               ? ' Choose ' + (missing - photoCount) + ' more photos to cover every shot or replace clips in the timeline.'
               : ' Replace samples with your video or make takes from listing photos.'}
           </p>

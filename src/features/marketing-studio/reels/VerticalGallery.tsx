@@ -65,7 +65,7 @@ function readSaved(key: string): string[] {
 const stories = pilots.map((id) => videoGallery.find((c) => c.key === id)!);
 const catalog = [...stories, ...videoGallery.filter((c) => !pilots.includes(c.key))];
 function isPet(card: VerticalCard) {
-  return /\b(dog|pup|puppy|pet|cat|kitten|retriever|corgi)\b/i.test(
+  return /\b(dog|pup|puppy|pet|cat|kitten|retriever|corgi|crocodile|gus)\b/i.test(
     [card.recipe.name, card.host, card.recipe.brief].join(' '),
   );
 }
@@ -191,7 +191,7 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
       onClick={() => setFilters(!filters)}
     >
       <SlidersHorizontal size={17} />
-      {mobile && (savedOnly ? 'Bookmarks' : group === 'pets' ? 'Pet POV' : series[group] || 'All 5 stories')}
+      {mobile && (savedOnly ? 'Bookmarks' : group === 'pets' ? 'Pet POV' : series[group] || 'All videos')}
     </button>
   );
   const categories = (
@@ -328,7 +328,7 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
           saved={saved.includes(active.key)}
           onBookmark={() => bookmark(active.key)}
           route={route('template=' + active.key)}
-          onUse={() => navigate(route('template=' + active.key + '&start=generate'))}
+          onUse={(film) => navigate(route('template=' + active.key + (film ? '&film=' + film : '') + '&start=generate'))}
         />
       )}
     </section>

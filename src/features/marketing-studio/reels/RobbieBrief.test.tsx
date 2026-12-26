@@ -7,6 +7,8 @@ import { MediaContext } from '../media/useStudioMedia';
 import type { Listing } from '../social/studioApi';
 import { reelIdeas } from './reelIdeas';
 import { validRecipe } from './reelModel';
+import { studioVideoService } from '@/features/studio-video/studioVideoService';
+import type { VideoCatalog } from '@/features/studio-video/types';
 
 vi.mock('@/services/api', () => ({ apiClient: {} }));
 
@@ -37,9 +39,39 @@ function mount(props: Partial<ComponentProps<typeof RobbieBrief>> = {}, openMedi
   return { generate, adopt, onBriefChange, importVideo };
 }
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+it('keeps a continuous brief editable when the catalog is unavailable', async () => {
+  vi.spyOn(studioVideoService, 'catalog').mockRejectedValue(new Error('Could not check tour availability.'));
+  const { generate, adopt } = mount({ initialBrief: 'A continuous tour with Milo' });
+  click('Build shot plan');
+  expect((await screen.findByRole('alert')).textContent).toMatch(/check tour availability/);
+  expect(generate).not.toHaveBeenCalled();
+  expect(adopt).not.toHaveBeenCalled();
+});
+
+it('keeps the selected lifelike guide in a continuous photo plan for approval', async () => {
+  vi.spyOn(studioVideoService, 'catalog').mockResolvedValue({
+    creation: { enabled: false, continuousReel: true },
+  } as VideoCatalog);
+  const { generate, adopt } = mount({ initialBrief: 'A pet crocodile gives a continuous house tour.' });
+  click(/The Nap Test/);
+  click('Build shot plan');
+  const review = await screen.findByRole('button', { name: 'Review video order' });
+  expect(generate).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+    continuousReel: true, direction: expect.stringMatching(/The Nap Test.*exactly six scenes/),
+  }));
+  expect(adopt).not.toHaveBeenCalled();
+  fireEvent.click(review);
+  const [story] = adopt.mock.calls[0];
+  expect(story.id).toBe(1005);
+  expect(story.shots.every((s: { fx: string }) => s.fx === 'cut')).toBe(true);
+});
 
 it('suggests three directions before sending only the selected story to the planner', async () => {
+  vi.spyOn(studioVideoService, 'catalog').mockResolvedValue({
+    creation: { enabled: true, continuousReel: false },
+  } as VideoCatalog);
   const { generate, adopt, onBriefChange } = mount();
   const brief = 'Follow Milo in one continuous shot.';
   fireEvent.change(screen.getByLabelText('Direction'), { target: { value: brief } });

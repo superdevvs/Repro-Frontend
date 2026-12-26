@@ -1,4 +1,5 @@
 import plans from './storyboards.json';
+import films from './reviewedFilms.json';
 import { recipes } from './recipes';
 import type { Recipe, Shot } from './reelModel';
 import type { VideoHost } from '@/features/studio-video/types';
@@ -107,52 +108,86 @@ export function presenterMotion(
 }
 const fx: Shot['fx'][] = ['cut', 'push', 'wipe', 'fade', 'snap', 'cut'];
 const classicPosters = [7, 22, 3, 16, 20, 24, 10, 6, 17, 23, 19, 0];
-export const verticalCards: VerticalCard[] = plans
-  .map((plan): VerticalCard => {
-    const id = 1000 + plan.id;
-    const n = plan.beats.length;
-    const shots = plan.beats.map((beat, i): Shot => {
-      const room = beat.asset.replace(/([A-Z])/g, ' $1').toLowerCase();
-      const camera = plan.group === 'Drone' ? 'Stabilized drone flight' : motion[beat.motion];
-      // Story Reels follow their dialogue. Older templates divide time evenly.
-      const timed = 'sec' in beat && typeof beat.sec === 'number';
-      const sec = timed
-        ? beat.sec
-        : (Math.round((100 * plan.seconds * (i + 1)) / n) - Math.round((100 * plan.seconds * i) / n)) / 100;
-      return {
-        clip: plan.group === 'Drone' ? (i % 2 === 0 ? 16 : 19) : (previews[beat.asset] ?? 20),
-        sec,
-        room,
-        line: beat.caption,
-        fx: i && !timed ? fx[(plan.id + i) % fx.length] : 'cut',
-        motion:
-          camera +
-          '. ' +
-          beat.shot +
-          '. Keep the original layout, materials and perspective. No titles or watermarks.',
-      };
-    });
-    const recipe: Recipe = {
-      id,
-      name: plan.title,
-      category: series[plan.group],
-      filter: plan.tag,
-      brief: plan.description,
-      shots,
-      accent: ['#F7E8BE', '#FAFAFA', '#CEF4EF'][plan.id % 3],
-      bpm: 96,
-      sound: 'off',
-    };
+type Plan = Pick<
+  (typeof plans)[number],
+  'id' | 'group' | 'tag' | 'seconds' | 'title' | 'description' | 'beats' | 'check' | 'cover'
+>;
+type ReviewedFilm = {
+  home: string;
+  sha256: string;
+  plan?: Pick<Plan, 'description' | 'beats' | 'check'>;
+};
+const reviewed: Partial<Record<number, ReviewedFilm[]>> = films;
+export const previewFilms = (id: number) => reviewed[id] ?? [];
+
+// These two example films have a hand-finished route overlay. The generated tour
+// follows the same path with captions that work on the full-frame camera view.
+const guidedRoutes: Record<number, { brief: string; check: string; captions: Record<number, string> }> = {
+  1111: {
+    brief: 'Find the kitchen before the camera does, then race upstairs for the view.',
+    check: 'Follow each doorway on one route. Change floors only on the stairs.',
+    captions: { 0: 'Can you find the kitchen first?', 3: 'Race you upstairs.', 5: 'You win the view.' },
+  },
+  1114: {
+    brief: 'A trip around the pool house starts and ends at the water. Can you find the second way out?',
+    check: 'Confirm that the lounge and bedroom open onto different parts of the same pool.',
+    captions: { 0: 'Can you find the other way out?', 1: 'Let’s try the living room first.' },
+  },
+};
+
+function asCard(plan: Plan): VerticalCard {
+  const id = 1000 + plan.id;
+  const route = guidedRoutes[id];
+  const n = plan.beats.length;
+  const shots = plan.beats.map((beat, i): Shot => {
+    const room = beat.asset.replace(/([A-Z])/g, ' $1').toLowerCase();
+    const camera =
+      (plan.group === 'Drone' ? 'Stabilized drone. ' : '') + (motion[beat.motion] ?? beat.motion);
+    // Story Reels follow their dialogue. Older templates divide time evenly.
+    const timed = 'sec' in beat && typeof beat.sec === 'number';
+    const sec = timed
+      ? beat.sec
+      : (Math.round((100 * plan.seconds * (i + 1)) / n) - Math.round((100 * plan.seconds * i) / n)) / 100;
     return {
-      key: String(id),
-      recipe,
-      group: plan.group,
-      tag: plan.tag,
-      propertyCheck: plan.check,
-      cover: '/studio-video/verticals/' + plan.cover,
-      host: appearances.has(plan.group) ? plan.tag : undefined,
+      clip: plan.group === 'Drone' ? (i % 2 === 0 ? 16 : 19) : (previews[beat.asset] ?? 20),
+      sec,
+      room,
+      line: route?.captions[i] ?? beat.caption,
+      fx: i && !timed ? fx[(plan.id + i) % fx.length] : 'cut',
+      motion: camera + '. ' + beat.shot.replace(/[.]+$/, '') + '.',
     };
-  })
+  });
+  const recipe: Recipe = {
+    id,
+    name: plan.title,
+    category: series[plan.group],
+    filter: plan.tag,
+    brief: route?.brief ?? plan.description,
+    shots,
+    accent: ['#F7E8BE', '#FAFAFA', '#CEF4EF'][plan.id % 3],
+    bpm: 96,
+    sound: 'off',
+  };
+  return {
+    key: String(id),
+    recipe,
+    group: plan.group,
+    tag: plan.tag,
+    propertyCheck: route?.check ?? plan.check,
+    cover: '/studio-video/verticals/' + plan.cover,
+    host: appearances.has(plan.group) ? plan.tag : undefined,
+  };
+}
+
+export function filmCard(id: number, hash?: string | null) {
+  const variant = hash && previewFilms(id).find((film) => film.sha256 === hash)?.plan;
+  if (!variant) return verticalById.get(id);
+  const plan = plans.find((record) => record.id === id - 1000);
+  return plan && asCard({ ...plan, ...variant });
+}
+
+export const verticalCards: VerticalCard[] = plans
+  .map(asCard)
   .sort((a, b) => Object.keys(series).indexOf(a.group) - Object.keys(series).indexOf(b.group));
 export const verticalById = new Map(verticalCards.map((c) => [c.recipe.id, c]));
 export const classicHeroes = classicPosters;

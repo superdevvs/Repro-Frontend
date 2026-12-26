@@ -2,9 +2,10 @@ import { StudioImage } from '@/components/studio/v4/StudioImage';
 import type { V4Workspace } from '@/components/studio/v4/types';
 
 export function TakeReview({ job }: { job: V4Workspace }) {
+  const tour = job.config.timeline.continuousReel;
   const clips = job.config.timeline.variants[0].clips;
   return (
-    <details className="rs-take-review">
+    <details className="rs-take-review" open={tour ? true : undefined}>
       <summary>
         Review {clips.length} {clips.length === 1 ? 'scene' : 'scenes'} and camera directions
       </summary>
@@ -21,6 +22,7 @@ export function TakeReview({ job }: { job: V4Workspace }) {
                 <b>
                   {i + 1} · {photo?.name} · {clip.duration}s
                 </b>
+                {tour?.beats[i]?.caption && <p>{tour.beats[i].caption}</p>}
                 <p>{direction}</p>
               </div>
             </li>

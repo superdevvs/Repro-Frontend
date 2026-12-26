@@ -55,7 +55,11 @@ export function matchesRoom(shot: Shot, photo: V4Media) {
   return named(shot, photo) || (!!room && photoRoom(photo.name) === room);
 }
 
-export function matchPhotos(shots: Shot[], photos: V4Media[]) {
+export function matchPhotos(shots: Shot[], photos: V4Media[], reuseNamed = false) {
+  if (reuseNamed) {
+    const route = shots.map((shot) => photos.find((photo) => named(shot, photo)));
+    if (route.every(Boolean)) return route;
+  }
   const pool = new Map(photos.map((p) => [p.id, p]));
   if (pool.size < shots.length) return [];
   const result: V4Media[] = [];

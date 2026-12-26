@@ -2,22 +2,29 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowLeft, ArrowRight, Bookmark, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { VerticalCard } from './verticals';
+import { filmCard, previewFilms, type VerticalCard } from './verticals';
+import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import { duration, indexAt, samplePath, sourceKey, stamp, type Recipe } from './reelModel';
 import { approvedShowcase, storyboard, storyboardFrame } from './reelShowcaseMedia';
 import { usePlayer } from './usePlayer';
+import { handFinishedMap, needsFloorplan, mapNotice } from './continuous';
 import './reelShowcase.css';
 
 type Props = {
   card: VerticalCard;
   onClose: () => void;
-  onUse: () => void;
+  onUse: (film?: string) => void;
   onBookmark?: () => void;
   saved?: boolean;
   route?: string;
 };
 
-export function ReelShowcase({ card, onClose, onUse, onBookmark, saved, route }: Props) {
+export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved, route: base }: Props) {
+  const [selected, select] = useState(0);
+  const list = previewFilms(initial.recipe.id);
+  const variant = list[selected]?.plan ? list[selected].sha256 : undefined;
+  const card = variant ? (filmCard(initial.recipe.id, variant) ?? initial) : initial;
+  const route = base && base + (variant ? '&film=' + variant : '');
   const [opener] = useState(() => document.activeElement);
   const { recipe } = card;
   const story = storyboard(recipe.id);
@@ -65,7 +72,23 @@ export function ReelShowcase({ card, onClose, onUse, onBookmark, saved, route }:
           </header>
           <div className="rs-scroll">
             <div className="rs-layout">
-              <Preview key={card.key} card={card} />
+              <div className="rs-film-column">
+                <Preview key={card.key + ':' + selected} card={card} selected={selected} />
+                {list.length > 1 && (
+                  <div className="rs-demo-homes" role="group" aria-label="Demo homes">
+                    {list.map(({ home, sha256 }, i) => (
+                      <button
+                        type="button"
+                        key={sha256}
+                        aria-pressed={i === selected}
+                        onClick={() => select(i)}
+                      >
+                        {home}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
               <section className="rs-details">
                 <p className="rs-meta">
                   {story ? 'Story reel' : card.tag} <span>/</span> {duration(recipe)} sec <span>/</span> 9:16
@@ -73,6 +96,14 @@ export function ReelShowcase({ card, onClose, onUse, onBookmark, saved, route }:
                 <Dialog.Title>{recipe.name}</Dialog.Title>
                 {story && <blockquote>“{story.hook}”</blockquote>}
                 <p className="rs-brief">{recipe.brief}</p>
+                {needsFloorplan(recipe.id) && (
+                  <div className="rs-fit">
+                    <strong>Matching floor plan required</strong>
+                    {handFinishedMap(recipe.id)
+                      ? mapNotice
+                      : 'Choose a floor plan from the same shoot as your photos. Studio uses it to position the rooms.'}
+                  </div>
+                )}
                 {card.propertyCheck && (
                   <div className="rs-fit">
                     <strong>Before you film</strong>
@@ -102,7 +133,7 @@ export function ReelShowcase({ card, onClose, onUse, onBookmark, saved, route }:
                       {card.host ? 'Choose presenter' : 'Choose photos'} <ArrowRight size={17} />
                     </Link>
                   ) : (
-                    <button type="button" className="rs-use" onClick={onUse}>
+                    <button type="button" className="rs-use" onClick={() => onUse(variant)}>
                       Use this template <ArrowRight size={17} />
                     </button>
                   )}
@@ -118,19 +149,46 @@ export function ReelShowcase({ card, onClose, onUse, onBookmark, saved, route }:
 }
 
 // Mount the player inside the portal so the sample canvas exists on its first effect.
-function Preview({ card }: { card: VerticalCard }) {
+function Preview({ card, selected }: { card: VerticalCard; selected: number }) {
   const [failed, setFailed] = useState(false);
-  const media = approvedShowcase(card.recipe.id);
+  const [src, setSrc] = useState<string>();
+  const media = approvedShowcase(card.recipe.id, selected);
+  useEffect(() => {
+    if (!media) return;
+    const controller = new AbortController();
+    let url: string | undefined;
+    studioVideoService
+      .reelPreview(card.recipe.id, media.sha256, controller.signal)
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        url = URL.createObjectURL(blob);
+        setSrc(url);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [media, card.recipe.id]);
   return (
     <div className="rs-player">
-      {media && !failed ? (
+      {media && !failed && !src ? (
+        <div className="rs-frame">
+          <img src={card.cover} alt="" />
+          <span className="rs-label" role="status">
+            Opening film…
+          </span>
+        </div>
+      ) : media && !failed ? (
         <video
           aria-label={card.recipe.name + ' demo'}
           controls
           playsInline
           preload="metadata"
-          poster={media.poster}
-          src={media.video}
+          poster={card.cover}
+          src={src}
           onError={() => setFailed(true)}
         />
       ) : storyboard(card.recipe.id) ? (

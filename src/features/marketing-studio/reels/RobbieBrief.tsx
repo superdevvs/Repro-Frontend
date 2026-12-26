@@ -7,6 +7,8 @@ import { Mark } from './ReelDock';
 import { recipes } from './recipes';
 import { fillSamples, fromPlan, label, scores, type Recipe, type Source } from './reelModel';
 import { reelDirection, reelIdeas } from './reelIdeas';
+import { verticalById } from './verticals';
+import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import { RobbieBeatReview } from './RobbieBeatReview';
 import { placeholder, useRobbieSources } from './RobbieSources';
 import './RobbieBrief.css';
@@ -78,24 +80,31 @@ export function RobbieBrief({
       if (video && video.duration - 0.05 < len * 0.25)
         throw Error('The chosen walkthrough is too short. Choose another video or a shorter reel.');
       const assets = chosen === 'current' ? owned : names.map((_, i) => placeholder(i));
+      const montage = /\b(cuts?|montage|transitions?)\b/i.test(brief.replace(/no (?:cuts|transitions)/ig, ''));
+      const tour = canOrderMotion && chosen === 'photos' && len === 30 && (steady || !montage);
+      const single = tour && !!(await studioVideoService.catalog()).creation?.continuousReel;
+      const choice = ideas[selected];
+      const direction = reelDirection(choice, route, steady || single, chosen);
       const edit = await studio.generate(brief, {
         assets: names.map((name, i) => name.trim().slice(0, 100) || 'Source ' + (i + 1)),
-        direction: reelDirection(ideas[selected], route, steady, chosen),
+        direction: single ? direction + ' Plan exactly six scenes of five seconds each for a single 30-second take. Reuse a photo for detail shots where appropriate.' : direction,
         ...(source.listing ? { listing: source.listing.address } : {}),
         ...(recipe && listing?.id === source.listing?.id
           ? { current: recipe.shots.map((s) => s.line.trim() || 'Untitled shot') }
           : {}),
         ...(hook.trim() ? { hook: hook.trim() } : {}),
         ...(end.trim() ? { closing: end.trim() } : {}),
+        ...(single ? { continuousReel: true } : {}),
         score, seconds: len,
       });
-      const result = fromPlan(edit.plan, assets, recipe || recipes[0]);
+      const board = single && verticalById.get(choice.templateId)?.recipe;
+      const result = fromPlan(edit.plan, assets, board || recipe || recipes[0]);
       const plan = video ? fillSamples(result, [video]) : result;
       plan.shots.forEach((shot, i) => {
         const index = edit.plan.shots[i].assetIndex;
         if (photoCount) shot.room = names[index].slice(0, 60);
         else if (assets[index].room) shot.room = assets[index].room;
-        if (steady) shot.fx = 'cut';
+        if (steady || single) shot.fx = 'cut';
       });
       if (hook.trim()) plan.shots[0].line = hook.trim();
       if (end.trim()) plan.shots.at(-1).line = end.trim();

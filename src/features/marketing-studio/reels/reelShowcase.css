@@ -111,6 +111,30 @@
   margin: 0 auto;
   min-width: 0;
 }
+.rs-film-column {
+  width: 100%;
+  min-width: 0;
+}
+.rs-demo-homes {
+  margin: 10px auto 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+}
+.rs-demo-homes button {
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--rs-ink);
+  font-weight: 500;
+  background: var(--rs-card);
+  border: 1px solid var(--rs-line);
+}
+.rs-demo-homes button[aria-pressed='true'] {
+  background: var(--rs-accent);
+  color: var(--rs-btn);
+  border-color: var(--rs-accent);
+}
 .rs-frame,
 .rs-player video {
   position: relative;
