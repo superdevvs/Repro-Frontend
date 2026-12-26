@@ -1,0 +1,164 @@
+import '@testing-library/jest-dom/vitest';
+import { fireEvent, render, screen, cleanup, act } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { CinemaFeed } from './CinemaFeed';
+import { previewFilms } from '../reels/verticals';
+import { studioVideoService } from '@/features/studio-video/studioVideoService';
+import { useReelAvailability } from '../reels/useReelAvailability';
+
+vi.mock('../reels/useReelAvailability', () => ({
+  useReelAvailability: vi.fn(() => ({ canGenerate: true, checking: false })),
+}));
+
+vi.mock('./CinemaViewer', () => ({
+  CinemaViewer: ({
+    card,
+    onStep,
+    onClose,
+  }: React.ComponentProps<typeof import('./CinemaViewer').CinemaViewer>) => (
+    <div role="dialog">
+      <span>{card.recipe.name}</span>
+      <button onClick={() => onStep(1)}>Next Reel</button>
+      <button onClick={onClose}>Close</button>
+    </div>
+  ),
+}));
+const open = vi.fn(),
+  favorite = vi.fn(),
+  onStudio = vi.fn(),
+  scope = '7';
+function setup(canRemix = true, listing = 'lane & park', favorites: string[] = []) {
+  return render(
+    <MemoryRouter>
+      <CinemaFeed
+        {...{ canRemix, listing, scope, open, favorite, onStudio, favorites }}
+        previewOpen={false}
+      />
+    </MemoryRouter>,
+  );
+}
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(studioVideoService, 'reelPreview').mockResolvedValue(new Blob(['test']));
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static createObjectURL = vi.fn(() => 'blob:test');
+      static revokeObjectURL = vi.fn();
+    },
+  );
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+});
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+it('carries the exact film, listing and continuous tour through the direct staff CTA', async () => {
+  const app = setup();
+  const link = screen.getByRole('link', { name: 'Remix One Last Light' });
+  expect(Object.fromEntries(new URL((link as HTMLAnchorElement).href).searchParams)).toEqual({
+    template: '1026',
+    listing: 'lane & park',
+    film: previewFilms(1026)[0].sha256,
+    start: 'generate',
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(100);
+  });
+  expect(studioVideoService.reelPreview).toHaveBeenCalledTimes(1);
+  expect(studioVideoService.reelPreview).toHaveBeenCalledWith(
+    1026,
+    previewFilms(1026)[0].sha256,
+    expect.any(AbortSignal),
+  );
+  expect(app.container.querySelector('video.cf-moving')).toBeInTheDocument();
+  app.unmount();
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:test');
+});
+it('uses the viewer for visitors, pauses on preview, and opens a photo post with the correct template', async () => {
+  setup(false);
+  expect(screen.queryByRole('link', { name: /Remix/ })).toBeNull();
+  press('I’m interested');
+  expect(screen.getByRole('dialog')).toHaveTextContent('One Last Light');
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(6500);
+  });
+  press('Next Reel');
+  expect(screen.getByRole('dialog')).toHaveTextContent('Pool Rules');
+  press('Close');
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(6300);
+  });
+  expect(screen.getByRole('button', { name: 'Watch Room to Dream' })).toBeInTheDocument();
+  press('Next feature');
+  press('Use post');
+  expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'p09' }));
+});
+it('fades the hovered card after 3 seconds and respects pause', async () => {
+  const app = setup();
+  const card = screen.getByRole('button', { name: 'Preview Thread the Arch' });
+  fireEvent(card, Object.assign(new MouseEvent('pointerover', { bubbles: true }), { pointerType: 'mouse' }));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300);
+  });
+  expect(card.querySelector('video.cf-moving')).toBeInTheDocument();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(3100);
+  });
+  expect(card.querySelector('video.cf-moving')).toBeNull();
+  press('Pause rotation');
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(13000);
+  });
+  expect(app.container.querySelector('[aria-label="Watch One Last Light"]')).toBeTruthy();
+});
+it('saves posts and Reels separately and preserves the Robbie brief across Studio changes', () => {
+  const a = setup();
+  press('Save Thread the Arch');
+  expect(favorite).toHaveBeenCalledWith('reel-1025');
+  press('Save Open house');
+  expect(favorite).toHaveBeenCalledWith('p09');
+  fireEvent.change(screen.getByLabelText('Your Reel idea'), { target: { value: 'A quiet garden tour' } });
+  press('Browse Studio');
+  expect(onStudio).toHaveBeenCalled();
+  a.unmount();
+  const b = setup(true, undefined, ['reel-1025']);
+  press('Saved');
+  expect(screen.queryByRole('button', { name: 'Preview Open house' })).toBeNull();
+  expect(screen.getByLabelText('Your Reel idea')).toHaveValue('A quiet garden tour');
+  b.unmount();
+  setup(true, 'another');
+  expect(screen.getByLabelText('Your Reel idea')).toHaveValue('');
+});
+it('keeps the editor available without a generation link if only clip creation is enabled', () => {
+  vi.mocked(useReelAvailability).mockReturnValueOnce({ canGenerate: false, checking: false });
+  setup();
+  const link = screen.getByRole('link', { name: 'Open editor for One Last Light' });
+  expect(link.getAttribute('href')).toContain('template=1026');
+  expect(link.getAttribute('href')).not.toContain('start=generate');
+});
+it('keeps the original saved Step inside bookmark and the 30 second classic', () => {
+  setup(true, undefined, ['private-tour']);
+  press('Saved');
+  expect(screen.getByRole('button', { name: 'Preview Step inside' })).toHaveTextContent('30s');
+  press('Save Step inside');
+  expect(favorite).toHaveBeenCalledWith('private-tour');
+});
+it('does not fetch autoplay videos in reduced motion mode', () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  setup(false);
+  expect(studioVideoService.reelPreview).not.toHaveBeenCalled();
+  press('Next feature');
+  expect(screen.getByRole('button', { name: 'Watch Room to Dream' })).toBeInTheDocument();
+});
