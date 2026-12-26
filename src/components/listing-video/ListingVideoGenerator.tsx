@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { format } from 'date-fns';
 import { AlertCircle, Download, Film, Image as ImageIcon, Play, Search, Smartphone, Square, Youtube } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
@@ -323,6 +324,7 @@ function ListingVideoJobsList({ onSelectJob }: { onSelectJob: (jobId: number) =>
 }
 
 export function ListingVideoGenerator() {
+  const { locked } = useVideoBeta();
   const { toast } = useToast();
   const submitListingVideo = useSubmitListingVideo();
 
@@ -417,7 +419,7 @@ export function ListingVideoGenerator() {
   }, [shootSearch, shoots]);
 
   const selectedCount = selectedFileIds.length;
-  const canSubmit = selectedShoot && selectedCount >= MIN_PICK && selectedCount <= MAX_PICK && !submitListingVideo.isPending;
+  const canSubmit = !locked && selectedShoot && selectedCount >= MIN_PICK && selectedCount <= MAX_PICK && !submitListingVideo.isPending;
   const estimatedCost = (selectedCount * 0.8).toFixed(2);
 
   const toggleFile = (fileId: number) => {
@@ -462,7 +464,7 @@ export function ListingVideoGenerator() {
           <div>
             <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
               <Film className="h-5 w-5" />
-              AI listing videos
+              AI listing videos <VideoBetaPill />
             </CardTitle>
             <CardDescription>
               Choose 6-10 existing shoot photos, set the length, and generate Reels, YouTube, and square MP4s.
@@ -473,6 +475,7 @@ export function ListingVideoGenerator() {
           </Badge>
         </CardHeader>
       </Card>
+      <VideoBetaNotice source="video_editor" />
 
       <ListingVideoJobPanel jobId={activeJobId} />
 

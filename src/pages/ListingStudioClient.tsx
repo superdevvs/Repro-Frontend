@@ -18,6 +18,7 @@ import { studioClientScope } from '@/lib/studioBillingAccess';
 import { DashboardReturn, StudioSwitcher } from '@/features/marketing-studio/StudioSwitcher';
 import type { StudioMediaItem } from '@/features/marketing-studio/media';
 import { ListingGallery } from '@/features/marketing-studio/ListingGallery';
+import { useVideoBeta } from '@/features/studio-video/VideoBeta';
 import studioStyles from '@/features/marketing-studio/StudioSwitcher.module.css';
 import '@/components/listing-studio/client/studioClient.css';
 
@@ -42,6 +43,8 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
   const [revision, setRevision] = useState<StudioRevisionSource | null>(null);
   const [file, setFile] = useState<File | null>(null); const [service, setService] = useState<StudioService>('staging');
   const [recovering, setRecovering] = useState(() => !readOnly && Boolean(readStudioPurchase(accountId)));
+  const { locked: videoLocked } = useVideoBeta();
+  const [pausedVideoOrder, setPausedVideoOrder] = useState<string | null>(null);
   const [checkoutBusy, setCheckoutBusy] = useState(false); const [error, setError] = useState(''); const [paymentNotice, setPaymentNotice] = useState(''); const checkoutLock = useRef(false);
   const account = useStudioAccount();
   const returnedFromOffer = activeTab === 'new' && params.get('checkout') === 'returned';
@@ -86,7 +89,14 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
   };
   const beginRevision = (source: StudioRevisionSource) => { setRevision(source); changeTab('new'); };
   const checkout = async (order: StudioOrder) => {
-    if (readOnly || checkoutLock.current) return; checkoutLock.current = true; setCheckoutBusy(true); setError(''); setPaymentNotice('');
+    if (readOnly || checkoutLock.current) return;
+    setError(''); setPaymentNotice('');
+    // A recovered request can be a video even when the current form defaults to a photo.
+    if (videoLocked && order.service === 'holiday' && (order.item.options?.video || order.item.options?.santa)) {
+      setPausedVideoOrder(order.id);
+      return;
+    }
+    checkoutLock.current = true; setCheckoutBusy(true);
     try {
       const result = await listingStudioClient.checkout(order.id, studioActionKey(accountId, `checkout:${order.id}`));
       if (result.url) window.location.assign(studioCheckoutUrl(result.url));
@@ -142,6 +152,9 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
       {account.data.notice && <p role="status" className="rounded-xl border bg-muted/50 p-4 text-sm leading-6">{account.data.notice}</p>}
       {error && <p role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">{error}</p>}
       {paymentNotice && <p role="status" className="rounded-xl border bg-muted/50 p-4 text-sm">{paymentNotice}</p>}
+      {videoLocked && pausedVideoOrder && selectedOrderId === pausedVideoOrder && activeTab === 'photos' && (
+        <p role="status" className="rounded-xl border bg-muted/50 p-4 text-sm">Your video order is saved. Return on January 1 to check out. We haven’t started a new payment.</p>
+      )}
       {landing ? <ListingGallery scope={accountId} client={{
         catalog: catalog.data, credits: account.data.generationCredits?.sharedRemaining, upload,
       }} /> : <Tabs value={activeTab} onValueChange={tab => changeTab(tab)} className={canvas ? 'flex min-h-0 flex-1 flex-col' : 'studio-client-tabs flex flex-auto flex-col'}>

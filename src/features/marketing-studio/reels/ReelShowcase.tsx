@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Bookmark, Pause, Play, Volume2, VolumeX, X } fro
 import { Link } from 'react-router-dom';
 import { filmCard, previewFilms, type VerticalCard } from './verticals';
 import { studioVideoService } from '@/features/studio-video/studioVideoService';
+import { VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { duration, indexAt, samplePath, sourceKey, stamp, type Recipe } from './reelModel';
 import { approvedShowcase, storyboard, storyboardFrame } from './reelShowcaseMedia';
 import { usePlayer } from './usePlayer';
@@ -53,7 +54,7 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
             <Dialog.Close aria-label="Back to videos">
               <ArrowLeft size={20} />
             </Dialog.Close>
-            <span>Template preview</span>
+            <span>Template preview <VideoBetaPill /></span>
             {onBookmark && (
               <button
                 type="button"
@@ -127,6 +128,7 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
                     ))}
                   </ol>
                 </details>
+                <VideoBetaNotice source="reels" />
                 <footer>
                   {route && !story ? (
                     <Link className="rs-use" to={route + '&start=generate'}>

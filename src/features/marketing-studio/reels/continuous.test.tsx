@@ -23,6 +23,7 @@ import { Takes } from './Takes';
 import { defaultHost, filmCard, previewFilms, verticalCards } from './verticals';
 
 vi.mock('@/services/api', () => ({ apiClient: {} }));
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { role: 'superadmin' } }) }));
 vi.mock('@/components/studio/v4/StudioImage', () => ({ StudioImage: () => null }));
 vi.mock('@/components/studio/v4/MediaPicker', () => ({ MediaPicker: () => null }));
 
@@ -115,6 +116,7 @@ if (exportPath)
     expect(isAbsolute(exportPath) && exportPath.endsWith('.json')).toBe(true);
     const cards = verticalCards.filter(({ recipe }) => canFilmContinuous(recipe));
     expect(cards).toHaveLength(115);
+    cards.push(filmCard(1005, previewFilms(1005)[1].sha256));
     const orders = cards.map(({ recipe, propertyCheck }) => {
       const selection = media.slice(0, recipe.shots.length);
       selection[selection.length - 1] = selection.at(-2);

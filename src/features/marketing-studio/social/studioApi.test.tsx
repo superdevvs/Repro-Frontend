@@ -17,12 +17,14 @@ import {
 } from './studioApi';
 import { StudioShell } from './SocialStudio';
 import { Review } from './StudioReview';
+import { rememberTransferredVideo } from './transferredVideo';
 import { Accounts, Calendar } from './StudioManage';
 import { renderBlob } from './render';
 import { canExportReel } from './reelEncode';
 vi.mock('./reelEncode', () => ({ canExportReel: vi.fn() }));
 vi.mock('@/services/api', () => ({ apiClient: { post: vi.fn() } }));
-vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({}) }));
+const viewer = vi.hoisted(() => ({ role: 'editing_manager' }));
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: viewer }) }));
 vi.mock('./render', () => ({
   renderBlob: vi.fn(async () => new Blob(['photo'], { type: 'image/jpeg' })),
 }));
@@ -43,6 +45,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  viewer.role = 'editing_manager';
+  vi.useRealTimers();
   localStorage.clear();
   sessionStorage.clear();
   vi.mocked(apiClient.post).mockReset();
@@ -326,6 +330,7 @@ function openReview(
   direct = links.channels,
   takeDownloadedVideo?: () => Blob | undefined,
   downloadedVideoExpiry?: () => number | undefined,
+  design = createDesign(format),
 ) {
   vi.spyOn(studio, 'connections').mockResolvedValue(links);
   vi.spyOn(studio, 'channels').mockResolvedValue(
@@ -338,7 +343,6 @@ function openReview(
   );
   vi.spyOn(studio, 'upload').mockResolvedValue({ id: 'asset', name: 'image', mime: 'image/jpeg' });
   const send = vi.spyOn(studio, 'schedule').mockResolvedValue([{ id: 'post' } as Post]);
-  const design = createDesign(format);
   const view = (scope: string) => (
     <Review
       scope={scope}
@@ -352,6 +356,47 @@ function openReview(
   const { client, change, unmount } = open(view('7'));
   return { client, unmount, changeScope: (scope: string) => change(view(scope)), send };
 }
+function betaClient() {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
+  viewer.role = 'client';
+}
+
+it('blocks a new MP4 on a capable browser in beta without blocking the still preview', async () => {
+  betaClient();
+  const { send } = openReview(linkedin, 'reel', []);
+  fireEvent.click(await screen.findByRole('button', { name: 'LinkedIn' }));
+  await waitFor(() => expect(canExportReel).toHaveBeenCalled());
+  expect(screen.getByRole('timer')).toBeTruthy();
+  expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true);
+  const submit = screen.getByText('Save sharing reminders') as HTMLButtonElement;
+  expect(submit.disabled).toBe(true);
+  fireEvent.submit(submit.form!);
+  expect(renderBlob).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(renderBlob).mock.calls[0][1]).toMatchObject({ type: 'image/jpeg' });
+  expect(studio.upload).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
+});
+
+it('allows approval of an exact transferred MP4 during beta without a render or upload', async () => {
+  betaClient();
+  const asset = { id: 'movie-1', mime: 'video/mp4', name: 'tour.mp4' };
+  const design = createDesign('reel', [
+    { id: asset.id, name: asset.name, kind: 'video', url: 'blob:private', duration: 12 },
+  ]);
+  const row = { ...packDesign('Home', design, null), id: 'a', version: 1, updatedAt: '' };
+  rememberTransferredVideo('7', row, design, asset, 1234);
+  const { send } = openReview(linkedin, 'reel', [], undefined, undefined, design);
+  fireEvent.click(await screen.findByRole('button', { name: 'LinkedIn' }));
+  expect(screen.queryByRole('timer')).toBeNull();
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByText('Save sharing reminders'));
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+  expect(send.mock.calls[0][0].destinations[0].assetIds).toEqual([asset.id]);
+  expect(studio.upload).not.toHaveBeenCalled();
+  expect(renderBlob).toHaveBeenCalledTimes(1);
+});
+
 it('blocks approval before consent on a browser without MP4, even when a download handler exists', async () => {
   vi.mocked(canExportReel).mockResolvedValue(false);
   const take = vi.fn();
@@ -368,8 +413,9 @@ it('blocks approval before consent on a browser without MP4, even when a downloa
   expect(send).not.toHaveBeenCalled();
 });
 
-it('keeps the same retry available after a matching MP4 is consumed on an unsupported browser', async () => {
-  vi.mocked(canExportReel).mockResolvedValue(false);
+it.each(['unsupported browser', 'video beta'])('keeps retries after consuming a matching MP4 during %s', async (mode) => {
+  if (mode === 'video beta') betaClient();
+  else vi.mocked(canExportReel).mockResolvedValue(false);
   const expires = Date.now() + 60_000;
   const take = vi.fn(() => new Blob(['movie'], { type: 'video/mp4' }));
   const { send } = openReview(linkedin, 'reel', [], take, () => take.mock.calls.length ? undefined : expires);

@@ -344,6 +344,9 @@
     width: 24px;
     height: 24px;
   }
+  .rs-preview > header:has(.studio-video-beta) {
+    font-size: clamp(13px, 4vw, 16px);
+  }
   .rs-brand,
   .rs-exit span {
     display: none;

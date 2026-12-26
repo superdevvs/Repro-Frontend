@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { format } from 'date-fns';
 import { AlertCircle, Download, Image as ImageIcon, Play, Search, Sparkles, Video } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
@@ -263,6 +264,7 @@ function ReelJobsList({ onSelectJob }: { onSelectJob: (jobId: number) => void })
 }
 
 export function ReelGenerator() {
+  const { locked } = useVideoBeta();
   const { toast } = useToast();
   const submitReel = useSubmitReel();
 
@@ -357,7 +359,7 @@ export function ReelGenerator() {
   }, [shootSearch, shoots]);
 
   const selectedCount = selectedFileIds.length;
-  const canSubmit = Boolean(selectedShoot) && selectedCount >= MIN_PICK && selectedCount <= MAX_PICK && !submitReel.isPending;
+  const canSubmit = !locked && Boolean(selectedShoot) && selectedCount >= MIN_PICK && selectedCount <= MAX_PICK && !submitReel.isPending;
 
   const toggleFile = (fileId: number) => {
     setValidationError(null);
@@ -415,7 +417,7 @@ export function ReelGenerator() {
           <div>
             <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
               <Sparkles className="h-5 w-5" />
-              AI reel generator
+              AI reel generator <VideoBetaPill />
             </CardTitle>
             <CardDescription>
               Pick a shoot and {MIN_PICK}-{MAX_PICK} photos to produce a short-form vertical reel.
@@ -426,6 +428,7 @@ export function ReelGenerator() {
           </Badge>
         </CardHeader>
       </Card>
+      <VideoBetaNotice source="reels" />
 
       <ReelJobPanel jobId={activeJobId} />
 

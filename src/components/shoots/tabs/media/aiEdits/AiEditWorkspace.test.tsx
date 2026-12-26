@@ -56,7 +56,24 @@ describe('Lightbox AI edits', () => {
     expect(lightboxAiEdits.start).not.toHaveBeenCalled();
   });
 
+  it('locks a video deep link during beta without blocking an explicit photo preview', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-27T12:00:00Z'));
+    catalog.scene.tools.push('holiday');
+    render(<MediaViewer {...base} openAiEdits="holiday-video" />);
+    expect(await screen.findByRole('radio', { name: /Photo \+ video/ })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Add Santa' })).toBeDisabled();
+    const preview = screen.getByRole('button', { name: 'Preview edit' });
+    expect(preview).toBeDisabled();
+    await userEvent.click(screen.getByRole('radio', { name: 'Photo' }));
+    expect(preview).toBeEnabled();
+    await userEvent.click(preview);
+    expect(lightboxAiEdits.start).toHaveBeenCalledWith(path, expect.objectContaining({
+      tool: 'holiday', settings: { snow: 'light', decorations: 'medium', style: 'classic' },
+    }), [12, 13, 14]);
+  });
+
   it('opens the listing video preset with motion selected but no automatic render', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-02T12:00:00Z'));
     catalog.scene.tools.push('holiday');
     render(<MediaViewer {...base} openAiEdits="holiday-video" />);
     expect(await screen.findByRole('radio', { name: /Photo \+ video/ })).toBeChecked();
@@ -77,6 +94,7 @@ describe('Lightbox AI edits', () => {
   });
 
   it('applies Christmas settings to the selected property only on explicit preview', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-02T12:00:00Z'));
     catalog.scene.tools.push('holiday');
     show(); await openTab();
     await userEvent.click(await screen.findByRole('button', { name: /Christmas weather, 3 of 3/ }));

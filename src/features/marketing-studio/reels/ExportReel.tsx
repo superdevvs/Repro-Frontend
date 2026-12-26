@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, Film, Image, Share2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useVideoBeta, VideoBetaNotice } from '@/features/studio-video/VideoBeta';
 import { createDesign } from '../social/editorModel';
 import { studio, packDesign, describeError, root } from '../social/studioApi';
 import { rememberTransferredVideo } from '../social/transferredVideo';
@@ -78,6 +79,7 @@ async function exportReel(
 }
 
 export function ExportReel({ scope, recipe, urls, time, check, close, replace, saveDraft }: Props) {
+  const { locked } = useVideoBeta();
   const [progress, update] = useState<number>();
   const [post, setPost] = useState('');
   const [caption, setCaption] = useState('');
@@ -93,7 +95,7 @@ export function ExportReel({ scope, recipe, urls, time, check, close, replace, s
   const [support, setSupport] = useState<{ movie: boolean; social: boolean } | 'error'>();
   const [attempt, retry] = useState(0);
   useEffect(() => {
-    if (mixed) return;
+    if (mixed || locked) return;
     let active = true;
     setSupport(undefined);
     void import('../social/reelEncode')
@@ -108,13 +110,13 @@ export function ExportReel({ scope, recipe, urls, time, check, close, replace, s
     return () => {
       active = false;
     };
-  }, [audio, socialRate, mixed, attempt]);
-  const canDownload = !!support && support !== 'error' && support.movie;
-  const canShare = !!support && support !== 'error' && support.social;
+  }, [audio, socialRate, mixed, attempt, locked]);
+  const canDownload = !locked && !!support && support !== 'error' && support.movie;
+  const canShare = !locked && !!support && support !== 'error' && support.social;
   const unsupported = support && support !== 'error' && (!canDownload || (!count && !canShare));
   useEffect(() => () => controller.current?.abort(), []);
   async function render(target: Output) {
-    if (controller.current) return;
+    if (controller.current || (locked && target !== 'cover')) return;
     const cancel = (controller.current = new AbortController());
     update(0);
     fail('');
@@ -177,6 +179,7 @@ export function ExportReel({ scope, recipe, urls, time, check, close, replace, s
   }
   return (
     <ReelDialog title="Review & export" close={close} locked={busy}>
+      <VideoBetaNotice source="reels" />
       <div className="rs-row">
         <Film />
         <b>1080 × 1920</b>
@@ -212,7 +215,11 @@ export function ExportReel({ scope, recipe, urls, time, check, close, replace, s
       ) : (
         !mixed && (
           <>
-            {!support ? (
+            {locked ? (
+              <button className="rs-primary" onClick={saveDraft}>
+                Save editable draft
+              </button>
+            ) : !support ? (
               <p role="status">Checking video export…</p>
             ) : support === 'error' ? (
               <div className="rs-row">

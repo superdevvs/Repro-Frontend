@@ -41,6 +41,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); });
 describe('Free lightbox generation options', () => {
   it('keeps the same snow and decorations if a preview reaches its limit and the client reviews a paid edit', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-02T12:00:00Z'));
     const studioCatalog = fixtures.catalog as StudioCatalog;
     vi.mocked(listingStudioClient.catalog).mockResolvedValue({ ...studioCatalog, services: [...studioCatalog.services, {
       ...studioCatalog.services[3], name: 'Christmas weather', id: 'holiday',

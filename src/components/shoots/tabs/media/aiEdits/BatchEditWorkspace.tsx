@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
 import { defaultSettings, editLabels, lightboxAiEdits, sceneWorking, type BatchPhotoReceipt, type EditCatalog, type EditRegions, type EditSettings, type EditTool } from '@/services/lightboxAiEdits';
+import { useHolidayVideoLock } from '@/components/listing-studio/client/useHolidayVideoLock';
 import { normalizeApiError } from '@/services/apiError';
 import type { MediaFile } from '@/hooks/useShootFiles';
 import type { MediaViewerModel } from '../MediaViewerActions';
@@ -76,6 +77,7 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
     setIds(previous => previous.includes(id) ? previous.filter(key => key !== id) : [...previous, id]);
     setError('');
   };
+  const videoLocked = useHolidayVideoLock(tool, settings);
   const plan = batchEditPlan([...selected], sources, tool, settings, marks);
   const showLimit = useGenerationLimit();
   const showOptions = plan.quotaShortfall && seed.catalog.billing?.plan === 'free' && showLimit;
@@ -89,7 +91,7 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
     }) });
   };
   const apply = async () => {
-    if (sending.current || !tool || receipts.length || plan.reason) return;
+    if (videoLocked || sending.current || !tool || receipts.length || plan.reason) return;
     const inputs = plan.photos.map(photo => ({ ...photo, stack_file_ids: stackFor(String(photo.file_id)) }));
     const payload = JSON.stringify([tool, inputs]);
     if (intent.current?.payload !== payload) intent.current = { payload, keys: inputs.map(() => crypto.randomUUID()) };
@@ -116,7 +118,7 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
       <button className="ai-primary" type="button" onClick={onExit}>Done</button></> :
       <><p role="status">{(tool && selected.size ? editLabels[tool] + ' · ' : '') + (plan.reason || plan.newPreviews + ' new ' + (plan.newPreviews === 1 ? 'preview' : 'previews') + ' · ' + (Number.isFinite(plan.remaining) ? plan.remaining + ' remaining' : 'Unlimited edits'))}</p>
       {selectedFiles.some(file => sources[file.id]?.error) && <button type="button" onClick={() => setRevision(n => n + 1)}>Check photos again</button>}
-      <button type="button" className="ai-primary" disabled={busy || Boolean(drawing) || (Boolean(plan.reason) && !showOptions)} onClick={() => showOptions ? offer(plan.remaining) : void apply()}>
+      <button type="button" className="ai-primary" disabled={videoLocked || busy || Boolean(drawing) || (Boolean(plan.reason) && !showOptions)} onClick={() => showOptions ? offer(plan.remaining) : void apply()}>
         {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
         {busy ? 'Applying…' : showOptions ? 'See generation options' : 'Apply to all ' + selected.size + (selected.size === 1 ? ' image' : ' images')}
       </button></>}

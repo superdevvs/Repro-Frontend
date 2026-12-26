@@ -5,6 +5,7 @@ import type { StudioServiceAvailability } from '@/services/studioProviderService
 import type { StudioWorkspaceSummary } from '@/services/studioWorkspaceService';
 import { useStudioMedia } from './media';
 import { shootPhoto } from './reels/takePhotos';
+import { VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 
 type Props = {
   availability: StudioServiceAvailability | null;
@@ -23,7 +24,8 @@ export function RepVideoHome({ availability, history, busy, loading, onResume, o
   return (
     <div className="mt-6 space-y-7">
       <section aria-label="New video" className="rounded-2xl border bg-card p-5 sm:p-7">
-        <h1 className="text-2xl font-semibold">Video editor</h1>
+        <h1 className="text-2xl font-semibold">Video editor <VideoBetaPill /></h1>
+        <VideoBetaNotice source="video_editor" />
         <p className="mt-1 text-sm text-muted-foreground">
           {restoring ? 'Restoring photos…' : recovery?.message || (photos.length
             ? name + ' · ' + photos.length + (photos.length === 1 ? ' photo' : ' photos')

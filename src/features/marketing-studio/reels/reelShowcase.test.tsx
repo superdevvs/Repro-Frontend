@@ -12,6 +12,8 @@ import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('@/services/api', () => ({ apiClient: {} }));
 
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { role: 'client' } }) }));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

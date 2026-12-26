@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useHolidayVideoLock } from '@/components/listing-studio/client/useHolidayVideoLock';
 import { normalizeApiError } from '@/services/apiError';
 import { currentRecipe, defaultSettings, editWorking, lightboxAiEdits, sceneWorking, type EditCatalog, type EditJob, type EditSignal, type EditTool } from '@/services/lightboxAiEdits';
 import { isFreeGenerationLimit, useGenerationLimit } from './useGenerationLimit';
@@ -10,6 +11,7 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [],
   const [parent, setParent] = useState<EditJob>();
   const [selection, setSelection] = useState<EditTool>();
   const [settings, setSettings] = useState<EditJob['settings']>({});
+  const videoLocked = useHolidayVideoLock(selection, settings);
   const [variation, setVariation] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<number>();
   const [revision, setRevision] = useState(0);
@@ -106,7 +108,7 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [],
     showLimit({ feature, settings: options, sources });
   };
   const start = async () => {
-    if (!catalog || !selection || !path || (selection === 'declutter' && !settings.regions?.length)) return false;
+    if (videoLocked || !catalog || !selection || !path || (selection === 'declutter' && !settings.regions?.length)) return false;
     const data = { tool: selection, settings, parent_id: parent?.id, source_version: catalog.source.version, source_signature: catalog.source.signature, variation };
     const payload = JSON.stringify(data);
     // A timeout can arrive after a paid submission. Retrying that intent must reuse its key.
@@ -148,7 +150,7 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [],
   const currentJobs = sourceJobs.filter(item => catalog && currentRecipe(item, catalog.tools.find(tool => tool.id === item.tool), catalog.scene));
   const job = jobs.find(item => item.id === selectedJobId) ?? currentJobs.find(editWorking) ?? currentJobs[0];
   const generatingJob = path ? sourceJobs.find(item => item.status === 'queued' || item.status === 'processing') : undefined;
-  return { path, catalog, offer: showLimit && catalog?.billing?.plan === 'free' ? offer : undefined, parent, changeParent, prepareVariation, selection, select, settings, setSettings, variation, start,
+  return { path, catalog, videoLocked, offer: showLimit && catalog?.billing?.plan === 'free' ? offer : undefined, parent, changeParent, prepareVariation, selection, select, settings, setSettings, variation, start,
     job, generatingJob, selectJob: setSelectedJobId, busy, error, connectionError, forbidden, refresh, correct, update };
 }
 export type LightboxAiSession = ReturnType<typeof useLightboxAiEdits>;

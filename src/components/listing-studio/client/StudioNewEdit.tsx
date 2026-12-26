@@ -10,6 +10,7 @@ import { listingStudioClient } from '@/services/listingStudioClientService';
 import type { StudioAccount, StudioCatalog, StudioFundingMethod, StudioOrder, StudioQuote, StudioService, StudioSource, StudioUpload } from '@/types/listingStudioClient';
 import { studioLabels, studioMoney } from './studioPresentation';
 import { StudioNewEditCanvas } from './StudioNewEditCanvas';
+import { useHolidayVideoLock } from './useHolidayVideoLock';
 import { HolidayControls } from './HolidayControls';
 import { holidayDefaults, holidaySummary, type HolidaySettings } from '@/lib/studioHoliday';
 
@@ -23,7 +24,7 @@ interface Props {
   initialHoliday?: HolidaySettings;
   presentation?: 'default' | 'canvas'; initialFile?: File; initialService?: StudioService; initialRoom?: string; initialStyle?: string; onBack?: () => void;
 }
-const definitivePurchaseErrors = new Set(['quote_expired', 'quote_stale', 'insufficient_credits', 'source_unavailable', 'service_unavailable', 'validation_error', 'validation_failed']);
+const definitivePurchaseErrors = new Set(['studio_video_beta', 'quote_expired', 'quote_stale', 'insufficient_credits', 'source_unavailable', 'service_unavailable', 'validation_error', 'validation_failed']);
 const selectClass = 'h-11 w-full rounded-lg border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
 export function StudioNewEdit({ accountId, account, catalog, revision, onCreated, onCancelRevision, api = listingStudioClient, forClient, presentation = 'default', initialFile, initialService, initialRoom, initialStyle, initialHoliday, onBack, onBusyChange }: Props) {
@@ -31,6 +32,7 @@ export function StudioNewEdit({ accountId, account, catalog, revision, onCreated
   const [roomType, setRoomType] = useState(initialRoom && Object.hasOwn(catalog.stagingOptions.rooms, initialRoom) ? initialRoom : catalog.stagingOptions.defaults.roomType);
   const [style, setStyle] = useState(initialStyle && Object.hasOwn(catalog.stagingOptions.styles, initialStyle) ? initialStyle : catalog.stagingOptions.defaults.style);
   const [holiday, setHoliday] = useState(initialHoliday ?? holidayDefaults);
+  const videoLocked = useHolidayVideoLock(revision ? undefined : service, holiday);
   const [instructions, setInstructions] = useState('');
   const [file, setFile] = useState<File | null>(initialFile ?? null);
   const [preview, setPreview] = useState('');
@@ -64,7 +66,7 @@ export function StudioNewEdit({ accountId, account, catalog, revision, onCreated
     setFile(candidate);
   };
   const review = async () => {
-    if (inFlight.current || pending) return;
+    if (inFlight.current || pending || videoLocked) return;
     if (!revision && !file) { setError('Choose a photo first.'); return; }
     if (revision && !instructions.trim()) { setError('Tell our team what you would like changed.'); return; }
     inFlight.current = true; setBusy(true); setError('');
@@ -92,7 +94,7 @@ export function StudioNewEdit({ accountId, account, catalog, revision, onCreated
     finally { inFlight.current = false; setBusy(false); setStep(''); }
   };
   const purchase = async () => {
-    if (inFlight.current || (!quote && !pending) || (!pending && forClient && funding === 'credits' && !creditConfirmed)) return;
+    if (inFlight.current || (videoLocked && !pending) || (!quote && !pending) || (!pending && forClient && funding === 'credits' && !creditConfirmed)) return;
     inFlight.current = true; setBusy(true); setError(''); setStep(pending ? 'Checking your existing request…' : 'Creating your order…');
     let attempt = pending;
     try {
@@ -120,7 +122,7 @@ export function StudioNewEdit({ accountId, account, catalog, revision, onCreated
     <HolidayControls value={holiday} availableUntil={chosenService.availableUntil} disabled={busy || !available}
       onChange={value => { setHoliday(value); invalidate(); }} />
   );
-  if (presentation === 'canvas' && !revision) return <StudioNewEditCanvas account={account} catalog={catalog} file={file} preview={preview} service={service} roomType={roomType} style={style} holidayControls={holidayControls} withVideo={!!holidayControls && !!(holiday.santa || holiday.video)} quote={quote} funding={funding} busy={busy} step={step} error={error} available={available} onBack={onBack ?? onCancelRevision} onFile={chooseFile} onService={value => { setService(value); invalidate(); }} onRoom={value => { setRoomType(value); invalidate(); }} onStyle={value => { setStyle(value); invalidate(); }} onFunding={setFunding} onReview={() => void review()} onPurchase={() => void purchase()} />;
+  if (presentation === 'canvas' && !revision) return <StudioNewEditCanvas account={account} catalog={catalog} file={file} preview={preview} service={service} roomType={roomType} style={style} holidayControls={holidayControls} withVideo={!!holidayControls && !!(holiday.santa || holiday.video)} quote={quote} funding={funding} busy={busy} step={step} error={error} available={available && !videoLocked} onBack={onBack ?? onCancelRevision} onFile={chooseFile} onService={value => { setService(value); invalidate(); }} onRoom={value => { setRoomType(value); invalidate(); }} onStyle={value => { setStyle(value); invalidate(); }} onFunding={setFunding} onReview={() => void review()} onPurchase={() => void purchase()} />;
 
   return <section className="grid gap-6 rounded-2xl border bg-card p-5 sm:p-6 lg:grid-cols-[1fr_0.85fr]">
     <div className="space-y-5">
@@ -146,7 +148,7 @@ export function StudioNewEdit({ accountId, account, catalog, revision, onCreated
       {revision && <div className="space-y-2"><Label htmlFor="studio-revision-instructions">What would you like changed?</Label><Textarea id="studio-revision-instructions" value={instructions} disabled={busy} maxLength={catalog.revisionConstraints.maxInstructionsLength} onChange={event => { setInstructions(event.target.value); invalidate(); }} rows={5} /><Button variant="ghost" size="sm" disabled={busy} onClick={onCancelRevision}>Cancel revision request</Button></div>}
       {!available && <p className="text-sm text-muted-foreground">This service is currently unavailable. Your saved photos remain available.</p>}
       {!account.capabilities.canCreateOrder && <p className="text-sm text-muted-foreground">{account.notice || 'New paid edits are not available right now.'}</p>}
-      <Button disabled={busy || !available || !account.capabilities.canCreateOrder || (!revision && !file)} onClick={() => void review()}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Upload className="mr-2 h-4 w-4" />}{busy ? step : 'Review price'}</Button>
+      <Button disabled={busy || videoLocked || !available || !account.capabilities.canCreateOrder || (!revision && !file)} onClick={() => void review()}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Upload className="mr-2 h-4 w-4" />}{busy ? step : 'Review price'}</Button>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </div>
     <div className="rounded-xl border bg-background p-5">
@@ -160,7 +162,7 @@ export function StudioNewEdit({ accountId, account, catalog, revision, onCreated
         </fieldset>
         <p className="text-xs leading-5 text-muted-foreground">{funding === 'credits' ? 'Credit is reserved when you confirm and used only after the finished photo is saved. Unused period credit does not roll over.' : forClient ? 'Create an order for this client. They must review a payment request and complete secure checkout before editing starts.' : 'Continue to Stripe for secure payment. Editing starts after payment is confirmed.'}</p>
         {forClient && funding === 'credits' && <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1" checked={creditConfirmed} disabled={busy} onChange={event => setCreditConfirmed(event.target.checked)} /><span>I confirm using {studioMoney(quote.pricing.creditCostCents)} of {forClient.name}’s editing credit for this order.</span></label>}
-        <Button className="w-full" disabled={busy || (Boolean(forClient) && funding === 'credits' && !creditConfirmed) || !(funding === 'credits' ? quote.fundingOptions.credits.available : quote.fundingOptions.card.available)} onClick={() => void purchase()}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" /> : <ArrowRight className="mr-2 h-4 w-4" />}{busy ? step : funding === 'credits' ? `Confirm · use ${studioMoney(quote.pricing.creditCostCents)} credit` : forClient ? 'Create client payment request' : `Continue · pay ${studioMoney(quote.pricing.totalPriceCents)}`}</Button>
+        <Button className="w-full" disabled={busy || videoLocked || (Boolean(forClient) && funding === 'credits' && !creditConfirmed) || !(funding === 'credits' ? quote.fundingOptions.credits.available : quote.fundingOptions.card.available)} onClick={() => void purchase()}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" /> : <ArrowRight className="mr-2 h-4 w-4" />}{busy ? step : funding === 'credits' ? `Confirm · use ${studioMoney(quote.pricing.creditCostCents)} credit` : forClient ? 'Create client payment request' : `Continue · pay ${studioMoney(quote.pricing.totalPriceCents)}`}</Button>
       </div> : <div className="space-y-3 py-6"><h3 className="font-semibold">A clear price before you start</h3><p className="text-sm leading-6 text-muted-foreground">Your quote will appear here. Pay with your available editing credit or by card.</p><p className="text-xs leading-5 text-muted-foreground">Instant free trials and the three-photo team offer are separate from paid editing.</p></div>}
     </div>
   </section>;

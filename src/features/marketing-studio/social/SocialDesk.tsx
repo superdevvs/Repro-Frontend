@@ -1,7 +1,12 @@
-import { type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, Clock, Film, Image, Images, Layers, Play, Square } from 'lucide-react';
+import {
+  ArrowRight, ArrowUpRight, ChevronDown, Clock, Film, Image, Images, Layers, Play, Square,
+} from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useStudioMedia } from '../media';
+import { VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { Badge, MediaThumb } from './StudioParts';
 import { names, postStatus, root, weekDates, type Post, type Saved } from './studioApi';
 import { samplePhoto, type SocialIdea } from './templateArt';
@@ -29,7 +34,76 @@ function calendar(day: Date) {
   return root + '/calendar?date=' + encodeURIComponent(day.toISOString());
 }
 
+function weekTime(when: Date, today: Date) {
+  const day =
+    when.toDateString() === today.toDateString()
+      ? 'Today'
+      : when.toLocaleDateString('en-US', { weekday: 'short' });
+  return day + ' · ' + when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+function useWeekDisclosure() {
+  const [expanded, setExpanded] = useState(true);
+  const details = useRef<HTMLDivElement>(null);
+  const mobile = useIsMobile();
+  const queries = useQueryClient();
+
+  useEffect(() => {
+    const body = details.current;
+    const main = body?.closest('main');
+    if (!mobile || !body || !main) return;
+
+    let start = Math.max(0, main.scrollTop);
+    const scroll = () => {
+      const top = Math.max(0, main.scrollTop);
+      start = Math.min(start, top);
+      if (top - start >= 48 && !body.contains(document.activeElement)) setExpanded(false);
+    };
+
+    let pull: Touch | undefined;
+    const touchStart = (event: TouchEvent) => {
+      pull = main.scrollTop <= 0 && event.touches.length === 1 ? event.touches[0] : undefined;
+    };
+    const touchMove = (event: TouchEvent) => {
+      if (!pull) return;
+      if (event.touches.length !== 1 || main.scrollTop > 0) {
+        pull = undefined;
+        return;
+      }
+      const touch = event.touches[0];
+      const dx = Math.abs(touch.clientX - pull.clientX);
+      const dy = touch.clientY - pull.clientY;
+      if (dy < -8 || (dx > 12 && dx > dy)) {
+        pull = undefined;
+      } else if (dy >= 64) {
+        pull = undefined;
+        setExpanded(true);
+        void queries.refetchQueries(
+          {
+            type: 'active',
+            queryKey: ['social'],
+            predicate: ({ queryKey }) => queryKey[2] === 'posts' || queryKey[2] === 'drafts',
+          },
+          { cancelRefetch: false },
+        );
+      }
+    };
+    if (expanded) main.addEventListener('scroll', scroll, { passive: true });
+    main.addEventListener('touchstart', touchStart, { passive: true });
+    main.addEventListener('touchmove', touchMove, { passive: true });
+    return () => {
+      main.removeEventListener('scroll', scroll);
+      main.removeEventListener('touchstart', touchStart);
+      main.removeEventListener('touchmove', touchMove);
+    };
+  }, [expanded, mobile, queries]);
+
+  return { details, expanded, setExpanded };
+}
+
 function ThisWeek({ desk, recent }: { desk: SocialOverview; recent: () => void }) {
+  const { details, expanded, setExpanded } = useWeekDisclosure();
+  const detailsId = useId();
   const { posts, drafts } = desk;
   const today = new Date();
   const days = weekDates(today);
@@ -41,86 +115,101 @@ function ThisWeek({ desk, recent }: { desk: SocialOverview; recent: () => void }
     )
     .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt));
   const upcoming = week.filter((post) => Date.parse(post.scheduledAt) >= today.getTime());
+  const scheduled = upcoming.find((post) => post.status === 'scheduled');
+  const next = scheduled && { title: scheduled.title, when: new Date(scheduled.scheduledAt) };
   const events = upcoming.length ? upcoming : [...week].reverse();
   const ready = posts.filter((post) => post.status === 'manual_ready').length;
   const review = drafts.filter((d) => d.isDraft === true || 'automated' in d.document).length;
   return (
     <section className="sd-panel sd-calendar">
       <div className="sd-heading">
-        <h2>This week</h2>
+        <h2>
+          <button
+            type="button"
+            className="sd-week-toggle"
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            onClick={() => setExpanded((open) => !open)}
+          >
+            This week <ChevronDown size={15} aria-hidden="true" />
+          </button>
+        </h2>
         <Link to={root + '/calendar'}>
           Calendar{ready > 0 && ' · ' + ready + ' ready'} <ArrowUpRight size={14} />
         </Link>
       </div>
-      <div className="sd-days">
-        {days.map((day) => {
-          const date = day.toDateString();
-          const count = week.filter((p) => new Date(p.scheduledAt).toDateString() === date).length;
-          return (
-            <Link
-              key={date}
-              to={calendar(day)}
-              aria-label={date + (count ? ' · ' + count + ' posts' : '')}
-              aria-current={today.toDateString() === date ? 'date' : undefined}
-            >
-              <span>{day.toLocaleDateString('en-US', { weekday: 'narrow' })}</span>
-              <strong>{day.getDate()}</strong>
-              {count > 0 && <i />}
-            </Link>
-          );
-        })}
-      </div>
-      {events.length ? (
-        <div className="sd-posts">
-          {events.slice(0, 3).map((post) => {
-            const when = new Date(post.scheduledAt);
-            const channel = names[post.channel] || post.channel;
-            const day =
-              when.toDateString() === today.toDateString()
-                ? 'Today'
-                : when.toLocaleDateString('en-US', { weekday: 'short' });
-            const time = when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      {!expanded && next && (
+        <Link className="sd-next-post" to={calendar(next.when)} title={next.title}>
+          <strong>{next.title}</strong>
+          <time dateTime={next.when.toISOString()}>{weekTime(next.when, today)}</time>
+        </Link>
+      )}
+      <div ref={details} id={detailsId} className="sd-week-body" hidden={!expanded}>
+        <div className="sd-days">
+          {days.map((day) => {
+            const date = day.toDateString();
+            const count = week.filter((p) => new Date(p.scheduledAt).toDateString() === date).length;
             return (
-              <Link key={post.id} to={calendar(when)} title={postStatus(post) + ' · ' + channel}>
-                <span className="sd-thumb">
-                  {post.assetIds[0] && post.format !== 'reel' ? (
-                    <MediaThumb id={post.assetIds[0]} />
-                  ) : post.format === 'reel' ? (
-                    <Film size={17} />
-                  ) : (
-                    <Image size={17} />
-                  )}
-                </span>
-                <span>
-                  <strong>{post.title}</strong>
-                  <small>
-                    {day} · {time}
-                    {post.status !== 'scheduled' && ' · ' + postStatus(post)}
-                  </small>
-                </span>
-                <span aria-label={channel} role="img">
-                  <Badge code={post.channel} />
-                </span>
+              <Link
+                key={date}
+                to={calendar(day)}
+                aria-label={date + (count ? ' · ' + count + ' posts' : '')}
+                aria-current={today.toDateString() === date ? 'date' : undefined}
+              >
+                <span>{day.toLocaleDateString('en-US', { weekday: 'narrow' })}</span>
+                <strong>{day.getDate()}</strong>
+                {count > 0 && <i />}
               </Link>
             );
           })}
         </div>
-      ) : (
-        <p>
-          {desk.calendarLoading
-            ? 'Loading calendar…'
-            : desk.calendarFailed
-              ? 'Calendar unavailable.'
-              : 'No posts scheduled this week.'}
-        </p>
-      )}
-      <button type="button" className="sd-review" onClick={recent}>
-        <Clock size={16} />
-        {review
-          ? review + (drafts.length === 30 ? '+' : '') + (review === 1 ? ' draft' : ' drafts') + ' to review'
-          : 'My designs'}
-        <ArrowRight size={16} />
-      </button>
+        {events.length ? (
+          <div className="sd-posts">
+            {events.slice(0, 3).map((post) => {
+              const when = new Date(post.scheduledAt);
+              const channel = names[post.channel] || post.channel;
+              return (
+                <Link key={post.id} to={calendar(when)} title={postStatus(post) + ' · ' + channel}>
+                  <span className="sd-thumb">
+                    {post.assetIds[0] && post.format !== 'reel' ? (
+                      <MediaThumb id={post.assetIds[0]} />
+                    ) : post.format === 'reel' ? (
+                      <Film size={17} />
+                    ) : (
+                      <Image size={17} />
+                    )}
+                  </span>
+                  <span>
+                    <strong>{post.title}</strong>
+                    <small>
+                      {weekTime(when, today)}
+                      {post.status !== 'scheduled' && ' · ' + postStatus(post)}
+                    </small>
+                  </span>
+                  <span aria-label={channel} role="img">
+                    <Badge code={post.channel} />
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <p>
+            {desk.calendarLoading
+              ? 'Loading calendar…'
+              : desk.calendarFailed
+                ? 'Calendar unavailable.'
+                : 'No posts scheduled this week.'}
+          </p>
+        )}
+        <button type="button" className="sd-review" onClick={recent}>
+          <Clock size={16} />
+          {review
+            ? review + (drafts.length === 30 ? '+' : '') + (review === 1 ? ' draft' : ' drafts') + ' to review'
+            : 'My designs'}
+          <ArrowRight size={16} />
+        </button>
+      </div>
     </section>
   );
 }
@@ -166,7 +255,7 @@ export function FeaturedReel({ videos, bookmark }: Pick<DeskActions, 'videos' | 
         <img alt="" src={samplePhoto('sofa').url} />
         <span className="sd-chip">
           <Film size={13} />
-          Reel
+            Reel <VideoBetaPill />
         </span>
         <span className="sd-play">
           <Play size={19} />

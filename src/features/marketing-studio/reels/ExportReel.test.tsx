@@ -13,6 +13,8 @@ vi.mock('mediabunny', () => ({
   canEncodeVideo: vi.fn(),
 }));
 vi.mock('@/services/api', () => ({ apiClient: {} }));
+const viewer = vi.hoisted(() => ({ role: 'editing_manager' }));
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: viewer }) }));
 
 const sample = verticalById.get(1001).recipe;
 const button = (name: string | RegExp) => screen.getByRole('button', { name }) as HTMLButtonElement;
@@ -26,6 +28,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  viewer.role = 'editing_manager';
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.resetAllMocks();
   if (capture) Object.defineProperty(HTMLCanvasElement.prototype, 'captureStream', capture);
@@ -49,6 +53,27 @@ function review(recipe: Recipe) {
   );
   return saveDraft;
 }
+it('disables both fresh MP4 renders during beta but keeps photo covers and editable drafts', () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
+  viewer.role = 'client';
+  vi.mocked(canEncodeVideo).mockResolvedValue(true);
+  const saveDraft = review({
+    ...sample,
+    shots: sample.shots.map((s, i) => ({
+      ...s,
+      source: { kind: 'social', name: 'video', duration: 15, id: String(i) },
+    })),
+  });
+  expect(screen.getByRole('timer')).toBeTruthy();
+  expect(button('Download MP4').disabled).toBe(true);
+  expect(button('Create Social draft').disabled).toBe(true);
+  expect(button(/^Cover/).disabled).toBe(false);
+  expect(canEncodeVideo).not.toHaveBeenCalled();
+  fireEvent.click(button('Save editable draft'));
+  expect(saveDraft).toHaveBeenCalledTimes(1);
+});
+
 it('offers an editable draft and a cover before a failed MP4 download can be attempted', async () => {
   const saveDraft = review(sample);
   expect(await screen.findByText(/MP4 export isn’t supported/)).toBeTruthy();

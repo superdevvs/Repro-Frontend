@@ -8,11 +8,14 @@ import { blankBrand } from '../printModel';
 import { initialDocument, photo } from './publication';
 import { studio } from '../social/studioApi';
 import type { StudioProject } from '../studioProject';
+import { canExportReel } from '../social/reelEncode';
 
 const post = vi.hoisted(() => vi.fn());
+const viewer = vi.hoisted(() => ({ id: '42', name: 'A. Smith', role: 'client' }));
+vi.mock('../social/reelEncode', () => ({ canExportReel: vi.fn(async () => true) }));
 vi.mock('@/services/api', () => ({ apiClient: { post } }));
 vi.mock('@/components/auth/AuthProvider', () => ({
-  useAuth: () => ({ user: { id: '42', name: 'A. Smith' } }),
+  useAuth: () => ({ user: viewer }),
 }));
 beforeEach(() => {
   localStorage.setItem('authToken', 'test-only');
@@ -57,6 +60,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  viewer.role = 'client';
+  vi.mocked(canExportReel).mockClear();
   localStorage.clear();
   sessionStorage.clear();
   vi.unstubAllGlobals();
@@ -83,6 +89,33 @@ const press = (name: string | RegExp) => {
   const element = screen.queryByLabelText(name, { selector: 'button' }) ?? screen.getByText(name);
   fireEvent.click(element.closest('button')!);
 };
+it('blocks only timed MP4 generation during the video beta', () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
+  const deck = initialDocument('presentation');
+  deck.sections[0].caption = 'Welcome';
+  open(deck);
+  press('Export');
+  expect(screen.getByRole('timer')).toBeVisible();
+  expect(screen.getByText('Beta')).toBeVisible();
+  expect(screen.getByRole('button', { name: /Timed video/ })).toBeDisabled();
+  for (const label of ['Searchable PDF', 'Two-slide handout', 'Editable PowerPoint', 'Slide captions · SRT']) {
+    expect(screen.getByText(label)).toBeEnabled();
+  }
+  expect(canExportReel).not.toHaveBeenCalled();
+});
+
+it.each(['superadmin', 'editing_manager'])('keeps timed MP4 export available to %s', async (role) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
+  viewer.role = role;
+  open();
+  press('Export');
+  expect(await screen.findByRole('button', { name: /Timed video/ })).toBeEnabled();
+  expect(screen.queryByRole('timer')).toBeNull();
+  expect(canExportReel).toHaveBeenCalled();
+});
+
 it('preserves edits across layouts and tab recovery, and supports undo without posting a save', () => {
   const first = open();
   press(/Heading and text/);

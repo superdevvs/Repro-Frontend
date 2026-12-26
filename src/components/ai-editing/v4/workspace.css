@@ -40,6 +40,7 @@
 .v4-area-coordinates input{width:100%;border:1px solid var(--v4-line);border-radius:5px;background:var(--v4-raised);padding:8px}
 @media(max-width:1100px) and (min-width:768px){.v4-editor-body:has(.v4-editor-inspector-footer){grid-template-columns:minmax(0,1fr) 320px}.v4-tool-panel{padding:14px}.v4-tool-inspector{grid-template-columns:48px minmax(0,1fr)}}
 @media(max-width:767px){.v4-editor-inspector-footer{display:none}.v4-tool-inspector{height:100%;min-height:0}.v4-tool-panel{padding:12px}.v4-editor-settings-content .v4-tool-inspector{height:100%;max-height:none}.v4-editor-settings-dialog .v4-photo-apply{padding-top:16px;border-top:1px solid var(--v4-line)}.v4-editor-body:has(.v4-editor-inspector-footer) .v4-editor-filmstrip{padding:0 12px;border:0}.v4-editor-body:has(.v4-editor-inspector-footer) .v4-filmstrip-item{width:78px;flex-basis:78px}.v4-editor-body:has(.v4-editor-inspector-footer) .v4-filmstrip-item>div{height:68px}}
+.v4-editor>.studio-video-countdown{padding-inline:clamp(10px,2vw,16px)}
 .v4-editor-toolbar{height:64px;min-height:64px;display:flex;gap:12px;align-items:center;padding:0 16px;background:var(--v4-panel)}
 .v4-editor-compact .v4-editor-toolbar{height:48px;min-height:48px;background:var(--v4-canvas);border-bottom:1px solid var(--v4-line);gap:10px}
 .v4-editor-compact .v4-editor-toolbar>button:first-child{width:28px;height:28px}

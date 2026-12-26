@@ -8,6 +8,7 @@ import { listingStudioClient } from '@/services/listingStudioClientService';
 import type { StudioCatalog, StudioOrder } from '@/types/listingStudioClient';
 import type { StudioRevisionSource } from './StudioNewEdit';
 import { studioDate, studioOrderActive, studioLabels, studioMoney, studioStatusLabels } from './studioPresentation';
+import { useHolidayVideoLock } from './useHolidayVideoLock';
 import { StudioHolidayResult } from './StudioHolidayResult';
 import { StudioOrderCanvas } from './StudioOrderCanvas';
 
@@ -52,6 +53,7 @@ export function StudioOrderPanel({ accountId, orderId, onRevision, onCheckout, c
   });
   const [downloading, setDownloading] = useState(false); const [cancelling, setCancelling] = useState(false); const [error, setError] = useState(''); const downloadLock = useRef(false); const cancelLock = useRef(false);
   const order = query.data;
+  const videoLocked = useHolidayVideoLock(order?.service, order?.item.options ?? {});
   useStudioOrderBalanceRefresh(accountId, order ? [order] : undefined);
   if (query.isPending) return <p role="status" className="flex items-center gap-2 rounded-2xl border p-6 text-sm"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />Loading your photo…</p>;
   if (!order) return <div role="alert" className="space-y-3 rounded-2xl border p-6"><p className="text-sm">This order could not be loaded.</p><Button variant="outline" onClick={() => void query.refetch()}>Try again</Button></div>;
@@ -74,7 +76,7 @@ export function StudioOrderPanel({ accountId, orderId, onRevision, onCheckout, c
     ? order.funding.status === 'reserved' ? `${studioMoney(order.funding.reservedCreditCents)} credit reserved` : order.funding.status === 'settled' ? `${studioMoney(order.funding.capturedCreditCents)} credit used` : order.funding.status === 'released' ? 'Reserved credit released' : order.funding.status.replaceAll('_', ' ')
     : order.funding.status === 'settled' ? `${studioMoney(order.funding.paidAmountCents)} paid by card` : order.funding.status === 'refunded' ? `${studioMoney(order.funding.refundedAmountCents)} refunded` : order.funding.status === 'partially_refunded' ? `${studioMoney(order.funding.refundedAmountCents)} partially refunded` : order.funding.status.replaceAll('_', ' ');
 
-  if (presentation === 'canvas') return <StudioOrderCanvas readOnly={readOnly} accountId={accountId} order={order} catalog={catalog} fundingCopy={fundingCopy} downloading={downloading} cancelling={cancelling} checkoutBusy={checkoutBusy} error={error} onBack={onBack ?? (() => undefined)} onNewEdit={onNewEdit ?? (() => undefined)} onRefresh={() => void query.refetch()} onUpdated={updated => { queryClient.setQueryData(['studio-client', accountId, 'order', order.id], updated); void queryClient.invalidateQueries({ queryKey: ['studio-client', accountId, 'orders'] }); }} onDownload={version => void download(version)} onCheckout={() => onCheckout(order)} onCancel={() => void cancel()} onRevision={onRevision} />;
+  if (presentation === 'canvas') return <StudioOrderCanvas videoLocked={videoLocked} readOnly={readOnly} accountId={accountId} order={order} catalog={catalog} fundingCopy={fundingCopy} downloading={downloading} cancelling={cancelling} checkoutBusy={checkoutBusy} error={error} onBack={onBack ?? (() => undefined)} onNewEdit={onNewEdit ?? (() => undefined)} onRefresh={() => void query.refetch()} onUpdated={updated => { queryClient.setQueryData(['studio-client', accountId, 'order', order.id], updated); void queryClient.invalidateQueries({ queryKey: ['studio-client', accountId, 'orders'] }); }} onDownload={version => void download(version)} onCheckout={() => onCheckout(order)} onCancel={() => void cancel()} onRevision={onRevision} />;
 
   return <article className="space-y-5 rounded-2xl border bg-card p-5 sm:p-6">
     <header className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">{studioLabels[order.service]}{order.kind === 'human_revision' ? ' · Team revision' : ''}</h2><p className="mt-1 text-xs text-muted-foreground">{studioDate(order.createdAt)}</p></div><Button variant="ghost" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button></header>
@@ -86,7 +88,7 @@ export function StudioOrderPanel({ accountId, orderId, onRevision, onCheckout, c
     {order.item.revisionFulfillment && order.item.status !== 'completed' && <p className="text-sm text-muted-foreground">Our team is handling this revision. {order.item.revisionFulfillment.status === 'assigned' ? 'An editor has been assigned.' : order.item.revisionFulfillment.status === 'in_progress' ? 'Your editor is working on it.' : 'Your request is in the team queue.'}</p>}
     <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"><p className="text-sm text-muted-foreground capitalize">{fundingCopy}</p><p className="text-sm font-medium">Order total {studioMoney(order.pricing.totalPriceCents)}</p></div>
     {!readOnly && <div className="flex flex-wrap gap-2">
-      {order.actions.canCheckout && <Button disabled={checkoutBusy || cancelling} onClick={() => onCheckout(order)}><CreditCard className="mr-2 h-4 w-4" />{checkoutBusy ? 'Opening checkout…' : `Pay ${studioMoney(order.pricing.totalPriceCents)} securely`}</Button>}
+      {order.actions.canCheckout && <Button disabled={videoLocked || checkoutBusy || cancelling} onClick={() => onCheckout(order)}><CreditCard className="mr-2 h-4 w-4" />{checkoutBusy ? 'Opening checkout…' : `Pay ${studioMoney(order.pricing.totalPriceCents)} securely`}</Button>}
       {order.actions.canCancel && <Button variant="outline" disabled={checkoutBusy || cancelling} onClick={() => void cancel()}>{cancelling ? 'Cancelling…' : 'Cancel unpaid order'}</Button>}
       {order.actions.canDownload && <Button disabled={downloading} onClick={() => void download()}><Download className="mr-2 h-4 w-4" />{downloading ? 'Downloading…' : 'Download full-size photo'}</Button>}
       {order.actions.canRequestRevision && <Button variant="outline" onClick={() => onRevision({ source: { kind: 'paid_item', id: order.item.id }, service: order.service })}><Users className="mr-2 h-4 w-4" />Request team revision</Button>}

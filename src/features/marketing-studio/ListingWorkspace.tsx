@@ -28,6 +28,7 @@ import { useStudioMedia } from './media';
 import { mediaShoots, shootPhotos } from './media/mediaApi';
 import { shootPhoto } from './reels/takePhotos';
 import { RepVideoHome } from './RepVideoHome';
+import { VideoBetaPill } from '@/features/studio-video/VideoBeta';
 
 const StudioVideoEditor = lazy(() => import('@/features/studio-video/editor/StudioVideoEditor'));
 
@@ -82,8 +83,8 @@ export default function ListingWorkspace({ videoOnly = false }: { videoOnly?: bo
               <TabsTrigger value="image" className={sectionClass}>
                 Image
               </TabsTrigger>
-              <TabsTrigger value="video" className={sectionClass}>
-                Video
+              <TabsTrigger value="video" aria-label="Video" className={sectionClass}>
+                Video <VideoBetaPill />
               </TabsTrigger>
 
             </TabsList>

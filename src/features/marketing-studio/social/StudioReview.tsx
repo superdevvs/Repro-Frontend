@@ -1,4 +1,5 @@
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { CalendarDays, ChevronLeft, Pencil, Share2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -53,6 +54,7 @@ export function Review(props: ReviewProps) {
   return <Approval key={scope + ':' + row.id + ':' + row.version} {...props} />;
 }
 function Approval({ scope, design, row, downloadedVideoExpiry, takeDownloadedVideo, onBack }: ReviewProps) {
+  const { locked } = useVideoBeta();
   const mp4 = useMp4Support(design);
   const [downloading, setDownloading] = useState(false);
   const mobile = useIsMobile();
@@ -128,8 +130,8 @@ function Approval({ scope, design, row, downloadedVideoExpiry, takeDownloadedVid
     }
   }, [settingsKey, targets, caption, alt, date, later, current]);
   // A matching MP4 or an interrupted approval needs no encoder. Only consume files on submit.
-  const needsCheck =
-    video && !retry && !unresolved && !progress && (mp4 === 'checking' || mp4 === 'unavailable');
+  const needsExistingVideo = video && (locked || mp4 === 'checking' || mp4 === 'unavailable');
+  const needsCheck = needsExistingVideo && !retry && !unresolved && !progress;
   const readyUntil = needsCheck
     ? (transferredVideoExpiry(scope, row, design) ?? downloadedVideoExpiry?.())
     : undefined;
@@ -217,7 +219,7 @@ function Approval({ scope, design, row, downloadedVideoExpiry, takeDownloadedVid
           let blob = video ? takeDownloadedVideo?.() : undefined;
           if (!blob) {
             // An export can expire while the tab is backgrounded, before the timer runs.
-            if (video && (mp4 === 'unavailable' || mp4 === 'checking')) {
+            if (needsExistingVideo) {
               consent(false);
               return;
             }
@@ -319,14 +321,18 @@ function Approval({ scope, design, row, downloadedVideoExpiry, takeDownloadedVid
   if (expired) return <p role="alert">{sessionChanged}</p>;
   const videoNotice = blocked && (
     <div className="ss-note ss-stack">
-      {mp4 === 'checking' ? (
+      {!locked && mp4 === 'checking' ? (
         <p role="status">Checking MP4 support…</p>
       ) : (
         <>
-          <p role="status">
-            MP4 sharing is unavailable in this browser. Open your saved draft in Chrome or Edge to share with
-            motion and sound.
-          </p>
+          {locked ? (
+            <VideoBetaNotice source="reels" />
+          ) : (
+            <p role="status">
+              MP4 sharing is unavailable in this browser. Open your saved draft in Chrome or Edge to share with
+              motion and sound.
+            </p>
+          )}
           <button type="button" className="ss-btn" onClick={() => setDownloading(true)}>
             {design.scenes.length > 1 ? 'Download stills' : 'Download cover'}
           </button>
@@ -365,7 +371,7 @@ function Approval({ scope, design, row, downloadedVideoExpiry, takeDownloadedVid
           <button aria-label="Back to editor" onClick={onBack}>
             <ChevronLeft />
           </button>
-          <h1>{name} preview</h1>
+          <h1>{name} preview{video && <VideoBetaPill />}</h1>
           <button aria-label="Edit design" onClick={onBack}>
             <Pencil />
           </button>
@@ -436,7 +442,7 @@ function Approval({ scope, design, row, downloadedVideoExpiry, takeDownloadedVid
     <section className={'ss-page' + (mobile ? ' ss-mobile-schedule' : '')}>
       <div className="ss-lead">
         <div>
-          <h1>Review and schedule</h1>
+          <h1>Review and schedule{video && <VideoBetaPill />}</h1>
           <p>
             {row.title} · Version {row.version}
           </p>

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { CheckCircle2, XCircle, Download, RefreshCw, Plus } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
+import { useVideoBeta } from '@/features/studio-video/VideoBeta';
 import { useToast } from '@/hooks/use-toast';
 import { VerticalVariantSelector } from './VerticalVariantSelector';
 import { useVideoJobStatus, useSelectVariants, useRegenerateVariants } from '@/hooks/useVideoGeneration';
@@ -26,6 +27,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; icon: React.
 
 export function ProcessingView({ jobId, onCreateAnother }: ProcessingViewProps) {
   const { toast } = useToast();
+  const { locked } = useVideoBeta();
   const { data: job, isLoading } = useVideoJobStatus(jobId);
   const selectVariants = useSelectVariants();
   const regenerateVariants = useRegenerateVariants();
@@ -63,7 +65,7 @@ export function ProcessingView({ jobId, onCreateAnother }: ProcessingViewProps) 
   const statusConfig = STATUS_CONFIG[job.status] || STATUS_CONFIG.pending;
 
   const handleApproveVariants = () => {
-    if (!selectedStartVariant) return;
+    if (locked || !selectedStartVariant) return;
     selectVariants.mutate({
       jobId: job.id,
       selections: {
@@ -74,6 +76,7 @@ export function ProcessingView({ jobId, onCreateAnother }: ProcessingViewProps) 
   };
 
   const handleRegenerate = () => {
+    if (locked) return;
     setSelectedStartVariant(null);
     setSelectedEndVariant(null);
     regenerateVariants.mutate(job.id);
@@ -154,7 +157,7 @@ export function ProcessingView({ jobId, onCreateAnother }: ProcessingViewProps) 
             <div className="flex gap-3">
               <Button
                 onClick={handleApproveVariants}
-                disabled={!selectedStartVariant || selectVariants.isPending}
+                disabled={locked || !selectedStartVariant || selectVariants.isPending}
                 className="flex-1"
               >
                 {selectVariants.isPending ? (
@@ -165,7 +168,7 @@ export function ProcessingView({ jobId, onCreateAnother }: ProcessingViewProps) 
               <Button
                 variant="outline"
                 onClick={handleRegenerate}
-                disabled={regenerateVariants.isPending}
+                disabled={locked || regenerateVariants.isPending}
               >
                 <RefreshCw className="h-4 w-4 mr-2" />
                 Regenerate

@@ -1,9 +1,10 @@
 import type { DragEvent, ReactNode } from 'react';
+import { VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { LayerFontPicker } from '../LayerFontPicker';
 import type { useLayers } from '../useLayers';
 import { clock, seconds } from './sceneTools';
 import { samplePhoto } from './templateArt';
-import { clamp, type EditorProps, type SocialDesign, type SocialMedia } from './editorModel';
+import { clamp, isVideoDesign, type EditorProps, type SocialDesign, type SocialMedia } from './editorModel';
 import type { Panel } from './EditorControls';
 import type { usePlayback } from './editorPlayback';
 import {
@@ -336,7 +337,8 @@ export function EditorHeader({
             ? 'Vertical video'
             : d.format === 'image'
               ? 'Post'
-              : d.format[0].toUpperCase() + d.format.slice(1)}{' '}
+              : d.format[0].toUpperCase() + d.format.slice(1)}
+          {isVideoDesign(d) && <VideoBetaPill />}{' '}
           / {d.width} × {d.height} px
           {vertical && ' / ' + seconds(player.duration) + ' sec'}
         </small>

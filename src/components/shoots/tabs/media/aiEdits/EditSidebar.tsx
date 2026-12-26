@@ -48,8 +48,8 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking, bat
   const needsLawn = selection === 'green-grass' && matching.some(job => job.status === 'failed' && job.needs_regions);
   const hasSelection = Boolean(areaCount || session.settings.auto_mask);
   const requiresArea = (selection === 'declutter' || needsLawn) && !hasSelection;
-  const canStart = canStartEdit(chosen) && !pending && !busy && !connectionError && !requiresArea && !marking;
-  const showOptions = !pending && !connectionError && chosen?.quota_exhausted && session.offer;
+  const canStart = !session.videoLocked && canStartEdit(chosen) && !pending && !busy && !connectionError && !requiresArea && !marking;
+  const showOptions = !session.videoLocked && !pending && !connectionError && chosen?.quota_exhausted && session.offer;
   const ordered = catalog.destination === 'review';
   // Every preset includes the same shared balance on top of its own allowance.
   const preset = catalog.tools[0];
