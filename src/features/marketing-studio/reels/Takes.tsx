@@ -122,7 +122,10 @@ export function Takes({
   const supported = !!catalog?.creation?.continuousReel && canFilmContinuous(recipe);
   const continuous = all && supported;
   const needsPlan = needsFloorplan(recipe.id);
-  const enabled = supported || (!needsPlan && !!catalog?.creation?.enabled);
+  // A temporarily unavailable master must never become six individually priced clips.
+  const [separate, setSeparate] = useState(false);
+  const tourUnavailable = all && canFilmContinuous(recipe) && !supported && !separate;
+  const enabled = supported || (!tourUnavailable && !needsPlan && !!catalog?.creation?.enabled);
   const shoot = photos[0]?.shootId;
   const floorplans = useReelFloorplan(
     continuous && needsPlan && photos.every((photo) => photo.fileId && photo.shootId === shoot)
@@ -339,6 +342,7 @@ export function Takes({
         ? matchPhotos(
             indices.map((i) => recipe.shots[i]),
             media,
+            continuous,
           )
         : undefined;
     const next = previous?.photos ?? matched ?? fillRoute(media);
@@ -350,7 +354,8 @@ export function Takes({
   }
   function fillRoute(media: V4Media[]) {
     if (!continuous || !media.length || media.length === indices.length) return media;
-    return indices.map((_, i) => media[Math.floor((i * media.length) / indices.length)]);
+    const route = matchPhotos(indices.map((i) => recipe.shots[i]), media, true);
+    return route.length ? route : indices.map((_, i) => media[Math.floor((i * media.length) / indices.length)]);
   }
   function assignPhoto(i: number, photo: V4Media, from?: number) {
     if (!photo) return;
@@ -389,6 +394,7 @@ export function Takes({
     });
   }
   async function review() {
+    if (tourUnavailable) throw Error('Continuous tours are temporarily unavailable. Keep this plan and try again later.');
     if (needsPlan && (!continuous || !plan))
       throw Error('Select the floor plan for this shoot before reviewing your order.');
     if (
@@ -676,9 +682,23 @@ export function Takes({
             <p>Checking video tools…</p>
           ) : !enabled ? (
             !locked && (
-              <p className="rs-notice">
-                AI video creation is unavailable right now. You can still upload a video in Replace.
-              </p>
+              <>
+                <p className="rs-notice">
+                  {tourUnavailable
+                    ? 'Continuous tours are temporarily unavailable. You can keep editing and save this plan.'
+                    : 'AI video creation is unavailable right now. You can still upload a video in Replace.'}
+                </p>
+                {tourUnavailable && !needsPlan && !autoAttach && catalog?.creation?.enabled && (
+                  <button type="button" disabled={busy} onClick={() => {
+                    setSeparate(true);
+                    setAll(false);
+                    setPhotos([]);
+                    request.current = crypto.randomUUID();
+                  }}>
+                    Switch to separately priced clips
+                  </button>
+                )}
+              </>
             )
           ) : (
             <>

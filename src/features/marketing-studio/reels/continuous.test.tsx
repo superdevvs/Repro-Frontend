@@ -18,7 +18,7 @@ import {
   sameContinuousOrder,
 } from './continuous';
 import { continuesTake, duration, sourceWindow, startAt, validRecipe } from './reelModel';
-import { shootPhoto } from './takePhotos';
+import { matchPhotos, shootPhoto } from './takePhotos';
 import { Takes } from './Takes';
 import { allVerticalCards, classicCards, defaultHost, editorTemplateId, filmCard, orderTemplateId, previewFilms, verticalCards } from './verticals';
 
@@ -302,4 +302,20 @@ it('never opens checkout when validation silently changes the story', async () =
   expect(work.create).not.toHaveBeenCalled();
   expect(video.price).not.toHaveBeenCalled();
   expect(work.run).not.toHaveBeenCalled();
+});
+
+it('reuses the correct room for close-ups while preserving distinct views and listing boundaries',()=>{
+  const shots = ['Living','Kitchen','Living','Pool','Pool','Kitchen'].map(room=>({...palm.shots[0],room:room.toLowerCase()}));
+  const views = media.slice(0,6);
+  expect(matchPhotos(shots,views,true).map(p=>p.name)).toEqual(['Living','Kitchen','Living','Pool','Pool 2','Kitchen']);
+  expect(matchPhotos(shots,[...views,{...views[0],shootId:52}],true)).toEqual([]);
+});
+it('never orders a set of separately priced shots as a fallback for a disabled tour',async()=>{
+  vi.spyOn(work,'list').mockResolvedValue([]);
+  vi.spyOn(video,'catalog').mockResolvedValue({creation:{enabled:true,continuousReel:false},effects:[]} as VideoCatalog);
+  const create=vi.spyOn(work,'create');
+  render(<Takes recipe={palm} check={()=>new AbortController().signal} close={vi.fn()} onClips={vi.fn()} index={0} />);
+  expect(await screen.findByText(/continuous tours are temporarily unavailable/i)).toBeTruthy();
+  expect(screen.queryByText('All 6 shots')).toBeNull();
+  expect(create).not.toHaveBeenCalled();
 });

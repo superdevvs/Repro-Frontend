@@ -6,7 +6,7 @@ import { ReelDialog } from './ReelDialog';
 import { Mark } from './ReelDock';
 import { recipes } from './recipes';
 import { fillSamples, fromPlan, label, scores, type Recipe, type Source } from './reelModel';
-import { reelDirection, reelIdeas } from './reelIdeas';
+import { asksForMontage, reelDirection, reelIdeas } from './reelIdeas';
 import { verticalById } from './verticals';
 import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import { RobbieBeatReview } from './RobbieBeatReview';
@@ -43,7 +43,7 @@ export function RobbieBrief({
   const [hook, setHook] = useState('');
   const [end, setEnd] = useState('');
   const [score, setScore] = useState<Recipe['sound']>(recipe?.sound || 'pulse');
-  const [candidate, preview] = useState<{ editId: string; plan: Recipe; thumbnails: string[] }>();
+  const [candidate, preview] = useState<{ editId: string; plan: Recipe; thumbnails: string[]; motion: boolean }>();
   const [error, fail] = useState('');
   const [preparing, setPreparing] = useState(false);
   const [show, suggest] = useState(!!initialBrief?.trim());
@@ -80,10 +80,9 @@ export function RobbieBrief({
       if (video && video.duration - 0.05 < len * 0.25)
         throw Error('The chosen walkthrough is too short. Choose another video or a shorter reel.');
       const assets = chosen === 'current' ? owned : names.map((_, i) => placeholder(i));
-      const montage = /\b(cuts?|montage|transitions?)\b/i.test(brief.replace(/no (?:cuts|transitions)/ig, ''));
-      const tour = canOrderMotion && chosen === 'photos' && len === 30 && (steady || !montage);
-      const single = tour && !!(await studioVideoService.catalog()).creation?.continuousReel;
       const choice = ideas[selected];
+      const tour = chosen === 'photos' && len === 30 && (steady || !asksForMontage(brief,choice));
+      const single = tour && canOrderMotion && !!(await studioVideoService.catalog()).creation?.continuousReel;
       const direction = reelDirection(choice, route, steady || single, chosen);
       const edit = await studio.generate(brief, {
         assets: names.map((name, i) => name.trim().slice(0, 100) || 'Source ' + (i + 1)),
@@ -97,7 +96,7 @@ export function RobbieBrief({
         ...(single ? { continuousReel: true } : {}),
         score, seconds: len,
       });
-      const board = single && verticalById.get(choice.templateId)?.recipe;
+      const board = (single || choice.named) && verticalById.get(choice.templateId)?.recipe;
       const result = fromPlan(edit.plan, assets, board || recipe || recipes[0]);
       const plan = video ? fillSamples(result, [video]) : result;
       plan.shots.forEach((shot, i) => {
@@ -110,7 +109,7 @@ export function RobbieBrief({
       if (end.trim()) plan.shots.at(-1).line = end.trim();
       plan.sound = score;
       const thumbnails = photoCount ? edit.plan.shots.map((shot) => source.thumbnails[shot.assetIndex]) : [];
-      preview({ editId: edit.edit_id, plan, thumbnails });
+      preview({ editId: edit.edit_id, plan, thumbnails, motion: canOrderMotion && (!tour || single) });
     } catch (e) {
       fail((e as Error).message || 'Couldn’t build the shot plan. Review your sources and try again.');
     } finally {
@@ -126,7 +125,7 @@ export function RobbieBrief({
             plan={candidate.plan}
             thumbnails={candidate.thumbnails}
             photoCount={photoCount}
-            canOrderMotion={canOrderMotion}
+            canOrderMotion={candidate.motion}
             revise={() => preview(undefined)}
             approve={(draft, motion) => adopt(draft, candidate.editId, motion, source.listing)}
           />

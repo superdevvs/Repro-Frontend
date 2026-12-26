@@ -2,7 +2,7 @@ import { allVerticalCards, verticalById } from './verticals';
 import { showcasePoster, storyboardFrame } from './reelShowcaseMedia';
 import { photoRoom } from './takePhotos';
 
-export type ReelIdea = { name: string; hook: string; payoff: string; cover: string; templateId: number };
+export type ReelIdea = { name: string; hook: string; payoff: string; cover: string; templateId: number; named?: boolean };
 type Concept = [number, string, string, string];
 
 // These are creative starting points. Never claim a particular room, adjacency or daylight
@@ -105,21 +105,34 @@ export function reelIdeas(brief: string, names: string[]) {
     .filter((c) => words.includes(normalize(c.recipe.name)))
     .sort((a,b) => b.recipe.name.length - a.recipe.name.length)[0]
     ?? allVerticalCards.find((c) => c.host && words.includes(normalize(c.host)));
-  if (exact && !gus && !dog && !cat) {
+  if (exact) {
     ideas[0] = [exact.recipe.id - 1000, exact.recipe.name, exact.recipe.shots[0].line, exact.recipe.brief];
   }
   return {
     route,
     ideas: ideas.map(([id, name, hook, payoff], i): ReelIdea => ({
-      templateId: gus ? 1005 : dog ? 1003 : cat ? 1004 : 1000 + id,
-      name, hook, payoff, cover: (dog && !gus ? storyboardFrame(1003, [0, 5, 7][i]) : showcasePoster(1000 + id))
+      templateId: exact && !i ? exact.recipe.id : gus ? 1005 : dog ? 1003 : cat ? 1004 : 1000 + id,
+      ...(exact && !i ? { named: true } : {}),
+      name, hook, payoff, cover: (exact && !i ? showcasePoster(exact.recipe.id) ?? exact.cover : dog && !gus ? storyboardFrame(1003, [0, 5, 7][i]) : showcasePoster(1000 + id))
         || verticalById.get(1000 + id).cover,
     })),
     steady,
   };
 }
 
+export function asksForMontage(brief: string, choice: ReelIdea) {
+  // A title such as "A Cut on Every Leaf" is a name, not an editing request.
+  const withoutTitle = choice.named ? brief.toLowerCase().replace(choice.name.toLowerCase(), '') : brief;
+  return /\b(cuts?|montage|transitions?)\b/i.test(withoutTitle.replace(/\b(?:no|without)\s+(?:cuts?|transitions?)\b/ig, ''));
+}
+
 export function reelDirection(idea: ReelIdea, route: string, steady: boolean, source: string) {
+  const template = idea.named && verticalById.get(idea.templateId);
+  const reference = template && [
+    'Use the following story as a reference. Adapt the route to the supplied property and the requested changes. Preserve its hook and payoff.',
+    template.propertyCheck,
+    ...template.recipe.shots.map((s,i) => (i+1) + '. ' + s.room + ' — ' + s.motion),
+  ].join(' ');
   return [
     '9:16 vertical. Selected story: ' + idea.name + '. Opening idea: ' + idea.hook + ' Payoff: ' + idea.payoff,
     'Honor the specific user brief and any custom opening or closing first. One short caption per beat. End with an invitation or a loop.',
@@ -129,8 +142,10 @@ export function reelDirection(idea: ReelIdea, route: string, steady: boolean, so
         ? 'Use sample effects only as motion references, not as property facts.'
         : 'Only use the available footage. Preserve the order of the walkthrough and real action.',
     route ? 'Available room labels in source order: ' + route.slice(0, 500) + '.' : '',
-    'Where supported, start wide outside the front, move through interiors, finish in the backyard. Never invent a connection or room.',
+    template ? 'Keep real openings and adjacency. A route can revisit an earlier room.' :
+      'Where supported, start wide outside the front, move through interiors, finish in the backyard. Never invent a connection or room.',
     'Keep subject identity, scale, lighting, camera height and travel direction consistent. Describe clear physical motion and an end position in each beat. No warping, new doors, or pasted text.',
-    steady ? 'Plan one continuous take split into editing beats. Match exit to entry on movement with straight cuts only. No transition effects.' : '',
-  ].filter(Boolean).join(' ');
+    steady ? 'Plan one continuous take split into editing beats. Maintain motion and camera direction through each boundary, without cuts or transitions.' : '',
+    reference || '',
+  ].filter(Boolean).join(' ').slice(0, 3800);
 }

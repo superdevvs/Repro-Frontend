@@ -208,7 +208,8 @@ it('only uploads an authorized portrait at review and never silently loses it fr
         onClips={onClips}
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Shot 1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Switch to separately priced clips' }));
+    expect(screen.getByRole('button', { name: 'Shot 1' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Female' }));
     fireEvent.change(screen.getByLabelText('Wardrobe'), { target: { value: 'Linen' } });
     expect((screen.getByLabelText('Wardrobe') as HTMLSelectElement).value).toBe('Linen');
@@ -267,7 +268,9 @@ it('preserves reordered shoot photos and male presenter settings through review 
       <Takes recipe={recipe} index={0} check={() => signal} close={() => {}} onClips={vi.fn()} />
     </MediaContext.Provider>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Male' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Switch to separately priced clips' }));
+  fireEvent.click(screen.getByRole('button', { name: 'All ' + recipe.shots.length + ' shots' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Male' }));
   fireEvent.change(screen.getByLabelText('Wardrobe'), { target: { value: 'Smart casual' } });
   fireEvent.click(screen.getByText(/Choose photos/));
   const later = await screen.findByRole('button', { name: 'Move photo 1 later' });

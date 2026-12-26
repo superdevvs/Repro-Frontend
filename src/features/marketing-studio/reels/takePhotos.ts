@@ -17,11 +17,11 @@ const rooms: [string, RegExp][] = [
   ['dining', /\b(dining|breakfast|dine)\b/],
   ['living', /\b(living|family|great room|lounge|den|sofa)\b/],
   ['office', /\b(office|study|library)\b/],
-  ['foyer', /\b(foyer|entrance|entry(way)?|hall(way)?)\b/],
-  ['stairs', /\b(stairs?|staircase|stairway)\b/],
+  ['foyer', /\b(foyer|entrance|entry(way)?|hall(way)?|vestibule|corridor)\b/],
+  ['stairs', /\b(stairs?|staircase|stairway|landing)\b/],
   ['basement', /\b(basement|lower level|recreation|rec room)\b/],
   ['garage', /\b(garage|carport)\b/],
-  ['facade', /\b(facade|front|exterior|curb|porch|driveway|day)\b/],
+  ['facade', /\b(facade|front|exterior|curb|porch|driveway|day|lawn|gate|approach)\b/],
 ];
 
 export function photoRoom(name: string) {
@@ -57,8 +57,25 @@ export function matchesRoom(shot: Shot, photo: V4Media) {
 
 export function matchPhotos(shots: Shot[], photos: V4Media[], reuseNamed = false) {
   if (reuseNamed) {
-    const route = shots.map((shot) => photos.find((photo) => named(shot, photo)));
+    if (!photos.length || new Set(photos.map((p) => p.shootId || 'upload')).size !== 1) return [];
+    // Work through the matching angles before repeating one. A detail of the same
+    // kitchen should reuse its reference, even if a spare bathroom photo exists.
+    const used = new Map<string, number>();
+    const route = shots.map((shot) => {
+      const exact = photos.find((p) => named(shot,p));
+      const match = exact ?? photos.filter((p)=>matchesRoom(shot,p))
+        .sort((a,b)=>(used.get(a.id) ?? 0)-(used.get(b.id) ?? 0))[0];
+      if (match) used.set(match.id,(used.get(match.id) ?? 0)+1);
+      return match;
+    });
     if (route.every(Boolean)) return route;
+    // Partial matches are offered only when every gap can be assigned a
+    // separate remaining view. The editor continues to show the match count.
+    const rest = photos.filter((p)=>!used.has(p.id));
+    if (used.size && rest.length >= route.filter((v)=>!v).length) {
+      let cursor=0;
+      return route.map((v)=>v ?? rest[cursor++]);
+    }
   }
   const pool = new Map(photos.map((p) => [p.id, p]));
   if (pool.size < shots.length) return [];
