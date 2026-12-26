@@ -32,6 +32,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { studio as library, root, describeError, packDesign, saveFile } from '../social/studioApi';
 import { useStudioSession } from '../social/useStudioSession';
 import type { StudioProject } from '../studioProject';
@@ -70,20 +71,17 @@ type Props = {
   format: Publication['edition'];
   animated?: boolean;
 };
-function TimedExport({
-  doc,
-  save,
-  children,
-}: {
+function TimedExport({ doc, save, locked, children }: {
   doc: Publication;
   save?: () => void;
+  locked: boolean;
   children: React.ReactNode;
 }) {
   const audio = doc.motion && doc.sections.some((s) => !!s.clipId && s.clipMode !== 'silent');
   const tooLong = doc.sections.reduce((total, s) => total + s.seconds, 0) > 180;
   const [supported, setSupported] = useState<boolean>();
   useEffect(() => {
-    if (tooLong) return;
+    if (tooLong || locked) return;
     let active = true;
     setSupported(undefined);
     void import('../social/reelEncode')
@@ -97,7 +95,8 @@ function TimedExport({
     return () => {
       active = false;
     };
-  }, [audio, tooLong]);
+  }, [audio, tooLong, locked]);
+  if (locked) return <>{children}<VideoBetaNotice source="studio" /></>;
   if (tooLong) return <p role="status">Shorten this deck to three minutes or less to export MP4.</p>;
   if (supported === undefined) return <p role="status">Checking MP4 support…</p>;
   if (supported) return <>{children}</>;
@@ -150,6 +149,7 @@ function Workspace({
   const navigate = useNavigate();
   const { selection, openMedia, restoring, recovery, clearMedia } = useStudioMedia();
   const { expired, check } = useStudioSession(scope);
+  const { locked: videoLocked } = useVideoBeta();
   const controller = usePublication(
     scope,
     project,
@@ -368,7 +368,7 @@ function Workspace({
     go(Math.min(current, d.sections.length - 2));
   }
   async function download(kind: OutputKind) {
-    if (studio.pending || busy || blocked) return;
+    if (studio.pending || busy || blocked || (kind === 'mp4' && videoLocked)) return;
     const task = new AbortController();
     cancel.current = task;
     const detach = () => task.abort();
@@ -432,9 +432,10 @@ function Workspace({
   );
   const output = (kind: OutputKind, title: string) => (
     <>
-      <button disabled={blocked || studio.pending} onClick={() => download(kind)}>
+      <button disabled={blocked || studio.pending || (kind === 'mp4' && videoLocked)} onClick={() => download(kind)}>
         <Download size={15} />
         {title}
+        {kind === 'mp4' && <VideoBetaPill />}
       </button>
       {exported?.doc === d && exported.kind === kind && !blocked && !studio.pending && (
         <ShareExport file={exported.file} check={check} />
@@ -804,7 +805,7 @@ function Workspace({
           {output('pdf', 'Searchable PDF')}
           {output('handout', 'Two-slide handout')}
           {output('pptx', 'Editable PowerPoint')}
-          <TimedExport doc={d} save={dirty && !studio.pending ? () => save('draft') : undefined}>
+          <TimedExport doc={d} locked={videoLocked} save={dirty && !studio.pending ? () => save('draft') : undefined}>
             {output('mp4', 'Timed video · MP4')}
           </TimedExport>
           {d.sections.some((v) => v.caption.trim()) && output('srt', 'Slide captions · SRT')}

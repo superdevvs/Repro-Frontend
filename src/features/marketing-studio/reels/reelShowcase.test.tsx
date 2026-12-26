@@ -8,6 +8,8 @@ import * as media from './reelShowcaseMedia';
 import { duration, startAt } from './reelModel';
 import { verticalById } from './verticals';
 
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { role: 'client' } }) }));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

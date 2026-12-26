@@ -52,6 +52,8 @@
 .holiday-levels input:checked + span { background: #09664e; color: white; font-weight: 600; }
 .holiday-levels input:focus-visible + span, .holiday-heading button:focus-visible { outline: 2px solid var(--holiday-ink); outline-offset: 1px; }
 .holiday-controls:disabled { opacity: .6; }
+.holiday-levels input:disabled + span, .holiday-santa button:disabled { opacity: .65; cursor: not-allowed; }
+.holiday-controls .studio-video-countdown { padding: 0; gap: 4px 10px; font-size: 11px; }
 .holiday-palette .holiday-swatches { gap: 0; margin-left: auto; }
 .holiday-swatches i {
   width: 14px;

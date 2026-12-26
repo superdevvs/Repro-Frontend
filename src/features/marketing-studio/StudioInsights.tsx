@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   ArrowUpRight, Camera, Clapperboard, FileCheck2, FolderOpen, Megaphone, RefreshCw,
   ReceiptText, Snowflake, Sparkles, Users,
 } from 'lucide-react';
 import { apiClient } from '@/services/api';
+import type { InterestSource } from '@/features/studio-video/VideoInterest';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { usePermission } from '@/hooks/usePermission';
@@ -42,6 +43,75 @@ const time = (date: string) => new Date(date).toLocaleString(undefined, {
 const day = (date: string) => new Date(date + 'T12:00:00').toLocaleDateString(undefined, {
   month: 'short', day: 'numeric', year: 'numeric',
 });
+
+const interestSources: Record<InterestSource, string> = { reels: 'Reels', video_editor: 'Video editor', studio: 'Studio', holiday: 'Holiday' };
+const emailStatuses = { pending: 'Pending', queued: 'Queued', sent: 'Sent', failed: 'Failed', skipped: 'Skipped' };
+type Interest = {
+  days: number;
+  total: number;
+  bySource: Record<InterestSource, number>;
+  byStatus?: Record<keyof typeof emailStatuses, number>;
+};
+
+function InterestBreakdown({ label, names, values, total }: {
+  label: string; names: Record<string, string>; values?: Record<string, number>; total: number;
+}) {
+  const keys = Object.keys(names);
+  return (
+    <div className="min-w-0">
+      <h3 className="mb-2 text-xs font-semibold">{label}</h3>
+      {values && keys.every(key => Number.isSafeInteger(values[key]) && values[key] >= 0) ? (
+        <dl className="grid gap-1 text-xs leading-4">
+          {keys.map(key => (
+            <div key={key} className="flex items-center justify-between gap-2 sm:grid sm:grid-cols-[5rem_1fr]">
+              <dt className="text-muted-foreground">{names[key]}</dt>
+              <dd className="flex min-w-0 flex-1 items-center gap-3 font-medium tabular-nums">
+                <span className="hidden h-1.5 flex-1 overflow-hidden rounded-full bg-muted sm:block" aria-hidden>
+                  <span className="block h-full rounded-full bg-[var(--desk-accent)]" style={{ width: 100 * values[key] / total + '%' }} />
+                </span>
+                <span className="ml-auto min-w-6 text-right sm:ml-0">{values[key].toLocaleString()}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : <p className={muted}>Breakdown unavailable.</p>}
+    </div>
+  );
+}
+
+function VideoInterest({ query, days }: { query: UseQueryResult<Interest>; days: number }) {
+  const data = query.isSuccess && query.data?.days === days && Number.isSafeInteger(query.data.total) && query.data.total >= 0
+    ? query.data : undefined;
+  return (
+    <section aria-label="Video interest" className={panel + ' mt-4'}>
+      <div className="grid min-w-0 grid-cols-2 gap-4 lg:grid-cols-3 lg:gap-8">
+        <div className="col-span-2 lg:col-span-1">
+          <h2 className={title}>Video interest</h2>
+          {query.isPending ? <p role="status" className={muted}>Loading opt-ins…</p>
+            : !data ? (
+              <p role="alert" className={muted}>Video interest is unavailable.{' '}
+                <button className="underline" disabled={query.isFetching} onClick={() => void query.refetch()}>Try again</button>
+              </p>
+            ) : (
+              <>
+                <p className="my-1 flex items-baseline gap-2 text-sm">
+                  <strong className="text-3xl font-semibold tabular-nums">{data.total.toLocaleString()}</strong>
+                  {data.total === 1 ? 'unique opt-in' : 'unique opt-ins'}
+                </p>
+                <p className={muted}>Last {days} days · Each account counts once.</p>
+              </>
+            )}
+        </div>
+        {data && data.total > 0 && (
+          <>
+            <InterestBreakdown label="First opt-in source" names={interestSources} values={data.bySource} total={data.total} />
+            <InterestBreakdown label="Email status" names={emailStatuses} values={data.byStatus} total={data.total} />
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
 
 function HolidayControl({ scope }: { scope: string }) {
   const cache = useQueryClient();
@@ -127,6 +197,12 @@ export default function StudioInsights({ scope }: { scope: string }) {
     queryFn: async ({ signal }) => (await apiClient.get<Insights>('/marketing-studio/insights', { params: { days }, signal })).data,
     gcTime: 0, retry: false,
   });
+  const interest = useQuery({
+    queryKey: ['marketing', scope, 'video-interest', 'insights', days],
+    queryFn: async ({ signal }) => (await apiClient.get<Interest>('/marketing-studio/video-interest/insights', { params: { days }, signal })).data,
+    gcTime: 0, retry: false,
+  });
+  const refreshing = query.isFetching || interest.isFetching;
   const data = query.isError ? undefined : query.data;
   const metrics = data ? [
     { label: 'Saved projects', count: data.projects, hint: data.socialDesigns + ' social designs', Icon: FolderOpen },
@@ -146,8 +222,9 @@ export default function StudioInsights({ scope }: { scope: string }) {
           <select className="h-10 rounded-lg border bg-card px-3 text-sm" aria-label="Reporting period" value={days} onChange={e => setDays(Number(e.target.value))}>
             {[7, 30, 90].map(d => <option value={d} key={d}>Last {d} days</option>)}
           </select>
-          <Button aria-label="Refresh insights" variant="outline" size="icon" disabled={query.isFetching} onClick={() => void query.refetch()}>
-            <RefreshCw className={query.isFetching ? 'animate-spin' : ''} size={16} />
+          <Button aria-label="Refresh insights" variant="outline" size="icon" disabled={refreshing}
+            onClick={() => { void query.refetch(); void interest.refetch(); }}>
+            <RefreshCw className={refreshing ? 'animate-spin' : ''} size={16} />
           </Button>
         </div>
       </div>
@@ -162,6 +239,7 @@ export default function StudioInsights({ scope }: { scope: string }) {
           </div>
         ))}
       </div>
+      <VideoInterest query={interest} days={days} />
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(320px,1fr)]">
         {data && <div className="grid min-w-0 gap-4">
           <section className={panel}>

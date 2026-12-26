@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
+import { useId, useState, type ReactNode } from 'react';
 import { Gift, Shuffle, Snowflake, TreePine } from 'lucide-react';
 import {
   decorationLevels, holidayRandomizer, holidaySettings, holidayStyles, holidaySummary, holidayWindowLabel, snowLevels,
@@ -15,15 +16,15 @@ const palettes = {
 };
 const outputs = { photo: 'Photo', video: 'Photo + video (5s)' };
 
-function Levels<T extends string>({ label, items, value, onChange }: {
-  label: string; items: Record<T, string>; value: T; onChange: (value: T) => void;
+function Levels<T extends string>({ label, items, value, onChange, disabledKey }: {
+  label: ReactNode; items: Record<T, string>; disabledKey?: T; value: T; onChange: (value: T) => void;
 }) {
   const group = useId();
   return <fieldset>
     <legend>{label}</legend>
     <div className="holiday-levels">
       {(Object.keys(items) as T[]).map(key => <label key={key}>
-        <input className="sr-only" type="radio" name={group} value={key} checked={value === key} onChange={() => onChange(key)} />
+        <input className="sr-only" type="radio" name={group} value={key} disabled={disabledKey === key} checked={value === key} onChange={() => onChange(key)} />
         <span>{items[key]}</span>
       </label>)}
     </div>
@@ -33,6 +34,7 @@ function Levels<T extends string>({ label, items, value, onChange }: {
 export function HolidayControls({ value, onChange, availableUntil, disabled }: {
   value: HolidaySettings; onChange: (next: HolidaySettings) => void; availableUntil?: string; disabled?: boolean;
 }) {
+  const { locked } = useVideoBeta();
   const [shuffle] = useState(holidayRandomizer);
   const santaHelp = useId();
   return <fieldset className="holiday-controls" disabled={disabled} aria-label="Christmas weather settings">
@@ -53,10 +55,12 @@ export function HolidayControls({ value, onChange, availableUntil, disabled }: {
     {value.decorations === 'maximum' && <p className="holiday-sculptures">{value.snow === 'none'
       ? 'Adds snow sculptures on clear ground where space allows.'
       : 'Adds outdoor snow sculptures where space allows.'}</p>}
-    <Levels label="Output" items={outputs} value={value.santa || value.video ? 'video' : 'photo'}
+    <Levels label={<>Output <VideoBetaPill /></>} items={outputs} disabledKey={locked ? 'video' : undefined} value={value.santa || value.video ? 'video' : 'photo'}
       onChange={output => onChange(holidaySettings({ ...value, santa: false, video: output === 'video' }))} />
+    <VideoBetaNotice source="holiday" />
+    {locked && (value.video || value.santa) && <p>Select Photo to continue without a video.</p>}
     <div className="holiday-santa">
-      <button type="button" role="switch" aria-checked={!!value.santa} aria-describedby={santaHelp}
+      <button type="button" role="switch" disabled={locked} aria-checked={!!value.santa} aria-describedby={santaHelp}
         onClick={() => onChange(holidaySettings({ ...value, santa: !value.santa }))}>
         <Gift size={15} aria-hidden />Add Santa<span aria-hidden />
       </button>

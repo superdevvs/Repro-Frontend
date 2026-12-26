@@ -1,3 +1,4 @@
+import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -17,6 +18,8 @@ vi.mock('../reels/VerticalGallery', () => ({ VerticalGallery: () => <h1>Video ga
 afterEach(() => {
   cleanup();
   picks.length = 0;
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   localStorage.clear();
 });
@@ -32,7 +35,14 @@ function setup(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[url]}>
         <Routes>
-          <Route path="/marketing-studio/social/*" element={<StudioShell scope="7" />} />
+          <Route
+            path="/marketing-studio/social/*"
+            element={
+              <main aria-label="Marketing Studio">
+                <StudioShell scope="7" />
+              </main>
+            }
+          />
           <Route path="/marketing-studio/social/designs/draft" element={<div>Editing draft</div>} />
         </Routes>
       </MemoryRouter>
@@ -155,6 +165,78 @@ it('shows the current calendar week and real designs and keeps the selected prop
   );
   fireEvent.click(screen.getByRole('button', { name: '1 draft to review' }));
   expect(await screen.findByText('Recent designs')).toBeTruthy();
+});
+
+it('keeps the next scheduled post and calendar links when collapsing and reopening This week', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 21, 10));
+  const when = new Date(2026, 11, 21, 14, 30);
+  const next = {
+    id: 'next',
+    title: 'Open house announcement',
+    format: 'image',
+    status: 'scheduled',
+    scheduledAt: when.toISOString(),
+    channel: 'instagram',
+    assetIds: [],
+  } as Post;
+  setup('/marketing-studio/social?view=home', [
+    { ...next, id: 'later', title: 'Later post', scheduledAt: new Date(2026, 11, 22, 10).toISOString() },
+    { ...next, id: 'earlier', title: 'Past post', scheduledAt: new Date(2026, 11, 21, 9).toISOString() },
+    { ...next, id: 'off', title: 'Canceled post', status: 'cancelled' },
+    next,
+  ]);
+  const event = await screen.findByRole('link', { name: /Open house announcement/ });
+  const today = screen.getByRole('link', { current: 'date' });
+  const toggle = screen.getByRole('button', { name: 'This week', expanded: true });
+  const details = document.getElementById(toggle.getAttribute('aria-controls')!);
+  fireEvent.scroll(screen.getByRole('main'), { target: { scrollTop: 120 } });
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(details).toHaveAttribute('hidden');
+  expect(screen.queryByRole('link', { current: 'date' })).toBeNull();
+  const summary = screen.getByRole('link', { name: /Open house announcement/ });
+  expect(summary).toHaveAttribute('href', event.getAttribute('href'));
+  expect(summary).toHaveTextContent(when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+  expect(screen.queryByRole('link', { name: /Later post|Past post|Canceled post/ })).toBeNull();
+  fireEvent.click(toggle);
+  expect(screen.getByRole('link', { current: 'date' })).toBe(today);
+  expect(screen.getByRole('link', { name: /Open house announcement/ })).toBe(event);
+});
+
+it('collapses on mobile scroll and refreshes once on a vertical pull from the top', async () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  setup('/marketing-studio/social?view=home');
+  const main = screen.getByRole('main');
+  const toggle = screen.getByRole('button', { name: 'This week' });
+  await screen.findByText('No posts scheduled this week.');
+  const touch = (clientX: number, clientY: number) => ({ touches: [{ clientX, clientY }] });
+  fireEvent.scroll(main, { target: { scrollTop: 8 } });
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  fireEvent.scroll(main, { target: { scrollTop: 120 } });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.touchStart(main, touch(20, 20));
+  fireEvent.scroll(main, { target: { scrollTop: 0 } });
+  fireEvent.touchMove(main, touch(20, 120));
+  fireEvent.touchStart(main, touch(20, 20));
+  fireEvent.touchMove(main, touch(160, 95));
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(studio.posts).toHaveBeenCalledTimes(1);
+  fireEvent.touchStart(main, touch(20, 20));
+  fireEvent.touchMove(main, touch(20, 35));
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.touchMove(main, touch(22, 100));
+  fireEvent.touchMove(main, touch(22, 125));
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(studio.posts).toHaveBeenCalledTimes(2);
+  expect(studio.designs).toHaveBeenCalledTimes(2);
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
 
 it('opens the featured carousel through the existing preview, without posting or saving until confirmed', async () => {

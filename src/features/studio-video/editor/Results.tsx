@@ -52,12 +52,12 @@ const PHASE: Record<string, string> = {
 };
 
 /** Progress while the server creates clips and renders, with cancel; or the failure and a retry. */
-export function CreateStatus({ workspace, onCancel, onRetry, onPay, busy }: { workspace: V4Workspace; onCancel: () => void; onRetry: () => void; onPay: () => void; busy: boolean }) {
+export function CreateStatus({ workspace, onCancel, onRetry, onPay, busy, locked }: { workspace: V4Workspace; onCancel: () => void; onRetry: () => void; onPay: () => void; busy: boolean; locked: boolean }) {
   if (workspace.status === 'failed' && workspace.error) {
     return (
       <div className="sv-create sv-create-failed" role="alert">
         <div><b>The video wasn’t finished</b><p>{workspace.error}</p></div>
-        <Button size="sm" variant="outline" disabled={busy} onClick={onRetry}><RotateCcw />Retry</Button>
+        <Button size="sm" variant="outline" disabled={busy || locked} onClick={onRetry}><RotateCcw />Retry</Button>
       </div>
     );
   }
@@ -71,7 +71,7 @@ export function CreateStatus({ workspace, onCancel, onRetry, onPay, busy }: { wo
           <b>Waiting for card payment</b>
           <small>Nothing is generated until your payment is confirmed. Editing is paused; cancel to make changes.</small>
         </div>
-        <Button size="sm" disabled={busy} onClick={onPay}>Pay now</Button>
+        <Button size="sm" disabled={busy || locked} onClick={onPay}>Pay now</Button>
         <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}><X />Cancel</Button>
       </div>
     );

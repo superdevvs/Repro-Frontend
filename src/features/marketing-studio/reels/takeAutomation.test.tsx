@@ -13,6 +13,7 @@ import { recipes } from './recipes';
 import { takeTimeline, type Recipe } from './reelModel';
 
 vi.mock('@/services/api', () => ({ apiClient: {} }));
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { role: 'editing_manager' } }) }));
 vi.mock('@/components/studio/v4/StudioImage', () => ({ StudioImage: () => null }));
 vi.mock('@/components/studio/v4/MediaPicker', () => ({ MediaPicker: () => null }));
 

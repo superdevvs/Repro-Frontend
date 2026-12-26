@@ -1,3 +1,4 @@
+import { VideoBetaNotice } from '@/features/studio-video/VideoBeta';
 import { PageSearch } from '@/components/search/PageSearch';
 import { pageSearchResults } from '@/components/search/pageSearchResults';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -76,6 +77,7 @@ export function StudioHome(p: Props) {
     <PageSearch hidden active={p.active && p.view === 'home'} searchId="studio-home" scope="studio" searchLoading={p.view !== "presets" && p.historyLoading} searchError={p.view !== "presets" && p.historyError} scopeLabel="Studio" priority={30} value={search} onChange={event => setSearch(event.target.value)}
       searchResults={pageSearchResults([...presets, ...history], 'studio', '/marketing-studio/listing')}
       onResultOpen={result => { if (history.some(workspace => workspace.id === result.id)) p.onResume(result.id); else p.onPreset(findPreset(result.id)); }} />
+    {p.mode === 'video' && p.view !== 'history' && <VideoBetaNotice source="studio" />}
     {p.view !== 'home' && <div className="mb-3 flex items-center justify-between gap-3">
       <Button variant="ghost" size="icon" aria-label="Back to Studio" onClick={() => { p.onView('home'); setSearch(''); }}><ArrowLeft size={18} /></Button>
       {p.view !== 'history' && historyButton}

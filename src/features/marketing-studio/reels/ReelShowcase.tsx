@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowLeft, ArrowRight, Bookmark, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import type { VerticalCard } from './verticals';
 import { duration, indexAt, samplePath, sourceKey, stamp, type Recipe } from './reelModel';
 import { approvedShowcase, storyboard, storyboardFrame } from './reelShowcaseMedia';
@@ -46,7 +47,7 @@ export function ReelShowcase({ card, onClose, onUse, onBookmark, saved, route }:
             <Dialog.Close aria-label="Back to videos">
               <ArrowLeft size={20} />
             </Dialog.Close>
-            <span>Template preview</span>
+            <span>Template preview <VideoBetaPill /></span>
             {onBookmark && (
               <button
                 type="button"
@@ -90,6 +91,7 @@ export function ReelShowcase({ card, onClose, onUse, onBookmark, saved, route }:
                     ))}
                   </ol>
                 </details>
+                <VideoBetaNotice source="reels" />
                 <footer>
                   {route && !story ? (
                     <Link className="rs-use" to={route + '&start=generate'}>

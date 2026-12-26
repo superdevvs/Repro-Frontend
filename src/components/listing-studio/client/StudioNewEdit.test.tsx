@@ -30,13 +30,31 @@ beforeEach(() => {
   vi.mocked(listingStudioClient.quote).mockResolvedValue(quote);
   vi.mocked(listingStudioClient.createOrder).mockResolvedValue({ order, created: true, nextAction: { type: 'await_processing' } });
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('Christmas weather', () => {
   const seasonalCatalog: StudioCatalog = { ...catalog, services: [
     ...catalog.services, { ...catalog.services[3], id: 'holiday', name: 'Christmas weather', availableUntil: '2027-01-07T05:00:00Z' },
   ] };
+  it.each([{ video: true }, { santa: true }] as const)('requires an explicit switch to Photo for a preselected %j during beta', async flags => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-27T12:00:00Z'));
+    const user = userEvent.setup();
+    view({ catalog: seasonalCatalog, initialFile: newPhoto(), initialService: 'holiday', initialHoliday: { ...holidayDefaults, ...flags } });
+    expect(screen.getByText('Beta')).toBeVisible();
+    expect(screen.getByRole('timer')).toBeVisible();
+    expect(screen.getByRole('radio', { name: /Photo \+ video/ })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Add Santa' })).toBeDisabled();
+    const review = screen.getByRole('button', { name: 'Review price' });
+    expect(review).toBeDisabled();
+    expect(listingStudioClient.upload).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('radio', { name: 'Photo' }));
+    expect(review).toBeEnabled();
+    await user.click(review);
+    await waitFor(() => expect(listingStudioClient.quote).toHaveBeenCalledWith(expect.objectContaining({ options: holidayDefaults })));
+    expect(listingStudioClient.createOrder).not.toHaveBeenCalled();
+  });
   it('opts into Santa independently of weather and decorations and removes it on a fresh quote', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-02T12:00:00Z'));
     const user = userEvent.setup();
     vi.mocked(listingStudioClient.quote).mockResolvedValue({ ...quote, service: 'holiday' });
     view({ catalog: seasonalCatalog, initialFile: newPhoto(), initialService: 'holiday' });
@@ -62,6 +80,7 @@ describe('Christmas weather', () => {
     expect(listingStudioClient.createOrder).not.toHaveBeenCalled();
   });
   it('lets any look include video without Santa and never sends both flags', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-02T12:00:00Z'));
     const user = userEvent.setup();
     view({ catalog: seasonalCatalog, initialFile: newPhoto(), initialService: 'holiday' });
     const santa = screen.getByRole('switch', { name: 'Add Santa' });

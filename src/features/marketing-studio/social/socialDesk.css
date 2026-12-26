@@ -167,6 +167,47 @@
 .sd-review svg:last-child {
   margin-left: auto;
 }
+.sd-calendar h2 {
+  flex: 1;
+}
+.sd-week-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 32px;
+  font: inherit;
+  font-size: inherit !important;
+  letter-spacing: inherit;
+  white-space: nowrap;
+}
+.sd-week-toggle svg {
+  color: var(--desk-muted);
+}
+.sd-week-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.sd-week-toggle:hover svg,
+.sd-next-post:hover strong {
+  color: var(--desk-accent);
+}
+.sd-week-body:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: inherit;
+}
+.sd-next-post {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  white-space: nowrap;
+}
+.sd-next-post time {
+  font-size: 11.5px;
+  color: var(--desk-muted);
+}
 .sd-days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -234,6 +275,7 @@
   min-height: 0;
 }
 .sd-posts strong,
+.sd-next-post strong,
 .sd-draft strong,
 .ss-shell .sd-board small,
 .ss-shell .sd-draft small {
@@ -528,7 +570,14 @@
     order: 0;
   }
   .sd-calendar {
-    order: 1;
+    order: -1;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    gap: 7px;
+  }
+  .sd-panel.sd-calendar {
+    padding: 0;
   }
   .sd-recent {
     order: 2;

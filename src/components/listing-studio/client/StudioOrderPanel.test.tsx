@@ -18,8 +18,16 @@ beforeEach(() => {
   current = { ...base, funding: { ...base.funding, method: 'card', status: 'pending' }, item: { ...base.item, status: 'awaiting_funding', source: { ...base.item.source, originalPreviewAvailable: false }, previewAvailable: false, error: null }, actions: { ...base.actions, canCheckout: true, canCancel: true, canDownload: false, canRequestRevision: false } };
   vi.mocked(listingStudioClient.order).mockImplementation(async () => current);
 });
-afterEach(() => { cleanup(); queryClient.clear(); });
+afterEach(() => { cleanup(); queryClient.clear(); vi.restoreAllMocks(); });
 describe('order recovery and unpaid cancellation', () => {
+  it('allows cancellation but blocks payment for a pending holiday video during beta', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-27T12:00:00Z'));
+    current = { ...current, service: 'holiday', item: { ...current.item, options: { video: true } } };
+    view();
+    expect(await screen.findByRole('button', { name: /Pay .* securely/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel unpaid order' })).toBeEnabled();
+    expect(screen.getByRole('timer')).toBeVisible();
+  });
   it('keeps a completed still in progress until the video settles and only fetches it on demand', async () => {
     current = { ...current, service: 'holiday', item: { ...current.item, status: 'completed', videoStatus: 'queued',
       options: { santa: true, decorations: 'off', snow: 'none' } }, actions: { ...current.actions, canDownload: true, canCheckout: false, canCancel: false } };

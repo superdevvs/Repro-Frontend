@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, Clapperboard, Play, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { recipes } from './recipes';
 import { duration, samplePath, type Recipe } from './reelModel';
 
@@ -67,10 +68,11 @@ export function Library({
       </header>
       <section className="rs-library">
         <div className="rs-row">
-          <h1>Start with a story</h1>
+          <h1>Start with a story <VideoBetaPill /></h1>
           <div className="rs-fill" />
           <p>12 templates / 9:16 vertical / Sample footage</p>
         </div>
+        <VideoBetaNotice source="reels" />
         {listing && <p>{listing}</p>}
         <div className="rs-cards">
           {recipes.map((r) => (

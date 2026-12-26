@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { useStudioProject, type StudioProject } from '../studioProject';
 import { studio as social, type Listing } from '../social/studioApi';
 import { sessionChanged, useStudioSession } from '../social/useStudioSession';
@@ -85,6 +86,7 @@ function readTemplates(key: string): Recipe[] {
 
 export default function ReelEditor({ onExit, project }: Props) {
   const { user } = useAuth();
+  const { active: videoBeta, locked: videoLocked } = useVideoBeta();
   const { expired, check, run } = useStudioSession(String(user.id));
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -428,7 +430,7 @@ export default function ReelEditor({ onExit, project }: Props) {
               />
               {mobile && (
                 <small>
-                  Vertical video · 9:16
+                  {videoBeta ? <VideoBetaPill /> : 'Vertical video ·'} 9:16
                   {dirty ? ' · Unsaved' : saved ? ' · Saved' : ''}
                 </small>
               )}
@@ -444,6 +446,7 @@ export default function ReelEditor({ onExit, project }: Props) {
               </>
             ) : (
               <>
+                <VideoBetaPill />
                 <span className="rs-hide">{dirty ? 'Unsaved' : saved ? 'Saved' : 'Preview'}</span>
                 <div className="rs-fill" />
                 <button
@@ -510,7 +513,8 @@ export default function ReelEditor({ onExit, project }: Props) {
               ) : (
                 <>
                   <button className="rs-primary" onClick={() => modal('takes')}>
-                    <WandSparkles /> {defaultHost(r.id) ? 'Presenter & takes' : 'Generate takes'}
+                    <WandSparkles />
+                    {defaultHost(r.id) ? 'Presenter & takes' : videoLocked ? 'Plan scenes' : 'Generate takes'}
                   </button>
                   <button
                     onClick={() => {
@@ -707,6 +711,7 @@ export default function ReelEditor({ onExit, project }: Props) {
           importVideo={footage.importVideo}
           waiting={waiting}
           studio={studio}
+          canOrderMotion={!videoLocked}
           close={!r && params.get('robbie') === '1' ? onExit : close}
           adopt={(next, id, order, selected) => {
             update(next, id, 0, selected);
@@ -855,9 +860,12 @@ export default function ReelEditor({ onExit, project }: Props) {
         (takes && studio.pending) ||
         overlay === 'leave') && (
         <ReelDialog title={overlay === 'leave' ? 'Leave this reel?' : 'Save your reel'} close={close}>
+          {(takes || overlay === 'export') && <VideoBetaNotice source="reels" />}
           <p>
             {takes
-              ? 'Save the Robbie directions before opening the separate video order.'
+              ? videoLocked
+                ? 'Save your Robbie directions to continue planning scenes.'
+                : 'Save the Robbie directions before opening the separate video order.'
               : overlay === 'export'
                 ? 'Save the new Robbie work before exporting.'
                 : overlay === 'leave'
@@ -869,7 +877,8 @@ export default function ReelEditor({ onExit, project }: Props) {
           )}
           <div className="rs-row">
             <button className="rs-primary" onClick={() => void save('save')}>
-              <Save /> {takes ? 'Save and review video order' : 'Save'}
+              <Save />
+              {takes ? (videoLocked ? 'Save and plan scenes' : 'Save and review video order') : 'Save'}
             </button>
             <button onClick={() => void save('draft')}>Save draft</button>
             {overlay === 'leave' && <button onClick={goBack}>Discard changes</button>}

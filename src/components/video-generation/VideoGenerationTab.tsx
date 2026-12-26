@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Plus, Film } from 'lucide-react';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { VideoBetaPill, VideoBetaNotice } from '@/features/studio-video/VideoBeta';
 import { VideoGenerationWizard } from './VideoGenerationWizard';
 import { VideoJobsDashboard } from './VideoJobsDashboard';
 import { ProcessingView } from './ProcessingView';
@@ -9,7 +9,6 @@ import { ProcessingView } from './ProcessingView';
 type SubView = 'create' | 'dashboard' | 'job-detail';
 
 export function VideoGenerationTab() {
-  const isMobile = useIsMobile();
   const [subView, setSubView] = useState<SubView>('create');
   const [activeJobId, setActiveJobId] = useState<number | null>(null);
 
@@ -22,9 +21,9 @@ export function VideoGenerationTab() {
     <div className="space-y-4">
       {/* Inline header with sub-view toggle */}
       {subView !== 'job-detail' && (
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-            {subView === 'create' ? 'Create Video' : 'My Videos'}
+            {subView === 'create' ? 'Create Video' : 'My Videos'} <VideoBetaPill />
           </h2>
           <div className="flex gap-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5">
             <Button
@@ -49,6 +48,7 @@ export function VideoGenerationTab() {
         </div>
       )}
 
+      {subView !== 'dashboard' && <VideoBetaNotice source="video_editor" />}
       {/* Content */}
       {subView === 'create' && <VideoGenerationWizard />}
 
@@ -59,6 +59,7 @@ export function VideoGenerationTab() {
           <Button variant="ghost" size="sm" onClick={() => setSubView('dashboard')}>
             &larr; Back to My Videos
           </Button>
+          <VideoBetaPill />
           <ProcessingView
             jobId={activeJobId}
             onCreateAnother={() => setSubView('create')}

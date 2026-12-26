@@ -8,6 +8,8 @@ import './workspace.css';
 interface EditorShellProps {
   compact?: boolean;
   title: string;
+  badge?: ReactNode;
+  notice?: ReactNode;
   subtitle: string;
   shootLabel: string;
   onBack: () => void;
@@ -26,13 +28,14 @@ interface EditorShellProps {
 }
 
 /** The existing dashboard owns global navigation; this is the single local editor tier. */
-export function EditorShell({ compact = false, title, subtitle, shootLabel, onBack, backLabel = 'Back to AI editing', settingsLabel, onChangeSource, modeControl, actions, mobileContent, inspector, inspectorFooter, filmstrip, children, error, status }: EditorShellProps) {
+export function EditorShell({ compact = false, title, badge, notice, subtitle, shootLabel, onBack, backLabel = 'Back to AI editing', settingsLabel, onChangeSource, modeControl, actions, mobileContent, inspector, inspectorFooter, filmstrip, children, error, status }: EditorShellProps) {
   return (
     <section className={`v4-editor${compact ? ' v4-editor-compact' : ''}`} aria-label={`${title} workspace`}>
       <header className="v4-editor-toolbar">
         <Button variant="ghost" size="icon" onClick={onBack} aria-label={backLabel}><ArrowLeft /></Button>
         {compact ? <span className="v4-editor-source-label">{shootLabel}</span> : onChangeSource ? <Button variant="outline" className="v4-editor-source" onClick={onChangeSource}><span>{shootLabel}</span><ChevronDown /></Button> : <span className="v4-editor-source-label">{shootLabel}</span>}
         <div className={`v4-editor-heading${compact ? ' sr-only' : ''}`}><h1>{title}</h1>{!compact && <p>{subtitle}</p>}</div>
+        {badge}
         <div className="v4-editor-mode">{modeControl}</div>
         <span className="v4-editor-status" aria-live="polite">{status}</span>
         <div className="v4-editor-desktop-actions">{actions}</div>
@@ -45,6 +48,7 @@ export function EditorShell({ compact = false, title, subtitle, shootLabel, onBa
           </DialogContent>
         </Dialog>
       </header>
+      {notice}
       {error && <div className="v4-editor-error" role="alert">{error}</div>}
       <div className="v4-editor-body">
         <main className="v4-editor-stage">{children}</main>

@@ -4,6 +4,7 @@ import { Clapperboard, Film, Images, Loader2, Music2, Pause, Play, Plus, Redo2, 
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { isMarketingRep } from '@/utils/listingStudio';
+import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '../VideoBeta';
 import { EditorShell } from '@/components/ai-editing/v4/EditorShell';
 import { useStudioImageUrls } from '@/components/studio/v4/StudioImage';
 import type { V4WorkspaceProps } from '@/components/studio/v4/types';
@@ -301,12 +302,14 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
     </div>
   );
 
-  const creationOn = Boolean(catalog?.creation?.enabled);
+  const { locked } = useVideoBeta();
+  const creationOn = !locked && Boolean(catalog?.creation?.enabled);
   const hasAnyClips = timeline.variants.some((v) => v.clips.length > 0);
   const canCreate = creationOn && hasAnyClips && !generating && !busy;
   // Clients see the price and choose credit or card first; staff renders are free and start at once.
   const run = (body?: { billing: VideoBillingChoice }) => onGenerate(draft.takeConfig(), body);
   const pay = async () => {
+    if (locked) return;
     try {
       const url = await studioVideoService.checkout(workspace.id);
       if (url) window.location.assign(url);
@@ -316,6 +319,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
     }
   };
   const create = async () => {
+    if (locked) return;
     setSelection(null);
     player.current?.pause();
     await draft.saveNow();
@@ -333,6 +337,7 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
     setCheckout({ open: true, price, error: null });
   };
   const confirmCheckout = async (billing: VideoBillingChoice) => {
+    if (locked) return;
     try {
       await run({ billing });
       setCheckout({ open: false, price: null, error: null });
@@ -360,6 +365,8 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
   return (
     <EditorShell
       title="Video editor"
+      badge={<VideoBetaPill />}
+      notice={<VideoBetaNotice source="video_editor" />}
       subtitle="Listing Studio · Video"
       shootLabel={workspace.name}
       onBack={() => { void draft.saveNow(); onBack(); }}
@@ -414,8 +421,8 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
           </div>
         </div>
 
-        <CreateStatus workspace={workspace} busy={busy} onCancel={() => void onCancel().catch(() => undefined)} onRetry={() => void create()} onPay={() => void pay()} />
-        <CreateCheckout open={checkout.open} price={checkout.price} busy={busy} error={checkout.error}
+        <CreateStatus workspace={workspace} busy={busy} locked={locked} onCancel={() => void onCancel().catch(() => undefined)} onRetry={() => void create()} onPay={() => void pay()} />
+        <CreateCheckout open={checkout.open && !locked} price={checkout.price} busy={busy} error={checkout.error}
           onClose={() => setCheckout({ open: false, price: null, error: null })} onConfirm={(choice) => void confirmCheckout(choice)} />
 
         {view === 'videos' ? <VideoResults workspace={workspace} timeline={timeline} /> : null}

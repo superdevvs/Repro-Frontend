@@ -14,6 +14,8 @@ import { recipes } from './recipes';
 import { takeTimeline } from './reelModel';
 
 vi.mock('@/services/api', () => ({ apiClient: {} }));
+const viewer = vi.hoisted(() => ({ role: 'superadmin' }));
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: viewer }) }));
 vi.mock('@/components/studio/v4/StudioImage', () => ({ StudioImage: () => null }));
 vi.mock('@/components/studio/v4/MediaPicker', () => ({
   MediaPicker: ({ onSelect, onClose }) => (
@@ -29,6 +31,8 @@ vi.mock('@/components/studio/v4/MediaPicker', () => ({
 }));
 afterEach(() => {
   cleanup();
+  viewer.role = 'superadmin';
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 function open(enabled = true, jobs: Awaited<ReturnType<typeof work.list>> = []) {
@@ -40,6 +44,59 @@ function open(enabled = true, jobs: Awaited<ReturnType<typeof work.list>> = []) 
   render(<Takes recipe={recipes[0]} index={0} check={() => signal} close={() => {}} onClips={onClips} />);
   return onClips;
 }
+
+it('keeps photo selection and scene drafts available but never quotes or submits a locked video', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
+  viewer.role = 'admin';
+  const timeline = takeTimeline([{ mediaId: 'file:12', motion: 'Push toward the door' }]);
+  const draft = {
+    id: 'job',
+    status: 'draft',
+    name: 'Studio take',
+    media: [{ id: 'file:12' }],
+    config: { timeline },
+  } as V4Workspace;
+  vi.spyOn(video, 'validateTimeline').mockResolvedValue(timeline);
+  vi.spyOn(work, 'create').mockResolvedValue(draft);
+  const price = vi.spyOn(video, 'price');
+  const checkout = vi.spyOn(video, 'checkout');
+  open();
+  expect(screen.getByRole('timer')).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: /Choose photos/ }));
+  fireEvent.click(screen.getByText('Home photo'));
+  fireEvent.click(screen.getByText('Save shot plan'));
+  await screen.findByText('Studio take');
+  expect(screen.getByRole('timer')).toBeTruthy();
+  expect(screen.queryByText(/Generate takes|Check total|Use editing credit|Pay by card/)).toBeNull();
+  expect(price).not.toHaveBeenCalled();
+  expect(checkout).not.toHaveBeenCalled();
+  expect(work.run).not.toHaveBeenCalled();
+});
+
+it('allows checking an existing order but never resumes a locked payment', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
+  viewer.role = 'client';
+  const job = {
+    id: 'working',
+    presetId: 'video-editor',
+    name: 'Earlier order',
+    status: 'generating',
+    generation: { phase: 'payment' },
+    media: [],
+    config: {},
+  } as V4Workspace;
+  vi.spyOn(work, 'get').mockResolvedValue(job);
+  const checkout = vi.spyOn(video, 'checkout');
+  open(true, [{ ...job, mediaCount: 1 }]);
+  fireEvent.click(await screen.findByText(/Earlier order/));
+  await screen.findByText('Refresh');
+  expect(screen.getByRole('timer')).toBeTruthy();
+  expect(screen.queryByText(/Get payment link|Open secure card checkout/)).toBeNull();
+  expect(checkout).not.toHaveBeenCalled();
+  expect(work.run).not.toHaveBeenCalled();
+});
 
 it('does not offer checkout for a photo-only draft that cannot produce takes', async () => {
   const job = {

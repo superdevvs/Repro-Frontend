@@ -20,6 +20,7 @@ import {
   type StudioWorkspaceSummary,
 } from '@/services/studioWorkspaceService';
 import { studioVideoService as video } from '@/features/studio-video/studioVideoService';
+import { useVideoBeta, VideoBetaNotice } from '@/features/studio-video/VideoBeta';
 import type { VideoCatalog, VideoPrice, VideoFunding } from '@/features/studio-video/types';
 import { describeError, type Listing } from '../social/studioApi';
 import { useStudioMedia } from '../media';
@@ -70,6 +71,7 @@ export function Takes({
   listing,
   listingId,
 }: Props) {
+  const { locked } = useVideoBeta();
   const card = verticalById.get(recipe.id);
   const mobile = useMediaQuery('(max-width: 767px)');
   const { selection, openMedia, provided, restoring } = useStudioMedia();
@@ -408,19 +410,21 @@ export function Takes({
       ...items.filter((item) => item.id !== draft.id),
     ]);
     request.current = crypto.randomUUID();
-    if (draft.status === 'draft') {
+    if (!locked && draft.status === 'draft') {
       const total = await video.price(draft.id);
       check();
       setQuote(total);
     }
   }
   async function pay(id: string) {
+    if (locked) return;
     const link = await video.checkout(id);
     check();
     if (link) setPayment(link);
     else setJob(await work.get(id));
   }
   async function submit(funding?: VideoFunding) {
+    if (locked) return;
     const confirmed = quote;
     delivery.submit();
     setQuote(undefined);
@@ -490,27 +494,32 @@ export function Takes({
               : cast.host?.mode === 'portrait'
                 ? 'Your portrait'
                 : 'Customize presenter'
-            : mobile
+            : mobile || locked
               ? 'Choose scenes'
               : 'Generate video takes'
       }
     >
+      {(!job || job.status === 'draft' || job.generation?.phase === 'payment') && <VideoBetaNotice source="reels" />}
       {!job ? (
         <>
           {!presenter && (
             <p>
               {recipe.name} ·{' '}
-              {autoAttach
-                ? 'Check each photo and camera move before reviewing the total.'
-                : 'Choose a property photo for each shot in order. You can also reopen an earlier take below.'}
+              {locked
+                ? 'Choose photos and camera moves to save as a draft.'
+                : autoAttach
+                  ? 'Check each photo and camera move before reviewing the total.'
+                  : 'Choose a property photo for each shot in order. You can also reopen an earlier take below.'}
             </p>
           )}
           {catalog === undefined ? (
             <p>Checking video tools…</p>
           ) : !catalog?.creation?.enabled ? (
-            <p className="rs-notice">
-              AI video creation is unavailable right now. You can still upload a video in Replace.
-            </p>
+            !locked && (
+              <p className="rs-notice">
+                AI video creation is unavailable right now. You can still upload a video in Replace.
+              </p>
+            )
           ) : (
             <>
               {!mobile || presenter ? (
@@ -708,10 +717,12 @@ export function Takes({
                       );
                     })}
                   </div>
-                  <p>
-                    Each take is 5 seconds. Video generation is a separate order. Review its total before
-                    starting.
-                  </p>
+                  {!locked && (
+                    <p>
+                      Each take is 5 seconds. Video generation is a separate order. Review its total before
+                      starting.
+                    </p>
+                  )}
                   <button
                     className="rs-primary"
                     disabled={
@@ -723,7 +734,7 @@ export function Takes({
                     }
                     onClick={() => void run(review)}
                   >
-                    <Sparkles /> Review video order
+                    <Sparkles /> {locked ? 'Save shot plan' : 'Review video order'}
                   </button>
                 </>
               )}
@@ -770,7 +781,7 @@ export function Takes({
             <>
               <OrderPresenter clips={variant.clips} cast={cast} />
               <TakeReview job={job} />
-              {delivery.eligible && (
+              {!locked && delivery.eligible && (
                 <p className="rs-take-note">
                   After approval, keep this window open to add the finished takes to your timeline.
                   {indices.some((i) => recipe.shots[i]?.source) &&
@@ -782,7 +793,7 @@ export function Takes({
           {job.status === 'draft' && !quote && !canResume && (
             <p>To create new takes, go back and choose the photos and camera movement for this reel.</p>
           )}
-          {job.status === 'draft' && !quote && canResume && catalog?.creation?.enabled && (
+          {job.status === 'draft' && !locked && !quote && canResume && catalog?.creation?.enabled && (
             <button
               disabled={busy}
               onClick={() => void run(async () => setQuote(await video.price(job.id)))}
@@ -790,7 +801,8 @@ export function Takes({
               Check total
             </button>
           )}
-          {quote &&
+          {!locked &&
+            quote &&
             (quote.required ? (
               quote.available ? (
                 <>
@@ -831,7 +843,8 @@ export function Takes({
                   ? 'Keep this window open to add your takes automatically. If you leave, reopen this order in Studio takes.'
                   : 'Reopen this project in Studio takes to check progress later.'}
               </p>
-              {job.generation?.phase === 'payment' &&
+              {!locked &&
+                job.generation?.phase === 'payment' &&
                 (payment ? (
                   <a href={payment} target="_blank" rel="noreferrer">
                     Open secure card checkout ↗

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useStudioMedia } from '../media';
 import { root } from '../social/studioApi';
@@ -222,7 +223,7 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
               <img alt="" src="/REPRO-HQ-icon.png" />
             </Link>
           )}
-          <h1>Social Studio</h1>
+          <h1>Social Studio {mobile && <VideoBetaPill />}</h1>
           {!mobile && <ReelProperty listing={listing} />}
           <button
             aria-label="Search and video tools"
@@ -255,7 +256,7 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
                 </Link>
               ))}
               <button aria-current="page" onClick={() => browse('')}>
-                Videos
+                Videos <VideoBetaPill />
               </button>
             </>
           )}
@@ -263,6 +264,7 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
           {book}
           {!mobile && category}
         </nav>
+        <VideoBetaNotice source="reels" />
         {searchOpen && (
           <div className="cine-search">
             <Search size={17} />

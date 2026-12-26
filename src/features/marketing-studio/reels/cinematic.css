@@ -551,6 +551,9 @@
     font-size: clamp(20px, 6.2vw, 29px);
     padding-left: 5px;
   }
+  .cine-top h1:has(.studio-video-beta) {
+    font-size: clamp(17px, 5.4vw, 29px);
+  }
   .cine-top :is(a, button) {
     min-height: 37px;
     min-width: 37px;

@@ -8,6 +8,7 @@ import { PresetSelector } from './PresetSelector';
 import { ShootAndImageSelector } from './ShootAndImageSelector';
 import { ConfigureAndGenerate } from './ConfigureAndGenerate';
 import { ProcessingView } from './ProcessingView';
+import { useVideoBeta } from '@/features/studio-video/VideoBeta';
 import { useSubmitVideo } from '@/hooks/useVideoGeneration';
 import type { VideoPreset } from '@/services/higgsFieldService';
 
@@ -20,6 +21,7 @@ const SLIDE_VARIANTS = {
 export function VideoGenerationWizard() {
   const { toast } = useToast();
   const submitVideo = useSubmitVideo();
+  const { locked } = useVideoBeta();
 
   const [step, setStep] = useState(1);
   const [direction, setDirection] = useState(0);
@@ -79,7 +81,7 @@ export function VideoGenerationWizard() {
   };
 
   const handleGenerate = async () => {
-    if (!selectedPreset || !selectedShootId || !startFrameId) return;
+    if (locked || !selectedPreset || !selectedShootId || !startFrameId) return;
 
     try {
       const job = await submitVideo.mutateAsync({
@@ -164,6 +166,7 @@ export function VideoGenerationWizard() {
               onAspectRatioChange={setAspectRatio}
               onGenerate={handleGenerate}
               isSubmitting={submitVideo.isPending}
+              locked={locked}
             />
           )}
         </motion.div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Captions, Download, Film, Image as ImageIcon, Images, X } from 'lucide-react';
+import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { useMp4Support } from './useMp4Support';
 import { captions, renderBlob } from './render';
 import { isVideoDesign, type SocialDesign } from './editorModel';
@@ -48,6 +49,7 @@ export function EditorExport({
   const video = isVideoDesign(design);
   const pages = !video && design.scenes.length > 1;
   const mp4 = useMp4Support(design);
+  const { locked } = useVideoBeta();
 
   useEffect(() => {
     const el = dialog.current;
@@ -59,6 +61,7 @@ export function EditorExport({
   }, []);
 
   const download = async (type: ExportType) => {
+    if (locked && type === 'video/mp4') return;
     const controller = (abort.current = new AbortController());
     set(0);
     report('');
@@ -87,7 +90,7 @@ export function EditorExport({
     <dialog ref={dialog} className="se-dialog" onCancel={onClose} aria-label="Download design">
       <div className="se-group">
         <div className="se-between">
-          <h2>Download design</h2>
+          <h2>Download design{video && <VideoBetaPill />}</h2>
           <button aria-label="Close" onClick={onClose}>
             <X />
           </button>
@@ -108,28 +111,27 @@ export function EditorExport({
             </p>
             {video && (
               <>
+                <VideoBetaNotice source="reels" />
                 <button
                   className="se-primary"
-                  disabled={mp4 === 'checking' || mp4 === 'unavailable'}
+                  disabled={locked || mp4 === 'checking' || mp4 === 'unavailable'}
                   onClick={() => download('video/mp4')}
                 >
                   <Film />
                   Download MP4
                 </button>
-                {mp4 === 'checking' && <p role="status">Checking MP4 support…</p>}
-                {mp4 === 'unavailable' && (
-                  <>
-                    <p role="status">
-                      MP4 export is unavailable in this browser. For motion and sound, open your saved draft
-                      in Chrome or Edge with hardware acceleration enabled.
-                    </p>
-                    {design.scenes.length > 1 && (
-                      <button className="se-outline" onClick={() => download('zip')}>
-                        <Images />
-                        All scenes as stills · PNG ZIP
-                      </button>
-                    )}
-                  </>
+                {!locked && mp4 === 'checking' && <p role="status">Checking MP4 support…</p>}
+                {!locked && mp4 === 'unavailable' && (
+                  <p role="status">
+                    MP4 export is unavailable in this browser. For motion and sound, open your saved draft
+                    in Chrome or Edge with hardware acceleration enabled.
+                  </p>
+                )}
+                {(locked || mp4 === 'unavailable') && design.scenes.length > 1 && (
+                  <button className="se-outline" onClick={() => download('zip')}>
+                    <Images />
+                    All scenes as stills · PNG ZIP
+                  </button>
                 )}
               </>
             )}

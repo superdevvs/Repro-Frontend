@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { V4WorkspaceProps } from '@/components/studio/v4/types';
 import { VideoWorkspace } from './VideoWorkspace';
 
+const auth = vi.hoisted(() => ({ role: 'editing_manager' }));
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => auth }));
+
 const makeProps = (): V4WorkspaceProps => ({
   workspace: { id: 'draft', version: 4, name: 'Georgetown', presetId: 'walkthrough',
     media: ['a', 'b'].map(id => ({ id, name: `Photo ${id}`, kind: 'image', url: `https://media.test/${id}.jpg`, thumbnailUrl: `https://media.test/${id}.jpg` })),
@@ -16,7 +19,11 @@ const makeProps = (): V4WorkspaceProps => ({
   onBack: vi.fn(), onChangeMedia: vi.fn(), onSave: vi.fn().mockResolvedValue(undefined), onGenerate: vi.fn().mockResolvedValue(undefined),
   onPrepare: vi.fn().mockResolvedValue(undefined), onRefine: vi.fn(), onCancel: vi.fn(), onRefresh: vi.fn(), onDetect: vi.fn(),
 });
-beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); });
+beforeEach(() => {
+  auth.role = 'editing_manager';
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-27T12:00:00Z'));
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+});
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('story selection', () => {
@@ -98,6 +105,44 @@ describe('story selection', () => {
     expect(saved.frames.map(frame => frame.mediaId)).toEqual(['0', '1', '3', '4', '5', '6', '7', '8']);
     expect(props.onPrepare).not.toHaveBeenCalled();
     expect(props.onGenerate).not.toHaveBeenCalled();
+  });
+});
+
+describe('video beta', () => {
+  it('allows a client to edit a draft and blocks preparation, retries and frame revisions', async () => {
+    auth.role = 'client';
+    const props = makeProps();
+    const { container } = render(<VideoWorkspace {...props} />);
+    const actions = within(container.querySelector('.v4-editor-desktop-actions') as HTMLElement);
+    expect(screen.getByText('Beta')).toBeVisible();
+    expect(screen.getByRole('timer')).toBeVisible();
+    expect(actions.getByRole('button', { name: 'Retry frame preparation' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refine this frame' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Change scenes' }));
+    fireEvent.click(actions.getByRole('button', { name: 'Use 2 scenes' }));
+    expect(await actions.findByRole('button', { name: 'Prepare 2 frames' })).toBeDisabled();
+    expect(props.onPrepare).not.toHaveBeenCalled();
+    expect(props.onRefine).not.toHaveBeenCalled();
+  });
+
+  it('keeps completed versions available for admins while blocking new renders', () => {
+    auth.role = 'admin';
+    const props = makeProps();
+    props.workspace.status = 'completed';
+    props.workspace.error = null;
+    props.workspace.outputs = [{ id: 'film', mediaId: 'reel', kind: 'video', status: 'completed', version: 1, url: 'https://media.test/film.mp4' }];
+    props.workspace.preparedFrames.push({ ...props.workspace.preparedFrames[0], mediaId: 'b' });
+    props.workspace.config.reviewedFrameIds = ['a:1:extend:9:16', 'b:1:extend:9:16'];
+    const { container, rerender } = render(<VideoWorkspace {...props} />);
+    const actions = within(container.querySelector('.v4-editor-desktop-actions') as HTMLElement);
+    expect(actions.getByRole('button', { name: 'Download reel' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit styling' }));
+    expect(actions.getByRole('button', { name: /Generate .* reel/ })).toBeDisabled();
+    expect(props.onGenerate).not.toHaveBeenCalled();
+    auth.role = 'superadmin';
+    rerender(<VideoWorkspace {...props} />);
+    expect(actions.getByRole('button', { name: /Generate .* reel/ })).toBeEnabled();
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
   });
 });
 

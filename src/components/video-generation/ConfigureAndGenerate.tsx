@@ -22,6 +22,7 @@ interface ConfigureAndGenerateProps {
   onAspectRatioChange: (ratio: AspectRatio) => void;
   onGenerate: () => void;
   isSubmitting: boolean;
+  locked: boolean;
 }
 
 export function ConfigureAndGenerate({
@@ -31,6 +32,7 @@ export function ConfigureAndGenerate({
   onAspectRatioChange,
   onGenerate,
   isSubmitting,
+  locked,
 }: ConfigureAndGenerateProps) {
   return (
     <div className="space-y-6">
@@ -123,7 +125,7 @@ export function ConfigureAndGenerate({
       {/* Generate button */}
       <Button
         onClick={onGenerate}
-        disabled={isSubmitting}
+        disabled={isSubmitting || locked}
         className="w-full h-12 text-base font-medium"
         size="lg"
       >
