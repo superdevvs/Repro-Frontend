@@ -12,6 +12,7 @@ import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '@/features/studio-
 import { canFilmContinuous, needsFloorplan } from '../reels/continuous';
 import { duration } from '../reels/reelModel';
 import { reelRoute } from '../reels/reelRoute';
+import { useReelAvailability } from '../reels/useReelAvailability';
 import { filmCard, previewFilms, type VerticalCard } from '../reels/verticals';
 import './cinemaViewer.css';
 
@@ -112,6 +113,7 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave }: 
   const source = film ? sources[film.sha256] : null;
   const { recipe, cover } = film?.plan ? filmCard(id, film.sha256) ?? card : card;
   const continuous = canFilmContinuous(recipe);
+  const { canGenerate, checking } = useReelAvailability(!locked && continuous);
   const total = duration(recipe);
   const video = useRef<HTMLVideoElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -220,6 +222,7 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave }: 
           <div className="cv-deck">
             {neighbor(-1)}
             <div ref={frame} className="cv-frame" tabIndex={-1} data-peek={peek}
+              data-playing={!!source && !failed && !paused} data-locked={locked}
               onPointerDown={(e) => {
                 if (!e.isPrimary || e.button !== 0 || (e.target as HTMLElement).closest('dialog, input, a, button:not(.cv-play)')) return;
                 showPeek(false);
@@ -281,9 +284,11 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave }: 
                   <button type="button" className="cv-control" aria-label="Save Reel" aria-pressed={saved} onClick={onSave}>
                     <Bookmark fill={saved ? 'currentColor' : 'none'} />
                   </button>
-                  {locked ? <VideoBetaNotice source="reels" /> : (
-                    <Link className="cv-remix" to={reelRoute(id, listing, { film: film?.sha256, generate: continuous })}>
-                      <WandSparkles /> {continuous ? 'Remix' : 'Open editor'}
+                  {locked ? <VideoBetaNotice source="reels" /> : checking ? (
+                    <span className="cv-remix" role="status">Checking access…</span>
+                  ) : (
+                    <Link className="cv-remix" to={reelRoute(id, listing, { film: film?.sha256, generate: canGenerate })}>
+                      <WandSparkles /> {canGenerate ? 'Remix' : 'Open editor'}
                     </Link>
                   )}
                   {film && <button type="button" className="cv-control" aria-label={muted ? 'Unmute' : 'Mute'}

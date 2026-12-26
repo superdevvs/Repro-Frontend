@@ -1,7 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { studioVideoService } from '@/features/studio-video/studioVideoService';
+import type { VideoCatalog } from '@/features/studio-video/types';
 import { previewFilms, verticalById } from '../reels/verticals';
 import { CinemaViewer } from './CinemaViewer';
 
@@ -10,6 +12,7 @@ vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => session }));
 vi.mock('@/services/api', () => ({ apiClient: {} }));
 
 const request = vi.spyOn(studioVideoService, 'reelPreview');
+const catalog = vi.spyOn(studioVideoService, 'catalog');
 const create = vi.fn();
 const revoke = vi.fn();
 const close = vi.fn(), step = vi.fn(), save = vi.fn();
@@ -36,6 +39,7 @@ beforeEach(() => {
     static revokeObjectURL = revoke;
   });
   request.mockResolvedValue(new Blob(['film'], { type: 'video/mp4' }));
+  catalog.mockResolvedValue({ creation: { enabled: false, continuousReel: true } } as VideoCatalog);
   create.mockImplementation(() => 'blob:clip-' + create.mock.calls.length);
 });
 
@@ -49,9 +53,11 @@ afterEach(() => {
 
 function open(id: number, card = verticalById.get(id)!) {
   return render(
-    <MemoryRouter>
-      <CinemaViewer card={card} onClose={close} listing="lane & park" onStep={step} onSave={save} saved={false} />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <CinemaViewer card={card} onClose={close} listing="lane & park" onStep={step} onSave={save} saved={false} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 const remix = () => Object.fromEntries(new URL((screen.getByRole('link', { name: 'Remix' }) as HTMLAnchorElement).href).searchParams);
@@ -157,16 +163,18 @@ it.each([['client', false], ['superadmin', true], ['editing_manager', true]] as 
     open(1026);
     await screen.findByLabelText('One Last Light film');
     expect(screen.getByRole('timer')).toBeTruthy();
+    expect(catalog).not.toHaveBeenCalled();
     expect(screen.queryByRole('link', { name: 'Remix' })).toBeNull();
     expect(!!screen.queryByRole('button', { name: /interested/i })).toBe(!impersonating);
   },
 );
 
-it('uses the real template without substituting a sample when no film exists', () => {
+it('uses the real template without substituting a sample when no film exists', async () => {
   open(1126);
   expect(screen.getByText('Photo preview')).toBeTruthy();
   expect(screen.queryByRole('slider')).toBeNull();
   expect(request).not.toHaveBeenCalled();
+  await screen.findByRole('link', { name: 'Remix' });
   expect(remix()).toEqual({ template: '1126', listing: 'lane & park', start: 'generate' });
 });
 
@@ -176,6 +184,7 @@ it('uses launch eligibility after the beta window', async () => {
   open(1026);
   await screen.findByLabelText('One Last Light film');
   expect(screen.queryByRole('timer')).toBeNull();
+  await screen.findByRole('link', { name: 'Remix' });
   expect(remix().start).toBe('generate');
 });
 
@@ -185,4 +194,30 @@ it('opens the editor without a generation shortcut for an unsupported cut', () =
   expect(screen.queryByRole('link', { name: 'Remix' })).toBeNull();
   const editor = screen.getByRole('link', { name: 'Open editor' });
   expect(editor.getAttribute('href')).not.toContain('start=generate');
+  expect(catalog).not.toHaveBeenCalled();
+});
+
+it('allows continuous tours when classic rendering is switched off', async () => {
+  catalog.mockResolvedValueOnce({ creation: { enabled: false, continuousReel: true } } as VideoCatalog);
+  open(1026);
+  expect(screen.getByText('Checking access…')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Remix' })).toBeNull();
+  await screen.findByRole('link', { name: 'Remix' });
+  expect(remix().start).toBe('generate');
+});
+
+it.each(['disabled', 'absent', 'unreachable'])('keeps the chosen cut in the editor if tours are %s', async (state) => {
+  if (state === 'unreachable') catalog.mockRejectedValueOnce(new Error('Offline'));
+  else catalog.mockResolvedValueOnce({
+    creation: state === 'disabled' ? { enabled: true, continuousReel: false } : undefined,
+  } as VideoCatalog);
+  open(1005);
+  const editor = await screen.findByRole('link', { name: 'Open editor' });
+  expect(screen.queryByRole('link', { name: 'Remix' })).toBeNull();
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' });
+  await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+  expect(Object.fromEntries(new URL((editor as HTMLAnchorElement).href).searchParams)).toEqual({
+    template: '1005', film: previewFilms(1005)[1].sha256, listing: 'lane & park',
+  });
+  expect(catalog).toHaveBeenCalledOnce();
 });

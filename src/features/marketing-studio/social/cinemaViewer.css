@@ -444,16 +444,70 @@ html:not(.dark) .cv-viewer {
     top: 37%;
     height: 48px;
     width: 48px;
+    z-index: 2;
     padding: 0;
     border-radius: 50%;
+    justify-content: center;
     background: #ffffff20;
   }
+  .cv-alt span { align-items: center; }
+  .cv-alt::after,
   .cv-alt video {
     display: none;
   }
   .cv-left { left: 12px; }
   .cv-right { right: 12px; }
   .cv-alt span { font-size: 0; gap: 0; }
+}
+/* Keep the lower caption line of reviewed films clear. Pause restores full details. */
+.cv-frame[data-playing='true'] .cv-play::after {
+  background: linear-gradient(#08070d9e, transparent 18%, transparent 76%, #08070df2 99%);
+}
+.cv-frame[data-playing='true'] .cv-info {
+  bottom: calc(env(safe-area-inset-bottom) + 2cqh);
+}
+.cv-frame[data-playing='true'] .cv-info h2 {
+  margin: 0 0 .75cqh;
+  font-size: min(11cqw, 5.4cqh);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline: 4px;
+}
+.cv-frame[data-playing='true'] .cv-info h2[data-long='true'] {
+  font-size: min(7.5cqw, 4cqh);
+}
+.cv-frame[data-playing='true'] .cv-actions {
+  margin-top: 1.4cqh;
+}
+.cv-frame[data-playing='true'] .cv-tag,
+.cv-frame[data-playing='true'][data-locked='true'] .cv-info > p {
+  display: none;
+}
+@container (height < 640px) {
+  .cv-frame[data-playing='true'] .cv-info > p { display: none; }
+  .cv-frame[data-playing='true'][data-locked='true'] .cv-info h2 { font-size: 4cqh; }
+  .cv-frame[data-playing='true'][data-locked='true'] .cv-actions {
+    position: relative;
+    margin-top: 23px;
+  }
+  .cv-frame[data-playing='true'] .cv-actions .studio-video-countdown {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    inset-inline: 0;
+    flex-direction: row;
+    gap: 7px;
+    font-size: clamp(10px, 3.6cqw, 12px);
+  }
+}
+@container (height < 475px) {
+  .cv-frame[data-playing='true'] .cv-play { background: #08080c; }
+  .cv-frame[data-playing='true'] .cv-play img { visibility: hidden; }
+  .cv-frame[data-playing='true'] .cv-play video {
+    object-fit: contain;
+    height: 88%;
+    top: 3%;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .cv-frame[data-peek='true'] {
