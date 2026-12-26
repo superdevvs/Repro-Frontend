@@ -11,6 +11,9 @@ import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('@/services/api', () => ({ apiClient: {} }));
+vi.mock('./useReelAvailability', () => ({
+  useReelAvailability: (enabled: boolean) => ({ canGenerate: enabled, checking: false }),
+}));
 
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { role: 'client' } }) }));
 
@@ -106,6 +109,8 @@ it('requests a released demo with authorization and falls back to the matching s
 });
 
 it('switches both the protected preview and editable plan between Gus tours', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2027-01-01T00:00:00-05:00'));
   const request = vi.spyOn(studioVideoService, 'reelPreview').mockResolvedValue(new Blob(['film']));
   const make = vi.fn().mockReturnValueOnce('blob:palm').mockReturnValueOnce('blob:citrus');
   const revoke = vi.fn();
@@ -129,7 +134,7 @@ it('switches both the protected preview and editable plan between Gus tours', as
   expect(screen.getAllByText(/nap spots/).length).toBeGreaterThan(0);
   const hash = media.approvedShowcase(1005, 1).sha256;
   expect(request).toHaveBeenLastCalledWith(1005, hash, expect.any(AbortSignal));
-  expect(screen.getByRole('link', { name: 'Choose presenter' }).getAttribute('href')).toContain(
+  expect(screen.getByRole('link', { name: 'Remix' }).getAttribute('href')).toContain(
     '&film=' + hash + '&start=generate',
   );
   unmount();

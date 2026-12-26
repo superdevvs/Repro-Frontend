@@ -70,7 +70,10 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
   const [query, search] = useState(''),
     [group, setGroup] = useState(''),
     [savedOnly, only] = useState(false);
-  const [active, select] = useState<VerticalCard>();
+  const [params] = useSearchParams();
+  const [active, select] = useState<VerticalCard | undefined>(() =>
+    videoGallery.find((card) => card.key === params.get('preview')),
+  );
   const [searchOpen, setSearchOpen] = useState(false);
   const [filters, setFilters] = useState(false);
   const items = useMemo(
