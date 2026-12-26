@@ -145,6 +145,32 @@ it('leaves both the classic and featured tour editable when generation is unavai
   }
 });
 
+it('finds a saved Vertical Videos template in Studio and removes it from both bookmark lists', () => {
+  localStorage.setItem('studio-video-bookmarks:7', JSON.stringify(['1025']));
+  start(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
+  const link = screen.getByRole('link', { name: 'Remix Thread the Arch' }) as HTMLAnchorElement;
+  expect(new URL(link.href).searchParams.get('template')).toBe('1025');
+  fireEvent.click(screen.getByRole('button', { name: 'Unsave Thread the Arch' }));
+  expect(localStorage.getItem('studio-video-bookmarks:7')).toBe('[]');
+  expect(localStorage.getItem('marketing-studio:ideas:7')).toBe('[]');
+});
+
+it.each([['client', true], ['superadmin', false]] as const)(
+  'keeps the Vertical Videos preview editable without generation for %s when locked or unavailable',
+  async (role, canGenerate) => {
+    session.user.role = role;
+    session.canGenerate = canGenerate;
+    start(false);
+    fireEvent.click(await screen.findByLabelText('Preview ' + verticalById.get(1025)!.recipe.name));
+    const preview = within(screen.getByRole('dialog'));
+    expect(preview.queryByRole('link', { name: 'Remix' })).toBeNull();
+    expect(preview.getByRole('link', { name: 'Open editor' }).getAttribute('href')).not.toContain('start=');
+    if (role === 'client') expect(preview.getByText(/Video generation opens/)).toBeTruthy();
+    else expect(preview.getByText(/Continuous tours are unavailable/)).toBeTruthy();
+  },
+);
+
 it('keeps a previously saved classic distinct from the new featured tour', async () => {
   localStorage.setItem('marketing-studio:ideas:7', JSON.stringify(['private-tour']));
   start(true);
@@ -183,7 +209,7 @@ it.each([
     film: film.sha256,
     start: 'generate',
   });
-  expect(screen.getByText(/review the scenes and price/)).toBeTruthy();
+  expect(screen.getByText(/review the scenes.*without charging the client/)).toBeTruthy();
   expect(takes).not.toHaveBeenCalled();
   fireEvent.click(remix);
   await waitFor(() => expect(takes).toHaveBeenCalled());

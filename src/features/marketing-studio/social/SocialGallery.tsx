@@ -17,8 +17,10 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DeskHeader } from '../DeskHeader';
 import { reelRoute } from '../reels/reelRoute';
+import { readStudioBookmarks, reelBookmarkId, writeStudioBookmarks } from '../reels/reelBookmarks';
+import { canFilmContinuous } from '../reels/continuous';
+import { allVerticalCards, previewFilms, series } from '../reels/verticals';
 import { useReelAvailability } from '../reels/useReelAvailability';
-import reviewedFilms from '../reels/reviewedFilms.json';
 import { useStudioMedia } from '../media';
 import { describeError, designListing, packDesign, root, studio } from './studioApi';
 import {
@@ -67,14 +69,6 @@ type Props = {
   recent: () => void;
   desk: SocialOverview;
 };
-function favoriteIds(key: string): string[] {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(key) || '[]');
-    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
-  } catch {
-    return [];
-  }
-}
 export function SocialGallery({ scope, format, blank, listing, recent, desk }: Props) {
   const mobile = useIsMobile();
   const { tester, locked } = useVideoBeta();
@@ -83,8 +77,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
   const [searching, toggle] = useState(() => !!params.get('q'));
   const navigate = useNavigate();
   const { selection, restoring, openMedia, clearMedia } = useStudioMedia();
-  const storage = 'marketing-studio:ideas:' + scope;
-  const [favorites, setFavorites] = useState<string[]>(() => favoriteIds(storage));
+  const [favorites, setFavorites] = useState(() => readStudioBookmarks(scope));
   const [saved, showSaved] = useState(false);
   const [category, filter] = useState('');
   const [search, setSearch] = useState(() => params.get('q') || '');
@@ -193,11 +186,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
   function favorite(id: string) {
     const next = favorites.includes(id) ? favorites.filter((x) => x !== id) : [...favorites, id];
     setFavorites(next);
-    try {
-      localStorage.setItem(storage, JSON.stringify(next));
-    } catch {
-      notify('Saved for this session only.');
-    }
+    if (!writeStudioBookmarks(scope, next)) notify('Saved for this session only.');
   }
   function reset() {
     filter('');
@@ -263,24 +252,35 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
     label: 'Continuous tour',
     cover: '/studio-video/verticals/26.jpg',
     detail: '6 scenes · 30 sec · 9:16',
-    href: reelRoute(1026, selectedListing, { film: reviewedFilms[1026]?.[0]?.sha256, generate: canGenerate }),
+    href: reelRoute(1026, selectedListing, { film: previewFilms(1026)[0]?.sha256, generate: canGenerate }),
     action,
   };
   const featuredVideos = canRemix ? [featuredTour, classic] : [classic];
   const matchingVideos =
-    home && !category
-      ? featuredVideos.filter(
-          (video) =>
-            (!saved || favorites.includes(video.id)) &&
-            ('reel ' + video.title + ' ' + video.label + ' vertical video')
-              .toLowerCase()
-              .includes(search.trim().toLowerCase()),
+    home && !category && !overview && !feed
+      ? allVerticalCards.filter(({ recipe, key, group, tag, host }) =>
+          (!saved || favorites.includes(reelBookmarkId(key))) &&
+          [recipe.name, recipe.brief, series[group], tag, host, 'reel vertical video', recipe.id === 0 ? classic.label : '']
+            .join(' ').toLowerCase().includes(search.trim().toLowerCase()),
         )
       : [];
   const grid = (
     <div className="sg-grid">
-      {!overview &&
-        matchingVideos.map((video) => <FeaturedReel key={video.id} videos={video} bookmark={bookmark} />)}
+      {matchingVideos.slice(0, limit).map(({ recipe, key, tag, cover }) => {
+        const generate = canGenerate && canFilmContinuous(recipe);
+        const video = {
+          id: reelBookmarkId(key),
+          title: recipe.name,
+          label: recipe.id === 0 ? classic.label : tag,
+          detail: recipe.shots.length + ' scenes · 30 sec · 9:16',
+          cover,
+          href: canRemix
+            ? reelRoute(recipe.id, selectedListing, { film: previewFilms(recipe.id)[0]?.sha256, generate })
+            : path('vertical-videos') + '&preview=' + recipe.id,
+          action: canRemix ? (generate ? 'Remix' : 'Open editor') : undefined,
+        };
+        return <FeaturedReel key={key} videos={video} bookmark={bookmark} />;
+      })}
       {visible.map((idea) => (
         <article key={idea.id}>
           <button className="sg-card" onClick={() => open(idea)}>
@@ -328,6 +328,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
       <div ref={panel} className={feed ? 'sd-cinema' : 'sd-studio'} {...swipe}>
         {feed ? (
           <CinemaFeed
+            savedIdeas={catalog}
             listing={selectedListing || undefined}
             scope={scope}
             open={open}
@@ -460,9 +461,9 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
               ) : (
                 grid
               )}
-              {!overview && matched.length > limit && (
+              {!overview && (matched.length > limit || matchingVideos.length > limit) && (
                 <button className="sg-more" onClick={() => expand(limit + 20)}>
-                  Show more ideas · {matched.length - limit} left
+                  Show more ideas · {Math.max(0, matched.length - limit) + Math.max(0, matchingVideos.length - limit)} left
                 </button>
               )}
             </section>

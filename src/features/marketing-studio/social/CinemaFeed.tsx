@@ -20,6 +20,7 @@ import { canFilmContinuous } from '../reels/continuous';
 import { Mark } from '../reels/ReelDock';
 import { briefKey, useReelBrief } from '../reels/reelBriefDraft';
 import { reelRoute } from '../reels/reelRoute';
+import { reelBookmarkId } from '../reels/reelBookmarks';
 import { allVerticalCards, previewFilms, verticalById, type VerticalCard } from '../reels/verticals';
 import { useReelAvailability } from '../reels/useReelAvailability';
 import { ideas, samplePhoto, type SocialIdea } from './templateArt';
@@ -29,6 +30,7 @@ import './cinemaFeed.css';
 type Props = {
   scope: string;
   listing?: string;
+  savedIdeas?: SocialIdea[];
   canRemix: boolean;
   previewOpen: boolean;
   favorites: string[];
@@ -40,7 +42,7 @@ type Entry = VerticalCard | SocialIdea;
 const tour = (item: Entry): item is VerticalCard => 'recipe' in item;
 const key = (item: Entry) => {
   if (!tour(item)) return item.id;
-  return item.recipe.id === 0 ? 'private-tour' : 'reel-' + item.key;
+  return reelBookmarkId(item.key);
 };
 const title = (item: Entry) => (tour(item) ? item.recipe.name : item.pages[0].headline);
 const cover = (item: Entry) => (tour(item) ? item.cover : samplePhoto(item.pages[0].asset)?.url);
@@ -197,6 +199,7 @@ function Composer({
 
 export function CinemaFeed({
   scope,
+  savedIdeas = ideas,
   listing,
   open,
   previewOpen,
@@ -237,7 +240,7 @@ export function CinemaFeed({
     { length: featured.length - 1 },
     (_, i) => featured[(pos + i + 1) % featured.length],
   );
-  const library = saved ? [...ideas, ...allVerticalCards].filter((a) => favorites.includes(key(a))) : tiles;
+  const library = saved ? [...savedIdeas, ...allVerticalCards].filter((a) => favorites.includes(key(a))) : tiles;
   const savedTours = saved ? library.filter(tour) : [];
   const tours = active && savedTours.includes(active) ? savedTours : feedTours;
   const openItem = (item: Entry) => (tour(item) ? setActive(item) : open(item));

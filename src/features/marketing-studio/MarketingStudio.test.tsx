@@ -20,6 +20,7 @@ vi.mock('./printStore', () => ({ loadLibrary: vi.fn() }));
 vi.mock('./PrintPreview', () => ({ PrintPreview: () => null }));
 
 beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   session.role = 'client';
   session.user.isActive = true;
   session.isImpersonating = false;
@@ -48,6 +49,12 @@ function openStudio(path: string) {
   );
 }
 
+async function checkSocialLanding() {
+  expect(await screen.findByRole('region', { name: 'Cinema feed' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Studio', pressed: false }));
+  expect(await screen.findByRole('heading', { name: 'Create a post' })).toBeInTheDocument();
+}
+
 it('switches between the existing social calendar and local print projects', async () => {
   openStudio('/marketing-studio/social/calendar');
   const link = (name: string) =>
@@ -59,7 +66,7 @@ it('switches between the existing social calendar and local print projects', asy
   expect(loadLibrary).toHaveBeenCalledWith('7');
   expect(link('Print Studio')).toHaveAttribute('aria-current', 'page');
   fireEvent.click(link('Social Media Studio'));
-  expect(await screen.findByRole('heading', { name: 'Create a post' })).toBeInTheDocument();
+  await checkSocialLanding();
 });
 
 it.each([
@@ -86,7 +93,7 @@ it.each(['salesRep', 'representative', 'rep'])('allows primary %s to use print a
   expect(screen.queryByRole('link', { name: 'Insights' })).toBeNull();
   expect(screen.getByRole('link', { name: 'Listings' })).toHaveAttribute('href', '/marketing-studio/listing');
   fireEvent.click(screen.getByRole('link', { name: 'Social Media Studio' }));
-  expect(await screen.findByRole('heading', { name: 'Create a post' })).toBeInTheDocument();
+  await checkSocialLanding();
 });
 
 it.each(['admin','superadmin','editing_manager'])('allows %s to use print and social with insights and listing navigation', async role => {
@@ -96,5 +103,5 @@ it.each(['admin','superadmin','editing_manager'])('allows %s to use print and so
   expect(screen.getByRole('link', {name:'Insights'})).toHaveAttribute('href','/marketing-studio/insights');
   expect(screen.getByRole('link', {name:'Listings'})).toHaveAttribute('href','/marketing-studio/listing');
   fireEvent.click(screen.getByRole('link', {name: 'Social Media Studio'}));
-  expect(await screen.findByRole('heading', { name: 'Create a post' })).toBeInTheDocument();
+  await checkSocialLanding();
 });

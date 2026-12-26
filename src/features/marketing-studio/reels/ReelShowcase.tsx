@@ -8,7 +8,8 @@ import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '@/features/studio-
 import { duration, indexAt, samplePath, sourceKey, stamp, type Recipe } from './reelModel';
 import { approvedShowcase, storyboard, storyboardFrame } from './reelShowcaseMedia';
 import { usePlayer } from './usePlayer';
-import { handFinishedMap, needsFloorplan, mapNotice } from './continuous';
+import { canFilmContinuous, handFinishedMap, needsFloorplan, mapNotice } from './continuous';
+import { useReelAvailability } from './useReelAvailability';
 import './reelShowcase.css';
 
 type Props = {
@@ -21,16 +22,17 @@ type Props = {
 };
 
 export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved, route: base }: Props) {
-  const { tester } = useVideoBeta();
+  const { locked, tester } = useVideoBeta();
+  const { canGenerate, checking } = useReelAvailability(!locked && !!base);
   const [selected, select] = useState(0);
   const list = previewFilms(initial.recipe.id);
-  const variant = tester || list[selected]?.plan ? list[selected]?.sha256 : undefined;
+  const variant = !locked || list[selected]?.plan ? list[selected]?.sha256 : undefined;
   const card = variant ? (filmCard(initial.recipe.id, variant) ?? initial) : initial;
   const route = base && base + (variant ? '&film=' + variant : '');
   const [opener] = useState(() => document.activeElement);
   const { recipe } = card;
   const story = storyboard(recipe.id);
-  const remix = tester && (
+  const remix = canGenerate && canFilmContinuous(recipe) && (
     <>
       <WandSparkles size={17} /> Remix
     </>
@@ -136,23 +138,27 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
                   </ol>
                 </details>
                 <VideoBetaNotice source="reels" />
-                {tester && (
+                {remix && (
                   <p className="rs-remix-note">
-                    Choose your photos and review the scenes and price before generating.
+                    {tester
+                      ? 'Choose photos and review the scenes. Staff generation uses provider credits without charging the client.'
+                      : 'Choose your photos and review the scenes and price before generating.'}
+                  </p>
+                )}
+                {!locked && route && !remix && (
+                  <p className="rs-remix-note">
+                    {checking ? 'Checking video tools…' : 'Continuous tours are unavailable. You can still edit and save this plan.'}
                   </p>
                 )}
                 <footer>
-                  {route && (tester || !story) ? (
+                  {route && remix && (
                     <Link className="rs-use" to={route + '&start=generate'}>
-                      {remix || (
-                        <>
-                          {card.host ? 'Choose presenter' : 'Choose photos'} <ArrowRight size={17} />
-                        </>
-                      )}
+                      {remix}
                     </Link>
-                  ) : (
+                  )}
+                  {!route && (
                     <button type="button" className="rs-use" onClick={() => onUse(variant)}>
-                      {remix || <>Use this template <ArrowRight size={17} /></>}
+                      Use this template <ArrowRight size={17} />
                     </button>
                   )}
                   {route && <Link to={route}>Open editor</Link>}

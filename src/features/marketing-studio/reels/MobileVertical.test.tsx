@@ -6,13 +6,16 @@ import { VerticalGallery } from './VerticalGallery';
 import ReelEditor from './ReelEditor';
 import { PresenterControls, type Casting } from './PresenterControls';
 import { useState } from 'react';
-import { verticalById, allRecipes } from './verticals';
+import { verticalById, allRecipes, previewFilms } from './verticals';
 import { duration, deliveryBitrate, sourceWindow, validRecipe } from './reelModel';
 import { recoveryKey, writeRecovery } from './reelRecovery';
 import { studio } from '../social/studioApi';
 import * as previews from './reelShowcaseMedia';
 
 vi.mock('@/services/api', () => ({ apiClient: {} }));
+vi.mock('./useReelAvailability', () => ({
+  useReelAvailability: (enabled: boolean) => ({ canGenerate: enabled, checking: false }),
+}));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 7 } }) }));
 vi.mock('../social/useStudioSession', () => {
   const check = () => new AbortController().signal;
@@ -31,6 +34,7 @@ beforeEach(() => {
   }));
 });
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -55,6 +59,8 @@ it('previews video without requiring Web Audio or dropping project audio', async
 });
 
 it('renders all 200 ideas, previews a presenter, preserves listing and filters full tours', () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2027-01-01T00:00:00-05:00'));
   vi.spyOn(previews, 'approvedShowcase').mockReturnValue(undefined);
   const { container } = render(
     <MemoryRouter initialEntries={['/marketing-studio/social?format=vertical-videos&listing=23']}>
@@ -68,11 +74,12 @@ it('renders all 200 ideas, previews a presenter, preserves listing and filters f
   fireEvent.click(container.querySelector('.vg-feature'));
   const preview = within(screen.getByRole('dialog'));
   expect(preview.getByText('The Pocket Tour')).toBeTruthy();
-  expect(preview.getByRole('link', { name: 'Choose presenter' }).getAttribute('href')).toBe(
-    '/marketing-studio/reel?template=1001&listing=23&start=generate',
+  const route = '/marketing-studio/reel?template=1001&listing=23&film=' + previewFilms(1001)[0].sha256;
+  expect(preview.getByRole('link', { name: 'Remix' }).getAttribute('href')).toBe(
+    route + '&start=generate',
   );
   expect(preview.getByRole('link', { name: 'Open editor' }).getAttribute('href')).toBe(
-    '/marketing-studio/reel?template=1001&listing=23',
+    route,
   );
   fireEvent.click(preview.getByRole('button', { name: 'Save The Pocket Tour' }));
   fireEvent.click(preview.getByRole('button', { name: 'Back to videos' }));
