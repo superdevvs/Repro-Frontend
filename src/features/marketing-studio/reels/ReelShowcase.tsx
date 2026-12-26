@@ -73,6 +73,12 @@ export function ReelShowcase({ card, onClose, onUse, onBookmark, saved, route }:
                 <Dialog.Title>{recipe.name}</Dialog.Title>
                 {story && <blockquote>“{story.hook}”</blockquote>}
                 <p className="rs-brief">{recipe.brief}</p>
+                {card.propertyCheck && (
+                  <div className="rs-fit">
+                    <strong>Before you film</strong>
+                    {card.propertyCheck}
+                  </div>
+                )}
                 {story && (
                   <div className="rs-fit">
                     <strong>Works best with</strong>

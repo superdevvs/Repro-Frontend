@@ -68,6 +68,7 @@ export type VerticalCard = {
   tag: string;
   recipe: Recipe;
   host?: string;
+  propertyCheck?: string;
 };
 export function defaultHost(id: number): VideoHost | undefined {
   const source = plans.find((o) => o.id + 1000 === id);
@@ -147,6 +148,7 @@ export const verticalCards: VerticalCard[] = plans
       recipe,
       group: plan.group,
       tag: plan.tag,
+      propertyCheck: plan.check,
       cover: '/studio-video/verticals/' + plan.cover,
       host: appearances.has(plan.group) ? plan.tag : undefined,
     };

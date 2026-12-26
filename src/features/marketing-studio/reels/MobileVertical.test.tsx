@@ -95,13 +95,13 @@ it('edits, reorders, duplicates, deletes and reviews from the phone tools', () =
   fireEvent.change(caption, { target: { value: 'Welcome to the terrace' } });
   fireEvent.click(button('Move earlier'));
   expect(caption.value).toBe('Welcome to the terrace');
-  expect(screen.getByText('Shot 1 of 3')).toBeTruthy();
+  expect(screen.getByText(`Shot 1 of ${recipe.shots.length}`)).toBeTruthy();
   fireEvent.click(button('Done'));
   fireEvent.click(button('Order'));
   fireEvent.click(button('Duplicate'));
-  expect(screen.getByText('Shot 2 of 4')).toBeTruthy();
+  expect(screen.getByText(`Shot 2 of ${recipe.shots.length + 1}`)).toBeTruthy();
   fireEvent.click(button('Delete'));
-  expect(screen.getByText('Shot 2 of 3')).toBeTruthy();
+  expect(screen.getByText(`Shot 2 of ${recipe.shots.length}`)).toBeTruthy();
   fireEvent.click(button('Done'));
   fireEvent.click(button('Audio'));
   fireEvent.change(screen.getByLabelText('Original score'), { target: { value: 'off' } });

@@ -19,6 +19,23 @@ import plans from './storyboards.json';
 const stills = new Set<number>();
 const orders: { id: number; title: string; timeline: ReturnType<typeof takeTimeline> }[] = [];
 describe('Vertical video production catalog', () => {
+  it('keeps the first 100 story templates timed and editable without automatic transitions', () => {
+    const stories = verticalCards.filter((card) => card.recipe.id <= 1110);
+    expect(stories).toHaveLength(100);
+    expect(new Set(stories.map((card) => card.recipe.name)).size).toBe(100);
+    for (const { recipe, propertyCheck } of stories) {
+      expect(duration(recipe)).toBe(30);
+      expect([6, 8]).toContain(recipe.shots.length);
+      if (recipe.shots.length === 6) expect(propertyCheck?.trim()).toBeTruthy();
+      for (const shot of recipe.shots) {
+        expect(shot.fx).toBe('cut');
+        expect(shot.sec).toBeLessThanOrEqual(5);
+        expect(shot.room?.trim()).toBeTruthy();
+        expect(shot.line.trim()).toBeTruthy();
+        expect(shot.motion).not.toMatch(/undefined/);
+      }
+    }
+  });
   it('keeps identifiers stable across both libraries', () => {
     expect(verticalCards).toHaveLength(188);
     expect(allRecipes).toHaveLength(200);
