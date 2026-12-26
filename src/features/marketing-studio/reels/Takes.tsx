@@ -40,6 +40,7 @@ import {
 } from './continuous';
 import { ReelFloorplanPicker } from './ReelFloorplan';
 import { useReelFloorplan } from './useReelFloorplan';
+import { StaffJourney, StaffSceneStrip } from './StaffRemix';
 import { TakeReview } from './takeReview';
 import { OrderPresenter } from './OrderPresenter';
 import { resolveHost } from './presenterPhoto';
@@ -86,11 +87,14 @@ export function Takes({
   listing,
   listingId,
 }: Props) {
-  const { locked } = useVideoBeta();
+  const { locked, tester } = useVideoBeta();
+  const [scene, setScene] = useState(0);
   const card = verticalById.get(recipe.id);
   const mobile = useMediaQuery('(max-width: 767px)');
   const { selection, openMedia, provided, restoring } = useStudioMedia();
   const original = defaultHost(recipe.id);
+  const [castOpen, setCastOpen] = useState(!startWithPhotos && !!original);
+  const presenterPanel = useRef<HTMLDetailsElement>(null);
   const [localCast, setLocalCast] = useState<Casting>(() => ({ host: original }));
   const cast = casting ?? localCast;
   const [step, setStep] = useState<PresenterStep>(() =>
@@ -190,6 +194,9 @@ export function Takes({
   // Older render-only jobs can be reopened for comparison but cannot deliver AI takes.
   const variant = job?.config.timeline?.variants[0];
   const tour = job?.config.timeline?.continuousReel;
+  // Keep the existing individual-take controls and billing path for every other order.
+  const staff = tester && !locked && (job ? !!tour : continuous && !presenter);
+  const currentScene = Math.min(scene, recipe.shots.length - 1);
   const master = completedMaster(job);
   const canResume =
     (tour ? catalog?.creation?.continuousReel : catalog?.creation?.enabled) &&
@@ -550,6 +557,66 @@ export function Takes({
         }}
       />
     );
+  const missingDirection = indices.find(
+    (i) => (continuous || cast.host || !selected[i]) && !prompts[i]?.trim(),
+  );
+  const portraitIssue = cast.host?.mode === 'portrait' && (!cast.file || !cast.host.consent);
+  const missingPhotos = photos.length !== indices.length;
+  const reviewDisabled =
+    busy ||
+    checkingPortrait ||
+    (needsPlan && !plan) ||
+    portraitIssue ||
+    missingPhotos ||
+    missingDirection !== undefined;
+
+  function reviewHint() {
+    if (busy) return 'Checking the saved scene order…';
+    if (checkingPortrait) return 'Checking your portrait…';
+    if (portraitIssue)
+      return cast.file
+        ? 'Confirm portrait consent in Presenter.'
+        : 'Add a photo in Presenter or choose a different host.';
+    if (missingPhotos) return 'Choose 1–' + indices.length + ' photos from one home to fill the timeline.';
+    if (needsPlan && !plan) {
+      if (!floorplans.shootId) return 'Choose listing photos with a matching floor plan.';
+      if (!floorplans.current) return 'Checking available floor plans…';
+      if (floorplans.current.error) return 'Check the floor plans again before review.';
+      if (!floorplans.current.plans.length) return 'Choose a listing with a released floor plan.';
+      return 'Select the matching floor plan above.';
+    }
+    if (missingDirection !== undefined)
+      return 'Add a camera direction for scene ' + (missingDirection + 1) + '.';
+    return 'Review saves a draft. Generation needs your approval.';
+  }
+
+  const presenterControls = (
+    <PresenterControls
+      disabled={busy}
+      value={cast}
+      change={editCast}
+      onChecking={setCheckingPortrait}
+      original={original}
+      tag={card?.tag}
+      cover={card?.cover}
+      step={mobile ? step : undefined}
+      setStep={setStep}
+      next={photos.length ? () => setStep('scenes') : choosePhotos}
+      nextLabel={photos.length ? 'Review scenes' : 'Choose listing photos'}
+      title={recipe.name}
+    />
+  );
+  const savedProjects = jobs.map((j) => (
+    <button disabled={busy} key={j.id} onClick={() => void run(() => open(j.id))}>
+      <Camera />
+      {j.name} · {j.status}
+    </button>
+  ));
+  const reviewAction = (
+    <button className="rs-primary" disabled={reviewDisabled} onClick={() => void run(review)}>
+      <Sparkles /> {locked ? 'Save shot plan' : 'Review video order'}
+    </button>
+  );
   return (
     <ReelDialog
       close={close}
@@ -557,31 +624,53 @@ export function Takes({
       title={
         job
           ? 'Studio takes'
-          : presenter
-            ? step === 'choose'
-              ? 'Choose presenter'
-              : cast.host?.mode === 'portrait'
-                ? 'Your portrait'
-                : 'Customize presenter'
-            : mobile || locked
-              ? 'Choose scenes'
-              : continuous
-                ? 'Plan your continuous tour'
-                : 'Generate video takes'
+          : staff
+            ? 'Remix Reel'
+            : presenter
+              ? step === 'choose'
+                ? 'Choose presenter'
+                : cast.host?.mode === 'portrait'
+                  ? 'Your portrait'
+                  : 'Customize presenter'
+              : mobile || locked
+                ? 'Choose scenes'
+                : continuous
+                  ? 'Plan your continuous tour'
+                  : 'Generate video takes'
       }
     >
-      {(!job || job.status === 'draft' || job.generation?.phase === 'payment') && <VideoBetaNotice source="reels" />}
+      {staff && <StaffJourney job={job} ready={!!master} />}
+      {(!job || job.status === 'draft' || job.generation?.phase === 'payment') && (
+        <VideoBetaNotice source="reels" />
+      )}
       {!job ? (
         <>
-          {!presenter && (
-            <p>
-              {recipe.name} ·{' '}
-              {locked
-                ? 'Choose photos and camera moves to save as a draft.'
-                : autoAttach
-                  ? 'Check each photo and camera move before reviewing the total.'
-                  : 'Choose a property photo for each shot in order. You can also reopen an earlier take below.'}
-            </p>
+          {staff ? (
+            <div className="rs-staff-heading">
+              <div>
+                <strong>{recipe.name}</strong>
+                {listing?.address &&
+                  (!photos.length || photos.every((p) => p.shootId === listing.shootId)) && (
+                    <span>{listing.address}</span>
+                  )}
+              </div>
+              <small>
+                Continuous tour · 30s · 9:16
+                <br />
+                {indices.length} scenes · Natural sound
+              </small>
+            </div>
+          ) : (
+            !presenter && (
+              <p>
+                {recipe.name} ·{' '}
+                {locked
+                  ? 'Choose photos and camera moves to save as a draft.'
+                  : autoAttach
+                    ? 'Check each photo and camera move before reviewing the total.'
+                    : 'Choose a property photo for each shot in order. You can also reopen an earlier take below.'}
+              </p>
+            )
           )}
           {catalog === undefined ? (
             <p>Checking video tools…</p>
@@ -594,20 +683,28 @@ export function Takes({
           ) : (
             <>
               {!mobile || presenter ? (
-                <PresenterControls
-                  disabled={busy}
-                  value={cast}
-                  change={editCast}
-                  onChecking={setCheckingPortrait}
-                  original={original}
-                  tag={card?.tag}
-                  cover={card?.cover}
-                  step={mobile ? step : undefined}
-                  setStep={setStep}
-                  next={photos.length ? () => setStep('scenes') : choosePhotos}
-                  nextLabel={photos.length ? 'Review scenes' : 'Choose listing photos'}
-                  title={recipe.name}
-                />
+                staff ? (
+                  <details
+                    className="rs-staff-cast"
+                    ref={presenterPanel}
+                    open={castOpen}
+                    onToggle={(event) => setCastOpen(event.currentTarget.open)}
+                  >
+                    <summary>
+                      Presenter ·{' '}
+                      {cast.host?.mode === 'character'
+                        ? card?.tag || 'Character'
+                        : cast.host?.mode === 'portrait'
+                          ? 'My portrait'
+                          : cast.host
+                            ? cast.host.mode + ' host'
+                            : 'None'}
+                    </summary>
+                    {presenterControls}
+                  </details>
+                ) : (
+                  presenterControls
+                )
               ) : (
                 <button
                   className="vh-summary"
@@ -627,8 +724,9 @@ export function Takes({
               )}
               {!presenter && (
                 <>
-                  <div className="rs-row">
+                  <div className={staff ? 'rs-row rs-staff-mode' : 'rs-row'}>
                     <button
+                      hidden={staff && (needsPlan || !catalog?.creation?.enabled)}
                       disabled={busy || needsPlan || !catalog?.creation?.enabled}
                       aria-pressed={!all}
                       onClick={() => {
@@ -641,6 +739,7 @@ export function Takes({
                       Shot {index + 1}
                     </button>
                     <button
+                      hidden={staff && (needsPlan || !catalog?.creation?.enabled)}
                       disabled={busy}
                       aria-pressed={all}
                       onClick={() => {
@@ -661,11 +760,31 @@ export function Takes({
                           Use selected media
                         </button>
                       )}
-                    <button disabled={busy} className="rs-primary" onClick={choosePhotos}>
+                    <button
+                      disabled={busy}
+                      className={staff && photos.length ? undefined : 'rs-primary'}
+                      onClick={choosePhotos}
+                    >
                       <ImagePlus /> {photos.length ? 'Change' : 'Choose'} photos
                     </button>
                   </div>
-                  {continuous && (
+                  {staff && (
+                    <details className="rs-staff-guide">
+                      <summary>
+                        {suggested && photos.length > 0 && (
+                          <span>
+                            {photos.filter((p, j) => matchesRoom(recipe.shots[indices[j]], p)).length} of{' '}
+                            {photos.length} matched by name ·{' '}
+                          </span>
+                        )}
+                        Check the route
+                      </summary>
+                      <p>Check doorways, room order and lighting. Repeat a view for close-ups.</p>
+                      {(propertyCheck || card.propertyCheck) && <p>{propertyCheck || card.propertyCheck}</p>}
+                      {handFinishedMap(recipe.id) && <p>{mapNotice}</p>}
+                    </details>
+                  )}
+                  {continuous && !staff && (
                     <section className="rs-take-note">
                       <strong>Continuous tour · 30s · 9:16</strong>
                       <p>
@@ -691,7 +810,7 @@ export function Takes({
                       Recovered scene edits for these photos. Review the presenter and directions.
                     </p>
                   )}
-                  {autoAttach && !photos.length && (
+                  {autoAttach && !photos.length && (!staff || options.loading || restoring) && (
                     <p role="status">
                       {options.loading || restoring
                         ? 'Looking for listing photos…'
@@ -702,7 +821,7 @@ export function Takes({
                             (all ? ' different listing photos.' : ' listing photo.')}
                     </p>
                   )}
-                  {suggested && photos.length > 0 && (
+                  {!staff && suggested && photos.length > 0 && (
                     <p role="status" className="rs-take-note">
                       {listing?.address && photos.every((p) => p.shootId === listing.shootId)
                         ? listing.address + ' · '
@@ -711,11 +830,26 @@ export function Takes({
                       {photos.length} matched by name. Check the order and swap photos as needed.
                     </p>
                   )}
-                  <div className="rs-stack">
+                  {staff && (
+                    <StaffSceneStrip
+                      recipe={recipe}
+                      photos={photos}
+                      prompts={prompts}
+                      scene={currentScene}
+                      disabled={busy}
+                      select={setScene}
+                      choosePhotos={choosePhotos}
+                    />
+                  )}
+                  <div className={staff ? 'rs-staff-scenes' : 'rs-stack'}>
                     {indices.map((i, j) => {
                       const fx = ai.find((e) => e.slug === selected[i]);
                       return (
-                        <div key={i} className="rs-box">
+                        <div
+                          key={i}
+                          className="rs-box"
+                          hidden={staff && (i !== currentScene || !photos.length)}
+                        >
                           <div className="rs-row">
                             {photos[j] && (
                               <StudioImage
@@ -726,9 +860,18 @@ export function Takes({
                               />
                             )}
                             <b>
-                              {i + 1} · {recipe.shots[i].line || 'Untitled shot'}
-                              {recipe.shots[i].room ? ' · ' + recipe.shots[i].room : ''}
-                              {continuous && ' · ' + recipe.shots[i].sec + 's'}
+                              {staff ? (
+                                <>
+                                  {recipe.shots[i].line || 'Untitled scene'}
+                                  {recipe.shots[i].room && <small>{recipe.shots[i].room}</small>}
+                                </>
+                              ) : (
+                                <>
+                                  {i + 1} · {recipe.shots[i].line || 'Untitled shot'}
+                                  {recipe.shots[i].room ? ' · ' + recipe.shots[i].room : ''}
+                                  {continuous && ' · ' + recipe.shots[i].sec + 's'}
+                                </>
+                              )}
                             </b>
                             {photos.length > 1 && (
                               <span className="rs-take-order">
@@ -798,27 +941,30 @@ export function Takes({
                               {fx.illustrative ? 'Label as a visualization.' : ''}
                             </p>
                           ) : (
-                            <textarea
-                              aria-label={'Direction for shot ' + (i + 1)}
-                              disabled={busy}
-                              value={prompts[i]}
-                              maxLength={300}
-                              rows={2}
-                              onChange={(e) => {
-                                request.current = crypto.randomUUID();
-                                const text = e.target.value;
-                                const updated = { ...directions, [i]: text };
-                                setRestored(false);
-                                setDirections(updated);
-                                rememberShots(shotKey, photos, updated);
-                              }}
-                            />
+                            <>
+                              {staff && <span className="rs-staff-direction">Camera direction</span>}
+                              <textarea
+                                aria-label={'Direction for shot ' + (i + 1)}
+                                disabled={busy}
+                                value={prompts[i]}
+                                maxLength={300}
+                                rows={2}
+                                onChange={(e) => {
+                                  request.current = crypto.randomUUID();
+                                  const text = e.target.value;
+                                  const updated = { ...directions, [i]: text };
+                                  setRestored(false);
+                                  setDirections(updated);
+                                  rememberShots(shotKey, photos, updated);
+                                }}
+                              />
+                            </>
                           )}
                         </div>
                       );
                     })}
                   </div>
-                  {!locked && (
+                  {!staff && !locked && (
                     <p>
                       {continuous
                         ? 'Muse 2 will create one continuous video with natural sound. You can trim each scene and edit its caption in the timeline.'
@@ -826,34 +972,57 @@ export function Takes({
                       Review the total before starting.
                     </p>
                   )}
-                  <button
-                    className="rs-primary"
-                    disabled={
-                      busy ||
-                      checkingPortrait ||
-                      (needsPlan && !plan) ||
-                      (cast.host?.mode === 'portrait' && (!cast.file || !cast.host.consent)) ||
-                      photos.length !== indices.length ||
-                      indices.some((i) => (continuous || cast.host || !selected[i]) && !prompts[i]?.trim())
-                    }
-                    onClick={() => void run(review)}
-                  >
-                    <Sparkles /> {locked ? 'Save shot plan' : 'Review video order'}
-                  </button>
+                  {!staff && reviewAction}
                 </>
               )}
             </>
           )}
-          {!presenter && jobs.length > 0 && (
-            <>
-              <h3>Saved video projects</h3>
-              {jobs.map((j) => (
-                <button disabled={busy} key={j.id} onClick={() => void run(() => open(j.id))}>
-                  <Camera />
-                  {j.name} · {j.status}
-                </button>
-              ))}
-            </>
+          {!presenter &&
+            jobs.length > 0 &&
+            (staff ? (
+              <details className="rs-staff-library">
+                <summary>Saved video projects ({jobs.length})</summary>
+                {savedProjects}
+              </details>
+            ) : (
+              <>
+                <h3>Saved video projects</h3>
+                {savedProjects}
+              </>
+            ))}
+          {staff && (
+            <div className="rs-staff-action">
+              {error ? (
+                <p role="alert">{error}</p>
+              ) : (
+                <p role="status">
+                  {reviewHint()}
+                  {!busy && portraitIssue && (
+                    <button
+                      onClick={() => {
+                        if (mobile) setStep('style');
+                        else {
+                          setCastOpen(true);
+                          presenterPanel.current?.scrollIntoView?.({ block: 'start' });
+                        }
+                      }}
+                    >
+                      Presenter
+                    </button>
+                  )}
+                  {!busy &&
+                    !missingPhotos &&
+                    !portraitIssue &&
+                    missingDirection !== undefined &&
+                    currentScene !== missingDirection && (
+                      <button onClick={() => setScene(missingDirection)}>
+                        Go to scene {missingDirection + 1}
+                      </button>
+                    )}
+                </p>
+              )}
+              {reviewAction}
+            </div>
           )}
         </>
       ) : (
@@ -878,9 +1047,19 @@ export function Takes({
             </button>
             <b>{job.name}</b>
           </div>
-          <p>
-            {job.status} {active && ' · ' + (job.progress || 0) + '%'} · {job.media.length} photos
-          </p>
+          {(!staff || job.status !== 'draft') && (
+            <p>
+              {job.status} {active && ' · ' + (job.progress || 0) + '%'} · {job.media.length} photos
+            </p>
+          )}
+          {staff && active && (
+            <progress
+              className="rs-staff-progress"
+              aria-label="Reel generation"
+              max={100}
+              value={job.progress || undefined}
+            />
+          )}
           {job.status === 'draft' && canResume && (
             <>
               {tour && (
@@ -904,9 +1083,12 @@ export function Takes({
               <OrderPresenter clips={variant.clips} cast={cast} />
               <TakeReview job={job} />
               {!locked && delivery.eligible && (
-                <p className="rs-take-note">
-                  After approval, keep this window open to add {tour ? 'the full tour' : 'the finished takes'}{' '}
-                  to your timeline.
+                <p className={staff ? 'rs-staff-auto' : 'rs-take-note'}>
+                  {staff
+                    ? 'Keep this window open to add the tour automatically.'
+                    : 'After approval, keep this window open to add ' +
+                      (tour ? 'the full tour' : 'the finished takes') +
+                      ' to your timeline.'}
                   {indices.some((i) => recipe.shots[i]?.source) &&
                     ' This replaces the footage in the selected shots. You can undo the change in the editor.'}
                 </p>
@@ -951,6 +1133,13 @@ export function Takes({
               ) : (
                 <p>Checkout is unavailable. Your video order is still a draft.</p>
               )
+            ) : staff ? (
+              <div className="rs-staff-action">
+                <p>Uses provider resources. No client credits or card will be charged.</p>
+                <button className="rs-primary" disabled={busy} onClick={() => void run(() => submit())}>
+                  Approve and generate tour
+                </button>
+              </div>
             ) : (
               <button className="rs-primary" disabled={busy} onClick={() => void run(() => submit())}>
                 {tour ? 'Approve and generate tour' : 'Generate takes'}
@@ -1058,12 +1247,12 @@ export function Takes({
             ))}
         </>
       )}
-      {busy && (
+      {busy && (!staff || job) && (
         <p role="status">
           <LoaderCircle className="animate-spin" /> Checking order…
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (!staff || job) && <p role="alert">{error}</p>}
     </ReelDialog>
   );
 }
