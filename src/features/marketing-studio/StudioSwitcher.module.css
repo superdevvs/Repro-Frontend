@@ -261,6 +261,46 @@
   padding: 6px 10px;
 }
 .shootPill img { width: 38px; height: 32px; flex: none; border-radius: 7px; object-fit: cover }
+.bar[data-switcher] .top { height: 70px }
+.bar[data-switcher] h1 {
+  margin-right: clamp(4px, 1.4vw, 22px);
+  font: 650 22px/1.2 Inter, system-ui, sans-serif;
+  white-space: nowrap;
+}
+.bar[data-switcher] .shootPill {
+  margin-left: auto;
+  min-height: 36px;
+  padding: 5px 9px 5px 5px;
+  width: auto;
+  max-width: min(22vw, 240px);
+  background: color-mix(in srgb, var(--desk-muted) 13%, transparent);
+}
+.bar[data-switcher] .shootPill img { width: 26px; height: 26px }
+.bar[data-switcher] .shootPill strong { font-size: 12px }
+.bar .projects { border: 1px solid var(--desk-line); padding: 0 12px; white-space: nowrap }
+.switcher {
+  display: flex;
+  background: color-mix(in srgb, var(--desk-muted) 13%, transparent);
+  padding: 3px;
+  border-radius: 24px;
+  flex-shrink: 0;
+}
+.bar .switcher button {
+  width: clamp(55px, 21vw, 78px);
+  height: 32px;
+  color: var(--desk-muted);
+  font-size: 13px !important;
+  border-radius: 20px;
+}
+.bar .switcher button[aria-pressed='true'] { background: transparent; color: var(--desk-on-accent) }
+@media (min-width: 768px) and (min-height: 501px), (min-width: 1025px) {
+  .page:has(:global(.sd-cinema)) { padding-bottom: 20px }
+}
+@container (max-width: 800px) {
+  .bar[data-switcher] .top { gap: 6px }
+  .bar[data-switcher] h1 { font-size: 19px; margin-right: 6px }
+  .bar[data-switcher] .projects { display: none }
+}
 @media (max-height: 680px) {
   .rail { gap: 10px; padding-block: 13px }
   .rail nav { gap: 3px }
@@ -294,6 +334,23 @@
   .bar .top .create { padding: 0; height: 36px; border-radius: 12px }
   .bar .top svg:not(.create svg) { color: var(--desk-ink) }
   .bar .top a:first-child { min-width: 29px; margin-right: 5px }
+  .bar[data-switcher] .top { height: var(--sd-header-height, 60px); gap: 3px }
+  .bar[data-switcher] .top a:first-child { margin: 0; min-width: 32px }
+  .bar[data-switcher] .top > :is(a, button) { border-radius: 50%; width: 36px; height: 36px }
+  .bar[data-switcher] .shootPill { max-width: none; margin-left: 0; padding: 0; background: transparent }
+  .bar[data-switcher] .shootPill img { width: 30px; height: 30px }
+  .bar .switcher { margin-inline: auto }
+  .bar .switcher button { width: clamp(52px, calc(50vw - 100px), 80px) }
+  .bar[data-overlay] { position: relative; z-index: 4; --sd-switch-active: white }
+  .bar[data-overlay] .switcher,
+  .bar[data-overlay] .top > :is(a:not(:first-child), button:not(.create)) {
+    background: #131117b8;
+    backdrop-filter: blur(14px);
+  }
+  .bar[data-overlay] .top svg { color: white }
+  .bar[data-overlay] .top .create svg { color: currentColor }
+  .bar[data-overlay] .switcher button { color: white }
+  .bar[data-overlay] .switcher button[aria-pressed='true'] { color: #1b1820 }
   .bar .shootRow { height: 42px }
   .bar .shootPill { padding: 0; width: auto; min-height: 38px; background: transparent }
   .bar .shootPill img { width: 30px; height: 30px }

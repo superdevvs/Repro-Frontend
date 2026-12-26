@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import { StudioShell } from './SocialStudio';
 import { studio } from './studioApi';
+import { studioVideoService } from '@/features/studio-video/studioVideoService';
+import { ideas } from './templateArt';
 import type { Post, Saved } from './studioApi';
 import type { StudioMediaItem } from '../media';
 
@@ -30,6 +32,9 @@ function setup(
   drafts: Saved[] = [],
 ) {
   vi.spyOn(studio, 'posts').mockResolvedValue(posts);
+  vi.spyOn(studioVideoService, 'reelPreview').mockRejectedValue(new Error('Offline preview'));
+  vi.spyOn(studioVideoService, 'catalog').mockRejectedValue(new Error('Offline catalog'));
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   vi.spyOn(studio, 'designs').mockResolvedValue(drafts);
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -49,6 +54,98 @@ function setup(
     </QueryClientProvider>,
   );
 }
+
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+function phone() {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+}
+function swipe(target: Element, from: number, to: number, dy = 5) {
+  const touches = [{ clientX: from, clientY: 100 }];
+  fireEvent.touchStart(target, { touches, changedTouches: touches, targetTouches: touches });
+  fireEvent.touchEnd(target, { touches: [], changedTouches: [{ clientX: to, clientY: 100 + dy }] });
+}
+
+it('opens Feed first, shares bookmarks and previews, and switches to the Studio search', async () => {
+  setup('/marketing-studio/social');
+  const feed = screen.getByRole('region', { name: 'Cinema feed' });
+  expect(screen.getByRole('button', { name: 'Feed', pressed: true })).toBeVisible();
+  expect(screen.queryByRole('navigation', { name: 'Social formats' })).toBeNull();
+  expect(screen.getAllByRole('navigation', { name: 'Marketing Studio' })).toHaveLength(1);
+  const title = ideas.find((idea) => idea.id === 'p01')!.pages[0].headline;
+  press('Save ' + title);
+  press('Preview ' + title);
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent('Use this template');
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  expect(feed).toBeInTheDocument();
+  press('Search designs');
+  expect(screen.getByRole('button', { name: 'Studio', pressed: true })).toBeVisible();
+  expect(screen.getByRole('searchbox')).toHaveFocus();
+  press('Saved');
+  expect(screen.getByText('The Willow Lane Edit')).toBeVisible();
+  press('Feed');
+  expect(screen.getByRole('button', { name: 'Save ' + title, pressed: true })).toBeVisible();
+});
+
+it('offers the countdown and interest action to clients before launch without starting an order', async () => {
+  phone();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-27T10:00:00-05:00'));
+  setup('/marketing-studio/social');
+  press('I’m interested');
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent('Video generation opens Jan 1');
+  expect(dialog).toHaveTextContent('I’m interested');
+  swipe(dialog, 240, 60);
+  expect(dialog).toBeInTheDocument();
+  expect(studioVideoService.catalog).not.toHaveBeenCalled();
+  expect(screen.queryByRole('link', { name: /Remix/ })).toBeNull();
+});
+
+it('enters Studio directly for a search link and keeps For you in Studio', () => {
+  setup('/marketing-studio/social?q=Willow');
+  expect(screen.getByRole('searchbox')).toHaveValue('Willow');
+  fireEvent.click(screen.getByRole('link', { name: 'Posts' }));
+  fireEvent.click(screen.getByRole('link', { name: 'For you' }));
+  expect(screen.getByRole('button', { name: 'Studio', pressed: true })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'This week' })).toBeVisible();
+});
+
+it('reserves mobile controls, the queue and vertical gestures while allowing horizontal page swipes', () => {
+  phone();
+  setup('/marketing-studio/social?view=home&listing=lane');
+  const main = screen.getByRole('main');
+  const feed = screen.getByRole('region', { name: 'Cinema feed' });
+  expect(screen.getByRole('link', { name: 'Back to dashboard' })).toHaveAttribute('href', '/dashboard');
+  expect(screen.getByRole('link', { name: 'Open calendar' })).toHaveAttribute(
+    'href',
+    '/marketing-studio/social/calendar',
+  );
+  expect(screen.queryByRole('button', { name: 'Choose media' })).toBeNull();
+  swipe(feed.querySelector('[data-cinema-rail]')!, 240, 50);
+  swipe(screen.getByRole('button', { name: 'Next feature' }), 240, 50);
+  swipe(feed, 240, 100, 195);
+  swipe(feed, 160, 260);
+  expect(feed).toBeInTheDocument();
+  fireEvent.scroll(main, { target: { scrollTop: 650 } });
+  swipe(feed, 240, 60);
+  expect(main.scrollTop).toBe(0);
+  const formats = screen.getByRole('navigation', { name: 'Social formats' });
+  expect(screen.getByRole('link', { name: 'Vertical Videos' })).toHaveAttribute(
+    'href',
+    '/marketing-studio/social?format=vertical-videos&listing=lane',
+  );
+  swipe(formats, 60, 240);
+  expect(screen.getByRole('button', { name: 'Choose media' })).toBeVisible();
+  swipe(document.querySelector('.sg-gallery')!, 60, 240);
+  expect(screen.getByRole('button', { name: 'Feed', pressed: true })).toBeVisible();
+  press('Browse Studio');
+  expect(screen.getByRole('button', { name: 'This week' })).toBeVisible();
+});
 
 it('uses one gallery route, retaining the selected listing on all four format tabs', async () => {
   setup();
@@ -132,6 +229,8 @@ it.each([true, false])(
 );
 
 it('shows the current calendar week and real designs and keeps the selected property on video links', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-27T10:00:00-05:00'));
   const scheduledAt = new Date().toISOString();
   const event = {
     id: 'post',
@@ -152,6 +251,7 @@ it('shows the current calendar week and real designs and keeps the selected prop
     updatedAt: scheduledAt,
   } as Saved;
   setup('/marketing-studio/social?view=home&listing=lane', [event, cancelled], [draft]);
+  press('Studio');
   expect(screen.getByRole('heading', { name: 'This week' })).toBeTruthy();
   expect((await screen.findByText(event.title)).closest('a')?.getAttribute('href')).toContain(
     '/calendar?date=',
@@ -186,6 +286,7 @@ it('keeps the next scheduled post and calendar links when collapsing and reopeni
     { ...next, id: 'off', title: 'Canceled post', status: 'cancelled' },
     next,
   ]);
+  press('Studio');
   const event = await screen.findByRole('link', { name: /Open house announcement/ });
   const today = screen.getByRole('link', { current: 'date' });
   const toggle = screen.getByRole('button', { name: 'This week', expanded: true });
@@ -206,12 +307,9 @@ it('keeps the next scheduled post and calendar links when collapsing and reopeni
 });
 
 it('collapses on mobile scroll and refreshes once on a vertical pull from the top', async () => {
-  vi.stubGlobal('matchMedia', () => ({
-    matches: true,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }));
+  phone();
   setup('/marketing-studio/social?view=home');
+  press('Studio');
   const main = screen.getByRole('main');
   const toggle = screen.getByRole('button', { name: 'This week' });
   await screen.findByText('No posts scheduled this week.');
@@ -243,6 +341,7 @@ it('opens the featured carousel through the existing preview, without posting or
   const create = vi.spyOn(studio, 'create').mockResolvedValue({ id: 'draft' } as Saved);
   const schedule = vi.spyOn(studio, 'schedule');
   setup('/marketing-studio/social');
+  press('Studio');
   fireEvent.click(screen.getByRole('button', { name: /Carousel.*Open house/i }));
   expect(await screen.findByRole('dialog')).toBeTruthy();
   expect(create).not.toHaveBeenCalled();

@@ -14,6 +14,10 @@ import ReelEditor from './ReelEditor';
 const session = vi.hoisted(() => ({
   user: { id: 7, role: 'editing_manager' },
   isImpersonating: false,
+  canGenerate: true,
+}));
+vi.mock('./useReelAvailability', () => ({
+  useReelAvailability: (enabled: boolean) => ({ canGenerate: enabled && session.canGenerate, checking: false }),
 }));
 const takes = vi.hoisted(() => vi.fn<(_props: unknown) => null>(() => null));
 vi.mock('./Takes', () => ({ Takes: takes }));
@@ -31,13 +35,17 @@ vi.mock('./sound', () => ({ createScore: () => ({ stop: vi.fn(), dispose: vi.fn(
 
 const listing = { id: 'lane & park', address: 'Willow Lane' } as Listing;
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-27T12:00:00-05:00'));
   session.user.role = 'editing_manager';
   session.isImpersonating = false;
+  session.canGenerate = true;
   vi.spyOn(studio, 'listing').mockResolvedValue(listing);
   vi.spyOn(media, 'approvedShowcase').mockReturnValue(undefined);
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.clearAllMocks();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -72,7 +80,7 @@ function start(home: boolean, mobile = false) {
   );
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/marketing-studio/social?listing=lane+%26+park']}>
+      <MemoryRouter initialEntries={['/marketing-studio/social?listing=lane+%26+park' + (home ? '&tab=studio' : '')]}>
         <Routes>
           <Route path="/marketing-studio/social" element={home ? social : <VerticalGallery />} />
           <Route path="/marketing-studio/reel" element={<ReelEditor onExit={noop} />} />
@@ -111,6 +119,30 @@ it.each(['editing_manager', 'superadmin'])('opens the featured continuous tour f
     listingId: listing.id,
     autoAttach: true,
   });
+});
+
+it('opens remix to clients when the Eastern time launch gate lifts', () => {
+  session.user.role = 'client';
+  vi.setSystemTime(new Date('2027-01-01T00:00:00-05:00'));
+  start(true);
+  const remix = screen.getByRole('link', { name: 'Remix One Last Light' }) as HTMLAnchorElement;
+  expect(new URL(remix.href).searchParams.get('start')).toBe('generate');
+  expect(screen.queryByText('Beta')).toBeNull();
+});
+
+it('leaves both the classic and featured tour editable when generation is unavailable', () => {
+  session.canGenerate = false;
+  localStorage.setItem('marketing-studio:ideas:7', JSON.stringify(['private-tour', 'reel-1026']));
+  start(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
+  for (const [title, template] of [['One Last Light', '1026'], ['Step inside', '0']]) {
+    const link = screen.getByRole('link', { name: 'Open editor for ' + title }) as HTMLAnchorElement;
+    const url = new URL(link.href);
+    expect(url.pathname).toBe('/marketing-studio/reel');
+    expect(url.searchParams.get('template')).toBe(template);
+    expect(url.searchParams.get('listing')).toBe(listing.id);
+    expect(url.searchParams.has('start')).toBe(false);
+  }
 });
 
 it('keeps a previously saved classic distinct from the new featured tour', async () => {

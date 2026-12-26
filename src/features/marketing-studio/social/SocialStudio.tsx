@@ -52,7 +52,21 @@ export function StudioShell({ scope }: { scope: string }) {
   return <SocialPages scope={scope} />;
 }
 
+function socialView(params: URLSearchParams) {
+  return (
+    params.get('view') ||
+    (params.has('create') || (params.has('listing') && !params.has('format'))
+      ? 'listing'
+      : socialFormats.some((k) => k === params.get('format'))
+        ? 'ideas'
+        : 'home')
+  );
+}
+
 function SocialPages({ scope }: { scope: string }) {
+  const [params] = useSearchParams();
+  const { pathname } = useLocation();
+  const gallery = pathname.replace(/\/$/, '') === root && !['listing', 'recent'].includes(socialView(params));
   const mobile = useIsMobile();
   const { data, hasNextPage, fetchNextPage, isFetching, error, refetch } = useInfiniteQuery({
     queryKey: ['social', scope, 'posts'],
@@ -79,7 +93,7 @@ function SocialPages({ scope }: { scope: string }) {
           path="*"
           element={
             <div className={styles.page}>
-              <StudioSwitcher />
+              <StudioSwitcher compact={gallery && !mobile} />
               {mobile && (
                 <Routes>
                   {Object.entries(sections).map(([path, title]) => (
@@ -150,13 +164,7 @@ function Home({
       : params.get('create') === 'carousel'
         ? 'carousel'
         : 'post';
-  const screen =
-    params.get('view') ||
-    (params.has('create') || (params.has('listing') && !params.has('format'))
-      ? 'listing'
-      : chosen
-        ? 'ideas'
-        : 'home');
+  const screen = socialView(params);
   const hub = screen === 'home';
   const requested = params.get('listing');
   function showView(view: string) {

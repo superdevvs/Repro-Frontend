@@ -34,7 +34,7 @@ type DeskActions = {
     cover?: string;
     detail?: string;
     href: string;
-    remix: boolean;
+    action?: string;
   };
 };
 
@@ -257,19 +257,20 @@ function ShootPhotos() {
 
 export function FeaturedReel({ videos, bookmark }: Pick<DeskActions, 'videos' | 'bookmark'>) {
   const { selection } = useStudioMedia();
+  const label = videos.action === 'Open editor' ? 'Open editor for ' : 'Remix ';
   return (
     <article className="sd-feature sd-film" data-reel={videos.id}>
       <Link
         to={videos.href}
-        aria-label={videos.remix ? 'Remix ' + videos.title : videos.title + ' · Browse vertical videos'}
+        aria-label={videos.action ? label + videos.title : videos.title + ' · Browse vertical videos'}
       >
         <img alt="" src={videos.cover ?? samplePhoto('sofa').url} />
         <span className="sd-chip">
           <Film size={13} />
           Reel <VideoBetaPill />
         </span>
-        <span className={videos.remix ? 'sd-play sd-remix' : 'sd-play'}>
-          {videos.remix ? <><WandSparkles size={15} /> Remix</> : <Play size={19} />}
+        <span className={videos.action ? 'sd-play sd-remix' : 'sd-play'}>
+          {videos.action ? <><WandSparkles size={15} /> {videos.action}</> : <Play size={19} />}
         </span>
         <span className="sd-cover">
           <span>{videos.label}</span>

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { CalendarDays, ChevronDown, ChevronsUpDown, FolderOpen, Images, Plus, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -34,9 +35,13 @@ type DeskHeaderProps = {
   onSearch: () => void;
   onProjects?: () => void;
   disabled?: boolean;
+  switcher?: ReactNode;
+  overlay?: boolean;
 };
 
-export function DeskHeader({ title, onCreate, createLabel, onSearch, onProjects, disabled }: DeskHeaderProps) {
+export function DeskHeader({
+  title, onCreate, createLabel, onSearch, onProjects, disabled, switcher, overlay,
+}: DeskHeaderProps) {
   const mobile = useIsMobile();
   const { openMedia, selection, restoring } = useStudioMedia();
   const count = selection.length;
@@ -48,24 +53,28 @@ export function DeskHeader({ title, onCreate, createLabel, onSearch, onProjects,
     </button>
   );
   return (
-    <header className={s.bar}>
+    <header className={s.bar} data-switcher={switcher ? 'true' : undefined} data-overlay={overlay || undefined}>
       <div className={s.top}>
         {mobile && <Link to="/dashboard" aria-label="Back to dashboard"><img src="/REPRO-HQ-icon.png" alt="" /></Link>}
-        <h1>{title}</h1>
+        <h1 className={switcher && mobile ? 'sr-only' : undefined}>{title}</h1>
+        {switcher && !mobile && <><div className={s.switcher}>{switcher}</div><DeskShoot /></>}
         <button type="button" aria-label="Search designs" title="Search designs" onClick={onSearch}>
           <Search size={18} />
         </button>
-        {mobile ? onProjects ? (
+        {switcher && mobile && <div className={s.switcher}>{switcher}</div>}
+        {mobile ? onProjects && !switcher ? (
           <button type="button" aria-label="Open projects" onClick={onProjects}><FolderOpen size={18} /></button>
         ) : (
           <Link to="/marketing-studio/social/calendar" aria-label="Open calendar"><CalendarDays size={18} /></Link>
+        ) : switcher && onProjects ? (
+          <button type="button" className={s.projects} onClick={onProjects}><FolderOpen size={16} />My designs</button>
         ) : media}
         <button type="button" className={s.create} onClick={onCreate} disabled={disabled} aria-label={createLabel}>
           <Plus size={mobile ? 18 : 16} />
           {!mobile && createLabel}
         </button>
       </div>
-      {mobile && <div className={s.shootRow}><DeskShoot />{media}</div>}
+      {mobile && !overlay && <div className={s.shootRow}><DeskShoot />{media}</div>}
     </header>
   );
 }

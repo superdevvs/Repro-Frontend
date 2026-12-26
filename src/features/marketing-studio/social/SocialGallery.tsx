@@ -1,6 +1,6 @@
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useVideoBeta } from '@/features/studio-video/VideoBeta';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type Touch, type TouchEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Bookmark,
@@ -17,6 +17,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DeskHeader } from '../DeskHeader';
 import { reelRoute } from '../reels/reelRoute';
+import { useReelAvailability } from '../reels/useReelAvailability';
 import reviewedFilms from '../reels/reviewedFilms.json';
 import { useStudioMedia } from '../media';
 import { describeError, designListing, packDesign, root, studio } from './studioApi';
@@ -30,6 +31,7 @@ import {
 } from './templateArt';
 import { listingIdea } from './listingTemplate';
 import { IdeaCanvas } from './IdeaCanvas';
+import { CinemaFeed } from './CinemaFeed';
 import { FeaturedReel, RecentDesigns, SocialDesk, type SocialOverview } from './SocialDesk';
 import './gallery.css';
 
@@ -75,7 +77,8 @@ function favoriteIds(key: string): string[] {
 }
 export function SocialGallery({ scope, format, blank, listing, recent, desk }: Props) {
   const mobile = useIsMobile();
-  const { tester } = useVideoBeta();
+  const { tester, locked } = useVideoBeta();
+  const canRemix = tester || !locked;
   const [params] = useSearchParams();
   const [searching, toggle] = useState(() => !!params.get('q'));
   const navigate = useNavigate();
@@ -105,13 +108,57 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
     [format, home],
   );
   const selectedListing = selection.find((item) => item.listingId)?.listingId || params.get('listing');
-  function path(id: GalleryFormat | 'home') {
+  const feed = home && params.get('tab') !== 'studio' && !params.get('q');
+  const { canGenerate } = useReelAvailability(canRemix && home && !feed);
+  const swipeStart = useRef<Touch>();
+  const panel = useRef<HTMLDivElement>(null);
+  function path(id: GalleryFormat | 'home', showFeed = false) {
     const next = new URLSearchParams();
     if (id !== 'home') next.set('format', id);
-    else if (selectedListing) next.set('view', 'home');
+    else {
+      if (!showFeed) next.set('tab', 'studio');
+      if (selectedListing) next.set('view', 'home');
+    }
     if (selectedListing) next.set('listing', selectedListing);
     return root + (next.size ? '?' + next : '');
   }
+  function switchView(toFeed: boolean) {
+    if (toFeed === feed) return;
+    const scroller = panel.current?.closest('main');
+    if (scroller) scroller.scrollTop = 0;
+    navigate(path('home', toFeed), { replace: true });
+  }
+  // Keep vertical pull-to-refresh and the Up next rail independent of page swipes.
+  const swipe =
+    mobile && !preview
+      ? {
+          onTouchStart(event: TouchEvent) {
+            const target = event.target as Element;
+            const touch = event.touches[0];
+            swipeStart.current =
+              event.touches.length === 1 &&
+              touch.clientX > 20 &&
+              touch.clientX < window.innerWidth - 20 &&
+              !target.closest(
+                '[data-cinema-rail], [data-cinema-no-swipe], [role="dialog"], [role="slider"], form, input, select, textarea, [contenteditable], .sd-bar, .sg-options, .cf-tools, .cf-next, .cf-corner, .cf-bookmark, .cf-use',
+              )
+                ? touch
+                : undefined;
+          },
+          onTouchCancel() {
+            swipeStart.current = undefined;
+          },
+          onTouchEnd(event: TouchEvent) {
+            const start = swipeStart.current;
+            swipeStart.current = undefined;
+            const end = event.changedTouches[0];
+            if (!start || !end || event.touches.length || start.identifier !== end.identifier) return;
+            const dx = end.clientX - start.clientX;
+            const dy = end.clientY - start.clientY;
+            if (Math.abs(dx) >= 58 && Math.abs(dx) > Math.abs(dy) * 1.6) switchView(dx > 0);
+          },
+        }
+      : {};
   const categories = [...new Set(available.map((i) => i.group))];
   const matched = available.filter(
     (i) =>
@@ -201,38 +248,39 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
       </button>
     );
   }
-  // Keep the original bookmark tied to the four-shot classic, even for staff.
+  // Keep the original bookmark tied to the six-scene classic, even for staff.
+  const action = canGenerate ? 'Remix' : 'Open editor';
   const classic = {
     id: 'private-tour',
     title: 'Step inside',
     label: 'A private tour',
-    href: tester ? reelRoute(0, selectedListing, { generate: true }) : path('vertical-videos'),
-    remix: tester,
+    href: canRemix ? reelRoute(0, selectedListing, { generate: canGenerate }) : path('vertical-videos'),
+    action: canRemix ? action : undefined,
   };
-  const staffTour = {
+  const featuredTour = {
     id: 'reel-1026',
     title: 'One Last Light',
     label: 'Continuous tour',
     cover: '/studio-video/verticals/26.jpg',
     detail: '6 scenes · 30 sec · 9:16',
-    href: reelRoute(1026, selectedListing, { film: reviewedFilms[1026]?.[0]?.sha256, generate: true }),
-    remix: true,
+    href: reelRoute(1026, selectedListing, { film: reviewedFilms[1026]?.[0]?.sha256, generate: canGenerate }),
+    action,
   };
-  const featuredVideos = tester ? [staffTour, classic] : [classic];
-  const matchingVideos = home && !category
-    ? featuredVideos.filter(
-        (video) =>
-          (!saved || favorites.includes(video.id)) &&
-          ('reel ' + video.title + ' ' + video.label + ' vertical video')
-            .toLowerCase()
-            .includes(search.trim().toLowerCase()),
-      )
-    : [];
+  const featuredVideos = canRemix ? [featuredTour, classic] : [classic];
+  const matchingVideos =
+    home && !category
+      ? featuredVideos.filter(
+          (video) =>
+            (!saved || favorites.includes(video.id)) &&
+            ('reel ' + video.title + ' ' + video.label + ' vertical video')
+              .toLowerCase()
+              .includes(search.trim().toLowerCase()),
+        )
+      : [];
   const grid = (
     <div className="sg-grid">
-      {!overview && matchingVideos.map((video) => (
-        <FeaturedReel key={video.id} videos={video} bookmark={bookmark} />
-      ))}
+      {!overview &&
+        matchingVideos.map((video) => <FeaturedReel key={video.id} videos={video} bookmark={bookmark} />)}
       {visible.map((idea) => (
         <article key={idea.id}>
           <button className="sg-card" onClick={() => open(idea)}>
@@ -259,195 +307,231 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
         title="Social Studio"
         createLabel="Create"
         onCreate={blank}
+        overlay={mobile && feed}
+        onProjects={recent}
+        switcher={
+          <div className="sd-views" role="group" aria-label="Social Studio views">
+            <button type="button" aria-pressed={feed} onClick={() => switchView(true)}>
+              Feed
+            </button>
+            <button type="button" aria-pressed={!feed} onClick={() => switchView(false)}>
+              Studio
+            </button>
+          </div>
+        }
         onSearch={() => {
-          if (searching) reset();
-          toggle(!searching);
+          if (feed) switchView(false);
+          if (!feed && searching) reset();
+          toggle(feed || !searching);
         }}
       />
-      <div className="sd-bar">
-        <nav aria-label="Social formats">
-          {tabs.map(([id, label]) => (
-            <Link
-              key={id}
-              to={path(id)}
-              aria-current={id === format ? 'page' : undefined}
-              aria-label={id === 'vertical-videos' ? 'Vertical Videos' : undefined}
-              onClick={() => {
-                reset();
-                toggle(false);
-              }}
-            >
-              {mobile && id === 'home' ? 'All' : label}
-            </Link>
-          ))}
-        </nav>
-        <div className="sd-actions">
-          {mobile && !saved && (
-            <button onClick={recent} aria-label="My designs">
-              <FolderOpen size={17} />
-            </button>
-          )}
-          {(!mobile || saved) && (
-            <button aria-label="Saved" aria-pressed={saved} onClick={() => showSaved(!saved)}>
-              <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
-              {!mobile && 'Saved'}
-            </button>
-          )}
-          <button aria-label="Filters and more" aria-expanded={searching} onClick={() => toggle(!searching)}>
-            <SlidersHorizontal size={17} />
-          </button>
-        </div>
-      </div>
-      <section className="sg-gallery" data-format={format}>
-        {(searching || category || search || (!mobile && !home)) && (
-          <div className="sg-options">
-            <label>
-              <Search size={17} />
-              <input
-                type="search"
-                autoFocus={searching}
-                placeholder="Search ideas"
-                aria-label="Search ideas"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  expand(20);
-                }}
-              />
-            </label>
-            {sizes}
-            <select
-              aria-label="All categories"
-              value={category}
-              onChange={(e) => {
-                filter(e.target.value);
-                expand(20);
-              }}
-            >
-              <option value="">All categories</option>
-              {categories.map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </select>
-            {mobile && !saved && (
-              <button className="sg-save" onClick={() => showSaved(true)}>
-                <Bookmark size={15} />
-                Saved
-              </button>
-            )}
-            {(search || category) && (
-              <button className="sg-save" onClick={reset}>
-                Clear
-              </button>
-            )}
-          </div>
-        )}
-        {searching && (
-          <div className="sd-shortcuts">
-            <button onClick={listing}>From a listing</button>
-            <button onClick={blank}>Start from scratch</button>
-            {mobile && (
-              <>
-                <Link to={root + '/calendar'}>Calendar</Link>
-                <Link to={root + '/automations'}>Automations</Link>
-                <Link to={root + '/accounts'}>Accounts</Link>
-              </>
-            )}
-          </div>
-        )}
-        {notice && <p role="status">{notice}</p>}
-        {home && search.trim() && !saved && <RecentDesigns desk={desk} recent={recent} query={search} />}
-        {overview ? (
-          <SocialDesk
-            desk={desk}
+      <div ref={panel} className={feed ? 'sd-cinema' : 'sd-studio'} {...swipe}>
+        {feed ? (
+          <CinemaFeed
+            listing={selectedListing || undefined}
+            scope={scope}
             open={open}
-            recent={recent}
-            bookmark={bookmark}
-            videos={featuredVideos[0]}
-            post={post}
-            carousel={openHouse}
-            postsPath={path('post')}
-          >
-            {grid}
-          </SocialDesk>
-        ) : !matched.length && !matchingVideos.length ? (
-          <div className="sg-empty">
-            <h2>{saved ? 'No saved ideas here yet' : 'No matching ideas'}</h2>
-            <p>{saved ? 'Bookmark an idea to find it here.' : 'Try another search or category.'}</p>
-            <button onClick={reset}>Show all ideas</button>
-          </div>
+            favorites={favorites}
+            favorite={favorite}
+            previewOpen={!!preview}
+            canRemix={canRemix}
+            onStudio={() => switchView(false)}
+          />
         ) : (
-          grid
-        )}
-        {!overview && matched.length > limit && (
-          <button className="sg-more" onClick={() => expand(limit + 20)}>
-            Show more ideas · {matched.length - limit} left
-          </button>
-        )}
-        <Dialog
-          open={!!preview}
-          onOpenChange={(v) => {
-            if (!v && !saving) show(undefined);
-          }}
-        >
-          {preview && (
-            <DialogContent className="sg-dialog">
-              <div className="sg-stage">
-                <IdeaCanvas large design={draft?.design ?? sample!} index={page} />
-                {preview.pages.length > 1 && (
-                  <div className="sg-pagination">
-                    <button aria-label="Previous page" disabled={!page} onClick={() => go(page - 1)}>
-                      <ChevronLeft size={18} />
-                    </button>
-                    {page + 1} / {preview.pages.length}
-                    <button
-                      aria-label="Next page"
-                      disabled={page === preview.pages.length - 1}
-                      onClick={() => go(page + 1)}
-                    >
-                      <ChevronRight size={18} />
-                    </button>
-                  </div>
+          <>
+            <div className="sd-bar">
+              <nav aria-label="Social formats">
+                {tabs.map(([id, label]) => (
+                  <Link
+                    key={id}
+                    to={path(id)}
+                    aria-current={id === format ? 'page' : undefined}
+                    aria-label={id === 'vertical-videos' ? 'Vertical Videos' : undefined}
+                    onClick={() => {
+                      reset();
+                      toggle(false);
+                    }}
+                  >
+                    {mobile && id === 'home' ? 'All' : label}
+                  </Link>
+                ))}
+              </nav>
+              <div className="sd-actions">
+                {mobile && !saved && (
+                  <button onClick={recent} aria-label="My designs">
+                    <FolderOpen size={17} />
+                  </button>
                 )}
-              </div>
-              <div className="sg-details">
-                <small>
-                  {preview.group} · {preview.pages.length === 1 ? '1 page' : preview.pages.length + ' pages'}
-                </small>
-                <DialogTitle>{draft?.idea?.title ?? preview.title}</DialogTitle>
-                <DialogDescription>
-                  {draft?.idea ? 'Preview with your photos in the order you chose.' : preview.description}
-                </DialogDescription>
-                {sizes}
-                <button disabled={saving} onClick={() => openMedia({ max: preview.pages.length })}>
-                  <Images size={16} />
-                  {selection.length ? 'Change photos' : 'Choose photos'}
+                {(!mobile || saved) && (
+                  <button aria-label="Saved" aria-pressed={saved} onClick={() => showSaved(!saved)}>
+                    <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
+                    {!mobile && 'Saved'}
+                  </button>
+                )}
+                <button
+                  aria-label="Filters and more"
+                  aria-expanded={searching}
+                  onClick={() => toggle(!searching)}
+                >
+                  <SlidersHorizontal size={17} />
                 </button>
-                {selection.length ? (
-                  <div className="sg-selection">
-                    {selection.slice(0, Math.min(preview.pages.length, 5)).map((item) => (
-                      <img key={item.id} alt={item.name} src={item.thumbnail || item.url} />
+              </div>
+            </div>
+            <section className="sg-gallery" data-format={format}>
+              {(searching || category || search || (!mobile && !home)) && (
+                <div className="sg-options">
+                  <label>
+                    <Search size={17} />
+                    <input
+                      type="search"
+                      autoFocus={searching}
+                      placeholder="Search ideas"
+                      aria-label="Search ideas"
+                      value={search}
+                      onChange={(e) => {
+                        setSearch(e.target.value);
+                        expand(20);
+                      }}
+                    />
+                  </label>
+                  {sizes}
+                  <select
+                    aria-label="All categories"
+                    value={category}
+                    onChange={(e) => {
+                      filter(e.target.value);
+                      expand(20);
+                    }}
+                  >
+                    <option value="">All categories</option>
+                    {categories.map((k) => (
+                      <option key={k}>{k}</option>
                     ))}
-                    <button aria-label="Clear selection" onClick={clearMedia}>
-                      <X size={14} />
+                  </select>
+                  {mobile && !saved && (
+                    <button className="sg-save" onClick={() => showSaved(true)}>
+                      <Bookmark size={15} />
+                      Saved
                     </button>
-                  </div>
-                ) : null}
-                <p>
-                  {draft?.idea
-                    ? 'Check the wording, listing status and tour details before sharing.'
-                    : 'This design uses sample photos. Check the sample text and property details before sharing.'}
-                </p>
-                {error && <p role="alert">{error}</p>}
-                <button className="sg-primary" disabled={saving || restoring} onClick={() => void create()}>
-                  <Check size={16} />
-                  {saving ? 'Creating design…' : 'Use this template'}
+                  )}
+                  {(search || category) && (
+                    <button className="sg-save" onClick={reset}>
+                      Clear
+                    </button>
+                  )}
+                </div>
+              )}
+              {searching && (
+                <div className="sd-shortcuts">
+                  <button onClick={listing}>From a listing</button>
+                  <button onClick={blank}>Start from scratch</button>
+                  {mobile && (
+                    <>
+                      <Link to={root + '/calendar'}>Calendar</Link>
+                      <Link to={root + '/automations'}>Automations</Link>
+                      <Link to={root + '/accounts'}>Accounts</Link>
+                    </>
+                  )}
+                </div>
+              )}
+              {notice && <p role="status">{notice}</p>}
+              {home && search.trim() && !saved && (
+                <RecentDesigns desk={desk} recent={recent} query={search} />
+              )}
+              {overview ? (
+                <SocialDesk
+                  desk={desk}
+                  open={open}
+                  recent={recent}
+                  bookmark={bookmark}
+                  videos={featuredVideos[0]}
+                  post={post}
+                  carousel={openHouse}
+                  postsPath={path('post')}
+                >
+                  {grid}
+                </SocialDesk>
+              ) : !matched.length && !matchingVideos.length ? (
+                <div className="sg-empty">
+                  <h2>{saved ? 'No saved ideas here yet' : 'No matching ideas'}</h2>
+                  <p>{saved ? 'Bookmark an idea to find it here.' : 'Try another search or category.'}</p>
+                  <button onClick={reset}>Show all ideas</button>
+                </div>
+              ) : (
+                grid
+              )}
+              {!overview && matched.length > limit && (
+                <button className="sg-more" onClick={() => expand(limit + 20)}>
+                  Show more ideas · {matched.length - limit} left
                 </button>
-              </div>
-            </DialogContent>
-          )}
-        </Dialog>
-      </section>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+      <Dialog
+        open={!!preview}
+        onOpenChange={(v) => {
+          if (!v && !saving) show(undefined);
+        }}
+      >
+        {preview && (
+          <DialogContent className="sg-dialog">
+            <div className="sg-stage">
+              <IdeaCanvas large design={draft?.design ?? sample!} index={page} />
+              {preview.pages.length > 1 && (
+                <div className="sg-pagination">
+                  <button aria-label="Previous page" disabled={!page} onClick={() => go(page - 1)}>
+                    <ChevronLeft size={18} />
+                  </button>
+                  {page + 1} / {preview.pages.length}
+                  <button
+                    aria-label="Next page"
+                    disabled={page === preview.pages.length - 1}
+                    onClick={() => go(page + 1)}
+                  >
+                    <ChevronRight size={18} />
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="sg-details">
+              <small>
+                {preview.group} · {preview.pages.length === 1 ? '1 page' : preview.pages.length + ' pages'}
+              </small>
+              <DialogTitle>{draft?.idea?.title ?? preview.title}</DialogTitle>
+              <DialogDescription>
+                {draft?.idea ? 'Preview with your photos in the order you chose.' : preview.description}
+              </DialogDescription>
+              {sizes}
+              <button disabled={saving} onClick={() => openMedia({ max: preview.pages.length })}>
+                <Images size={16} />
+                {selection.length ? 'Change photos' : 'Choose photos'}
+              </button>
+              {selection.length ? (
+                <div className="sg-selection">
+                  {selection.slice(0, Math.min(preview.pages.length, 5)).map((item) => (
+                    <img key={item.id} alt={item.name} src={item.thumbnail || item.url} />
+                  ))}
+                  <button aria-label="Clear selection" onClick={clearMedia}>
+                    <X size={14} />
+                  </button>
+                </div>
+              ) : null}
+              <p>
+                {draft?.idea
+                  ? 'Check the wording, listing status and tour details before sharing.'
+                  : 'This design uses sample photos. Check the sample text and property details before sharing.'}
+              </p>
+              {error && <p role="alert">{error}</p>}
+              <button className="sg-primary" disabled={saving || restoring} onClick={() => void create()}>
+                <Check size={16} />
+                {saving ? 'Creating design…' : 'Use this template'}
+              </button>
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
     </>
   );
 }
