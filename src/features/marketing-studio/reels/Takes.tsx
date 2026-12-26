@@ -118,7 +118,7 @@ export function Takes({
   const [busy, setBusy] = useState(false);
   const [checkingPortrait, setCheckingPortrait] = useState(false);
   const [error, fail] = useState('');
-  const [all, setAll] = useState(autoAttach || !!card);
+  const [all, setAll] = useState(autoAttach || (!!card && canFilmContinuous(recipe)));
   const supported = !!catalog?.creation?.continuousReel && canFilmContinuous(recipe);
   const continuous = all && supported;
   const needsPlan = needsFloorplan(recipe.id);

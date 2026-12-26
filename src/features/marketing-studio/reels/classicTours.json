@@ -1,0 +1,602 @@
+[
+  {
+    "id": 0,
+    "orderId": 1089,
+    "description": "Your first minute with the keys, squeezed into thirty seconds. The tour ends by turning back toward the next person through the door.",
+    "check": "Use an open entrance and a connected route to the brightest gathering spot. Keep the same time of day and a natural walking height.",
+    "beats": [
+      {
+        "asset": "frontPorch",
+        "motion": "Push in",
+        "caption": "The keys are yours.",
+        "shot": "Start outside the already open front door. Catch the daylight reflected in the handle and drift past it toward the hall.",
+        "sec": 4
+      },
+      {
+        "asset": "foyer",
+        "motion": "Glide",
+        "caption": "Where do you go first?",
+        "shot": "Cross the threshold. Let the near doorframe slide behind the camera as the first room opens up.",
+        "sec": 4
+      },
+      {
+        "asset": "living",
+        "motion": "Arc right",
+        "caption": "Find a spot for the sofa.",
+        "shot": "Trace the long edge of the seating area. Turn naturally toward the opening into the dining space.",
+        "sec": 5
+      },
+      {
+        "asset": "dining",
+        "motion": "Track",
+        "caption": "Then a spot for everybody.",
+        "shot": "Travel along the table or the edge of the dining area. Keep its connection to the kitchen visible.",
+        "sec": 5
+      },
+      {
+        "asset": "kitchen",
+        "motion": "Pan left",
+        "caption": "Someone has to put the kettle on.",
+        "shot": "Circle the worktop at waist height and turn to face back toward the living space.",
+        "sec": 6
+      },
+      {
+        "asset": "living",
+        "motion": "Ease back",
+        "caption": "Who gets the spare key?",
+        "shot": "Move back into the brightest corner, facing the way we came. Hold the view as if waiting for someone to walk in.",
+        "sec": 6
+      }
+    ]
+  },
+  {
+    "id": 1,
+    "orderId": 1090,
+    "description": "Imagine the first evening in an empty living room. One small change at a time turns it into a reading nook.",
+    "check": "Virtual staging concept. Choose empty views of the same room, keeping doors and windows registered. Furnishings are illustrative. Each piece stays once placed. Keep paths clear.",
+    "beats": [
+      {
+        "asset": "living",
+        "motion": "Push in",
+        "caption": "Virtual staging. Start with a blank corner.",
+        "shot": "Enter the empty room with the brightest corner framed between two fixed architectural edges.",
+        "sec": 4
+      },
+      {
+        "asset": "living",
+        "motion": "Slide",
+        "caption": "First, a place to land.",
+        "shot": "Track gently to the right as a single woven rug unrolls flat on the bare floor, clear of the door.",
+        "sec": 5
+      },
+      {
+        "asset": "living",
+        "motion": "Arc left",
+        "caption": "Make room for one more chapter.",
+        "shot": "Let a low reading chair glide in from the side and settle on the rug, facing the light.",
+        "sec": 5
+      },
+      {
+        "asset": "living",
+        "motion": "Tilt down",
+        "caption": "Somewhere to set the tea.",
+        "shot": "Lower the lens as a small side table rolls into place beside the chair. Leave a gap between them.",
+        "sec": 5
+      },
+      {
+        "asset": "living",
+        "motion": "Tilt up",
+        "caption": "Keep the light on.",
+        "shot": "Follow a slim floor lamp from base to shade as it eases into position behind the chair and glows softly.",
+        "sec": 5
+      },
+      {
+        "asset": "living",
+        "motion": "Pull back",
+        "caption": "That empty corner has plans tonight.",
+        "shot": "Back toward the entrance, keeping the complete virtual arrangement and original walls in view. Rest on the newly lit corner.",
+        "sec": 6
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "orderId": 1091,
+    "description": "Follow the last patch of sunlight until the windows become the brightest part of the house.",
+    "check": "Use the same front elevation. Hold rooflines, landscaping and window spacing fixed. Twilight advances steadily and only existing fixtures light up.",
+    "beats": [
+      {
+        "asset": "facade",
+        "motion": "Push in",
+        "caption": "Watch the upstairs light.",
+        "shot": "Frame the whole house in late afternoon. Single out a high window in the composition without zooming.",
+        "sec": 4
+      },
+      {
+        "asset": "facade",
+        "motion": "Slide",
+        "caption": "First the shadows get longer.",
+        "shot": "Track along the walk as one shadow stretches across the ground in the same direction.",
+        "sec": 5
+      },
+      {
+        "asset": "frontPorch",
+        "motion": "Glide",
+        "caption": "The front steps go quiet.",
+        "shot": "Reach the porch while the last sunlight leaves the paving. Preserve the direction of the shadow.",
+        "sec": 5
+      },
+      {
+        "asset": "frontPorch",
+        "motion": "Tilt up",
+        "caption": "Then the porch takes over.",
+        "shot": "Move up the door surround as an existing entry light warms gradually against blue ambient light.",
+        "sec": 5
+      },
+      {
+        "asset": "facade",
+        "motion": "Pull back",
+        "caption": "Look up again.",
+        "shot": "Back down the same walk and tilt toward the original window. A warm interior glow becomes visible.",
+        "sec": 5
+      },
+      {
+        "asset": "dusk",
+        "motion": "Settle",
+        "caption": "That’s the welcome home shot.",
+        "shot": "Return smoothly to the opening composition at dusk and let the lit facade breathe. Hold the sky at blue hour.",
+        "sec": 6
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "orderId": 1092,
+    "description": "An aerial arrival gets lower and lower until a small visitor waiting at the door takes over the frame.",
+    "check": "Use an unobstructed aerial descent on the entry side and real street, garden and door views. One small sparrow remains perched beside the entrance with a believable contact shadow.",
+    "beats": [
+      {
+        "asset": "aerial",
+        "motion": "Descend",
+        "caption": "Can you spot the welcoming committee?",
+        "shot": "Open high enough to see the whole property and locate the front path. Begin a gentle descent outside the roofline.",
+        "sec": 4
+      },
+      {
+        "asset": "aerial",
+        "motion": "Float forward",
+        "caption": "Look on the entrance side.",
+        "shot": "Keep the front of the house centered and pass through clear air toward the open space above the approach.",
+        "sec": 5
+      },
+      {
+        "asset": "facade",
+        "motion": "Level out",
+        "caption": "A little lower.",
+        "shot": "Level at the height of the porch roof, still outside it. Carry the same direction toward the front path.",
+        "sec": 5
+      },
+      {
+        "asset": "garden",
+        "motion": "Descend",
+        "caption": "Smaller than you think.",
+        "shot": "Skim above the near edge of the path. A tiny sparrow is just discernible on the ground by the entrance.",
+        "sec": 5
+      },
+      {
+        "asset": "frontPorch",
+        "motion": "Drift closer",
+        "caption": "There’s our host.",
+        "shot": "Slow to sparrow height. Keep the bird perched in the same spot as its feathers stir and it tilts its head.",
+        "sec": 5
+      },
+      {
+        "asset": "frontPorch",
+        "motion": "Tilt up",
+        "caption": "No appointment necessary for this guest.",
+        "shot": "Let the sparrow look toward the door. Ease up and back enough to include it at the bottom of the full entry view.",
+        "sec": 6
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "orderId": 1093,
+    "description": "Two connected spaces compete for the best seat in the house. Choose a side from the shared doorway.",
+    "check": "Use two adjacent sitting areas with real sightlines. Show option A and B sequentially from the same threshold. Keep both rooms at a common scale.",
+    "beats": [
+      {
+        "asset": "foyer",
+        "motion": "Glide",
+        "caption": "You get first pick. A or B?",
+        "shot": "Approach a point where two spaces meet, leaving a glimpse of each at opposite edges.",
+        "sec": 4
+      },
+      {
+        "asset": "living",
+        "motion": "Pan left",
+        "caption": "A. Right in the conversation.",
+        "shot": "Turn left toward the living space and drift to the near side of the seating area.",
+        "sec": 5
+      },
+      {
+        "asset": "living",
+        "motion": "Push in",
+        "caption": "Close enough to hear every story.",
+        "shot": "Settle briefly at seated eye level, then back toward the same doorway.",
+        "sec": 5
+      },
+      {
+        "asset": "dining",
+        "motion": "Pan right",
+        "caption": "B. Close to the snacks.",
+        "shot": "Turn through the shared opening in one sweep to find the dining seats.",
+        "sec": 5
+      },
+      {
+        "asset": "dining",
+        "motion": "Arc right",
+        "caption": "A front row seat for dessert.",
+        "shot": "Arc around the closest chair at the table and point back toward the first room.",
+        "sec": 5
+      },
+      {
+        "asset": "foyer",
+        "motion": "Ease back",
+        "caption": "A or B? Call your seat.",
+        "shot": "Return to the original junction and hold the two spaces together. Leave the center clear for the vote caption.",
+        "sec": 6
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "orderId": 1094,
+    "description": "Take a sound-led walk through a quiet home. A few small sounds lead the way to a favorite window.",
+    "check": "Use connected rooms and a window looking outside. Keep a quiet bed of natural room tone, soft footsteps and spatially consistent outdoor sound. No added dialogue.",
+    "beats": [
+      {
+        "asset": "foyer",
+        "motion": "Glide",
+        "caption": "Turn the sound up just a little.",
+        "shot": "Float over the entry floor. Let the first soft footfall hang in the room as the doorframe recedes.",
+        "sec": 4
+      },
+      {
+        "asset": "living",
+        "motion": "Track",
+        "caption": "Hear the room open up?",
+        "shot": "Ease into the wider living area, letting the footsteps take on the softer sound of the actual floor.",
+        "sec": 5
+      },
+      {
+        "asset": "dining",
+        "motion": "Slide",
+        "caption": "Follow the quiet.",
+        "shot": "Pass along the edge of the dining surface while the outdoor sound grows a little clearer.",
+        "sec": 5
+      },
+      {
+        "asset": "kitchen",
+        "motion": "Drift closer",
+        "caption": "A pause by the counter.",
+        "shot": "Skim the near edge of the worktop. Slow the footsteps to a stop and listen to the low room tone.",
+        "sec": 5
+      },
+      {
+        "asset": "window",
+        "motion": "Tilt up",
+        "caption": "There it is.",
+        "shot": "Tilt up from the sill to the view. Bring a distant bird call gently into focus with the garden beyond.",
+        "sec": 5
+      },
+      {
+        "asset": "window",
+        "motion": "Hold",
+        "caption": "Thirty seconds away from everything.",
+        "shot": "Let the breeze move only the foliage visible outside. Settle into the window view as the sound recedes.",
+        "sec": 6
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "orderId": 1095,
+    "description": "An architectural sketch fills in one line at a time before the finished facade takes its place.",
+    "check": "Illustrative build concept only. Match a single real facade from one camera axis. Use temporary fine linework over the photograph, never reconstruct unseen floors or change the building.",
+    "beats": [
+      {
+        "asset": "facade",
+        "motion": "Ease forward",
+        "caption": "Imagine the first pencil line.",
+        "shot": "Start with the house in view and a subtle pencil illustration tracing its base on the same perspective plane.",
+        "sec": 4
+      },
+      {
+        "asset": "facade",
+        "motion": "Tilt up",
+        "caption": "Find the outline.",
+        "shot": "Rise toward the roof edge as a thin line follows the existing roof profile. Keep all drawn marks attached to real edges.",
+        "sec": 5
+      },
+      {
+        "asset": "facade",
+        "motion": "Trace",
+        "caption": "Now give it windows.",
+        "shot": "A single tracing line travels along the true window frames. Keep their dimensions unchanged underneath.",
+        "sec": 5
+      },
+      {
+        "asset": "frontPorch",
+        "motion": "Push in",
+        "caption": "Give it a front door.",
+        "shot": "Travel toward the entrance as the pencil line finds the edge of the real door and follows its surround.",
+        "sec": 5
+      },
+      {
+        "asset": "frontPorch",
+        "motion": "Glide back",
+        "caption": "One last stroke.",
+        "shot": "Retreat along the same axis. Let the sketch marks lift away gradually, leaving the actual textures untouched.",
+        "sec": 5
+      },
+      {
+        "asset": "facade",
+        "motion": "Settle",
+        "caption": "From a line to a home.",
+        "shot": "Reach a full view with just the finished house visible, matching the initial framing precisely.",
+        "sec": 6
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "orderId": 1096,
+    "description": "Three visual clues invite a price guess before the viewer checks the active listing.",
+    "check": "Use verified listing photos of one home. Keep numbers and valuations out of the image. The editor can add an approved current asking price to the closing caption.",
+    "beats": [
+      {
+        "asset": "facade",
+        "motion": "Approach",
+        "caption": "Guess the asking price.",
+        "shot": "Frame the entire frontage, then head along the actual approach toward the open door.",
+        "sec": 4
+      },
+      {
+        "asset": "foyer",
+        "motion": "Glide",
+        "caption": "Three clues before you guess.",
+        "shot": "Move inside without breaking stride and turn to show the width of the main room.",
+        "sec": 4
+      },
+      {
+        "asset": "living",
+        "motion": "Pan right",
+        "caption": "Clue one. The living space.",
+        "shot": "Follow the longest visible wall to the next opening and show the seating area at a realistic scale.",
+        "sec": 6
+      },
+      {
+        "asset": "kitchen",
+        "motion": "Track",
+        "caption": "Clue two. The finishes.",
+        "shot": "Take the opening into the kitchen and lower the lens toward the edge of the worktop to show its actual finish.",
+        "sec": 5
+      },
+      {
+        "asset": "dining",
+        "motion": "Tilt up",
+        "caption": "Clue three. The outlook.",
+        "shot": "Trace the dining area to the nearest window and lift to the actual view beyond.",
+        "sec": 5
+      },
+      {
+        "asset": "window",
+        "motion": "Ease back",
+        "caption": "Lock it in. Check the listing.",
+        "shot": "Back away enough to frame the window with the room. Keep the shot still for the closing caption.",
+        "sec": 6
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "orderId": 1097,
+    "description": "A small dog conducts a very serious inspection and eventually chooses a sunny patch for a nap.",
+    "check": "One small wiry brown terrier with a white chest and plain blue collar. Keep four paws planted in sequence, a consistent shadow and natural ears. Follow real open doorways on one level.",
+    "beats": [
+      {
+        "asset": "frontPorch",
+        "motion": "Follow",
+        "caption": "Our agent works for treats.",
+        "shot": "Start low outside the open door. The terrier glances back once, then heads inside at a brisk walk.",
+        "sec": 4
+      },
+      {
+        "asset": "foyer",
+        "motion": "Track",
+        "caption": "First, the sniff test.",
+        "shot": "Keep the dog in profile as it lowers its nose to the entry floor, pauses and resumes walking.",
+        "sec": 5
+      },
+      {
+        "asset": "living",
+        "motion": "Glide",
+        "caption": "Plenty of room for zoomies.",
+        "shot": "Follow just behind its shoulder as it rounds the near end of the sofa, paws contacting the floor.",
+        "sec": 5
+      },
+      {
+        "asset": "kitchen",
+        "motion": "Arc",
+        "caption": "Kitchen inspection takes priority.",
+        "shot": "Arc with the dog through the kitchen opening. It sniffs the base cabinets and turns toward the light.",
+        "sec": 5
+      },
+      {
+        "asset": "dining",
+        "motion": "Lower",
+        "caption": "One more important test.",
+        "shot": "Stay at paw height as the dog trots toward a patch of light beside the dining area.",
+        "sec": 5
+      },
+      {
+        "asset": "window",
+        "motion": "Ease back",
+        "caption": "Nap spot approved.",
+        "shot": "The terrier turns once, folds its legs under itself and settles by the window. Ease back to include the peaceful room.",
+        "sec": 6
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "orderId": 1098,
+    "description": "A viewer asks whether the kitchen feels connected to the rest of the house. Answer with one uninterrupted walk.",
+    "check": "Use the actual route from the living space to the kitchen. Show walls and thresholds honestly. Avoid implying an open layout or a sightline that the photos do not support.",
+    "beats": [
+      {
+        "asset": "living",
+        "motion": "Hold",
+        "caption": "“How far is the kitchen?”",
+        "shot": "Open at seated height at one end of the living room, facing the way out.",
+        "sec": 4
+      },
+      {
+        "asset": "living",
+        "motion": "Rise",
+        "caption": "Let’s walk it.",
+        "shot": "Rise to standing height and start toward the nearest real doorway. Keep the path in front of us.",
+        "sec": 5
+      },
+      {
+        "asset": "foyer",
+        "motion": "Turn",
+        "caption": "Here’s the turn.",
+        "shot": "Follow the natural bend of the connecting passage, preserving every doorway and wall edge.",
+        "sec": 5
+      },
+      {
+        "asset": "dining",
+        "motion": "Glide",
+        "caption": "Past the table…",
+        "shot": "Walk beside the dining area at the same pace and show the kitchen entrance ahead.",
+        "sec": 5
+      },
+      {
+        "asset": "kitchen",
+        "motion": "Approach",
+        "caption": "And here’s the counter.",
+        "shot": "Approach the nearest work surface, slowing as its edge enters the foreground.",
+        "sec": 5
+      },
+      {
+        "asset": "kitchen",
+        "motion": "Pan back",
+        "caption": "Now look back the other way.",
+        "shot": "Turn gently to show the actual view back along the route, stopping at whatever wall or opening is really there.",
+        "sec": 6
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "orderId": 1199,
+    "description": "A rhythm challenge filmed in one movement. Real steps and a run of repeating edges provide the beat.",
+    "check": "Use repeating physical lines in one connected space. Each visual accent comes from a foreground edge passing the lens. Use natural footsteps and room sound only.",
+    "beats": [
+      {
+        "asset": "foyer",
+        "motion": "Track",
+        "caption": "Count the beats with me.",
+        "shot": "Catch two measured footfalls as we pass the entrance, with a door edge moving across the side of frame.",
+        "sec": 4
+      },
+      {
+        "asset": "living",
+        "motion": "Slide",
+        "caption": "One. The doorway.",
+        "shot": "Travel sideways through the opening into the living space and keep the same pace.",
+        "sec": 5
+      },
+      {
+        "asset": "dining",
+        "motion": "Track",
+        "caption": "Two. The chairs.",
+        "shot": "Glide alongside the row of dining chairs. Let the backs pass one by one without covering the whole frame.",
+        "sec": 5
+      },
+      {
+        "asset": "kitchen",
+        "motion": "Curve",
+        "caption": "Three. The counter.",
+        "shot": "Bend along the worktop as the rhythm of cabinet lines picks up the motion.",
+        "sec": 5
+      },
+      {
+        "asset": "kitchen",
+        "motion": "Slow down",
+        "caption": "Hold that beat.",
+        "shot": "Come to a smooth pause at the end of the counter. Let the last footstep decay.",
+        "sec": 5
+      },
+      {
+        "asset": "dining",
+        "motion": "Ease back",
+        "caption": "And back on your feet.",
+        "shot": "Restart the movement on one clear footfall and glide past the same chairs in reverse order, ending on the doorway.",
+        "sec": 6
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "orderId": 1200,
+    "description": "A personal open-house invitation that ends with the viewer standing inside the front door.",
+    "check": "Use daylight exterior and connected interior photographs. The editor can add a verified event date and time to the closing caption. Do not infer availability, stage a crowd or show invented signage.",
+    "beats": [
+      {
+        "asset": "facade",
+        "motion": "Approach",
+        "caption": "You’re invited.",
+        "shot": "Start with the whole frontage. Move steadily toward the actual front walk, keeping the entrance in view.",
+        "sec": 4
+      },
+      {
+        "asset": "frontPorch",
+        "motion": "Glide",
+        "caption": "Here’s how to find us.",
+        "shot": "Follow the path to the open door, matching the trim and materials as the lens gets closer.",
+        "sec": 5
+      },
+      {
+        "asset": "foyer",
+        "motion": "Cross threshold",
+        "caption": "Come on in.",
+        "shot": "Carry the motion across the sill. Hold on the view down the entrance hall for one step.",
+        "sec": 5
+      },
+      {
+        "asset": "living",
+        "motion": "Pan left",
+        "caption": "Bring your questions.",
+        "shot": "Turn into the main room and trace the seating area toward the dining space.",
+        "sec": 5
+      },
+      {
+        "asset": "dining",
+        "motion": "Arc right",
+        "caption": "And someone whose opinion you trust.",
+        "shot": "Arc around the near side of the table, facing back toward the entrance.",
+        "sec": 5
+      },
+      {
+        "asset": "foyer",
+        "motion": "Ease back",
+        "caption": "Message for open house details.",
+        "shot": "Return to the inside of the doorway and pause with the main room framed beyond the hall.",
+        "sec": 6
+      }
+    ]
+  }
+]

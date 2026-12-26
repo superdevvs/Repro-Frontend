@@ -1,10 +1,10 @@
 import type { V4Media, V4Workspace } from '@/components/studio/v4/types';
 import type { ContinuousReel, VideoHost, VideoTimeline } from '@/features/studio-video/types';
 import { duration, startAt, takeTimeline, validRecipe, type Recipe, type Source } from './reelModel';
-import { defaultHost, verticalById } from './verticals';
+import { defaultHost, editorTemplateId, orderTemplateId, verticalById } from './verticals';
 export { hasMapOption as handFinishedMap, mapNotice } from './reelMap';
 
-const planStories = new Set([1105, 1109, 1110, 1111, 1112, 1114, 1115, 1116, 1117]);
+const planStories = new Set([1105, 1109, 1110, 1111, 1112, 1114, 1115, 1116, 1117, 1130, 1131, 1133, 1135, 1136, 1139, 1140, 1142, 1145, 1147]);
 export const needsFloorplan = (id: number) => planStories.has(id);
 export type ReelFloorplan = { shootId: number; fileId: number; name: string };
 
@@ -26,7 +26,6 @@ export function canFilmContinuous(recipe: Recipe) {
   const card = verticalById.get(recipe.id);
   return (
     !!card &&
-    ((recipe.id >= 1001 && recipe.id <= 1088) || (recipe.id >= 1099 && recipe.id <= 1125)) &&
     [6, 8].includes(recipe.shots.length) &&
     duration(recipe) === 30 &&
     recipe.shots.every((shot) => shot.sec >= 1.5 && shot.sec <= 15)
@@ -93,7 +92,7 @@ export function continuousTimeline(
     ...timeline,
     resolution: '720p',
     continuousReel: {
-      templateId: recipe.id,
+      templateId: orderTemplateId(recipe.id),
       title: recipe.name.trim(),
       beats,
       ...(direction && { direction }),
@@ -177,10 +176,11 @@ export function completedMaster(job?: V4Workspace): Master | undefined {
 }
 
 export function importMaster(recipe: Recipe, { source, plan, directions }: Master): Recipe {
+  const editorId = editorTemplateId(plan.templateId);
   const base =
-    recipe.id === plan.templateId && recipe.shots.length === plan.beats.length
+    recipe.id === editorId && recipe.shots.length === plan.beats.length
       ? recipe
-      : verticalById.get(plan.templateId)?.recipe;
+      : verticalById.get(editorId)?.recipe;
   if (!base) throw Error('The template for this tour has changed.');
   const result: Recipe = {
     ...base,

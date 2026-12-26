@@ -1,4 +1,4 @@
-import { previewFilms, verticalById, verticalCards } from './verticals';
+import { allVerticalCards, verticalById } from './verticals';
 import { showcasePoster, storyboardFrame } from './reelShowcaseMedia';
 import { photoRoom } from './takePhotos';
 
@@ -97,12 +97,14 @@ export function reelIdeas(brief: string, names: string[]) {
     }
   }
   const route = rooms.join(' → ');
-  // A named, reviewed character or title takes priority over generic keywords.
-  const words = brief.toLowerCase();
-  const exact = verticalCards.find((c) =>
-    previewFilms(c.recipe.id).length &&
-    (words.includes(c.recipe.name.toLowerCase()) || (c.host && words.includes(c.host.toLowerCase()))),
-  );
+  // A story is selectable before a film exists. Prefer the longest matching
+  // title over a shorter one, including the original classic editor IDs.
+  const normalize = (value: string) => ' ' + value.toLowerCase().replace(/[’']/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+  const words = normalize(brief);
+  const exact = allVerticalCards
+    .filter((c) => words.includes(normalize(c.recipe.name)))
+    .sort((a,b) => b.recipe.name.length - a.recipe.name.length)[0]
+    ?? allVerticalCards.find((c) => c.host && words.includes(normalize(c.host)));
   if (exact && !gus && !dog && !cat) {
     ideas[0] = [exact.recipe.id - 1000, exact.recipe.name, exact.recipe.shots[0].line, exact.recipe.brief];
   }

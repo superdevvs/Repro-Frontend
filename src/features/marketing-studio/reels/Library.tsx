@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, Clapperboard, Play, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
-import { recipes } from './recipes';
+import { classicCards } from './verticals';
 import { duration, samplePath, type Recipe } from './reelModel';
 
 const heroes = [7, 22, 3, 16, 20, 24, 10, 6, 17, 23, 19, 0];
@@ -75,7 +75,7 @@ export function Library({
         <VideoBetaNotice source="reels" />
         {listing && <p>{listing}</p>}
         <div className="rs-cards">
-          {recipes.map((r) => (
+          {classicCards.map(({ recipe: r }) => (
             <Card key={r.id} recipe={r} select={() => select(r)} />
           ))}
         </div>
