@@ -9,6 +9,7 @@ import { useShootRealtime, type ShootActivityEvent } from './use-shoot-realtime'
 import { toast } from '@/hooks/use-toast';
 import { API_BASE_URL } from '@/config/env';
 import { countUnreadGroups, isAttentionNotification } from '@/utils/notificationGroups';
+import { studioNotificationRoute } from '@/utils/studioNotificationRoute';
 import {
   canAccessNotificationSms,
   normalizeNotificationRole,
@@ -23,7 +24,7 @@ import {
   seedLastSeenAt,
 } from '@/utils/notificationReadState';
 
-export type NotificationCategory = 'shoots' | 'messages' | 'system';
+export type NotificationCategory = 'shoots' | 'messages' | 'system' | 'studio';
 
 export interface NotificationItem {
   id: string;
@@ -123,6 +124,8 @@ const SHOOT_ACTIVITY_TITLES: Record<string, string> = {
   email_received: 'Email Received',
   email_sent: 'Email Sent',
   internal_message_received: 'New Dashboard Message',
+  studio_video_ready: 'Your video is ready',
+  studio_video_failed: 'Video generation failed',
 };
 
 const SYSTEM_NOTIFICATION_ACTIONS = new Set([
@@ -145,6 +148,14 @@ const titleFromMessage = (message: string): string => {
   return firstSentence.length > 50 ? firstSentence.slice(0, 47) + '…' : firstSentence;
 };
 
+// A Studio alert is an explicit subscription. The first-visit watermark only
+// silences historical activity, so it must not acknowledge a requested result.
+const isFeedItemRead = (
+  item: Pick<NotificationItem, 'id' | 'type' | 'date'>,
+  ids: Set<string>,
+  lastSeenAt: number | null,
+) => item.type === 'studio' ? ids.has(item.id) : isNotificationRead(item.id, item.date, ids, lastSeenAt);
+
 const normalizeActivity = (
   activity: DashboardActivityItem,
   readIds: Set<string>,
@@ -154,7 +165,9 @@ const normalizeActivity = (
   const actionHint = (activity.action || '').toLowerCase();
   
   let type: NotificationCategory = 'system';
-  if (SYSTEM_NOTIFICATION_ACTIONS.has(actionHint)) {
+  if (actionHint === 'studio_video_ready' || actionHint === 'studio_video_failed') {
+    type = 'studio';
+  } else if (SYSTEM_NOTIFICATION_ACTIONS.has(actionHint)) {
     type = 'system';
   } else if (typeHint.includes('message') || actionHint.includes('sms') || actionHint.includes('email')) {
     type = 'messages';
@@ -177,17 +190,21 @@ const normalizeActivity = (
     || (activity.userName ? `${activity.userName} update` : 'Activity');
 
   const id = String(activity.id);
+  const shootId = type === 'studio' ? undefined : activity.shootId ?? undefined;
 
   return {
     id,
     title,
     message: activity.message ?? '',
     type,
-    isRead: Boolean(activity.isOwnAction && !actionHint.endsWith('_failed')) || isNotificationRead(id, activity.timestamp, readIds, lastSeenAt),
+    isRead: Boolean(activity.isOwnAction && !actionHint.endsWith('_failed')) ||
+      isFeedItemRead({ id, type, date: activity.timestamp ?? '' }, readIds, lastSeenAt),
     date: activity.timestamp || new Date().toISOString(),
-    actionUrl: activity.shootId ? `/shoots/${activity.shootId}` : activity.actionUrl || undefined,
-    actionLabel: activity.shootId ? 'View' : activity.actionLabel || undefined,
-    shootId: activity.shootId ?? undefined,
+    actionUrl: type === 'studio'
+      ? studioNotificationRoute(activity.actionUrl ?? undefined)
+      : shootId ? `/shoots/${shootId}` : activity.actionUrl || undefined,
+    actionLabel: shootId ? 'View' : activity.actionLabel || undefined,
+    shootId,
     action: activity.action || undefined,
     metadata: activity.metadata,
     address: activity.address || undefined,
@@ -432,7 +449,7 @@ export const useNotifications = (showFeed = true) => {
         if (currentContextRef.current !== context) return;
         Object.keys(data?.readIds ?? {}).forEach(id => readIdsRef.current.add(id));
         if (typeof data?.lastSeenAt === 'number') lastSeenAtRef.current = Math.max(lastSeenAtRef.current ?? 0, data.lastSeenAt);
-        const acknowledge = (items: NotificationItem[]) => items.map(item => ({ ...item, isRead: item.isRead || isNotificationRead(item.id, item.date, readIdsRef.current, lastSeenAtRef.current) }));
+        const acknowledge = (items: NotificationItem[]) => items.map(item => ({ ...item, isRead: item.isRead || isFeedItemRead(item, readIdsRef.current, lastSeenAtRef.current) }));
         setNotifications(acknowledge);
         setBadgeNotifications(acknowledge);
       }
@@ -479,7 +496,7 @@ export const useNotifications = (showFeed = true) => {
 
     const reconcileRead = (items: NotificationItem[]) => items.map(item => ({
       ...item,
-      isRead: item.isRead || isNotificationRead(item.id, item.date, readIdsRef.current, lastSeenAt),
+      isRead: item.isRead || isFeedItemRead(item, readIdsRef.current, lastSeenAt),
     }));
     if (mode === 'feed') {
       setNotifications(prev => mergeNotificationLists(reconcileRead(prev), activityNotifications, now));
@@ -511,7 +528,7 @@ export const useNotifications = (showFeed = true) => {
         const isRead =
           existing?.isRead ||
           item.isRead ||
-          isNotificationRead(item.id, item.date, readIdsRef.current, lastSeenAtRef.current);
+          isFeedItemRead(item, readIdsRef.current, lastSeenAtRef.current);
         map.set(item.id, { ...item, isRead });
       });
 

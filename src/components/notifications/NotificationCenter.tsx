@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -21,7 +22,7 @@ import { useToast } from "@/hooks/use-toast";
 import { API_BASE_URL } from "@/config/env";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
-import { BellIcon, CheckIcon, CameraIcon, ClockIcon, MessageSquare, CalendarPlus, CalendarCheck, Play, CheckCircle2, XCircle, PauseCircle, Pencil, Eye, DollarSign, Upload, AlertCircle, RefreshCw } from "lucide-react";
+import { BellIcon, CheckIcon, CameraIcon, ClockIcon, MessageSquare, CalendarPlus, CalendarCheck, Play, CheckCircle2, XCircle, PauseCircle, Pencil, Eye, DollarSign, Upload, AlertCircle, RefreshCw, Clapperboard, ArrowUpRight } from "lucide-react";
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 import { motion } from "framer-motion";
 import { format, isToday, isYesterday, differenceInMinutes } from 'date-fns';
@@ -35,7 +36,7 @@ import { NotificationGroupCard } from './NotificationGroupCard';
 import { NotificationTimelineDialog } from './NotificationTimelineDialog';
 
 // Notification types
-type NotificationType = 'all' | 'unread' | 'shoots' | 'messages' | 'system' | 'attention';
+type NotificationType = 'all' | 'unread' | 'attention' | NotificationItem['type'];
 
 // Check if notification is within the last 30 minutes
 const isRecent = (dateString: string | null | undefined): boolean => {
@@ -59,9 +60,14 @@ export function NotificationCenter() {
   const [isOpen, setIsOpen] = useState(false);
   const { notifications, unreadCount, loading, error, refresh, markAsRead, markManyAsRead, markAllAsRead, readSyncError, retryReadSync, hasMore, loadMore, loadingMore } =
     useNotifications(isOpen);
-  const [activeTab, setActiveTab] = useState<NotificationType>('shoots');
+  const [chosenTab, setActiveTab] = useState<NotificationType | null>(null);
   const [timelineId, setTimelineId] = useState<string | null>(null);
   const groups = useMemo(() => groupNotifications(notifications), [notifications]);
+  const studio = groups.filter(group => group.type === 'studio');
+  const unreadStudio = studio.filter(group => group.unreadCount > 0).length;
+  const activeTab = chosenTab === 'studio' && !studio.length
+    ? 'shoots'
+    : chosenTab ?? (unreadStudio ? 'studio' : 'shoots');
   const attentionCount = groups.filter(group => group.attention.length > 0).length;
   const visibleGroups = groups.filter(group => activeTab === 'all' || (activeTab === 'unread' ? group.unreadCount > 0 : activeTab === 'attention' ? group.attention.length > 0 : group.type === activeTab))
     .sort((a, b) => Number(b.attention.length > 0) - Number(a.attention.length > 0));
@@ -239,6 +245,11 @@ export function NotificationCenter() {
   // Handle notification click - mark as read and navigate or show dialog
   const handleNotificationClick = (notification: NotificationItem) => {
     markAsRead(notification.id);
+    if (notification.type === 'studio') {
+      setIsOpen(false);
+      if (notification.actionUrl) navigate(notification.actionUrl);
+      return;
+    }
     
     // Check if this is a cancellation request notification
     const notificationAction = notification.action?.toLowerCase() || '';
@@ -441,6 +452,52 @@ export function NotificationCenter() {
 
   const renderNotification = (notification: NotificationItem, isRecentNotification: boolean) => {
     const isUnread = !notification.isRead;
+    if (notification.type === 'studio') {
+      const failed = notification.action === 'studio_video_failed';
+      return (
+        <article key={notification.id} className={cn(
+          'flex min-w-0 items-start gap-2 rounded-lg border p-3',
+          isUnread ? 'border-primary/30 bg-primary/5' : 'bg-muted/20'
+        )}>
+          <button
+            type="button"
+            className="flex min-w-0 flex-1 gap-2.5 rounded text-left focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={notification.actionUrl
+              ? `Open Studio takes. ${notification.title}. ${notification.message}`
+              : undefined}
+            onClick={() => handleNotificationClick(notification)}
+            disabled={!notification.actionUrl}
+          >
+            <span className={cn(
+              'grid h-8 w-8 shrink-0 place-items-center rounded-full',
+              failed ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : 'bg-violet-500/10 text-violet-700 dark:text-violet-300'
+            )}>
+              {failed ? <AlertCircle aria-hidden className="h-4 w-4" /> : <Clapperboard aria-hidden className="h-4 w-4" />}
+            </span>
+            <span className="min-w-0 flex-1 space-y-1">
+              <span className="flex flex-wrap items-center justify-between gap-x-2">
+                <span className={cn('text-sm', isUnread ? 'font-semibold' : 'font-medium')}>{notification.title}</span>
+                <span className="text-[10px] text-muted-foreground">{formatNotificationDate(notification.date)}</span>
+              </span>
+              <span className="block break-words text-xs text-muted-foreground">{notification.message}</span>
+              {notification.actionUrl ? (
+                <span className="flex items-center gap-1 text-xs font-medium text-primary">
+                  Open Studio takes <ArrowUpRight aria-hidden className="h-3.5 w-3.5" />
+                </span>
+              ) : (
+                <span className="block text-xs text-muted-foreground">This link is unavailable.</span>
+              )}
+            </span>
+          </button>
+          {isUnread && (
+            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="Mark as read"
+              onClick={() => { setActiveTab(activeTab); markAsRead(notification.id); }}>
+              <CheckIcon aria-hidden className="h-4 w-4" />
+            </Button>
+          )}
+        </article>
+      );
+    }
     
     // Clean styling: New (prominent blue) > Unread (blue left bar) > Read (muted)
     const getContainerStyles = () => {
@@ -616,14 +673,14 @@ export function NotificationCenter() {
             : "w-[380px] sm:w-[540px] sm:max-w-[540px]"
         )}
       >
-        <SheetHeader className="px-6 py-4 border-b">
+        <SheetHeader className={cn('px-6 py-4 border-b', !isMobile && 'pr-12')}>
           <div className="flex justify-between items-center">
             <SheetTitle>Notifications</SheetTitle>
             {unreadCount > 0 && (
               <Button 
                 variant="ghost" 
                 size="sm" 
-                onClick={markAllAsRead}
+                onClick={() => { setActiveTab(activeTab); markAllAsRead(); }}
                 className="text-xs"
               >
                 <CheckIcon className="h-3.5 w-3.5 mr-1.5" />
@@ -637,6 +694,7 @@ export function NotificationCenter() {
           <div className="px-4 pt-3 pb-2 border-b">
             <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
               {[
+                ...(studio.length ? [{ value: 'studio', label: 'Studio', count: unreadStudio }] : []),
                 { value: 'shoots', label: 'Shoots', count: null },
                 { value: 'attention', label: 'Needs attention', count: attentionCount },
                 { value: 'unread', label: 'Unread', count: unreadCount },
@@ -646,9 +704,12 @@ export function NotificationCenter() {
               ].map((tab) => (
                 <button
                   key={tab.value}
+                  aria-pressed={activeTab === tab.value}
+                  aria-label={tab.count ? `${tab.label} (${tab.count})` : tab.label}
                   onClick={() => setActiveTab(tab.value as NotificationType)}
                   className={cn(
                     'px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors',
+                    studio.length > 0 && 'sm:px-1.5',
                     activeTab === tab.value
                       ? 'bg-primary text-primary-foreground'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -663,7 +724,9 @@ export function NotificationCenter() {
             </div>
           </div>
           
-          <p className="px-4 pt-2 text-[11px] text-muted-foreground">Unread counts show updated shoots and conversations.</p>
+          <SheetDescription className="px-4 pt-2 text-[11px] text-muted-foreground">
+            Unread counts show groups with new updates.
+          </SheetDescription>
           {readSyncError && <div role="status" className="px-4 pt-2 text-xs text-amber-700 dark:text-amber-400">{readSyncError} <Button type="button" variant="link" className="h-auto px-1 text-xs" onClick={() => void retryReadSync()}>Retry sync</Button></div>}
           <div className="flex-1 overflow-hidden">
             <ScrollArea className={cn(isMobile ? "h-[calc(95vh-210px)]" : "h-[calc(100vh-180px)]", "p-4")} style={{ background: 'transparent' }}>
