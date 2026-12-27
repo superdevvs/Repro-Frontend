@@ -587,6 +587,16 @@
   }
 }
 @container (width < 165px) {
+  .cf-item > .cf-like {
+    --like-height: 42px;
+    --like-icon: 35px;
+    --like-size: 11px;
+  }
+  .cf-item .cf-print small {
+    font-size: 8px;
+    line-height: 1.2;
+    margin-top: 3cqw;
+  }
   .cf-item .cf-kind {
     gap: 3px;
     padding-inline: 6px;

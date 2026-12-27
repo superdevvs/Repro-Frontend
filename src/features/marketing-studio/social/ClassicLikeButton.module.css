@@ -3,7 +3,7 @@ button.button[data-tone] {
   display: inline-flex;
   flex: 0 0 auto;
   width: 44px;
-  height: 52px;
+  height: var(--like-height, 52px);
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -29,7 +29,7 @@ button.button:disabled {
   cursor: progress;
 }
 .button .count {
-  font: 720 12px/15px Inter, system-ui, sans-serif;
+  font: 720 var(--like-size, 12px)/1.2 Inter, system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   paint-order: stroke fill;
   -webkit-text-stroke: 1.8px var(--like-edge, transparent);
@@ -37,8 +37,9 @@ button.button:disabled {
   pointer-events: none;
 }
 .button .icon {
-  width: 44px;
-  height: 34px;
+  width: var(--like-icon, 44px);
+  height: auto;
+  aspect-ratio: 44 / 34;
   pointer-events: none;
   overflow: visible;
   stroke-linecap: round;

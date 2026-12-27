@@ -13,7 +13,7 @@ const props = { title: 'One Last Light', onToggle: vi.fn(), liked: false, count:
 it('shows the actual count and an independent personal check below and above 100', () => {
   const view = render(<ClassicLikeButton {...props} />);
   const button = screen.getByRole('button', { name: 'Like One Last Light, 0 likes', pressed: false });
-  const check = button.querySelector('path[pathLength]')!;
+  const check = button.querySelector<SVGPathElement>('path[pathLength]')!;
   expect(button).toHaveTextContent(/^0$/);
   expect(button.querySelector('linearGradient')).toBeNull();
   view.rerender(<ClassicLikeButton {...props} count={100} liked />);

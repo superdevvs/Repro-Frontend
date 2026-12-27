@@ -755,8 +755,8 @@
 .sd-feature > .sd-like,
 .sg-grid article > .sd-like {
   position: absolute;
-  right: 2px;
-  top: 42px;
+  right: 1px;
+  top: 45px;
 }
 .sg-grid article:has(> .sg-card) > .sd-like {
   --studio-like-color: var(--desk-ink);
@@ -787,11 +787,29 @@
   padding: 10px 16px;
   z-index: 29;
 }
-@container (width < 165px) {
+@container (width < 230px) {
   .sd-feature .sd-play.sd-remix {
     padding-inline: 9px;
     font-size: 11px;
     gap: 3px;
-    left: 40%;
+    left: min(46%, calc(100% - 100px));
   }
+}
+@container (width < 210px) {
+  .sg-gallery .sd-feature button.sd-bookmark {
+    height: 36px;
+  }
+  .sg-gallery .sd-feature > .sd-like {
+    top: 36px;
+    --like-height: 42px;
+    --like-icon: 35px;
+    --like-size: 11px;
+  }
+}
+@container (width < 165px) {
+  .sd-feature .sd-play.sd-remix {
+    left: calc((100% - 42px) / 2);
+    max-width: calc(100% - 54px);
+  }
+  .sd-play.sd-remix svg { display: none; }
 }
