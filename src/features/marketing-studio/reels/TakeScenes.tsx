@@ -10,11 +10,11 @@ type GuideProps = {
   staff: boolean;
   templateId: number;
   propertyCheck?: string;
-  photoCount: number;
-  matches?: number;
+  inspected: number;
+  available: number;
 };
 
-export function TakeRouteGuide({ staff, templateId, propertyCheck, photoCount, matches }: GuideProps) {
+export function TakeRouteGuide({ staff, templateId, propertyCheck, inspected, available }: GuideProps) {
   const notes = (
     <>
       {propertyCheck && <p>{propertyCheck}</p>}
@@ -23,14 +23,19 @@ export function TakeRouteGuide({ staff, templateId, propertyCheck, photoCount, m
   );
   return staff ? (
     <details className="rs-staff-guide">
-      <summary>
-        {matches !== undefined && photoCount > 0 && (
-          <span>
-            {matches} of {photoCount} matched by name ·{' '}
-          </span>
-        )}
-        Check the route
-      </summary>
+      <summary>Check the route</summary>
+      {!!available && (
+        <p>
+          {inspected
+            ? 'Robbie compared sharpness, light and similar views in ' +
+              inspected +
+              ' of ' +
+              available +
+              ' photos.'
+            : 'Photo previews were unavailable for comparison. Robbie used names and selection order.'}{' '}
+          Room matches use photo names. Check the scene before ordering.
+        </p>
+      )}
       <p>Check doorways, room order and lighting. Repeat a view for close-ups.</p>
       {notes}
     </details>
@@ -38,8 +43,8 @@ export function TakeRouteGuide({ staff, templateId, propertyCheck, photoCount, m
     <section className="rs-take-note">
       <strong>Continuous tour · 30s · 9:16</strong>
       <p>
-        Follow a connected path through one property. Check the doors, room order and lighting
-        in each photo. Repeat a view for close-ups.
+        Follow a connected path through one property. Check the doors, room order and lighting in each photo.
+        Repeat a view for close-ups.
       </p>
       {notes}
     </section>
@@ -48,6 +53,7 @@ export function TakeRouteGuide({ staff, templateId, propertyCheck, photoCount, m
 
 type Props = {
   recipe: Recipe;
+  labels: string[];
   indices: number[];
   photos: V4Media[];
   choices: V4Media[];
@@ -68,14 +74,32 @@ type Props = {
 };
 
 export function TakeScenes({
-  recipe, indices, photos, choices, prompts, selected, ai, hasHost, continuous, staff,
-  locked, busy, currentScene, selectScene, choosePhotos, assignPhoto, onPreset, onDirection,
+  recipe,
+  labels,
+  indices,
+  photos,
+  choices,
+  prompts,
+  selected,
+  ai,
+  hasHost,
+  continuous,
+  staff,
+  locked,
+  busy,
+  currentScene,
+  selectScene,
+  choosePhotos,
+  assignPhoto,
+  onPreset,
+  onDirection,
 }: Props) {
   return (
     <>
       {staff && (
         <StaffSceneStrip
           recipe={recipe}
+          labels={labels}
           photos={photos}
           prompts={prompts}
           scene={currentScene}
@@ -88,30 +112,21 @@ export function TakeScenes({
         {indices.map((i, j) => {
           const fx = ai.find((e) => e.slug === selected[i]);
           return (
-            <div
-              key={i}
-              className="rs-box"
-              hidden={staff && (i !== currentScene || !photos.length)}
-            >
+            <div key={i} className="rs-box" hidden={staff && (i !== currentScene || !photos.length)}>
               <div className="rs-row">
                 {photos[j] && (
-                  <StudioImage
-                    loading="eager"
-                    width="60"
-                    src={photos[j].thumbnailUrl}
-                    alt={photos[j].name}
-                  />
+                  <StudioImage loading="eager" width="60" src={photos[j].thumbnailUrl} alt={photos[j].name} />
                 )}
                 <b>
                   {staff ? (
                     <>
                       {recipe.shots[i].line || 'Untitled scene'}
-                      {recipe.shots[i].room && <small>{recipe.shots[i].room}</small>}
+                      {labels[i] && <small>{labels[i]}</small>}
                     </>
                   ) : (
                     <>
                       {i + 1} · {recipe.shots[i].line || 'Untitled shot'}
-                      {recipe.shots[i].room ? ' · ' + recipe.shots[i].room : ''}
+                      {labels[i] ? ' · ' + labels[i] : ''}
                       {continuous && ' · ' + recipe.shots[i].sec + 's'}
                     </>
                   )}
@@ -177,12 +192,11 @@ export function TakeScenes({
               )}
               {fx && !hasHost && !continuous ? (
                 <p>
-                  {fx.sourceHint || fx.description}{' '}
-                  {fx.illustrative ? 'Label as a visualization.' : ''}
+                  {fx.sourceHint || fx.description} {fx.illustrative ? 'Label as a visualization.' : ''}
                 </p>
               ) : (
                 <>
-                  {staff && <span className="rs-staff-direction">Camera direction</span>}
+                  {staff && <span className="rs-staff-direction">Scene prompt &amp; camera direction</span>}
                   <textarea
                     aria-label={'Direction for shot ' + (i + 1)}
                     disabled={busy}

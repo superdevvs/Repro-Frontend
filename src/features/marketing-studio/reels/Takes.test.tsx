@@ -209,7 +209,7 @@ it('only uploads an authorized portrait at review and never silently loses it fr
       />,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Switch to separately priced clips' }));
-    expect(screen.getByRole('button', { name: 'Shot 1' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Only scene 1 · 5s' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Female' }));
     fireEvent.change(screen.getByLabelText('Wardrobe'), { target: { value: 'Linen' } });
     expect((screen.getByLabelText('Wardrobe') as HTMLSelectElement).value).toBe('Linen');

@@ -1,0 +1,218 @@
+.rs-ui.rs-dialog .rs-remix-controls {
+  display: grid;
+  gap: 5px;
+}
+.rs-remix-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+}
+.rs-remix-summary:empty {
+  display: none;
+}
+.rs-remix-summary details[open] {
+  flex-basis: 100%;
+}
+.rs-ui.rs-dialog .rs-remix-summary .rs-staff-guide summary {
+  font-size: 12px;
+  line-height: 24px;
+}
+.rs-dialog:has(.rs-remix-controls) .rs-staff-steps {
+  margin-top: 9px;
+}
+@media (max-width: 767px) {
+  .rs-dialog:has(.rs-remix-controls) .rs-staff-steps {
+    margin-top: 12px;
+  }
+}
+@media (min-width: 768px) and (min-height: 800px) {
+  .rs-ui.rs-dialog .rs-staff-scenes .rs-box textarea {
+    min-height: 7em;
+  }
+}
+@media (max-width: 767px) and (min-height: 795px) {
+  html .rs-ui.rs-dialog .rs-staff-scenes .rs-box textarea {
+    min-height: 6.7em;
+  }
+}
+.rs-remix-options,
+.rs-remix-options [role='group'],
+.rs-remix-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.rs-remix-options {
+  flex-wrap: wrap;
+}
+.rs-ui.rs-dialog .rs-remix-options [role='group'] {
+  background: var(--rs-soft);
+  padding: 3px;
+  border-radius: 12px;
+  gap: 2px;
+}
+.rs-ui.rs-dialog .rs-remix-controls button {
+  min-height: 34px;
+  font-size: 12px;
+  padding: 0 11px;
+  gap: 6px;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+.rs-ui.rs-dialog .rs-remix-controls button svg {
+  width: 15px;
+  height: 15px;
+}
+.rs-ui.rs-dialog .rs-remix-options [aria-pressed='false'] {
+  color: var(--rs-dim);
+  background: transparent;
+}
+.rs-ui.rs-dialog .rs-remix-options [aria-pressed='true'] {
+  background: var(--reel-accent);
+  color: var(--reel-on);
+}
+.rs-ui.rs-dialog .rs-remix-options > button:last-child {
+  margin-left: auto;
+  border: 1px solid var(--rs-edge);
+}
+.rs-ui.rs-dialog .rs-remix-controls small {
+  display: block;
+  color: var(--rs-dim);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.rs-remix-suggestion {
+  margin-top: 4px;
+  padding: 8px 10px;
+  background: linear-gradient(102deg, #5a8bff1f, #9471fe0f), var(--rs-soft);
+  border: 1px solid #839df533;
+  border-radius: 13px;
+}
+.rs-ui.rs-dialog .rs-remix-suggestion .cine-robbie {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+.rs-remix-suggestion > div {
+  margin-right: auto;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rs-ui.rs-dialog .rs-remix-suggestion button {
+  background: var(--rs-panel);
+  border: 1px solid var(--rs-edge);
+  color: var(--reel-accent);
+  font-weight: 650;
+}
+.rs-ui.rs-dialog .rs-remix-suggestion button:hover {
+  border-color: var(--reel-accent);
+}
+.rs-ui.rs-dialog .rs-remix-suggestion .rs-remix-undo {
+  padding: 0 8px;
+  color: inherit;
+}
+@media (max-width: 560px) {
+  .rs-ui.rs-dialog .rs-remix-options [role='group'] {
+    flex: 1 0 100%;
+  }
+  .rs-ui.rs-dialog .rs-remix-options [role='group'] button {
+    flex: 1;
+    padding: 0 3px;
+  }
+  .rs-ui.rs-dialog .rs-remix-controls button {
+    min-height: 38px;
+    padding: 0 8px;
+  }
+  .rs-ui.rs-dialog .rs-remix-options > button:last-child {
+    margin-left: 0;
+  }
+  .rs-ui.rs-dialog .rs-remix-suggestion {
+    padding: 8px;
+    gap: 5px;
+  }
+  .rs-ui.rs-dialog .rs-remix-suggestion small {
+    font-size: 11px;
+  }
+  .rs-ui.rs-dialog .rs-remix-suggestion .cine-robbie {
+    width: 24px;
+    height: 24px;
+  }
+}
+@media (max-width: 370px) {
+  .rs-ui.rs-dialog .rs-remix-suggestion:has(.rs-remix-undo) .cine-robbie {
+    display: none;
+  }
+  .rs-ui.rs-dialog .rs-remix-options [role='group'] button svg {
+    display: none;
+  }
+}
+
+.rs-ui.rs-dialog .rs-remix-suggestion .cine-robbie {
+  --glint: var(--reel-accent);
+  overflow: visible;
+}
+html .rs-ui.rs-dialog[role='dialog']:has(> .rs-staff-steps):has(.rs-remix-controls) {
+  gap: 7px;
+  --staff-pad: 16px;
+}
+@media (min-width: 768px) and (max-height: 700px) {
+  html .rs-ui.rs-dialog[role='dialog']:has(> .rs-staff-steps):has(.rs-remix-controls) {
+    gap: 5px;
+    --staff-pad: 13px;
+    max-height: 97dvh;
+  }
+  .rs-dialog:has(.rs-remix-controls) .rs-staff-steps {
+    padding-bottom: 6px;
+  }
+  .rs-ui.rs-dialog .rs-staff-action:has(.rs-primary) {
+    padding-block: 8px;
+  }
+}
+@media (max-width: 767px) {
+  html .rs-ui.rs-dialog[role='dialog']:has(> .rs-staff-steps):has(.rs-remix-controls) {
+    --staff-pad: 14px;
+    padding: calc(var(--staff-pad) + env(safe-area-inset-top)) var(--staff-pad) var(--staff-pad);
+  }
+  .rs-ui.rs-dialog .rs-remix-controls button {
+    font-size: 13px !important;
+    min-height: 40px;
+  }
+  .rs-ui.rs-dialog .rs-remix-options:has(.vh-summary) > button {
+    flex: 1;
+    min-width: 0;
+  }
+  .rs-ui.rs-dialog .rs-remix-options .vh-summary {
+    text-transform: none;
+    white-space: normal;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .rs-ui.rs-dialog .rs-staff-strip button {
+    height: clamp(52px, 7.6dvh, 68px);
+  }
+  .rs-ui.rs-dialog .rs-staff-scenes .rs-box textarea {
+    min-height: 4.5em;
+    line-height: 1.38;
+  }
+  .rs-ui.rs-dialog .rs-staff-action .rs-primary {
+    font-size: 15px !important;
+  }
+}
+@media (max-width: 370px) {
+  .rs-ui.rs-dialog .rs-remix-controls button {
+    font-size: 12px !important;
+  }
+  .rs-ui.rs-dialog .rs-remix-suggestion strong {
+    font-size: 12px;
+  }
+}
+
+html
+  body
+  .rs-ui.rs-dialog:has(.rs-remix-controls)
+  button.rs-primary:not(:disabled):is(:hover, :focus-visible) {
+  color: var(--reel-on);
+  background: var(--reel-accent);
+}

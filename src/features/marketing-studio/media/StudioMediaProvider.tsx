@@ -98,6 +98,10 @@ function ScopedMedia({ scope, staff, children }: { scope: string; staff: boolean
       initial={picker.selected ?? selection} uploads={uploads} objectUrl={objectUrl}
       addUpload={photo => setUploads(prev => [photo, ...prev.filter(p => p.id !== photo.id)])}
       close={() => setPicker(null)}
-      apply={items => { update(items); setPicker(null); picker.onApply?.(items); }} />}
+      apply={items => {
+        if (!picker.preserveSelection) update(items);
+        setPicker(null);
+        picker.onApply?.(items);
+      }} />}
   </MediaContext.Provider>;
 }

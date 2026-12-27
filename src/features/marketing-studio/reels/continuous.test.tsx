@@ -245,7 +245,7 @@ async function openTour(changed = false, recipe = palm) {
       <Takes recipe={recipe} autoAttach check={() => signal} index={0} close={vi.fn()} onClips={onClips} />
     </MediaContext.Provider>,
   );
-  await screen.findByText(/Continuous tour · 30s/);
+  await screen.findByText(/Full Reel · 30s/);
   if (needsFloorplan(recipe.id)) {
     const plan = await screen.findByLabelText('Floor plan for this shoot');
     expect((screen.getByRole('button', { name: 'Review video order' }) as HTMLButtonElement).disabled).toBe(

@@ -1,15 +1,44 @@
 import type { V4Media } from '@/components/studio/v4/types';
+import type { Recipe } from './reelModel';
+import { matchPhotos } from './takePhotos';
 
 type Directions = Record<number, string>;
+
+export function clipPlan(
+  recipe: Recipe,
+  indices: number[],
+  pool: V4Media[],
+  key: string | undefined,
+  suggest: boolean,
+) {
+  const previous = restoreShots(key, pool, indices);
+  const matched =
+    !previous && suggest
+      ? matchPhotos(
+          indices.map((i) => recipe.shots[i]),
+          pool,
+        )
+      : undefined;
+  return { previous, suggested: !!matched, photos: previous?.photos ?? matched ?? pool };
+}
+
 const identity = (photo: V4Media) =>
   photo.fileId && photo.shootId ? photo.shootId + '/' + photo.fileId : undefined;
 
 // Keep unsaved directions in this tab only. Reuse media only from a freshly authorized selection.
 // Never store portrait files, consent, upload references, private URLs or a payment decision here.
-export function rememberShots(key: string | undefined, photos: V4Media[], directions: Directions) {
+export function rememberShots(
+  key: string | undefined,
+  photos: V4Media[],
+  directions: Directions,
+  variation = 0,
+) {
   if (!key || !photos.length || !photos.every(identity)) return;
   try {
-    sessionStorage.setItem(key, JSON.stringify({ order: photos.map(identity), directions }));
+    sessionStorage.setItem(
+      key,
+      JSON.stringify({ order: photos.map(identity), directions, ...(variation && { variation }) }),
+    );
   } catch {
     // The editor still has the in-memory copy.
   }
@@ -44,7 +73,12 @@ export function restoreShots(
       const text = draft.directions[i];
       if (typeof text === 'string' && text.length <= 300) directions[i] = text;
     }
-    return { photos: ordered, directions };
+    const variation: number = draft.variation;
+    return {
+      photos: ordered,
+      directions,
+      ...(allowReuse && Number.isSafeInteger(variation) && variation > 0 && { variation }),
+    };
   } catch {
     return;
   }

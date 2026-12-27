@@ -168,6 +168,11 @@ export function StudioMediaPicker({ scope, staff, options, initial, uploads, not
   };
   const finish = async () => {
     if (busy || chosen.length < min || chosen.length > max) return;
+    const issue = options.validate?.(chosen);
+    if (issue) {
+      setInfo(issue);
+      return;
+    }
     const current = new AbortController();
     controller.current = current;
     setBusy('Preparing photos');

@@ -28,6 +28,7 @@ export function StaffJourney({ job, ready }: { job?: V4Workspace; ready: boolean
 
 type OrderProps = {
   recipe: Recipe;
+  labels: string[];
   photos: V4Media[];
   prompts: string[];
   scene: number;
@@ -38,6 +39,7 @@ type OrderProps = {
 
 export function StaffSceneStrip({
   recipe,
+  labels,
   photos,
   prompts,
   scene,
@@ -72,7 +74,7 @@ export function StaffSceneStrip({
             <button
               type="button"
               key={i}
-              aria-label={['Scene ' + (i + 1), s.room || s.line, s.sec + ' seconds', image?.name, issue]
+              aria-label={['Scene ' + (i + 1), labels[i] || s.line, s.sec + ' seconds', image?.name, issue]
                 .filter(Boolean)
                 .join(', ')}
               aria-pressed={scene === i}

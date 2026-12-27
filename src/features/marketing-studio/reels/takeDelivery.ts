@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import type { V4Workspace } from '@/components/studio/v4/types';
-import type { VideoTimeline } from '@/features/studio-video/types';
+import type { V4Workspace, V4Media } from '@/components/studio/v4/types';
+import type { VideoHost, VideoTimeline } from '@/features/studio-video/types';
 import type { Source } from './reelModel';
 import { completedMaster, orderSignature, sameContinuousOrder, type Master } from './continuous';
 
@@ -11,6 +11,43 @@ type Delivery = {
   start: number;
   submitted: boolean;
 };
+
+export function checkScenes(
+  input: VideoTimeline,
+  timeline: VideoTimeline,
+  sources: V4Media[],
+  host?: VideoHost,
+) {
+  const validated = timeline.variants[0]?.clips;
+  if (
+    !validated ||
+    (input.continuousReel ? !sameContinuousOrder(input, timeline) : !!timeline.continuousReel) ||
+    timeline.variants.length !== 1 ||
+    validated.length !== sources.length ||
+    new Set(validated.map((clip) => clip.id)).size !== sources.length ||
+    validated.some((clip, j) => {
+      if (
+        clip.mediaId !== sources[j].id ||
+        !clip.id ||
+        clip.duration !== input.variants[0].clips[j].duration ||
+        !clip.effect
+      )
+        return true;
+      const accepted = 'presenter' in clip.effect && clip.effect.presenter;
+      if (!host) return !!accepted;
+      return (
+        !accepted ||
+        accepted.mode !== host.mode ||
+        accepted.assetId !== host.assetId ||
+        accepted.character !== host.character ||
+        (Object.keys(host) as (keyof typeof host)[]).some(
+          (key) => host[key] !== undefined && accepted[key] !== host[key],
+        )
+      );
+    })
+  )
+    throw Error('The server could not confirm every shot and presenter. Nothing was ordered.');
+}
 
 export function confirmedOrder(job: V4Workspace, validated: VideoTimeline) {
   const variants = job.config.timeline?.variants;

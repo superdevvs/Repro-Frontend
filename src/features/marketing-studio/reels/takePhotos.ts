@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { V4Media } from '@/components/studio/v4/types';
 import { mediaShoots, shootPhotos } from '../media/mediaApi';
 import type { StudioMediaItem } from '../media/types';
@@ -62,19 +62,22 @@ export function matchPhotos(shots: Shot[], photos: V4Media[], reuseNamed = false
     // kitchen should reuse its reference, even if a spare bathroom photo exists.
     const used = new Map<string, number>();
     const route = shots.map((shot) => {
-      const exact = photos.find((p) => named(shot,p));
-      const match = exact ?? photos.filter((p)=>matchesRoom(shot,p))
-        .sort((a,b)=>(used.get(a.id) ?? 0)-(used.get(b.id) ?? 0))[0];
-      if (match) used.set(match.id,(used.get(match.id) ?? 0)+1);
+      const exact = photos.find((p) => named(shot, p));
+      const match =
+        exact ??
+        photos
+          .filter((p) => matchesRoom(shot, p))
+          .sort((a, b) => (used.get(a.id) ?? 0) - (used.get(b.id) ?? 0))[0];
+      if (match) used.set(match.id, (used.get(match.id) ?? 0) + 1);
       return match;
     });
     if (route.every(Boolean)) return route;
     // Partial matches are offered only when every gap can be assigned a
     // separate remaining view. The editor continues to show the match count.
-    const rest = photos.filter((p)=>!used.has(p.id));
-    if (used.size && rest.length >= route.filter((v)=>!v).length) {
-      let cursor=0;
-      return route.map((v)=>v ?? rest[cursor++]);
+    const rest = photos.filter((p) => !used.has(p.id));
+    if (used.size && rest.length >= route.filter((v) => !v).length) {
+      let cursor = 0;
+      return route.map((v) => v ?? rest[cursor++]);
     }
   }
   const pool = new Map(photos.map((p) => [p.id, p]));
@@ -141,27 +144,29 @@ export function useTakeOptions(
     return () => controller.abort();
   }, [active, check]);
 
-  if (!enabled) return { items: [], loading: false };
-  if (active) {
-    const loading = result?.listing !== active;
-    if (loading) return { items: [], loading };
-    // The shared picker may already have resolved an authorized photo without a rendition.
-    const selected = new Map(selection.map((item) => [item.id, item]));
-    const items = result.items.flatMap((item) => {
-      if (item.thumbnail) return item;
-      const pick = selected.get(item.id);
-      return pick?.thumbnail && pick.shootId === item.shootId && pick.fileId === item.fileId ? pick : [];
-    });
-    return { items, loading };
-  }
-  const sameShoot = selection.every(
-    (item) =>
-      (!expected || item.listingId === expected) &&
-      item.shootId &&
-      item.shootId === selection[0].shootId &&
-      item.fileId &&
-      !item.file &&
-      (!item.mime || item.mime.startsWith('image/')),
-  );
-  return { items: sameShoot ? selection : [], loading: false };
+  return useMemo(() => {
+    if (!enabled) return { items: [], loading: false };
+    if (active) {
+      const loading = result?.listing !== active;
+      if (loading) return { items: [], loading };
+      // The shared picker may already have resolved an authorized photo without a rendition.
+      const selected = new Map(selection.map((item) => [item.id, item]));
+      const items = result.items.flatMap((item) => {
+        if (item.thumbnail) return item;
+        const pick = selected.get(item.id);
+        return pick?.thumbnail && pick.shootId === item.shootId && pick.fileId === item.fileId ? pick : [];
+      });
+      return { items, loading };
+    }
+    const sameShoot = selection.every(
+      (item) =>
+        (!expected || item.listingId === expected) &&
+        item.shootId &&
+        item.shootId === selection[0].shootId &&
+        item.fileId &&
+        !item.file &&
+        (!item.mime || item.mime.startsWith('image/')),
+    );
+    return { items: sameShoot ? selection : [], loading: false };
+  }, [active, enabled, expected, result, selection]);
 }

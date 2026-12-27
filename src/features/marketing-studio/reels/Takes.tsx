@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, ImagePlus, LoaderCircle, Sparkles } from 'lucide-react';
+import { Camera, LoaderCircle, Sparkles } from 'lucide-react';
 import { MediaPicker } from '@/components/studio/v4/MediaPicker';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { findPreset, initialConfig } from '@/components/studio/v4/presets';
 import type { V4Media, V4Workspace } from '@/components/studio/v4/types';
 import {
   studioWorkspaceService as work,
-  workspaceSources,
   type StudioWorkspaceSummary,
 } from '@/services/studioWorkspaceService';
 import { studioVideoService as video } from '@/features/studio-video/studioVideoService';
@@ -14,16 +13,19 @@ import { useVideoBeta, VideoBetaNotice } from '@/features/studio-video/VideoBeta
 import type { VideoCatalog, VideoPrice, VideoFunding } from '@/features/studio-video/types';
 import { describeError, type Listing } from '../social/studioApi';
 import { useStudioMedia } from '../media';
-import { forgetShots, rememberShots, restoreShots } from './takeSetup';
-import { matchPhotos, matchesRoom, shootPhoto, useTakeOptions } from './takePhotos';
-import { confirmedOrder, takeSources, useTakeDelivery } from './takeDelivery';
+import { maxPicks } from '../media/mediaApi';
+import { directScene } from './robbiePlan';
+import { RemixControls } from './RemixControls';
+import { useRemixPlan, prepareMedia, fromPicker, selectionIssue } from './useRemixPlan';
+import { clipPlan, forgetShots, rememberShots } from './takeSetup';
+import { matchesRoom, shootPhoto, useTakeOptions } from './takePhotos';
+import { checkScenes, confirmedOrder, takeSources, useTakeDelivery } from './takeDelivery';
 import {
   canFilmContinuous,
   completedMaster,
   continuousTimeline,
   independentPhotos,
   needsFloorplan,
-  sameContinuousOrder,
   type Master,
 } from './continuous';
 import { ReelFloorplanPicker } from './ReelFloorplan';
@@ -34,7 +36,7 @@ import { TakeOrder } from './TakeOrder';
 import { TakeRouteGuide, TakeScenes } from './TakeScenes';
 import { resolveHost } from './presenterPhoto';
 import { PresenterControls, type Casting, type PresenterStep } from './PresenterControls';
-import { defaultHost, presenterMotion, verticalById } from './verticals';
+import { defaultHost, verticalById } from './verticals';
 import './presenter.css';
 import './presenter-mobile.css';
 import './takes.css';
@@ -84,7 +86,8 @@ export function Takes({
   film,
 }: Props) {
   const { locked, tester } = useVideoBeta();
-  const [scene, setScene] = useState(0);
+  const [scene, setScene] = useState(startWithPhotos ? 0 : index);
+  const [clipIndex, setClipIndex] = useState(index);
   const card = verticalById.get(recipe.id);
   const mobile = useMediaQuery('(max-width: 767px)');
   const { selection, openMedia, provided, restoring } = useStudioMedia();
@@ -110,7 +113,7 @@ export function Takes({
   const [expiredOrder, setExpiredOrder] = useState(false);
   const [quote, setQuote] = useState<VideoPrice>();
   const [payment, setPayment] = useState<string>();
-  const [photos, setPhotos] = useState<V4Media[]>([]);
+  const [clipPhotos, setPhotos] = useState<V4Media[]>([]);
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
   const [checkingPortrait, setCheckingPortrait] = useState(false);
@@ -123,29 +126,11 @@ export function Takes({
   const [separate, setSeparate] = useState(false);
   const tourUnavailable = all && canFilmContinuous(recipe) && !supported && !separate;
   const enabled = supported || (!tourUnavailable && !needsPlan && !!catalog?.creation?.enabled);
-  const shoot = photos[0]?.shootId;
-  const floorplans = useReelFloorplan(
-    continuous && needsPlan && photos.every((photo) => photo.fileId && photo.shootId === shoot)
-      ? shoot
-      : undefined,
-  );
-  const plan = floorplans.current?.selected;
   const presenter = mobile && !job && enabled && step !== 'scenes';
   const [selected, setSelected] = useState<string[]>([]);
   // Only untouched directions follow the presenter. A user can intentionally clear a field.
-  const [restored, setRestored] = useState(false);
-  const [directions, setDirections] = useState<Record<number, string>>({});
-  const prompts = recipe.shots.map(
-    (s, i) =>
-      directions[i] ??
-      presenterMotion(
-        s.motion ||
-          'Move slowly toward the focal point. Keep the structure, dimensions and furnishings unchanged.',
-        cast.host,
-        recipe,
-        i,
-      ),
-  );
+  const [clipsRestored, setRestored] = useState(false);
+  const [clipDirections, setDirections] = useState<Record<number, string>>({});
   const request = useRef(crypto.randomUUID());
   const inFlight = useRef(false);
   const ai =
@@ -158,7 +143,10 @@ export function Takes({
         !e.input?.anchor &&
         !e.input?.endAnchor,
     ) || [];
-  const indices = useMemo(() => (all ? recipe.shots.map((_, i) => i) : [index]), [all, recipe.shots, index]);
+  const indices = useMemo(
+    () => (all ? recipe.shots.map((_, i) => i) : [clipIndex]),
+    [all, recipe.shots, clipIndex],
+  );
   const shotKey = setupKey && setupKey + ':' + indices.join(',');
   const options = useTakeOptions(
     autoAttach && !initialOrder && enabled && !restoring,
@@ -168,10 +156,41 @@ export function Takes({
     listingId,
   );
   const pool = useMemo(() => options.items.map(shootPhoto), [options.items]);
-  const choices = continuous ? independentPhotos([...pool, ...photos]) : pool;
   const targetListing = listingId || listing?.id;
   const usableSelection =
     !autoAttach || !targetListing || selection.every((item) => item.listingId === targetListing);
+  const remix = useRemixPlan({
+    onChange: () => {
+      request.current = crypto.randomUUID();
+      fail('');
+    },
+    enabled: continuous && !job && !picker,
+    auto: autoAttach && !initialOrder && !restoring && !options.loading,
+    recipe,
+    key: shotKey,
+    released: options.items,
+    selection,
+    listing: targetListing,
+    needsPlan,
+  });
+  const photos = continuous ? remix.photos : clipPhotos;
+  const directions = continuous ? remix.directions : clipDirections;
+  const restored = continuous ? remix.restored : clipsRestored;
+  const choices = continuous
+    ? remix.choices
+    : independentPhotos([...(supported ? remix.choices : pool), ...photos]);
+  const scenes = recipe.shots.map((_, i) => {
+    const photo = continuous ? photos[i] : supported && i === clipIndex ? photos[0] : undefined;
+    return directScene(recipe, i, photo, remix.variation, cast.host);
+  });
+  const prompts = scenes.map((s, i) => directions[i] ?? s.prompt);
+  const shoot = photos[0]?.shootId;
+  const floorplans = useReelFloorplan(
+    continuous && needsPlan && photos.every((photo) => photo.fileId && photo.shootId === shoot)
+      ? shoot
+      : undefined,
+  );
+  const plan = floorplans.current?.selected;
   const delivery = useTakeDelivery(
     autoAttach ? JSON.stringify([shotKey, indices, targetListing, recipe]) : undefined,
     job,
@@ -180,15 +199,14 @@ export function Takes({
   );
   const [suggested, setSuggested] = useState(false);
   useEffect(() => {
-    if (job || busy || picker || photos.length || !pool.length) return;
-    const previous = !Object.keys(directions).length && restoreShots(shotKey, pool, indices, continuous);
-    const prepared = previous
-      ? previous.photos
-      : matchPhotos(
-          indices.map((i) => recipe.shots[i]),
-          pool,
-          continuous,
-        );
+    if (continuous || job || busy || picker || photos.length || !pool.length) return;
+    const { previous, photos: prepared } = clipPlan(
+      recipe,
+      indices,
+      pool,
+      Object.keys(directions).length ? undefined : shotKey,
+      true,
+    );
     if (!prepared.length) return;
     if (previous) setDirections(previous.directions);
     setRestored(!!previous);
@@ -300,62 +318,60 @@ export function Takes({
     setJob(next);
   }
   async function applySelection(input = selection) {
-    if (needsPlan && input.some((item) => !item.fileId || !item.shootId))
-      throw Error('Choose photos from one listing with a matching floor plan.');
     const items =
       continuous || input.length === indices.length
         ? input
         : all
           ? []
-          : [input[index] || input[0]].filter(Boolean);
-    if (!items.length || items.length > indices.length || (!continuous && items.length !== indices.length))
+          : [input[clipIndex] || input[0]].filter(Boolean);
+    if (!items.length || (continuous ? items.length > maxPicks : items.length !== indices.length))
       throw Error('Choose one listing photo for each shot.');
     if (targetListing && items.some((item) => item.fileId && item.listingId !== targetListing))
       throw Error('Choose photos from this listing, or change the listing before you start.');
-    const media: V4Media[] = [];
-    for (const item of items) {
-      if (item.fileId) {
-        media.push(shootPhoto(item));
-      } else if (item.file) {
-        const result = await workspaceSources.upload([item.file], preset.workflow);
-        check();
-        const m = result.accepted[0];
-        if (!m || m.mediaType !== 'image')
-          throw Error('The selected upload could not be added. Choose another photo.');
-        media.push({
-          id: 'upload:' + m.id,
-          mediaRef: m.mediaRef,
-          name: m.filename,
-          kind: 'image',
-          url: m.previewUrl || m.url,
-          thumbnailUrl: m.previewUrl || m.url,
-        });
-      } else throw Error('Choose another photo or upload the original file.');
+    if (continuous) {
+      const issue = selectionIssue(items, targetListing, needsPlan);
+      if (issue) throw Error(issue);
+      remix.select(items);
+      setScene(0);
+      request.current = crypto.randomUUID();
+      return;
     }
-    const previous =
-      !photos.length && !Object.keys(directions).length
-        ? restoreShots(shotKey, media, indices, continuous)
-        : undefined;
+    const media = await prepareMedia(fromPicker(items).pool, items, check);
+    const {
+      previous,
+      suggested,
+      photos: next,
+    } = clipPlan(
+      recipe,
+      indices,
+      media,
+      !photos.length && !Object.keys(directions).length ? shotKey : undefined,
+      autoAttach && !photos.length && media.length > 1 && media.length === indices.length,
+    );
     setRestored(!!previous);
-    const matched =
-      autoAttach && !photos.length && !previous && media.length > 1 && media.length === indices.length
-        ? matchPhotos(
-            indices.map((i) => recipe.shots[i]),
-            media,
-            continuous,
-          )
-        : undefined;
-    const next = previous?.photos ?? matched ?? fillRoute(media);
-    setSuggested(!!matched);
+    setSuggested(suggested);
     if (previous) setDirections(previous.directions);
     else if (Object.keys(directions).length) rememberShots(shotKey, next, directions);
     setPhotos(next);
     request.current = crypto.randomUUID();
   }
-  function fillRoute(media: V4Media[]) {
-    if (!continuous || !media.length || media.length === indices.length) return media;
-    const route = matchPhotos(indices.map((i) => recipe.shots[i]), media, true);
-    return route.length ? route : indices.map((_, i) => media[Math.floor((i * media.length) / indices.length)]);
+  function changeMode(full: boolean) {
+    if (full === all) return;
+    if (!full) {
+      if (continuous) remix.hold();
+      const i = staff ? currentScene : index;
+      setClipIndex(i);
+      setPhotos(photos[i] ? [photos[i]] : []);
+      setDirections(continuous && directions[i] !== undefined ? { [i]: directions[i] } : {});
+    } else {
+      setPhotos([]);
+      setDirections({});
+    }
+    setAll(full);
+    setRestored(false);
+    setSuggested(false);
+    fail('');
+    request.current = crypto.randomUUID();
   }
   function assignPhoto(i: number, photo: V4Media, from?: number) {
     if (!photo) return;
@@ -363,6 +379,11 @@ export function Takes({
     const existing = from ?? (continuous ? -1 : photos.findIndex((item) => item.id === photo.id));
     if (existing >= 0) next[existing] = photos[i];
     next[i] = photo;
+    if (continuous) {
+      remix.edit(next, directions);
+      request.current = crypto.randomUUID();
+      return;
+    }
     setPhotos(next);
     setSuggested(false);
     setRestored(false);
@@ -374,19 +395,26 @@ export function Takes({
       setPicker(true);
       return;
     }
-    const picked = independentPhotos(photos).flatMap(
-      (photo) => options.items.find((item) => item.fileId === photo.fileId) || [],
+    if (continuous) remix.hold();
+    const picked = independentPhotos(photos).flatMap((photo) =>
+      photo.fileId
+        ? options.items.find((item) => item.fileId === photo.fileId) || []
+        : remix.selected.find((item) => 'local:' + item.id === photo.id) || [],
     );
     const initial = targetListing ? selection.filter((item) => item.listingId === targetListing) : selection;
     openMedia({
       ...(needsPlan && { shootsOnly: true }),
+      preserveSelection: supported && !all,
+      validate: supported ? (items) => selectionIssue(items, targetListing, needsPlan) : undefined,
       min: continuous ? 1 : indices.length,
-      max: indices.length,
-      selected: picked.length
-        ? picked
-        : all
-          ? initial.slice(0, indices.length)
-          : initial.slice(index, index + 1),
+      max: continuous ? maxPicks : indices.length,
+      selected: continuous
+        ? remix.selected
+        : picked.length
+          ? picked
+          : all
+            ? initial.slice(0, indices.length)
+            : initial.slice(clipIndex, clipIndex + 1),
       onApply: (items) => {
         setStep('scenes');
         void run(() => applySelection(items));
@@ -394,7 +422,8 @@ export function Takes({
     });
   }
   async function review() {
-    if (tourUnavailable) throw Error('Continuous tours are temporarily unavailable. Keep this plan and try again later.');
+    if (tourUnavailable)
+      throw Error('Continuous tours are temporarily unavailable. Keep this plan and try again later.');
     if (needsPlan && (!continuous || !plan))
       throw Error('Select the floor plan for this shoot before reviewing your order.');
     if (
@@ -410,51 +439,24 @@ export function Takes({
       throw Error('Choose photos from this listing to keep the tour together.');
     const host = await resolveHost(cast, check());
     if (host !== cast.host) setCast({ ...cast, host });
+    const sources = await remix.prepare(photos, check);
     const input = continuous
-      ? continuousTimeline(recipe, photos, prompts, host, plan, propertyCheck)
+      ? continuousTimeline(recipe, sources, prompts, host, plan, propertyCheck)
       : takeTimeline(
           indices.map((i, j) => ({
-            mediaId: photos[j].id,
+            mediaId: sources[j].id,
             motion: prompts[i],
             preset: host ? undefined : selected[i],
             presenter: host,
           })),
         );
-    const media = independentPhotos(photos);
+    const media = independentPhotos(sources);
     const timeline = await video.validateTimeline(
       input,
       media.map((p) => p.id),
     );
     check();
-    const validated = timeline.variants[0]?.clips;
-    if (
-      !validated ||
-      (continuous ? !sameContinuousOrder(input, timeline) : !!timeline.continuousReel) ||
-      timeline.variants.length !== 1 ||
-      validated.length !== indices.length ||
-      new Set(validated.map((clip) => clip.id)).size !== indices.length ||
-      validated.some((clip, j) => {
-        if (
-          clip.mediaId !== photos[j].id ||
-          !clip.id ||
-          clip.duration !== input.variants[0].clips[j].duration ||
-          !clip.effect
-        )
-          return true;
-        const accepted = 'presenter' in clip.effect && clip.effect.presenter;
-        if (!host) return !!accepted;
-        return (
-          !accepted ||
-          accepted.mode !== host.mode ||
-          accepted.assetId !== host.assetId ||
-          accepted.character !== host.character ||
-          (Object.keys(host) as (keyof typeof host)[]).some(
-            (key) => host[key] !== undefined && accepted[key] !== host[key],
-          )
-        );
-      })
-    )
-      throw Error('The server could not confirm every shot and presenter. Nothing was ordered.');
+    checkScenes(input, timeline, sources, host);
     const config = {
       ...initialConfig(preset, media),
       ratio: '9:16' as const,
@@ -555,16 +557,23 @@ export function Takes({
         onSelect={(items) => {
           if (
             !items.length ||
-            items.length > indices.length ||
+            (continuous && new Set(items.map((p) => p.shootId || 'upload')).size !== 1) ||
             (!continuous && items.length !== indices.length) ||
             items.some((m) => m.kind === 'video')
           ) {
-            fail('Select exactly ' + indices.length + ' photo' + (all ? 's' : '') + ' in shot order.');
+            fail(
+              continuous
+                ? 'Choose photos from one listing or use only your uploads.'
+                : 'Select exactly ' + indices.length + ' photo' + (all ? 's' : '') + ' in shot order.',
+            );
             return;
           }
           request.current = crypto.randomUUID();
           fail('');
-          setPhotos(fillRoute(items));
+          if (continuous) {
+            remix.selectMedia(items);
+            setScene(0);
+          } else setPhotos(items);
           setSuggested(false);
           setStep('scenes');
         }}
@@ -575,9 +584,10 @@ export function Takes({
   );
   const portraitIssue = cast.host?.mode === 'portrait' && (!cast.file || !cast.host.consent);
   const missingPhotos = photos.length !== indices.length;
-  const matches = suggested && photos.length
-    ? photos.filter((photo, j) => matchesRoom(recipe.shots[indices[j]], photo)).length
-    : undefined;
+  const matches =
+    !continuous && suggested && photos.length
+      ? photos.filter((photo, j) => matchesRoom(recipe.shots[indices[j]], photo)).length
+      : undefined;
   const reviewDisabled =
     busy ||
     checkingPortrait ||
@@ -593,7 +603,8 @@ export function Takes({
       return cast.file
         ? 'Confirm portrait consent in Presenter.'
         : 'Add a photo in Presenter or choose a different host.';
-    if (missingPhotos) return 'Choose 1–' + indices.length + ' photos from one home to fill the timeline.';
+    if (remix.loading) return 'Preparing your scene plan…';
+    if (missingPhotos) return 'Pick photos from one home. Robbie will suggest a sequence.';
     if (needsPlan && !plan) {
       if (!floorplans.shootId) return 'Choose listing photos with a matching floor plan.';
       if (!floorplans.current) return 'Checking available floor plans…';
@@ -603,7 +614,7 @@ export function Takes({
     }
     if (missingDirection !== undefined)
       return 'Add a camera direction for scene ' + (missingDirection + 1) + '.';
-    return 'Review saves a draft. Generation needs your approval.';
+    return 'Regenerate is free. Video generation needs your approval.';
   }
 
   const presenterControls = (
@@ -628,6 +639,19 @@ export function Takes({
       {j.name} · {j.status}
     </button>
   ));
+  const presenterButton = mobile && !presenter && (
+    <button className="vh-summary" disabled={busy} onClick={() => setStep(cast.host ? 'style' : 'choose')}>
+      <Camera />{' '}
+      {cast.host?.mode === 'character'
+        ? card?.tag
+        : cast.host?.mode === 'portrait'
+          ? 'My portrait'
+          : cast.host
+            ? cast.host.mode + ' host'
+            : 'No presenter'}
+      {!staff && ' · Change'}
+    </button>
+  );
   const reviewAction = (
     <button className="rs-primary" disabled={reviewDisabled} onClick={() => void run(review)}>
       <Sparkles /> {locked ? 'Save shot plan' : 'Review video order'}
@@ -671,7 +695,7 @@ export function Takes({
                   )}
               </div>
               <small>
-                Continuous tour · 30s · 9:16
+                Full Reel · 30s · 9:16
                 <br />
                 {indices.length} scenes · Natural sound
               </small>
@@ -699,12 +723,16 @@ export function Takes({
                     : 'AI video creation is unavailable right now. You can still upload a video in Replace.'}
                 </p>
                 {tourUnavailable && !needsPlan && !autoAttach && catalog?.creation?.enabled && (
-                  <button type="button" disabled={busy} onClick={() => {
-                    setSeparate(true);
-                    setAll(false);
-                    setPhotos([]);
-                    request.current = crypto.randomUUID();
-                  }}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setSeparate(true);
+                      setAll(false);
+                      setPhotos([]);
+                      request.current = crypto.randomUUID();
+                    }}
+                  >
                     Switch to separately priced clips
                   </button>
                 )}
@@ -735,78 +763,42 @@ export function Takes({
                 ) : (
                   presenterControls
                 )
-              ) : (
-                <button
-                  className="vh-summary"
-                  disabled={busy}
-                  onClick={() => setStep(cast.host ? 'style' : 'choose')}
-                >
-                  <Camera />{' '}
-                  {cast.host?.mode === 'character'
-                    ? card?.tag
-                    : cast.host?.mode === 'portrait'
-                      ? 'My portrait'
-                      : cast.host
-                        ? cast.host.mode + ' host'
-                        : 'No presenter'}{' '}
-                  · Change
-                </button>
-              )}
+              ) : null}
               {!presenter && (
                 <>
-                  <div className={staff ? 'rs-row rs-staff-mode' : 'rs-row'}>
-                    <button
-                      hidden={staff && (needsPlan || !catalog?.creation?.enabled)}
-                      disabled={busy || needsPlan || !catalog?.creation?.enabled}
-                      aria-pressed={!all}
-                      onClick={() => {
-                        if (!all) return;
-                        setAll(false);
-                        setPhotos([]);
-                        request.current = crypto.randomUUID();
-                      }}
-                    >
-                      Shot {index + 1}
-                    </button>
-                    <button
-                      hidden={staff && (needsPlan || !catalog?.creation?.enabled)}
-                      disabled={busy}
-                      aria-pressed={all}
-                      onClick={() => {
-                        if (all) return;
-                        setAll(true);
-                        setPhotos([]);
-                        request.current = crypto.randomUUID();
-                      }}
-                    >
-                      {supported ? 'One 30s tour' : 'All ' + recipe.shots.length + ' shots'}
-                    </button>
-                    {usableSelection &&
-                      selection.length > 0 &&
-                      (!all ||
-                        selection.length === indices.length ||
-                        (continuous && selection.length < indices.length)) && (
-                        <button disabled={busy} onClick={() => void run(applySelection)}>
-                          Use selected media
-                        </button>
-                      )}
-                    <button
-                      disabled={busy}
-                      className={staff && photos.length ? undefined : 'rs-primary'}
-                      onClick={choosePhotos}
-                    >
-                      <ImagePlus /> {photos.length ? 'Change' : 'Choose'} photos
-                    </button>
-                  </div>
-                  {continuous && (
-                    <TakeRouteGuide
-                      staff={staff}
-                      templateId={recipe.id}
-                      propertyCheck={propertyCheck || card.propertyCheck}
-                      photoCount={photos.length}
-                      matches={matches}
-                    />
-                  )}
+                  <RemixControls
+                    presenter={presenterButton}
+                    full={all}
+                    supportsReel={supported}
+                    canChooseClip={!needsPlan && !!catalog?.creation?.enabled}
+                    scene={staff ? currentScene : clipIndex}
+                    total={recipe.shots.length}
+                    busy={busy}
+                    ready={!!photos.length}
+                    changeMode={changeMode}
+                    choose={choosePhotos}
+                    useSelected={
+                      !continuous &&
+                      !supported &&
+                      usableSelection &&
+                      selection.length &&
+                      (!all || selection.length === indices.length)
+                        ? () => void run(applySelection)
+                        : undefined
+                    }
+                    plan={continuous ? remix : undefined}
+                    guide={
+                      continuous && (
+                        <TakeRouteGuide
+                          staff={staff}
+                          templateId={recipe.id}
+                          propertyCheck={propertyCheck || card.propertyCheck}
+                          inspected={remix.inspected}
+                          available={choices.length}
+                        />
+                      )
+                    }
+                  />
                   {needsPlan && (
                     <ReelFloorplanPicker
                       state={floorplans}
@@ -822,55 +814,64 @@ export function Takes({
                       Recovered scene edits for these photos. Review the presenter and directions.
                     </p>
                   )}
-                  {autoAttach && !photos.length && (!staff || options.loading || restoring) && (
-                    <p role="status">
-                      {options.loading || restoring
-                        ? 'Looking for listing photos…'
-                        : continuous
-                          ? 'Choose up to ' + indices.length + ' photos in walking order.'
-                          : 'Choose ' +
-                            indices.length +
-                            (all ? ' different listing photos.' : ' listing photo.')}
-                    </p>
-                  )}
-                  {!staff && suggested && photos.length > 0 && (
+                  {autoAttach &&
+                    !photos.length &&
+                    !remix.loading &&
+                    (!staff || options.loading || restoring) && (
+                      <p role="status">
+                        {options.loading || restoring
+                          ? 'Looking for listing photos…'
+                          : continuous
+                            ? 'Pick photos from one listing. Robbie will match them to scenes.'
+                            : 'Choose ' +
+                              indices.length +
+                              (all ? ' different listing photos.' : ' listing photo.')}
+                      </p>
+                    )}
+                  {!continuous && suggested && photos.length > 0 && (
                     <p role="status" className="rs-take-note">
                       {listing?.address && photos.every((p) => p.shootId === listing.shootId)
                         ? listing.address + ' · '
                         : ''}
-                      {matches} of{' '}
-                      {photos.length} matched by name. Check the order and swap photos as needed.
+                      {matches} of {photos.length} matched by name. Check the order and swap photos as needed.
                     </p>
                   )}
-                  <TakeScenes
-                    recipe={recipe}
-                    indices={indices}
-                    photos={photos}
-                    choices={choices}
-                    prompts={prompts}
-                    selected={selected}
-                    ai={ai}
-                    hasHost={!!cast.host}
-                    continuous={continuous}
-                    staff={staff}
-                    locked={locked}
-                    busy={busy}
-                    currentScene={currentScene}
-                    selectScene={setScene}
-                    choosePhotos={choosePhotos}
-                    assignPhoto={assignPhoto}
-                    onPreset={(i, slug) => {
-                      request.current = crypto.randomUUID();
-                      setSelected((x) => x.map((s, k) => (i === k ? slug : s)));
-                    }}
-                    onDirection={(i, text) => {
-                      request.current = crypto.randomUUID();
-                      const updated = { ...directions, [i]: text };
-                      setRestored(false);
-                      setDirections(updated);
-                      rememberShots(shotKey, photos, updated);
-                    }}
-                  />
+                  {!remix.loading && (
+                    <TakeScenes
+                      recipe={recipe}
+                      labels={scenes.map((s) => s.label)}
+                      indices={indices}
+                      photos={photos}
+                      choices={choices}
+                      prompts={prompts}
+                      selected={selected}
+                      ai={ai}
+                      hasHost={!!cast.host}
+                      continuous={continuous}
+                      staff={staff}
+                      locked={locked}
+                      busy={busy}
+                      currentScene={currentScene}
+                      selectScene={setScene}
+                      choosePhotos={choosePhotos}
+                      assignPhoto={assignPhoto}
+                      onPreset={(i, slug) => {
+                        request.current = crypto.randomUUID();
+                        setSelected((x) => x.map((s, k) => (i === k ? slug : s)));
+                      }}
+                      onDirection={(i, text) => {
+                        request.current = crypto.randomUUID();
+                        const updated = { ...directions, [i]: text };
+                        if (continuous) {
+                          remix.edit(photos, updated);
+                          return;
+                        }
+                        setRestored(false);
+                        setDirections(updated);
+                        rememberShots(shotKey, photos, updated);
+                      }}
+                    />
+                  )}
                   {!staff && reviewAction}
                 </>
               )}
@@ -941,7 +942,7 @@ export function Takes({
           autoAttach={delivery.eligible}
           replacesFootage={indices.some((i) => recipe.shots[i]?.source)}
           shotCount={recipe.shots.length}
-          index={index}
+          index={clipIndex}
           onBack={() => {
             leaveOrder?.();
             delivery.clear();
