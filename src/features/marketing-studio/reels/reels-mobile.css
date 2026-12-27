@@ -69,9 +69,8 @@
   .rs-screen {
     padding-top: 2px;
   }
-  .rs-frame {
+  .rs-film-frame {
     border-radius: 18px;
-    height: min(100%, 158vw);
   }
   .rs-ui .rs-screen .rs-badge {
     font-size: 11px !important;
@@ -95,7 +94,7 @@
     color: white;
     font-size: 14px;
   }
-  .rs-ui .rs-frame .rs-toggle-play {
+  .rs-ui .rs-film-frame .rs-toggle-play {
     position: absolute;
     inset: auto 10px 10px auto;
     margin: 0;
@@ -109,7 +108,7 @@
   .rs-toggle-play[aria-label='Pause'] {
     opacity: 0.45;
   }
-  .rs-frame svg {
+  .rs-film-frame svg {
     width: 21px;
     height: 21px;
   }
@@ -368,4 +367,11 @@
       padding-block: 4px max(6px, env(safe-area-inset-bottom));
     }
   }
+}
+@media (max-width:767px) {
+  .rs-ui .rs-editor .rs-head .rs-robbie-trigger { --glint:#cad3ff; }
+  .rs-ui .rs-editor .rs-head .rs-robbie-trigger .cine-robbie { width:23px;height:23px; }
+  .rs-ui .rs-editor .rs-head .rs-robbie-trigger[aria-expanded='true'] { background:#292e4e; }
+  .rs-editor .rs-name small {white-space:nowrap;text-overflow:ellipsis}
+  .rs-ui .rs-editor > .rs-head { gap:3px; }
 }

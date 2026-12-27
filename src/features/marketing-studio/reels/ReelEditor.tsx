@@ -9,7 +9,6 @@ import {
   MapPin,
   Maximize2,
   Minimize2,
-  Music2,
   Pause,
   Play,
   Plus,
@@ -37,7 +36,6 @@ import {
   asTemplate,
   duration,
   fillSamples,
-  label,
   maxShots,
   sourceKey,
   stamp,
@@ -65,7 +63,11 @@ import { ExportReel } from './ExportReel';
 import { ReelControls } from './ReelControls';
 import { MobileScenes } from './MobileScenes';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import { FilmStrip } from './ReelFrame';
+import { ReelTimeline } from './ReelTimeline';
+import { VideoRobbie } from '../VideoRobbie';
+import { Mark } from '../RobbieMark';
+import { useVideoRobbie } from '../useVideoRobbie';
+import { editReel } from './robbieEdits';
 import './reels.css';
 import './reels-mobile.css';
 import './reelTheme.css';
@@ -162,7 +164,7 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
   const [notice, notify] = useState(resume ? 'Recovered unsaved changes in this tab.' : '');
   const past = useRef<Snapshot[]>([]),
     future = useRef<Snapshot[]>([]);
-  const drag = useRef<number>();
+  const robbie = useVideoRobbie(!wide);
   const footage = useFootage(r, check);
   const map = useReelMap(r, overlay === 'map', check, footage.urls);
   const { urls } = map;
@@ -245,6 +247,7 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
       listingId: selected?.id ?? listingId,
     });
     if (target != null) player.moveToShot(next, target);
+    return next;
   }
   function patch(changes: Partial<Recipe>) {
     update({ ...r, ...changes });
@@ -378,6 +381,12 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
   const loaded = r?.shots.filter((s) => s.source && urls[sourceKey(s)]) ?? [];
   const available = [...new Map(loaded.map((s) => [sourceKey(s), s])).values()];
   const lock = studio.busy;
+  const robbieButton = (
+    <button {...robbie.button} className="rs-robbie-trigger">
+      <Mark />
+      {!mobile && <span className="rs-hide">Robbie</span>}
+    </button>
+  );
   const transport = r && (
     <div className="rs-playbar">
       <button aria-label="Previous shot" onClick={() => void select(index - 1)}>
@@ -458,6 +467,7 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
             </div>
             {mobile ? (
               <>
+                {robbieButton}
                 <button aria-label="Video options" onClick={() => modal('options')}>
                   <Ellipsis />
                 </button>
@@ -487,10 +497,7 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
                   <Redo2 />
                 </button>
                 {mapButton}
-                <button aria-label="Robbie" onClick={brief}>
-                  <Sparkles />
-                  <span className="rs-hide">Robbie</span>
-                </button>
+                {robbieButton}
                 <button aria-label="Save" onClick={() => modal('save')}>
                   <Save />
                   <span className="rs-hide">Save</span>
@@ -550,17 +557,19 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
               )}
             </div>
           </aside>
-          <div className="rs-stage">
+          <div className="rs-stage" data-robbie={robbie.visible && robbie.docked}>
             <div className="rs-screen">
-              <button
-                className="rs-badge"
-                title={listing?.address || 'Choose footage'}
-                onClick={() => modal('replace')}
-              >
-                {demo ? demo + ' sample shot' + (demo === 1 ? '' : 's') : 'Your footage'}
-                <small>{listing?.address || 'Replace'}</small>
-              </button>
-              <div className="rs-frame">
+              {mobile && (
+                <button
+                  className="rs-badge"
+                  title={listing?.address || 'Choose footage'}
+                  onClick={() => modal('replace')}
+                >
+                  {demo ? demo + ' sample shot' + (demo === 1 ? '' : 's') : 'Your footage'}
+                  <small>{listing?.address || 'Replace'}</small>
+                </button>
+              )}
+              <div className="rs-film-frame">
                 <canvas ref={player.canvas} aria-label="Vertical video preview" />
                 {safe && <div className="rs-safe" />}
                 {mobile && (
@@ -632,100 +641,39 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
             ) : (
               <>
                 {transport}
-                <section className="rs-timeline">
-                  <div className="rs-row">
-                    <button onClick={() => modal('add')} disabled={r.shots.length >= maxShots}>
-                      <Plus />
-                      Add shot
-                    </button>
-                    <button
-                      aria-label="Duplicate shot"
-                      title="Duplicate shot"
-                      onClick={() => attach({ ...shot }, true)}
-                      disabled={r.shots.length >= maxShots}
-                    >
-                      <Copy />
-                    </button>
-                    <button
-                      aria-label="Delete shot"
-                      title="Delete shot"
-                      disabled={r.shots.length < 2}
-                      onClick={remove}
-                    >
-                      <Trash2 />
-                    </button>
-                    <div className="rs-fill" />
-                    <small>
-                      {r.shots.length} clips / {r.bpm} BPM
-                    </small>
-                  </div>
-                  <input
-                    aria-label="Scrub reel"
-                    type="range"
-                    min={0}
-                    max={total}
-                    step=".01"
-                    value={time}
-                    onChange={(e) => void seek(Number(e.target.value))}
-                  />
-                  <div className="rs-tracks">
-                    <div className="rs-clips">
-                      {r.shots.map((s, i) => (
-                        <button
-                          draggable
-                          onDragStart={() => {
-                            drag.current = i;
-                          }}
-                          onDragEnd={() => (drag.current = undefined)}
-                          onDragOver={(e) => e.preventDefault()}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            move(drag.current, i);
-                          }}
-                          key={i}
-                          style={{ flex: s.sec }}
-                          aria-label={'Shot ' + (i + 1)}
-                          aria-pressed={i === index}
-                          onClick={() => void select(i)}
-                        >
-                          <FilmStrip shot={s} urls={urls} />
-                          <b>{String(i + 1).padStart(2, '0')}</b>
-                          <span>{s.sec}s</span>
-                        </button>
-                      ))}
-                    </div>
-                    <div className="rs-lines">
-                      {r.shots.map((s, i) => (
-                        <button
-                          key={i}
-                          style={{ flex: s.sec }}
-                          onClick={() => {
-                            setTab('Text');
-                            void select(i);
-                          }}
-                        >
-                          {s.line || 'Add text'}
-                        </button>
-                      ))}
-                    </div>
-                    <button className="rs-wave" aria-label="Edit music" onClick={() => setTab('Music')}>
-                      <Music2 />
-                      {label(r.sound)}
-                      {r.sound !== 'off' &&
-                        Array.from({ length: Math.ceil((total * r.bpm) / 60) }, (_, i) => (
-                          <i
-                            key={i}
-                            style={{
-                              height: i % 4 === 0 ? '94%' : i % 2 === 0 ? '65%' : '38%',
-                            }}
-                          />
-                        ))}
-                    </button>
-                    <i className="rs-cursor" style={{ left: (time / total) * 100 + '%' }} />
-                  </div>
-                </section>
+                <ReelTimeline
+                  {...{ r, player, urls, move, setTab, remove, demo }}
+                  add={() => modal('add')}
+                  duplicate={() => attach({ ...shot }, true)}
+                  address={listing?.address}
+                  replace={() => modal('replace')}
+                />
               </>
             )}
+            <VideoRobbie
+              panel={robbie}
+              draftKey={key + ':instruction'}
+              scene={index}
+              seconds={shot.sec}
+              canUndo={past.current.length > 0}
+              count={r.shots.length}
+              state={r}
+              caption={shot.line}
+              disabled={lock || !!overlay}
+              pause={pause}
+              undo={() => restore(true)}
+              edit={(text) => {
+                const result = editReel(r, index, text);
+                if (!result) return;
+                if ('error' in result) return result;
+                const after = update(result.recipe, undefined, result.index);
+                return { message: result.message, after };
+              }}
+              plan={(text) => {
+                if (text.trim()) setBriefDraft(text);
+                brief();
+              }}
+            />
           </div>
         </fieldset>
       )}
@@ -782,7 +730,7 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
           </div>
           <button onClick={brief}>
             <Sparkles />
-            Robbie
+            Plan with Robbie
           </button>
           <button
             onClick={() => {

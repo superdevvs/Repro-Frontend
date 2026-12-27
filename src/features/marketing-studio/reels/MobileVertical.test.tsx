@@ -122,6 +122,32 @@ it('edits, reorders, duplicates, deletes and reviews from the phone tools', () =
   expect(screen.queryByText('Create Social draft')).toBeNull();
 });
 
+it('uses the phone Robbie popup to edit the selected scene and undo through the real editor', () => {
+  const recipe = verticalById.get(1001).recipe;
+  render(
+    <MemoryRouter initialEntries={['/marketing-studio/reel?template=1001']}>
+      <ReelEditor onExit={vi.fn()} />
+    </MemoryRouter>,
+  );
+  expect(screen.queryByRole('textbox', { name: 'Edit with Robbie' })).toBeNull();
+  fireEvent.click(button('Shot 2'));
+  fireEvent.click(button('Robbie'));
+  const input = screen.getByLabelText('Edit with Robbie');
+  fireEvent.change(input, { target: { value: 'Change the caption to Welcome home' } });
+  fireEvent.click(button('Send to Robbie'));
+  fireEvent.click(button('Close Robbie'));
+  fireEvent.click(button('Captions'));
+  const caption = () => (screen.getByLabelText('On-screen text') as HTMLTextAreaElement).value;
+  expect(caption()).toBe('Welcome home');
+  fireEvent.click(button('Done'));
+  fireEvent.click(button('Robbie'));
+  fireEvent.click(button('Undo Robbie edit'));
+  fireEvent.click(button('Close Robbie'));
+  fireEvent.click(button('Shot 2'));
+  fireEvent.click(button('Captions'));
+  expect(caption()).toBe(recipe.shots[1].line);
+});
+
 function reviewRecoveredVideo(editIds: string[] = []) {
   const recipe = verticalById.get(1001).recipe;
   const source = { kind: 'social' as const, id: '123', name: 'Kitchen', duration: 6 };

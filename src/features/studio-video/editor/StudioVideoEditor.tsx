@@ -14,6 +14,10 @@ import { DIMENSIONS, FPS, planVariant } from '../compositions/plan';
 import type { BrandCard } from '../compositions/textStyles';
 import { addText, addVariant, removeText, removeVariant } from '../editorOps';
 import { pickForMe, scenePhotos } from '../pickForMe';
+import { VideoRobbie } from '../../marketing-studio/VideoRobbie';
+import { Mark } from '../../marketing-studio/RobbieMark';
+import { useVideoRobbie } from '../../marketing-studio/useVideoRobbie';
+import { editTimeline } from './robbieTimeline';
 import { clipStarts, effectBlockReason, removeClip, totalDuration } from '../timeline';
 import { studioVideoService } from '../studioVideoService';
 import { applyStartEffect, takeStartEffect } from '../startEffect';
@@ -276,6 +280,25 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
   const musicName = variant.audio?.trackId ? catalog?.music.find((t) => t.slug === variant.audio?.trackId)?.name ?? 'Music' : null;
 
   const openEffects = (clipId: string) => { setSetupEffect(null); select({ kind: 'clip', id: clipId }); setTab('effects'); };
+  const robbie = useVideoRobbie(timeline.format === 'portrait');
+  const canEdit = view === 'edit' && hasClips && !timeline.continuousReel;
+  const pausedEdits = generating || busy || picking || styleOpen || checkout.open;
+  const selectedIndex = selection?.kind === 'clip' ? variant.clips.findIndex(c => c.id === selection.id) : -1;
+  const scene = selectedIndex < 0 ? currentClipIndex : selectedIndex;
+  const instructionKey = ['video-robbie', user?.id, workspace.id, index].join(':');
+  const applyInstruction = (text: string) => {
+    const result = editTimeline(timeline, index, scene, text, catalog);
+    if (!result) return;
+    if ('error' in result) return result;
+    const next = result.timeline.variants[index];
+    const clip = next.clips[result.index];
+    update(result.timeline);
+    setSelection({ kind: 'clip', id: clip.id });
+    setSetupEffect(null);
+    seek(clipStarts(next)[result.index] + Math.min(0.6, clip.duration / 2));
+    return { message: result.message, after: result.timeline };
+  };
+
   const effectClipId = selection?.kind === 'clip' ? selection.id : currentClip?.id ?? null;
   const ctx: PanelContext = { timeline, variant, catalog, media: images, urls, brand, selection, select, change, changeTimeline, playhead, addTextAt, onChangeMedia, onAddPhotos: () => setTab('photos'), openEffects, scenes, loadScenes };
   const panel = tab === 'photos' ? <PhotosPanel {...ctx} />
@@ -375,6 +398,13 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
       status={busy && draft.saveState !== 'saving' ? 'Working…' : status}
       error={draft.saveState === 'error' ? draft.saveError : error}
       inspector={<div className="sv-lockable" data-locked={generating || undefined} aria-disabled={generating || undefined}>{inspector}</div>}
+      assistant={canEdit && (
+        <VideoRobbie key={instructionKey} panel={robbie} draftKey={instructionKey}
+          seconds={variant.clips[scene].duration} canUndo={draft.canUndo}
+          scene={scene} count={variant.clips.length} state={timeline} caption={variant.text[0]?.content}
+          pause={() => player.current?.pause()} disabled={pausedEdits}
+          edit={applyInstruction} undo={draft.undo} />
+      )}
       filmstrip={
         <Timeline variant={variant} presets={catalog?.effects ?? []} media={mediaInfo} selection={selection} playhead={playhead} musicName={musicName}
           onSelect={select} onSeek={seek} onChange={change} onEffect={openEffects}
@@ -404,6 +434,9 @@ export default function StudioVideoEditor({ workspace, busy, error, onBack, onCh
             {timeline.variants.length < 3 && !generating ? <button type="button" className="sv-variant-add" aria-label="Add another video" title="Add another video (copies this one)" onClick={() => { const r = addVariant(timeline, index); update(r.timeline); setVariantIndex(r.index); }}><Plus /></button> : null}
           </div>
           <div className="sv-stage-tools">
+            {canEdit && <button {...robbie.button} className="sv-robbie-trigger" disabled={pausedEdits}>
+              <Mark /><span>Robbie</span>
+            </button>}
             {timeline.branding === 'both' && view === 'edit' ? (
               <div className="sv-segmented sv-segmented-small" aria-label="Preview copy">
                 <button type="button" aria-pressed={previewBranded} onClick={() => setPreviewBranded(true)}>Branded</button>
