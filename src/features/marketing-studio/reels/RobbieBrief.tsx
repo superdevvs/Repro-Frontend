@@ -52,7 +52,7 @@ export function RobbieBrief({
   const choices = useRef<HTMLHeadingElement>(null);
   const source = useRobbieSources(listing, recipe, fail);
   const { chosen, owned, photos, videos, file, names } = source;
-  const { ideas, route, steady } = reelIdeas(brief, chosen === 'sample' ? [] : names);
+  const { ideas, route, steady } = reelIdeas(brief, chosen === 'sample' ? [] : names, recipe?.loop ? recipe.id : undefined);
   const loading = waiting || source.restoring;
   const blocked = preparing || loading || !brief.trim();
   const photoCount = chosen === 'photos' ? photos.length : 0;
@@ -81,12 +81,16 @@ export function RobbieBrief({
         throw Error('The chosen walkthrough is too short. Choose another video or a shorter reel.');
       const assets = chosen === 'current' ? owned : names.map((_, i) => placeholder(i));
       const choice = ideas[selected];
-      const tour = chosen === 'photos' && len === 30 && (steady || !asksForMontage(brief,choice));
+      const montage = asksForMontage(brief, choice);
+      const tour = chosen === 'photos' && len === 30 && (steady || !montage);
       const single = tour && canOrderMotion && !!(await studioVideoService.catalog()).creation?.continuousReel;
-      const direction = reelDirection(choice, route, steady || single, chosen);
+      const loop = single && !montage && choice.loop;
+      const direction = reelDirection(choice, route, steady || single, chosen, loop);
       const edit = await studio.generate(brief, {
         assets: names.map((name, i) => name.trim().slice(0, 100) || 'Source ' + (i + 1)),
-        direction: single ? direction + ' Plan exactly six scenes of five seconds each for a single 30-second take. Reuse a photo for detail shots where appropriate.' : direction,
+        direction: loop
+          ? direction + ' Plan exactly eight scenes. Start with 4 seconds, then six scenes of 3.5 seconds each. Use the opening photo for the final 5-second return.'
+          : single ? direction + ' Plan exactly six scenes of five seconds each for a single 30-second take. Reuse a photo for detail shots where appropriate.' : direction,
         ...(source.listing ? { listing: source.listing.address } : {}),
         ...(recipe && listing?.id === source.listing?.id
           ? { current: recipe.shots.map((s) => s.line.trim() || 'Untitled shot') }
@@ -94,10 +98,19 @@ export function RobbieBrief({
         ...(hook.trim() ? { hook: hook.trim() } : {}),
         ...(end.trim() ? { closing: end.trim() } : {}),
         ...(single ? { continuousReel: true } : {}),
+        ...(loop ? { loopTemplateId: choice.templateId } : {}),
         score, seconds: len,
       });
       const board = (single || choice.named) && verticalById.get(choice.templateId)?.recipe;
       const result = fromPlan(edit.plan, assets, board || recipe || recipes[0]);
+      if (loop) {
+        const shots = edit.plan.shots;
+        if (shots.length !== 8 || shots[0].assetIndex !== shots[7].assetIndex ||
+          shots.some((shot, i) => shot.duration !== (i === 0 ? 4 : i === 7 ? 5 : 3.5))) {
+          throw Error('The loop needs eight scenes and the same opening and closing photo. Revise the plan before ordering.');
+        }
+        result.loop = true;
+      }
       const plan = video ? fillSamples(result, [video]) : result;
       plan.shots.forEach((shot, i) => {
         const index = edit.plan.shots[i].assetIndex;
@@ -208,6 +221,8 @@ export function RobbieBrief({
                   <img src={idea.cover} alt="" />
                   <span>
                     <b>{idea.name}{i === 0 && <small>Best fit</small>}</b>
+                    {idea.loop && canOrderMotion && chosen === 'photos' && len === 30 && !asksForMontage(brief, idea) &&
+                      <small>8 scenes · Returns to the opening photo</small>}
                     <span>“{hook.trim() || idea.hook}”</span>
                     <small>{idea.payoff}</small>
                   </span>

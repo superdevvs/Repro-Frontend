@@ -75,6 +75,8 @@ export interface TimelineVariant {
 
 /** One reviewed, uninterrupted camera pass. Clip boundaries are editable beats of one file. */
 export interface ContinuousReel {
+  loop?: true;
+  hideCaptions?: true;
   templateId: number;
   title: string;
   direction?: string;

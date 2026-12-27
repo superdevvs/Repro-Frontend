@@ -6,7 +6,7 @@ import { VerticalGallery } from './VerticalGallery';
 import ReelEditor from './ReelEditor';
 import { PresenterControls, type Casting } from './PresenterControls';
 import { useState } from 'react';
-import { verticalById, allRecipes, previewFilms } from './verticals';
+import { verticalById, allRecipes, templateClips } from './verticals';
 import { duration, deliveryBitrate, sourceWindow, validRecipe } from './reelModel';
 import { recoveryKey, writeRecovery } from './reelRecovery';
 import { studio } from '../social/studioApi';
@@ -68,13 +68,31 @@ it('renders all 200 ideas, previews a presenter, preserves listing and filters f
     </MemoryRouter>,
   );
   expect(container.querySelectorAll('article')).toHaveLength(200);
+  const featured = container.querySelectorAll('.cine-hero .cine-view');
+  expect(featured).toHaveLength(5);
+  [1003, 1015, 1014, 1016, 1047].forEach((id, i) => {
+    expect(featured[i].querySelector('img').getAttribute('src')).toBe(previews.showcasePoster(id));
+    expect(featured[i].querySelector('small').textContent).toBe(
+      templateClips(id)[0].loop ? '30s loop / 9:16' : id === 1047 ? 'Light tracing / 30 sec' : '30 sec / 9:16',
+    );
+  });
+  expect(featured[0].getAttribute('aria-description')).toBe('30s full loop');
+  fireEvent.click(featured[0]);
+  const milo = within(screen.getByRole('dialog'));
+  const [captioned, clean] = templateClips(1003);
+  expect(milo.getByRole('button', { name: captioned.home }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(milo.getByRole('button', { name: clean.home }));
+  expect(milo.getByRole('link', { name: 'Remix' }).getAttribute('href')).toBe(
+    '/marketing-studio/reel?template=1003&listing=23&film=' + clean.sha256 + '&start=generate',
+  );
+  fireEvent.click(milo.getByRole('button', { name: 'Back to videos' }));
   expect(screen.getByRole('link', { name: 'Back to Social Studio' }).getAttribute('href')).toBe(
     '/marketing-studio/social?listing=23',
   );
   fireEvent.click(container.querySelector('.vg-feature'));
   const preview = within(screen.getByRole('dialog'));
   expect(preview.getByText('The Pocket Tour')).toBeTruthy();
-  const route = '/marketing-studio/reel?template=1001&listing=23&film=' + previewFilms(1001)[0].sha256;
+  const route = '/marketing-studio/reel?template=1001&listing=23&film=' + templateClips(1001)[0].sha256;
   expect(preview.getByRole('link', { name: 'Remix' }).getAttribute('href')).toBe(
     route + '&start=generate',
   );

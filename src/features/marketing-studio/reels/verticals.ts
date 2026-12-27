@@ -1,3 +1,4 @@
+import loops from './approvedLoops.json';
 import plans from './storyboards.json';
 import films from './reviewedFilms.json';
 import { recipes, samples } from './recipes';
@@ -114,6 +115,8 @@ type Plan = Pick<
   'id' | 'group' | 'tag' | 'seconds' | 'title' | 'description' | 'beats' | 'check' | 'cover'
 >;
 type ReviewedFilm = {
+  loop?: true;
+  clean?: true;
   home: string;
   sha256: string;
   plan?: Pick<Plan, 'description' | 'beats' | 'check'>;
@@ -180,15 +183,65 @@ function asCard(plan: Plan): VerticalCard {
   };
 }
 
-export function filmCard(id: number, hash?: string | null) {
-  const variant = hash && previewFilms(id).find((film) => film.sha256 === hash)?.plan;
-  if (!variant) return verticalById.get(id);
-  const plan = plans.find((record) => record.id === id - 1000);
-  return plan && asCard({ ...plan, ...variant });
+type ApprovedLoop = {
+  title: string;
+  fit: string;
+  story: string;
+  clean: string;
+  guide: string;
+  brief: string;
+  beats: [number, string, string, string][];
+  cues?: [number, number, number, number, string?][];
+};
+export const approvedLoop = (id: number) => (loops as unknown as Partial<Record<number, ApprovedLoop>>)[id];
+
+function loopCard(card: VerticalCard, loop: ApprovedLoop, clean = false): VerticalCard {
+  return {
+    ...card,
+    propertyCheck: loop.guide,
+    recipe: {
+      ...card.recipe,
+      loop: true, showText: !clean, placement: 'top', brief: loop.brief,
+      shots: loop.beats.map(([sec, room, line, motion]) => ({
+        sec, room, line, motion, fx: 'cut', clip: previews[room] ?? 20,
+      })),
+    },
+  };
 }
 
+export function filmCard(id: number, hash?: string | null) {
+  return (hash && earlierCards.get(id)?.get(hash)) || verticalById.get(id);
+}
+
+// A previously selected film must keep the script that shipped with it.
+const earlierCards = new Map(plans.map((plan) => {
+  const id = 1000 + plan.id;
+  const loop = approvedLoop(id);
+  const variants = new Map<string, VerticalCard>();
+  for (const film of previewFilms(id)) {
+    if (loop || film.plan) variants.set(film.sha256, asCard({ ...plan, ...film.plan }));
+  }
+  if (loop) variants.set(loop.clean, loopCard(asCard(plan), loop, true));
+  return [id, variants] as const;
+}));
+
+const loopPreviews = new Map<number, ReviewedFilm[]>();
+for (const [key, entry] of Object.entries(loops)) {
+  const id = Number(key);
+  loopPreviews.set(id, [
+    { sha256: entry.story, home: entry.title, loop: true },
+    { sha256: entry.clean, home: 'Clean loop', loop: true, clean: true },
+    ...previewFilms(id),
+  ]);
+}
+export const templateClips = (id: number) => loopPreviews.get(id) ?? previewFilms(id);
+
 export const verticalCards: VerticalCard[] = plans
-  .map(asCard)
+  .map((plan) => {
+    const card = asCard(plan);
+    const loop = approvedLoop(card.recipe.id);
+    return loop ? loopCard(card, loop) : card;
+  })
   .sort((a, b) => Object.keys(series).indexOf(a.group) - Object.keys(series).indexOf(b.group));
 // Previously saved short projects use IDs 0–11. Keep those IDs in links, templates,
 // favorites and recovery, while giving the worker a contiguous, collision-free catalog.

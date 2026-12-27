@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import type { VideoCatalog } from '@/features/studio-video/types';
-import { previewFilms, verticalById } from '../reels/verticals';
+import { templateClips, verticalById } from '../reels/verticals';
 import { CinemaViewer } from './CinemaViewer';
 
 const session = vi.hoisted(() => ({ user: { id: 17, role: 'editing_manager' }, isImpersonating: false }));
@@ -65,7 +65,7 @@ const remix = () => Object.fromEntries(new URL((screen.getByRole('link', { name:
 it.each(['editing_manager', 'superadmin'])('plays a reviewed film and keeps the exact %s order on Remix', async (role) => {
   session.user.role = role;
   const { unmount } = open(1005);
-  const films = previewFilms(1005);
+  const films = templateClips(1005);
   await waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalled());
   expect(request).toHaveBeenCalledTimes(1);
   expect(request).toHaveBeenCalledWith(1005, films[0].sha256, expect.any(AbortSignal));
@@ -90,10 +90,60 @@ it.each(['editing_manager', 'superadmin'])('plays a reviewed film and keeps the 
   expect(revoke).toHaveBeenCalledWith('blob:clip-2');
 });
 
+it('loops Milo on demand, keeps time and sound between edits, and preserves each exact Remix', async () => {
+  wide = true;
+  const [story, clean, willow] = templateClips(1003);
+  open(1003);
+  const video = await screen.findByLabelText('Milo Gets a Vote captioned loop') as HTMLVideoElement;
+  expect(video.loop).toBe(true);
+  expect(screen.getByText('30s loop')).toBeTruthy();
+  expect(screen.getByRole('slider').getAttribute('max')).toBe('30');
+  expect(screen.getByRole('button', { name: 'Story', pressed: true })).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(request).toHaveBeenCalledWith(1003, story.sha256, expect.any(AbortSignal));
+  expect(remix().film).toBe(story.sha256);
+  fireEvent.click(screen.getByLabelText('Unmute'));
+  fireEvent.timeUpdate(video, { target: { currentTime: 12.5 } });
+  fireEvent.click(screen.getByRole('button', { name: 'Clean' }));
+  const alternate = await screen.findByLabelText('Milo Gets a Vote clean loop') as HTMLVideoElement;
+  fireEvent.loadedMetadata(alternate);
+  expect(alternate.currentTime).toBe(12.5);
+  expect(alternate.loop).toBe(true);
+  expect(alternate.muted).toBe(false);
+  expect(screen.getByLabelText('Mute')).toBeTruthy();
+  expect(remix().film).toBe(clean.sha256);
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(request).toHaveBeenCalledWith(1003, clean.sha256, expect.any(AbortSignal));
+  fireEvent.click(screen.getByRole('button', { name: 'Story' }));
+  const again = await screen.findByLabelText('Milo Gets a Vote captioned loop') as HTMLVideoElement;
+  fireEvent.loadedMetadata(again);
+  expect(again.currentTime).toBe(12.5);
+  expect(request).toHaveBeenCalledTimes(2);
+  const dialog = screen.getByRole('dialog');
+  fireEvent.keyDown(dialog, { key: 'ArrowLeft' });
+  expect(remix().film).toBe(willow.sha256);
+  await screen.findByLabelText('Milo Gets a Vote film');
+  expect(screen.getByRole('slider').getAttribute('max')).toBe('30');
+  expect(screen.getByLabelText('Mute')).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+it('keeps the clean loop playable on mobile while beta access stays locked', async () => {
+  session.user.role = 'client';
+  open(1003);
+  await screen.findByLabelText('Milo Gets a Vote captioned loop');
+  fireEvent.click(screen.getByRole('button', { name: 'Clean' }));
+  await screen.findByLabelText('Milo Gets a Vote clean loop');
+  expect(screen.getByRole('button', { name: 'Clean', pressed: true })).toBeTruthy();
+  expect(screen.getByRole('timer')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Remix' })).toBeNull();
+  expect(catalog).not.toHaveBeenCalled();
+});
+
 it('uses only the two distinct neighboring homes as clickable desktop covers', async () => {
   wide = true;
   open(1007);
-  const films = previewFilms(1007);
+  const films = templateClips(1007);
   await waitFor(() => expect(create).toHaveBeenCalledTimes(3));
   expect(document.querySelectorAll('.cv-alt video')).toHaveLength(2);
   fireEvent.click(screen.getByRole('button', { name: 'Previous variation · ' + films[2].home }));
@@ -121,7 +171,7 @@ it('allows one vertical wheel step per gesture, skips fake variants and cancels 
 
 it('shows the first-entry cue once and switches variations by horizontal swipe', async () => {
   const screen1 = open(1005);
-  const films = previewFilms(1005);
+  const films = templateClips(1005);
   expect(screen.getByText('Swipe up for the next Reel')).toBeTruthy();
   await waitFor(() => expect(create).toHaveBeenCalledOnce());
   const el = document.querySelector('.cv-play')!;
@@ -217,7 +267,7 @@ it.each(['disabled', 'absent', 'unreachable'])('keeps the chosen cut in the edit
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' });
   await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
   expect(Object.fromEntries(new URL((editor as HTMLAnchorElement).href).searchParams)).toEqual({
-    template: '1005', film: previewFilms(1005)[1].sha256, listing: 'lane & park',
+    template: '1005', film: templateClips(1005)[1].sha256, listing: 'lane & park',
   });
   expect(catalog).toHaveBeenCalledOnce();
 });

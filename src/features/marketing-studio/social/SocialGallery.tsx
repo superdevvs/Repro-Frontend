@@ -19,7 +19,7 @@ import { DeskHeader } from '../DeskHeader';
 import { reelRoute } from '../reels/reelRoute';
 import { readStudioBookmarks, reelBookmarkId, writeStudioBookmarks } from '../reels/reelBookmarks';
 import { canFilmContinuous } from '../reels/continuous';
-import { allVerticalCards, previewFilms, series } from '../reels/verticals';
+import { allVerticalCards, templateClips, series } from '../reels/verticals';
 import { useReelAvailability } from '../reels/useReelAvailability';
 import { useStudioMedia } from '../media';
 import { describeError, designListing, packDesign, root, studio } from './studioApi';
@@ -252,7 +252,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
     label: 'Continuous tour',
     cover: '/studio-video/verticals/26.jpg',
     detail: '6 scenes · 30 sec · 9:16',
-    href: reelRoute(1026, selectedListing, { film: previewFilms(1026)[0]?.sha256, generate: canGenerate }),
+    href: reelRoute(1026, selectedListing, { film: templateClips(1026)[0]?.sha256, generate: canGenerate }),
     action,
   };
   const featuredVideos = canRemix ? [featuredTour, classic] : [classic];
@@ -268,14 +268,15 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
     <div className="sg-grid">
       {matchingVideos.slice(0, limit).map(({ recipe, key, tag, cover }) => {
         const generate = canGenerate && canFilmContinuous(recipe);
+        const clip = templateClips(recipe.id)[0];
         const video = {
           id: reelBookmarkId(key),
           title: recipe.name,
           label: recipe.id === 0 ? classic.label : tag,
-          detail: recipe.shots.length + ' scenes · 30 sec · 9:16',
+          detail: clip?.loop ? '30s loop · ' + recipe.shots.length + ' scenes · 9:16' : recipe.shots.length + ' scenes · 30 sec · 9:16',
           cover,
           href: canRemix
-            ? reelRoute(recipe.id, selectedListing, { film: previewFilms(recipe.id)[0]?.sha256, generate })
+            ? reelRoute(recipe.id, selectedListing, { film: clip?.sha256, generate })
             : path('vertical-videos') + '&preview=' + recipe.id,
           action: canRemix ? (generate ? 'Remix' : 'Open editor') : undefined,
         };

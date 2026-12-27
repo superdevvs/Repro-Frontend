@@ -3,7 +3,7 @@ import { fireEvent, render, screen, cleanup, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom';
 import { it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { CinemaFeed } from './CinemaFeed';
-import { previewFilms } from '../reels/verticals';
+import { templateClips } from '../reels/verticals';
 import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import { useReelAvailability } from '../reels/useReelAvailability';
 
@@ -66,7 +66,7 @@ it('carries the exact film, listing and continuous tour through the direct staff
   expect(Object.fromEntries(new URL((link as HTMLAnchorElement).href).searchParams)).toEqual({
     template: '1026',
     listing: 'lane & park',
-    film: previewFilms(1026)[0].sha256,
+    film: templateClips(1026)[0].sha256,
     start: 'generate',
   });
   await act(async () => {
@@ -75,7 +75,7 @@ it('carries the exact film, listing and continuous tour through the direct staff
   expect(studioVideoService.reelPreview).toHaveBeenCalledTimes(1);
   expect(studioVideoService.reelPreview).toHaveBeenCalledWith(
     1026,
-    previewFilms(1026)[0].sha256,
+    templateClips(1026)[0].sha256,
     expect.any(AbortSignal),
   );
   expect(app.container.querySelector('video.cf-moving')).toBeInTheDocument();
@@ -150,6 +150,22 @@ it('keeps the original saved Step inside bookmark and the 30 second classic', ()
   expect(screen.getByRole('button', { name: 'Preview Step inside' })).toHaveTextContent('30s');
   press('Save Step inside');
   expect(favorite).toHaveBeenCalledWith('private-tour');
+});
+it('labels Milo as a loop and downloads only its muted story on hover', async () => {
+  setup(true, undefined, ['reel-1003']);
+  press('Saved');
+  const card = screen.getByRole('button', { name: 'Preview Milo Gets a Vote' });
+  expect(card).toHaveTextContent('30s loop');
+  const [story] = templateClips(1003);
+  fireEvent(card, Object.assign(new MouseEvent('pointerover', { bubbles: true }), { pointerType: 'mouse' }));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300);
+  });
+  const requests = vi.mocked(studioVideoService.reelPreview).mock.calls.filter(([id]) => id === 1003);
+  expect(requests).toEqual([[1003, story.sha256, expect.any(AbortSignal)]]);
+  expect(card.querySelector('video.cf-moving')).toHaveProperty('muted', true);
+  fireEvent.click(card);
+  expect(screen.getByRole('dialog')).toHaveTextContent('Milo Gets a Vote');
 });
 it('does not fetch autoplay videos in reduced motion mode', () => {
   vi.stubGlobal('matchMedia', () => ({

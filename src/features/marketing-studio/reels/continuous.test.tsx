@@ -21,7 +21,7 @@ import { continuesTake, duration, sourceWindow, startAt, validRecipe } from './r
 import { reelDisclosure } from './reelDisclosure';
 import { matchPhotos, shootPhoto } from './takePhotos';
 import { Takes } from './Takes';
-import { allVerticalCards, classicCards, defaultHost, editorTemplateId, filmCard, orderTemplateId, previewFilms, verticalById, verticalCards } from './verticals';
+import { allVerticalCards, classicCards, defaultHost, editorTemplateId, filmCard, orderTemplateId, previewFilms, templateClips, verticalById, verticalCards } from './verticals';
 
 vi.mock('@/services/api', () => ({ apiClient: {} }));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { role: 'superadmin' } }) }));
@@ -46,10 +46,44 @@ const photos = shootPhotos({
   })),
 });
 const media = photos.map(shootPhoto);
-const palm = filmCard(1005).recipe;
+const palm = filmCard(1005, previewFilms(1005)[0].sha256).recipe;
 const citrus = filmCard(1005, previewFilms(1005)[1].sha256).recipe;
 const direction = palm.shots.map((s) => s.motion);
 const floorplan = { shootId: 24, fileId: 99, name: 'Ground floor' };
+
+it('orders and restores each complete loop without replacing older projects or linking different photos', () => {
+  const loops = allVerticalCards.filter((card) => card.recipe.loop);
+  expect(loops.map((item) => item.recipe.id).sort()).toEqual([1003, 1004, 1005, 1009]);
+  const films = new Set<string>();
+  for (const { recipe } of loops) {
+    const [story, clean, previousFilm] = templateClips(recipe.id);
+    expect([story.loop, clean.clean]).toEqual([true, true]);
+    expect(filmCard(recipe.id, previousFilm.sha256).recipe.loop).toBeFalsy();
+    for (const film of [story, clean]) {
+      expect(film.sha256).toMatch(/^[a-f0-9]{64}$/);
+      films.add(film.sha256);
+      const plan = filmCard(recipe.id, film.sha256).recipe;
+      expect(plan.showText).toBe(!film.clean);
+      expect(validRecipe(plan)).toBe(true);
+      const path = plan.shots.map((s) => s.motion);
+      expect(() => continuousTimeline(plan, media, path)).toThrow(/opening photo/);
+      const order = continuousTimeline(plan, [...media.slice(0, 7), media[0]], path, defaultHost(plan.id));
+      expect(order.continuousReel.loop).toBe(true);
+      const legacy = structuredClone(order);
+      delete legacy.continuousReel.loop;
+      expect(sameContinuousOrder(order, legacy)).toBe(false);
+      const result = importMaster(recipe, completedMaster(job(order, 'completed')));
+      expect(result.loop).toBe(true);
+      expect(result.showText).toBe(!film.clean);
+      expect(result.shots.at(-1).trim).toBe(25);
+    }
+  }
+  expect(films.size).toBe(8);
+  const oldOrder = tour();
+  const previous = importMaster(filmCard(1005).recipe, completedMaster(job(oldOrder, 'completed')));
+  expect(previous.loop).toBeFalsy();
+  expect(previous.shots.map((s) => s.line)).toEqual(palm.shots.map((s) => s.line));
+});
 const tour = () => continuousTimeline(palm, media.slice(0, 6), direction, defaultHost(1005));
 function job(timeline: VideoTimeline, status: 'draft' | 'completed'): V4Workspace {
   const first = timeline.variants[0].clips[0].id;
@@ -120,7 +154,9 @@ it('keeps drafts on their original IDs and recovers all 200 approved masters, ev
     const id = recipe.id;
     expect(editorTemplateId(orderTemplateId(id))).toBe(id);
     expect(propertyCheck?.trim().length, recipe.name).toBeGreaterThan(10);
-    const input = continuousTimeline(recipe, media.slice(0,recipe.shots.length), recipe.shots.map(s=>s.motion), defaultHost(id), needsFloorplan(id) ? floorplan : undefined, propertyCheck);
+    const route = media.slice(0, recipe.shots.length);
+    if (recipe.loop) route[route.length - 1] = route[0];
+    const input = continuousTimeline(recipe, route, recipe.shots.map(s=>s.motion), defaultHost(id), needsFloorplan(id) ? floorplan : undefined, propertyCheck);
     expect(input.continuousReel.templateId).toBe(orderTemplateId(id));
     const result = importMaster(palm, completedMaster(job(input, 'completed')));
     expect(result.id).toBe(id);
@@ -139,7 +175,7 @@ if (exportPath)
     cards.push(filmCard(1005, previewFilms(1005)[1].sha256));
     const orders = cards.map(({ recipe, propertyCheck }) => {
       const selection = media.slice(0, recipe.shots.length);
-      selection[selection.length - 1] = selection.at(-2);
+      selection[selection.length - 1] = recipe.loop ? selection[0] : selection.at(-2);
       return continuousTimeline(
         recipe,
         selection,
@@ -155,6 +191,7 @@ if (exportPath)
 it('uses the selected crocodile plan, never mixes shoots, and declines changes after approval', () => {
   expect(citrus.shots[5].line).toMatch(/waterbed/);
   expect(palm.shots[5].line).toMatch(/deep end/);
+  expect(filmCard(1005).recipe.shots.some((s) => /swim|wake|water/i.test(s.motion))).toBe(true);
   const photos = [...media.slice(0, 5), { ...media[5], shootId: 40 }];
   expect(() => continuousTimeline(palm, photos, direction)).toThrow(/one listing/);
   const before = tour();
@@ -325,7 +362,9 @@ it('adds disclosure labels only in the editor for the matching generated shots',
   const ids = [1, 1042, 1125, 1105, 1109, 1110, 1117, 1122];
   for (const id of [...ids, 1003]) {
     const {recipe, propertyCheck} = verticalById.get(id);
-    const order = continuousTimeline(recipe, media.slice(0, recipe.shots.length),
+    const selection = media.slice(0, recipe.shots.length);
+    if (recipe.loop) selection[selection.length - 1] = selection[0];
+    const order = continuousTimeline(recipe, selection,
       recipe.shots.map((s) => s.motion), defaultHost(id), needsFloorplan(id) ? floorplan : undefined, propertyCheck);
     const result = importMaster(recipe, completedMaster(job(order, 'completed')));
     expect(order.continuousReel.direction).not.toMatch(/disclose|label the|label this/i);

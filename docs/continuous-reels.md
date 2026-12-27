@@ -12,6 +12,14 @@ Each template needs a Studio ID, its matching group, title, description, propert
 
 Commit the resulting `storyboards.json` and `reviewedFilms.json` under `src/features/marketing-studio/reels`. The latter stores hashes and labeled variants. The private staging directory contains `manifest.json` and the H.264 sources as `{templateId}/{sha256}.mp4`. Reusing the staging directory includes existing, still-referenced films in its manifest. Keep those files out of git, public static assets and client uploads.
 
+## Approved loops
+
+Only Milo Gets a Vote, The Tabby Verdict, Pool Rules and Mission Backyard have loop editions. Keep the existing posters and earlier films. The private loop manifest adds a captioned master and a clean master per template. Verify and install these eight private files with the preview installer before releasing the frontend. Keep source media out of the repositories.
+
+For new tours, use the customer's listing photos and an eight-beat plan. The opening lasts four seconds. Link the final five-second beat to the first photo. Follow a physical circuit, easing into turns and accelerating across open space. Use another side of a room when a full exterior route is unavailable. Never reverse the footage. The server moderates both stages and creates one quote. Save the 25-second take and five-second return receipts separately. The return uses frames from the new take itself. The editor gets a private, continuous master with editable captions.
+
+Test each edition, including seeking across the wrap, switching versions during playback, choosing an older film and changing the shared photo. Keep generations behind the existing access and order controls.
+
 ## Release and verify
 
 1. Release the matching backend and workers with Studio video authorization and the generation gates intact. Install the reviewed bundle through the private backend preview installer before publishing the frontend. Preserve files referenced by the previous release for rollback.

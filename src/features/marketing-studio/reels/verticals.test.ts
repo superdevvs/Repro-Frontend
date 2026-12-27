@@ -60,7 +60,12 @@ describe('Vertical video production catalog', () => {
     if (card && r.id >= 1001) {
       const plan = plans.find((p) => p.id === r.id - 1000);
       expect(duration(r)).toBe(plan.seconds);
-      expect(card.recipe.shots.length).toBe(plan.beats.length);
+      expect(card.recipe.shots.length).toBe(r.loop ? 8 : plan.beats.length);
+      if (r.loop) {
+        expect(r.shots[0].sec).toBe(4);
+        expect(r.shots.at(-1).sec).toBe(5);
+        expect(r.shots.at(-1).room).toBe(r.shots[0].room);
+      }
       const jpg = readFileSync(join('public', card.cover));
       expect(jpg.readUInt16BE()).toBe(0xffd8);
       expect(jpg.readUInt16BE(jpg.length - 2)).toBe(0xffd9);

@@ -15,7 +15,7 @@ import type { VideoCatalog, VideoPrice, VideoFunding } from '@/features/studio-v
 import { describeError, type Listing } from '../social/studioApi';
 import { useStudioMedia } from '../media';
 import { forgetShots, rememberShots, restoreShots } from './takeSetup';
-import { matchPhotos, matchesRoom, shootPhoto, useTakeOptions } from './takePhotos';
+import { matchPhotos, matchesRoom, orderPhotos, shootPhoto, useTakeOptions } from './takePhotos';
 import { confirmedOrder, takeSources, useTakeDelivery } from './takeDelivery';
 import {
   canFilmContinuous,
@@ -159,7 +159,10 @@ export function Takes({
         !e.input?.endAnchor,
     ) || [];
   const indices = useMemo(() => (all ? recipe.shots.map((_, i) => i) : [index]), [all, recipe.shots, index]);
-  const shotKey = setupKey && setupKey + ':' + indices.join(',');
+  const shots = useMemo(() => indices.map((i) => recipe.shots[i]), [indices, recipe.shots]);
+  const loop = continuous && recipe.loop === true;
+  const limit = loop ? indices.length - 1 : indices.length;
+  const shotKey = setupKey && setupKey + (loop ? ':loop:' : ':') + indices.join(',');
   const options = useTakeOptions(
     autoAttach && !initialOrder && enabled && !restoring,
     selection,
@@ -182,20 +185,14 @@ export function Takes({
   useEffect(() => {
     if (job || busy || picker || photos.length || !pool.length) return;
     const previous = !Object.keys(directions).length && restoreShots(shotKey, pool, indices, continuous);
-    const prepared = previous
-      ? previous.photos
-      : matchPhotos(
-          indices.map((i) => recipe.shots[i]),
-          pool,
-          continuous,
-        );
+    const prepared = previous ? previous.photos : matchPhotos(shots, pool, continuous, loop);
     if (!prepared.length) return;
     if (previous) setDirections(previous.directions);
     setRestored(!!previous);
     setSuggested(!previous);
     setPhotos(prepared);
     request.current = crypto.randomUUID();
-  }, [job, busy, picker, photos.length, pool, directions, shotKey, indices, recipe, continuous]);
+  }, [job, busy, picker, photos.length, pool, directions, shotKey, indices, shots, continuous, loop]);
   const active = job?.status === 'generating' || job?.status === 'preparing';
   const tour = job?.config.timeline?.continuousReel;
   // Keep the existing individual-take controls and billing path for every other order.
@@ -308,8 +305,11 @@ export function Takes({
         : all
           ? []
           : [input[index] || input[0]].filter(Boolean);
-    if (!items.length || items.length > indices.length || (!continuous && items.length !== indices.length))
-      throw Error('Choose one listing photo for each shot.');
+    if (!items.length || items.length > limit || (!continuous && items.length !== limit))
+      throw Error(loop ? 'Choose up to ' + limit + ' photos for this loop.'
+        : 'Choose one listing photo for each shot.');
+    if (loop && new Set(items.map((item) => item.shootId || 'upload')).size > 1)
+      throw Error('Choose photos from one listing or use only your uploads for this tour.');
     if (targetListing && items.some((item) => item.fileId && item.listingId !== targetListing))
       throw Error('Choose photos from this listing, or change the listing before you start.');
     const media: V4Media[] = [];
@@ -338,31 +338,27 @@ export function Takes({
         : undefined;
     setRestored(!!previous);
     const matched =
-      autoAttach && !photos.length && !previous && media.length > 1 && media.length === indices.length
-        ? matchPhotos(
-            indices.map((i) => recipe.shots[i]),
-            media,
-            continuous,
-          )
+      autoAttach && (!photos.length || (loop && input === selection)) &&
+      !previous && media.length > 1 && media.length === limit
+        ? matchPhotos(shots, media, continuous, loop)
         : undefined;
     const next = previous?.photos ?? matched ?? fillRoute(media);
     setSuggested(!!matched);
     if (previous) setDirections(previous.directions);
-    else if (Object.keys(directions).length) rememberShots(shotKey, next, directions);
+    else if (loop || Object.keys(directions).length) rememberShots(shotKey, next, directions);
     setPhotos(next);
     request.current = crypto.randomUUID();
   }
   function fillRoute(media: V4Media[]) {
-    if (!continuous || !media.length || media.length === indices.length) return media;
-    const route = matchPhotos(indices.map((i) => recipe.shots[i]), media, true);
-    return route.length ? route : indices.map((_, i) => media[Math.floor((i * media.length) / indices.length)]);
+    if (!continuous || !media.length) return media;
+    if (media.length === limit) return loop ? [...media, media[0]] : media;
+    const route = matchPhotos(shots, media, true, loop);
+    if (route.length) return route;
+    return indices.map((_, i) => media[Math.floor(((i % limit) * media.length) / limit)]);
   }
   function assignPhoto(i: number, photo: V4Media, from?: number) {
     if (!photo) return;
-    const next = [...photos];
-    const existing = from ?? (continuous ? -1 : photos.findIndex((item) => item.id === photo.id));
-    if (existing >= 0) next[existing] = photos[i];
-    next[i] = photo;
+    const next = orderPhotos(photos, i, photo, from, continuous, loop);
     setPhotos(next);
     setSuggested(false);
     setRestored(false);
@@ -381,11 +377,11 @@ export function Takes({
     openMedia({
       ...(needsPlan && { shootsOnly: true }),
       min: continuous ? 1 : indices.length,
-      max: indices.length,
+      max: limit,
       selected: picked.length
         ? picked
         : all
-          ? initial.slice(0, indices.length)
+          ? initial.slice(0, limit)
           : initial.slice(index, index + 1),
       onApply: (items) => {
         setStep('scenes');
@@ -555,16 +551,19 @@ export function Takes({
         onSelect={(items) => {
           if (
             !items.length ||
-            items.length > indices.length ||
+            items.length > limit ||
             (!continuous && items.length !== indices.length) ||
             items.some((m) => m.kind === 'video')
           ) {
-            fail('Select exactly ' + indices.length + ' photo' + (all ? 's' : '') + ' in shot order.');
+            fail(loop ? 'Choose up to ' + limit + ' photos for this loop.'
+              : 'Select exactly ' + indices.length + ' photo' + (all ? 's' : '') + ' in shot order.');
             return;
           }
           request.current = crypto.randomUUID();
           fail('');
-          setPhotos(fillRoute(items));
+          const next = fillRoute(items);
+          if (loop) rememberShots(shotKey, next, directions);
+          setPhotos(next);
           setSuggested(false);
           setStep('scenes');
         }}
@@ -593,7 +592,7 @@ export function Takes({
       return cast.file
         ? 'Confirm portrait consent in Presenter.'
         : 'Add a photo in Presenter or choose a different host.';
-    if (missingPhotos) return 'Choose 1–' + indices.length + ' photos from one home to fill the timeline.';
+    if (missingPhotos) return 'Choose 1–' + limit + ' photos from one home to fill the timeline.';
     if (needsPlan && !plan) {
       if (!floorplans.shootId) return 'Choose listing photos with a matching floor plan.';
       if (!floorplans.current) return 'Checking available floor plans…';
@@ -783,9 +782,7 @@ export function Takes({
                     </button>
                     {usableSelection &&
                       selection.length > 0 &&
-                      (!all ||
-                        selection.length === indices.length ||
-                        (continuous && selection.length < indices.length)) && (
+                      (!all || selection.length === limit || (continuous && selection.length < limit)) && (
                         <button disabled={busy} onClick={() => void run(applySelection)}>
                           Use selected media
                         </button>
@@ -798,6 +795,11 @@ export function Takes({
                       <ImagePlus /> {photos.length ? 'Change' : 'Choose'} photos
                     </button>
                   </div>
+                  {loop && (
+                    <p className="rs-take-note">
+                      Scenes 1 and {indices.length} share the same photo. Changing either updates both.
+                    </p>
+                  )}
                   {continuous && (
                     <TakeRouteGuide
                       staff={staff}
@@ -827,7 +829,7 @@ export function Takes({
                       {options.loading || restoring
                         ? 'Looking for listing photos…'
                         : continuous
-                          ? 'Choose up to ' + indices.length + ' photos in walking order.'
+                          ? 'Choose up to ' + limit + ' photos in walking order.'
                           : 'Choose ' +
                             indices.length +
                             (all ? ' different listing photos.' : ' listing photo.')}

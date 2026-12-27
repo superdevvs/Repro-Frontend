@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { ArrowLeft, ArrowRight, Bookmark, Pause, Play, Volume2, VolumeX, WandSparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bookmark, Pause, Play, Repeat2, Volume2, VolumeX, WandSparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { filmCard, previewFilms, type VerticalCard } from './verticals';
+import { approvedLoop, filmCard, templateClips, type VerticalCard } from './verticals';
 import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { duration, indexAt, samplePath, sourceKey, stamp, type Recipe } from './reelModel';
@@ -21,17 +21,58 @@ type Props = {
   route?: string;
 };
 
+type Playback = Pick<HTMLVideoElement, 'currentTime' | 'paused' | 'muted' | 'volume'>;
+
+function playVideo(video: HTMLVideoElement) {
+  // A browser may require another gesture after the protected video has loaded.
+  // Keep the native controls available in that case.
+  void video.play().catch(() => {});
+}
+
 export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved, route: base }: Props) {
   const { locked, tester } = useVideoBeta();
   const { canGenerate, checking } = useReelAvailability(!locked && !!base);
+  const video = useRef<HTMLVideoElement>(null);
   const [selected, select] = useState(0);
-  const list = previewFilms(initial.recipe.id);
-  const variant = !locked || list[selected]?.plan ? list[selected]?.sha256 : undefined;
+  const [failed, setFailed] = useState(false);
+  const resume = useRef<Playback>();
+  const list = templateClips(initial.recipe.id);
+  const clip = list[selected];
+  const media = failed ? undefined : approvedShowcase(initial.recipe.id, selected);
+  // A loop and its older tours need distinct editor links even when generation is locked.
+  const variant = !locked || initial.recipe.loop || clip?.plan ? clip?.sha256 : undefined;
   const card = variant ? (filmCard(initial.recipe.id, variant) ?? initial) : initial;
   const route = base && base + (variant ? '&film=' + variant : '');
   const [opener] = useState(() => document.activeElement);
   const { recipe } = card;
   const story = storyboard(recipe.id);
+  const worksWith = clip?.loop ? approvedLoop(recipe.id)?.fit : story?.worksWith;
+  const hook = (story || clip?.loop) && recipe.shots[0].line;
+  const brief = hook && recipe.brief.startsWith(hook) ? recipe.brief.slice(hook.length).trim() : recipe.brief;
+  const heading = !media ? 'Template preview' : media.loop
+    ? duration(recipe) + (media.clean ? 's clean loop' : 's full loop')
+    : 'Full Reel preview';
+  function choose(index: number) {
+    if (selected === index) return;
+    const player = video.current;
+    if (!clip?.loop || !list[index].loop) {
+      resume.current = undefined;
+    } else if (player && player.readyState > 0) {
+      const { currentTime, paused, muted, volume } = player;
+      resume.current = { currentTime, paused, muted, volume };
+    }
+    setFailed(false);
+    select(index);
+  }
+  function restorePlayback(player: HTMLVideoElement) {
+    const previous = resume.current;
+    if (!previous) return;
+    resume.current = undefined;
+    player.muted = previous.muted;
+    if (player.volume !== previous.volume) player.volume = previous.volume;
+    player.currentTime = previous.currentTime;
+    if (!previous.paused) playVideo(player);
+  }
   const remix = canGenerate && canFilmContinuous(recipe) && (
     <>
       <WandSparkles size={17} /> Remix
@@ -62,7 +103,7 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
             <Dialog.Close aria-label="Back to videos">
               <ArrowLeft size={20} />
             </Dialog.Close>
-            <span>Template preview <VideoBetaPill /></span>
+            <span aria-live="polite">{heading} <VideoBetaPill /></span>
             {onBookmark && (
               <button
                 type="button"
@@ -82,15 +123,29 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
           <div className="rs-scroll">
             <div className="rs-layout">
               <div className="rs-film-column">
-                <Preview key={card.key + ':' + selected} card={card} selected={selected} />
+                <Preview
+                  key={media?.sha256 ?? card.key + ':fallback:' + selected}
+                  card={card}
+                  media={media}
+                  video={video}
+                  setFailed={setFailed}
+                  restorePlayback={restorePlayback}
+                />
+                {failed && (
+                  <div className="rs-demo-homes">
+                    <p role="status">Video unavailable. Showing the {duration(recipe)}s template preview.</p>
+                    <button type="button" onClick={() => setFailed(false)}>Retry preview</button>
+                  </div>
+                )}
                 {list.length > 1 && (
-                  <div className="rs-demo-homes" role="group" aria-label="Demo homes">
-                    {list.map(({ home, sha256 }, i) => (
+                  <div className="rs-demo-homes" role="group" aria-label="Video versions">
+                    {list.map(({ home, sha256, loop, clean }, i) => (
                       <button
                         type="button"
                         key={sha256}
                         aria-pressed={i === selected}
-                        onClick={() => select(i)}
+                        aria-description={loop ? (clean ? 'Loop without captions' : 'Loop with captions') : undefined}
+                        onClick={() => choose(i)}
                       >
                         {home}
                       </button>
@@ -100,12 +155,13 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
               </div>
               <section className="rs-details">
                 <p className="rs-meta">
-                  {tester ? recipe.shots.length + ' scenes' : story ? 'Story reel' : card.tag}
-                  <span>/</span> {duration(recipe)} sec <span>/</span> 9:16
+                  {media?.loop ? (media.clean ? 'No captions' : 'With captions') :
+                    tester ? recipe.shots.length + ' scenes' : story ? 'Story reel' : card.tag}
+                  <span>/</span> {duration(recipe)}s template <span>/</span> 9:16
                 </p>
                 <Dialog.Title>{recipe.name}</Dialog.Title>
-                {story && <blockquote>“{story.hook}”</blockquote>}
-                <p className="rs-brief">{recipe.brief}</p>
+                {hook && <blockquote>“{hook}”</blockquote>}
+                {brief && <p className="rs-brief">{brief}</p>}
                 {needsFloorplan(recipe.id) && (
                   <div className="rs-fit">
                     <strong>Matching floor plan required</strong>
@@ -120,10 +176,10 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
                     {card.propertyCheck}
                   </div>
                 )}
-                {story && (
+                {worksWith && (
                   <div className="rs-fit">
                     <strong>Works best with</strong>
-                    {story.worksWith}
+                    {worksWith}
                   </div>
                 )}
                 <details>
@@ -172,17 +228,25 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
   );
 }
 
-// Mount the player inside the portal so the sample canvas exists on its first effect.
-function Preview({ card, selected }: { card: VerticalCard; selected: number }) {
-  const [failed, setFailed] = useState(false);
+type PreviewProps = {
+  card: VerticalCard;
+  media?: ReturnType<typeof approvedShowcase>;
+  video: RefObject<HTMLVideoElement>;
+  setFailed: (failed: boolean) => void;
+  restorePlayback: (player: HTMLVideoElement) => void;
+};
+
+// Mount only the selected video. The other versions can be large protected files.
+function Preview({ card, media, video, setFailed, restorePlayback }: PreviewProps) {
   const [src, setSrc] = useState<string>();
-  const media = approvedShowcase(card.recipe.id, selected);
+  const hash = media?.sha256;
+  const replayAt = media?.loop ? Math.max(0, duration(card.recipe) - 7) : undefined;
   useEffect(() => {
-    if (!media) return;
+    if (!hash) return;
     const controller = new AbortController();
     let url: string | undefined;
     studioVideoService
-      .reelPreview(card.recipe.id, media.sha256, controller.signal)
+      .reelPreview(card.recipe.id, hash, controller.signal)
       .then((blob) => {
         if (controller.signal.aborted) return;
         url = URL.createObjectURL(blob);
@@ -195,24 +259,29 @@ function Preview({ card, selected }: { card: VerticalCard; selected: number }) {
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [media, card.recipe.id]);
+  }, [hash, card.recipe.id, setFailed]);
   return (
     <div className="rs-player">
-      {media && !failed && !src ? (
+      {media && !src ? (
         <div className="rs-frame">
           <img src={card.cover} alt="" />
           <span className="rs-label" role="status">
             Opening film…
           </span>
         </div>
-      ) : media && !failed ? (
+      ) : media ? (
         <video
-          aria-label={card.recipe.name + ' demo'}
+          ref={video}
+          aria-label={card.recipe.name + (media.loop
+            ? (media.clean ? ' loop without captions' : ' loop with captions')
+            : ' demo')}
+          loop={media.loop}
           controls
           playsInline
           preload="metadata"
           poster={card.cover}
           src={src}
+          onLoadedMetadata={(event) => restorePlayback(event.currentTarget)}
           onError={() => setFailed(true)}
         />
       ) : storyboard(card.recipe.id) ? (
@@ -220,7 +289,21 @@ function Preview({ card, selected }: { card: VerticalCard; selected: number }) {
       ) : (
         <Sample card={card} />
       )}
-      {failed && <p role="status">Video unavailable. Showing the template preview.</p>}
+      {replayAt !== undefined && (
+        <div className="rs-demo-homes">
+          <button
+            type="button"
+            disabled={!src}
+            onClick={() => {
+              if (!video.current) return;
+              video.current.currentTime = replayAt;
+              playVideo(video.current);
+            }}
+          >
+            <Repeat2 size={15} aria-hidden="true" /> Watch the loop from {stamp(replayAt)}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

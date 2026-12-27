@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { StudioShell } from './SocialStudio';
 import { studio } from './studioApi';
 import { studioVideoService } from '@/features/studio-video/studioVideoService';
+import { templateClips } from '../reels/verticals';
 import { ideas } from './templateArt';
 import type { Post, Saved } from './studioApi';
 import type { StudioMediaItem } from '../media';
@@ -105,6 +106,20 @@ it('offers the countdown and interest action to clients before launch without st
   expect(studioVideoService.catalog).not.toHaveBeenCalled();
   expect(screen.queryByRole('link', { name: /Remix/ })).toBeNull();
 });
+
+it.each([[1003, 'Milo Gets a Vote'], [1004, 'The Tabby Verdict'], [1005, 'Pool Rules'], [1009, 'Mission Backyard']] as const)(
+  'keeps template %i and its captioned loop in Studio search when the catalog is offline',
+  async (id, title) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-01-02T00:00:00Z'));
+    setup('/marketing-studio/social?view=home&listing=lane&q=' + encodeURIComponent(title));
+    const link = await screen.findByRole('link', { name: 'Open editor for ' + title });
+    expect(link).toHaveTextContent('30s loop · 8 scenes');
+    expect(Object.fromEntries(new URL((link as HTMLAnchorElement).href).searchParams)).toEqual({
+      template: String(id), listing: 'lane', film: templateClips(id)[0].sha256,
+    });
+  },
+);
 
 it('enters Studio directly for a search link and keeps For you in Studio', () => {
   setup('/marketing-studio/social?q=Willow');

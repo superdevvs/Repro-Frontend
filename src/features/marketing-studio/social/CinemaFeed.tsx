@@ -20,7 +20,7 @@ import { canFilmContinuous } from '../reels/continuous';
 import { Mark } from '../reels/ReelDock';
 import { briefKey, useReelBrief } from '../reels/reelBriefDraft';
 import { reelRoute } from '../reels/reelRoute';
-import { previewFilms, type VerticalCard } from '../reels/verticals';
+import { templateClips, type VerticalCard } from '../reels/verticals';
 import { useReelAvailability } from '../reels/useReelAvailability';
 import { ideas, type SocialIdea } from './templateArt';
 import { cinemaCatalog, cover, key, playable, title, tour, type Entry } from './cinemaCatalog';
@@ -60,7 +60,7 @@ function Preview({
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const id = card.recipe.id;
-  const hash = previewFilms(id)[0]?.sha256;
+  const hash = templateClips(id)[0]?.sha256;
   useEffect(() => {
     const video = ref.current;
     if (!video || !hash || !enabled) return;
@@ -268,6 +268,7 @@ export function CinemaFeed({
   const view = (item: Entry, position: CSSProperties) => {
     const reel = tour(item);
     const hasFilm = playable(item);
+    const loop = reel && templateClips(item.recipe.id)[0]?.loop;
     const hint = reel ? item.tag : item.pages[0].kicker;
     const seconds = reel ? Math.round(item.recipe.shots.reduce((total, shot) => total + shot.sec, 0)) : 0;
     return (
@@ -301,7 +302,7 @@ export function CinemaFeed({
             ) : reel ? (
               <>
                 <Play size={12} />
-                {seconds}s
+                {seconds}{loop ? 's loop' : 's'}
               </>
             ) : (
               <>
@@ -323,6 +324,7 @@ export function CinemaFeed({
     );
   };
   const isTour = tour(current);
+  const currentClip = isTour ? templateClips(current.recipe.id)[0] : undefined;
   const direct = isTour && canGenerate && canFilmContinuous(current.recipe);
   const at = active ? tours.findIndex((t) => t.key === active.key) : -1;
   return (
@@ -346,7 +348,7 @@ export function CinemaFeed({
             <>
               <span>
                 <Play size={13} />
-                Reel
+                {currentClip?.loop ? '30s loop' : 'Reel'}
               </span>
               <VideoBetaPill />
             </>
@@ -373,7 +375,7 @@ export function CinemaFeed({
               aria-label={(direct ? 'Remix ' : 'Open editor for ') + title(current)}
               to={reelRoute(current.recipe.id, listing, {
                 generate: direct,
-                film: previewFilms(current.recipe.id)[0]?.sha256,
+                film: currentClip?.sha256,
               })}
             >
               <WandSparkles size={16} />
