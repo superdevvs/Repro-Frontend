@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowUp,
@@ -6,7 +6,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Clapperboard,
+  Image as Photo,
   Expand,
   Pause,
   Play,
@@ -20,17 +20,18 @@ import { canFilmContinuous } from '../reels/continuous';
 import { Mark } from '../reels/ReelDock';
 import { briefKey, useReelBrief } from '../reels/reelBriefDraft';
 import { reelRoute } from '../reels/reelRoute';
-import { reelBookmarkId } from '../reels/reelBookmarks';
-import { allVerticalCards, previewFilms, verticalById, type VerticalCard } from '../reels/verticals';
+import { previewFilms, type VerticalCard } from '../reels/verticals';
 import { useReelAvailability } from '../reels/useReelAvailability';
-import { ideas, samplePhoto, type SocialIdea } from './templateArt';
+import { ideas, type SocialIdea } from './templateArt';
+import { cinemaCatalog, cover, key, playable, title, tour, type Entry } from './cinemaCatalog';
+import { CinemaWall } from './CinemaWall';
 import { CinemaViewer } from './CinemaViewer';
 import './cinemaFeed.css';
 
 type Props = {
   scope: string;
   listing?: string;
-  savedIdeas?: SocialIdea[];
+  artwork?: SocialIdea[];
   canRemix: boolean;
   previewOpen: boolean;
   favorites: string[];
@@ -38,43 +39,6 @@ type Props = {
   open: (idea: SocialIdea) => void;
   onStudio: () => void;
 };
-type Entry = VerticalCard | SocialIdea;
-const tour = (item: Entry): item is VerticalCard => 'recipe' in item;
-const key = (item: Entry) => {
-  if (!tour(item)) return item.id;
-  return reelBookmarkId(item.key);
-};
-const title = (item: Entry) => (tour(item) ? item.recipe.name : item.pages[0].headline);
-const cover = (item: Entry) => (tour(item) ? item.cover : samplePhoto(item.pages[0].asset)?.url);
-const post = (id: string) => ideas.find((i) => i.id === id);
-const cards = (...ids: (number | string)[]): Entry[] =>
-  ids.flatMap((id): Entry[] => {
-    const item = typeof id === 'number' ? verticalById.get(id) : post(id);
-    return item ? [item] : [];
-  });
-const featured = cards(1026, 1035, 'p09', 1025, 'p01', 1016);
-const tiles = cards(
-  'p09',
-  1025,
-  'p17',
-  1035,
-  'p22',
-  'p01',
-  1016,
-  'p03',
-  1026,
-  'p08',
-  1005,
-  'p18',
-  1003,
-  'p27',
-  1015,
-  'p02',
-  1047,
-  'p28',
-  0,
-);
-const feedTours = tiles.filter(tour);
 const period = 6200;
 
 type Cache = Map<string, Blob>;
@@ -199,7 +163,7 @@ function Composer({
 
 export function CinemaFeed({
   scope,
-  savedIdeas = ideas,
+  artwork = ideas,
   listing,
   open,
   previewOpen,
@@ -210,17 +174,7 @@ export function CinemaFeed({
 }: Props) {
   const root = useRef<HTMLElement>(null);
   const { canGenerate } = useReelAvailability(canRemix);
-  const [columnCount, setColumns] = useState(3);
-  useEffect(() => {
-    const node = root.current;
-    if (!node || !window.ResizeObserver) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const width = entry.contentRect.width;
-      setColumns(width >= 1650 ? 4 : width >= 990 ? 3 : 2);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
+  const { wall, tours: feedTours, featured } = useMemo(() => cinemaCatalog(artwork), [artwork]);
   const railStart = useRef<number>();
   const [cache] = useState<Cache>(() => new Map());
   const [pos, setPos] = useState(0);
@@ -236,11 +190,12 @@ export function CinemaFeed({
   const moving = live && inView && !paused && !reduced && !focus;
   const current = featured[pos];
   const turn = (dir: number) => setPos((i) => (i + dir + featured.length) % featured.length);
-  const next = Array.from(
-    { length: featured.length - 1 },
-    (_, i) => featured[(pos + i + 1) % featured.length],
-  );
-  const library = saved ? [...savedIdeas, ...allVerticalCards].filter((a) => favorites.includes(key(a))) : tiles;
+  const next = Array.from({ length: 5 }, (_, i) => featured[(pos + i + 1) % featured.length]);
+  const library = useMemo(() => {
+    if (!saved) return wall;
+    const ids = new Set(favorites);
+    return wall.filter((item) => ids.has(key(item)));
+  }, [wall, saved, favorites]);
   const savedTours = saved ? library.filter(tour) : [];
   const tours = active && savedTours.includes(active) ? savedTours : feedTours;
   const openItem = (item: Entry) => (tour(item) ? setActive(item) : open(item));
@@ -254,7 +209,7 @@ export function CinemaFeed({
     if (!moving) return;
     const timer = setTimeout(() => setPos((i) => (i + 1) % featured.length), period);
     return () => clearTimeout(timer);
-  }, [moving, pos]);
+  }, [moving, pos, featured.length]);
   useEffect(() => {
     const hero = root.current?.querySelector('.cf-feature');
     if (!hero || !window.IntersectionObserver) return;
@@ -310,40 +265,43 @@ export function CinemaFeed({
       </button>
     );
   };
-  const view = (item: Entry) => {
+  const view = (item: Entry, position: CSSProperties) => {
     const reel = tour(item);
+    const hasFilm = playable(item);
     const hint = reel ? item.tag : item.pages[0].kicker;
+    const seconds = reel ? Math.round(item.recipe.shots.reduce((total, shot) => total + shot.sec, 0)) : 0;
     return (
       <article
         className={'cf-item ' + (reel ? 'cf-film' : item.id === 'p09' ? 'cf-invite' : 'cf-post')}
         key={key(item)}
+        data-cf-id={key(item)}
+        style={position}
       >
         <button
           className="cf-face"
-          data-cf-peek={reel ? key(item) : undefined}
+          data-cf-peek={hasFilm ? key(item) : undefined}
           aria-label={'Preview ' + title(item)}
           onClick={() => openItem(item)}
           onPointerEnter={(e) => {
-            if (e.pointerType === 'mouse' && reel) preview(key(item));
+            if (e.pointerType === 'mouse' && hasFilm) preview(key(item));
           }}
           onFocus={(e) => {
-            if (reel && e.currentTarget.matches(':focus-visible')) preview(key(item));
+            if (hasFilm && e.currentTarget.matches(':focus-visible')) preview(key(item));
           }}
         >
           <img loading="lazy" src={cover(item)} alt="" />
-          {reel && (
-            <Preview
-              cache={cache}
-              card={item}
-              enabled={live && !reduced && !paused && peek === key(item)}
-              onEnd={stopPreview}
-            />
+          {reel && hasFilm && peek === key(item) && (
+            <Preview cache={cache} card={item} enabled={live && !reduced && !paused} onEnd={stopPreview} />
           )}
           <span className="cf-kind">
-            {reel ? (
+            {reel && !hasFilm ? (
+              <>
+                <Photo size={12} /> Photo preview
+              </>
+            ) : reel ? (
               <>
                 <Play size={12} />
-                {item.recipe.shots.reduce((t, s) => t + s.sec, 0)}s
+                {seconds}s
               </>
             ) : (
               <>
@@ -354,7 +312,10 @@ export function CinemaFeed({
           </span>
           <span className="cf-print">
             <em>{title(item)}</em>
-            <small>{hint}</small>
+            <small>
+              {reel && !hasFilm ? seconds + 's · ' : ''}
+              {hint}
+            </small>
           </span>
         </button>
         {mark(item)}
@@ -364,13 +325,6 @@ export function CinemaFeed({
   const isTour = tour(current);
   const direct = isTour && canGenerate && canFilmContinuous(current.recipe);
   const at = active ? tours.findIndex((t) => t.key === active.key) : -1;
-  const columns: Entry[][] = Array.from({ length: columnCount }, () => []);
-  const heights = columns.map(() => 0);
-  for (const item of library) {
-    const i = heights.indexOf(Math.min(...heights));
-    columns[i].push(item);
-    heights[i] += tour(item) ? 1.5 : item.id === 'p09' ? 1.06 : 1.25;
-  }
   return (
     <section ref={root} className="cf-feed" aria-label="Cinema feed">
       <div
@@ -398,7 +352,7 @@ export function CinemaFeed({
             </>
           ) : (
             <span>
-              <Square size={12} /> Post
+              <Square size={12} /> {current.format === 'post' ? 'Post' : current.format}
             </span>
           )}
         </div>
@@ -428,7 +382,7 @@ export function CinemaFeed({
           ) : (
             <button className="cf-use" onClick={() => openItem(current)}>
               <WandSparkles size={16} />
-              {isTour ? 'I’m interested' : 'Use post'}
+              {isTour ? 'I’m interested' : 'Use ' + current.format}
             </button>
           )}
           <div className="cf-next">
@@ -467,7 +421,7 @@ export function CinemaFeed({
                   <img alt="" src={cover(item)} />
                   <span>
                     {tour(item) ? <Play /> : <Square />}
-                    {tour(item) ? 'Reel' : 'Post'}
+                    {tour(item) ? 'Reel' : item.format === 'post' ? 'Post' : item.format}
                   </span>
                 </button>
               ))}
@@ -476,35 +430,22 @@ export function CinemaFeed({
         </div>
       </div>
       <div className="cf-browse">
-        <div
-          className="cf-wall"
-          style={{ gridTemplateColumns: 'repeat(' + columns.length + ',minmax(0,1fr))' }}
-          key={String(saved)}
-          aria-label={saved ? 'Saved ideas' : 'Photos and videos'}
-        >
-          {!library.length && (
-            <div className="cf-empty">
-              <Bookmark />
-              <strong>No saved ideas yet</strong>
-              <button onClick={() => setSaved(false)}>Explore feed</button>
-            </div>
-          )}
-          {columns.map((col, i) => (
-            <div key={i} className="cf-col">
-              {col.map(view)}
-            </div>
-          ))}
-          <button className="cf-studio" onClick={onStudio}>
-            <Clapperboard size={17} />
-            Browse Studio
-          </button>
-        </div>
+        <CinemaWall
+          entries={library}
+          saved={saved}
+          render={view}
+          onStudio={onStudio}
+          onExplore={() => setSaved(false)}
+        />
         <Composer
           key={briefKey(scope, listing)}
           scope={scope}
           listing={listing}
           saved={saved}
-          toggle={() => setSaved(!saved)}
+          toggle={() => {
+            preview(undefined);
+            setSaved(!saved);
+          }}
         />
       </div>
       {active && (

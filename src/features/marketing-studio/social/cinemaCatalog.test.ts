@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { allVerticalCards, previewFilms } from '../reels/verticals';
+import { ideas } from './templateArt';
+import { arrange, cinemaCatalog, key, playable, tour } from './cinemaCatalog';
+
+const extra = { ...ideas[1], id: 'c81' };
+const artwork = [...ideas, extra];
+const { wall, tours, featured } = cinemaCatalog(artwork);
+
+describe('Cinema catalog', () => {
+  it('keeps the curated opening, then includes every format and classic exactly once', () => {
+    expect(wall.slice(0, 4).map(key)).toEqual(['p09', 'reel-1025', 'p17', 'reel-1035']);
+    expect(wall[18] && key(wall[18])).toBe('private-tour');
+    const expected = [...artwork, ...allVerticalCards].map(key);
+    expect(wall.map(key).sort()).toEqual(expected.sort());
+    expect(new Set(wall.map(key)).size).toBe(wall.length);
+    expect(tours).toEqual(wall.filter(tour));
+    expect(tours.map(key).sort()).toEqual(allVerticalCards.map(key).sort());
+    expect(cinemaCatalog([...artwork, extra]).wall.map(key)).toEqual(wall.map(key));
+  });
+
+  it('mixes the full catalog, with playable films in the hero and photo previews still in the wall', () => {
+    for (let start = 19; start + 24 <= wall.length; start += 24) {
+      const formats = wall
+        .slice(start, start + 24)
+        .map((item) => (!tour(item) ? item.format : playable(item) ? 'film' : 'photo'));
+      expect(new Set(formats)).toEqual(new Set(['film', 'photo', 'post', 'story', 'carousel']));
+    }
+    const heroFilms = featured.filter(tour);
+    expect(heroFilms).toHaveLength(allVerticalCards.filter((c) => previewFilms(c.recipe.id).length).length);
+    expect(heroFilms.every(playable)).toBe(true);
+    expect(new Set(featured.map(key)).size).toBe(featured.length);
+  });
+
+  it.each([2, 3, 4])('meets the next pass with one gutter in all %i columns', (columns) => {
+    const gap = 13;
+    const result = arrange(wall, { columns, gap, width: 301 * columns }, true);
+    for (let i = 0; i < columns; i++) {
+      const lane = result.slots.filter((slot) => slot.column === i);
+      let y = 0,
+        maxError = 0;
+      for (const slot of lane) {
+        maxError = Math.max(maxError, Math.abs(slot.top - y));
+        y = slot.top + slot.height + gap;
+      }
+      expect(maxError).toBeLessThan(0.01);
+      expect(y).toBeCloseTo(result.height);
+    }
+  });
+});

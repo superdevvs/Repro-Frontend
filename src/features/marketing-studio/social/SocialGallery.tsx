@@ -328,7 +328,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
       <div ref={panel} className={feed ? 'sd-cinema' : 'sd-studio'} {...swipe}>
         {feed ? (
           <CinemaFeed
-            savedIdeas={catalog}
+            artwork={catalog}
             listing={selectedListing || undefined}
             scope={scope}
             open={open}

@@ -239,26 +239,18 @@
   overscroll-behavior-y: contain;
   scrollbar-width: none;
   padding-bottom: 90px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
-  gap: var(--cf-gap);
+  column-gap: var(--cf-gap);
+  overflow-anchor: none;
 }
-.cf-col {
-  display: grid;
-  min-width: 0;
-  gap: var(--cf-gap);
+.cf-masonry {
+  position: relative;
 }
 .cf-item {
+  position: absolute;
   container-type: inline-size;
   border-radius: clamp(11px, 1.05vw, 20px);
-  aspect-ratio: 4 / 5;
-}
-.cf-film {
-  aspect-ratio: 2/3;
 }
 .cf-invite {
-  aspect-ratio: 1/1.06;
   background: #f3ebd8;
 }
 .cf-kind {
@@ -516,7 +508,7 @@
 }
 
 .cf-studio {
-  grid-column: 1/-1;
+  width: 100%;
 }
 @media (max-width: 767px), (max-height: 500px) and (max-width: 1024px) {
   .cf-feed {
