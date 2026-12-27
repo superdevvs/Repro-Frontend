@@ -15,6 +15,7 @@ export type Listing = {
   coverId: string;
   assets: Asset[];
 };
+export type TemplateLike = { count: number; liked: boolean };
 export type Channel = { code: string; name: string; manual: boolean; direct: boolean };
 export type Connection = {
   id: string;
@@ -86,6 +87,9 @@ const put = async <T>(path: string, body: unknown) =>
   (await apiClient.put<{ data: T }>(prefix + path, body)).data.data;
 const safeId = (id: string) => encodeURIComponent(id);
 export const studio = {
+  likes: (signal?: AbortSignal) => get<Record<string, TemplateLike>>('/likes', signal),
+  setLike: async (id: string, liked: boolean, signal?: AbortSignal) =>
+    (await apiClient.put<{ data: TemplateLike }>(prefix + '/likes/' + safeId(id), { liked }, { signal })).data.data,
   listing: (id: string) => get<Listing>('/listings/' + safeId(id)),
   listings: (q = '', page = 1, signal?: AbortSignal) =>
     get<{ listings: Listing[]; hasMore: boolean }>(

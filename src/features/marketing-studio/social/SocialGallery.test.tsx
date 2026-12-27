@@ -394,3 +394,25 @@ it('uses one dock on mobile, keeps shortcuts, and sends the scoped draft to the 
   expect(screen.getByText('?robbie=1&listing=lane+%26+park')).toBeInTheDocument();
   expect(sessionStorage.getItem('reel-brief:v1:7:lane & park')).toBe(message);
 });
+
+it('syncs real likes through feed, post preview and Studio without changing bookmarks', async () => {
+  localStorage.setItem('user', JSON.stringify({id: 7, role: 'client'}));
+  localStorage.setItem('authToken', 'test');
+  const read = vi.spyOn(studio, 'likes').mockResolvedValue({p09: {count: 100, liked: false}});
+  const write = vi.spyOn(studio, 'setLike').mockResolvedValue({count: 101, liked: true});
+  setup('/marketing-studio/social');
+  const like = await screen.findByRole('button', {name: 'Like Open house, 100 likes'});
+  fireEvent.click(like);
+  expect(await screen.findByRole('button', {name: 'Like Open house, 101 likes', pressed: true})).toBeVisible();
+  expect(write).toHaveBeenCalledWith('p09', true, expect.any(AbortSignal));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('button', {name: 'Save Open house'})).toHaveAttribute('aria-pressed', 'false');
+  press('Preview Open house');
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog.querySelector('[data-popular="true"]')).toHaveTextContent('101');
+  fireEvent.keyDown(dialog, {key: 'Escape'});
+  press('Studio');
+  fireEvent.click(screen.getByRole('link', {name: 'Posts'}));
+  expect(screen.getByRole('button', {name: /Like .*101 likes/, pressed:true})).toBeInTheDocument();
+  expect(read).toHaveBeenCalledTimes(1);
+});

@@ -28,6 +28,7 @@ import { templateClips, type VerticalCard } from '../reels/verticals';
 import { useReelAvailability } from '../reels/useReelAvailability';
 import { ideas, type SocialIdea } from './templateArt';
 import { cinemaCatalog, cover, key, playable, title, tour, type Entry } from './cinemaCatalog';
+import type { LikeControl } from './useTemplateLikes';
 import { CinemaWall } from './CinemaWall';
 import { CinemaViewer } from './CinemaViewer';
 import './cinemaFeed.css';
@@ -42,6 +43,7 @@ type Props = {
   favorite: (id: string) => void;
   open: (idea: SocialIdea) => void;
   onStudio: () => void;
+  like?: LikeControl;
 };
 const period = 6200;
 
@@ -186,6 +188,7 @@ export function CinemaFeed({
   favorites,
   canRemix,
   onStudio,
+  like,
 }: Props) {
   const root = useRef<HTMLElement>(null);
   const { canGenerate } = useReelAvailability(canRemix);
@@ -335,6 +338,7 @@ export function CinemaFeed({
           </span>
         </button>
         {mark(item)}
+        {like?.(key(item), title(item), 'cf-like')}
       </article>
     );
   };
@@ -379,6 +383,7 @@ export function CinemaFeed({
             <Expand size={16} />
           </button>
         </div>
+        {like?.(key(current), title(current), 'cf-like')}
         <div className="cf-info">
           <div className="cf-name" key={key(current)}>
             <small>{isTour ? current.tag : current.group}</small>
@@ -469,6 +474,7 @@ export function CinemaFeed({
         <CinemaViewer
           key={active.key}
           card={active}
+          like={like?.(key(active), title(active), 'cv-like')}
           listing={listing}
           onClose={() => setActive(undefined)}
           onStep={(dir) => setActive(tours[(Math.max(0, at) + dir + tours.length) % tours.length])}

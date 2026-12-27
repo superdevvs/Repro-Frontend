@@ -34,6 +34,7 @@ import {
 } from './templateArt';
 import { listingIdea } from './listingTemplate';
 import { IdeaCanvas } from './IdeaCanvas';
+import { useTemplateLikes } from './useTemplateLikes';
 import { CinemaFeed } from './CinemaFeed';
 import { FeaturedReel, RecentDesigns, SocialDesk, type SocialOverview } from './SocialDesk';
 import './gallery.css';
@@ -74,6 +75,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
   const mobile = useIsMobile();
   const { tester, locked } = useVideoBeta();
   const canRemix = tester || !locked;
+  const { like, unavailable, retry } = useTemplateLikes(scope);
   const [params] = useSearchParams();
   const [searching, toggle] = useState(() => !!params.get('q'));
   const navigate = useNavigate();
@@ -228,14 +230,17 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
   function bookmark(id: string, name: string) {
     const marked = favorites.includes(id);
     return (
-      <button
-        className="sd-bookmark"
-        onClick={() => favorite(id)}
-        aria-pressed={marked}
-        aria-label={(marked ? 'Unsave ' : 'Save ') + name}
-      >
-        <Bookmark size={15} fill={marked ? 'currentColor' : 'none'} />
-      </button>
+      <>
+        {like(id, name, 'sd-like')}
+        <button
+          className="sd-bookmark"
+          onClick={() => favorite(id)}
+          aria-pressed={marked}
+          aria-label={(marked ? 'Unsave ' : 'Save ') + name}
+        >
+          <Bookmark size={15} fill={marked ? 'currentColor' : 'none'} />
+        </button>
+      </>
     );
   }
   // Keep the original bookmark tied to the six-scene classic, even for staff.
@@ -328,9 +333,15 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
           toggle(feed || !searching);
         }}
       />
+      {unavailable && (
+        <button type="button" className="sd-like-retry" onClick={() => void retry()}>
+          Likes unavailable. Retry
+        </button>
+      )}
       <div ref={panel} className={feed ? 'sd-cinema' : 'sd-studio'} {...swipe}>
         {feed ? (
           <CinemaFeed
+            like={like}
             artwork={catalog}
             listing={selectedListing || undefined}
             scope={scope}
@@ -503,7 +514,10 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
               <small>
                 {preview.group} · {preview.pages.length === 1 ? '1 page' : preview.pages.length + ' pages'}
               </small>
-              <DialogTitle>{draft?.idea?.title ?? preview.title}</DialogTitle>
+              <div className="sg-like-heading">
+                <DialogTitle>{draft?.idea?.title ?? preview.title}</DialogTitle>
+                {like(preview.id, preview.title, 'sg-like')}
+              </div>
               <DialogDescription>
                 {draft?.idea ? 'Preview with your photos in the order you chose.' : preview.description}
               </DialogDescription>

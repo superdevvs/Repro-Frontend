@@ -381,7 +381,7 @@
   color: white;
   container-type: inline-size;
 }
-.sd-feature > :is(button:not(.sd-bookmark), a) {
+.sd-feature > :is(button:not(.sd-bookmark, .sd-like), a) {
   position: absolute;
   inset: 0;
   display: block;
@@ -392,7 +392,7 @@
 .sd-feature > :is(button, a):focus-visible {
   outline-offset: -3px;
 }
-.sd-feature > button:not(.sd-bookmark):hover {
+.sd-feature > button:not(.sd-bookmark, .sd-like):hover {
   color: white;
 }
 .sd-feature img,
@@ -746,5 +746,52 @@
   }
   .sd-feature > :is(button, a):hover img {
     transform: scale(1.035);
+  }
+}
+
+.sd-feature > .sd-like {
+  --like-edge: rgb(11 12 21 / .68);
+}
+.sd-feature > .sd-like,
+.sg-grid article > .sd-like {
+  position: absolute;
+  right: 2px;
+  top: 42px;
+}
+.sg-grid article:has(> .sg-card) > .sd-like {
+  --studio-like-color: var(--desk-ink);
+  top: auto;
+  bottom: -4px;
+  right: 0;
+}
+.sg-card:has(~ .sd-like) :is(strong, small) {
+  padding-right: 46px;
+}
+.sg-like-heading {
+  --studio-like-color: var(--sg-ink);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.sd-like-retry {
+  position: fixed;
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: var(--desk-ink);
+  background: var(--desk-panel);
+  border: 1px solid var(--desk-line);
+  border-radius: 24px;
+  padding: 10px 16px;
+  z-index: 29;
+}
+@container (width < 165px) {
+  .sd-feature .sd-play.sd-remix {
+    padding-inline: 9px;
+    font-size: 11px;
+    gap: 3px;
+    left: 40%;
   }
 }

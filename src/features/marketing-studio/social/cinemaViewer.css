@@ -563,3 +563,11 @@ html:not(.dark) .cv-viewer {
   from { transform: translateX(var(--cv-from, 12%)) scale(.98); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
+
+.cv-top > .cv-like {
+  --like-edge: rgb(11 12 21 / .68);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  pointer-events: auto;
+}

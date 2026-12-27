@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Pause, Play, Volume2, VolumeX,
@@ -24,6 +24,7 @@ type ViewerProps = {
   listing?: string;
   saved: boolean;
   onSave: () => void;
+  like?: ReactNode;
 };
 
 const stamp = (seconds: number) =>
@@ -93,7 +94,7 @@ function useFilms(id: number, identity: string, selected: number, wide: boolean)
   return { sources, reload };
 }
 
-export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave }: ViewerProps) {
+export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, like }: ViewerProps) {
   const { locked } = useVideoBeta();
   const { user, isImpersonating } = useAuth();
   const wide = useMediaQuery('(min-width: 768px)');
@@ -296,6 +297,7 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave }: 
                   {multiple && <span aria-hidden="true">{films.map((v, i) => <i key={v.sha256} data-current={i === selected} />)}</span>}
                 </span>
                 <span className="cv-time">{film ? stamp(elapsed) + ' / ' : ''}{stamp(total)}</span>
+                {like}
               </div>
               {(!source || unavailable) && (
                 <div className="cv-status" role="status">
