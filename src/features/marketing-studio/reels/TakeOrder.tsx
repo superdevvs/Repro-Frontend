@@ -1,4 +1,14 @@
-import { Check, ChevronLeft } from 'lucide-react';
+import {
+  Check,
+  ChevronLeft,
+  CircleAlert,
+  CircleCheck,
+  CreditCard,
+  FileCheck2,
+  Sparkles,
+  Wallet,
+} from 'lucide-react';
+import { TakeProgress } from './TakeProgress';
 import { StudioImage } from '@/components/studio/v4/StudioImage';
 import type { V4Workspace } from '@/components/studio/v4/types';
 import type { VideoEffectPreset, VideoFunding, VideoPrice } from '@/features/studio-video/types';
@@ -31,14 +41,36 @@ type Props = {
   onSubmit: (funding?: VideoFunding) => void;
   onPayment: () => void;
   onRefresh: () => void;
+  onNotify: (enabled: boolean) => void;
   onCancel: () => void;
   take: (ids: string[], start: number) => void;
 };
 
 export function TakeOrder({
-  job, active, busy, locked, staff, available, ai, cast, plan, quote, payment, master,
-  autoAttach, replacesFootage, shotCount, index, onBack, onQuote, onSubmit, onPayment,
-  onRefresh, onCancel, take,
+  job,
+  active,
+  busy,
+  locked,
+  staff,
+  available,
+  ai,
+  cast,
+  plan,
+  quote,
+  payment,
+  master,
+  autoAttach,
+  replacesFootage,
+  shotCount,
+  index,
+  onBack,
+  onQuote,
+  onSubmit,
+  onPayment,
+  onRefresh,
+  onCancel,
+  onNotify,
+  take,
 }: Props) {
   const variant = job.config.timeline?.variants[0];
   const tour = job.config.timeline?.continuousReel;
@@ -58,6 +90,15 @@ export function TakeOrder({
         []
       : [];
 
+  if (active) {
+    return (
+      <TakeProgress
+        key={job.id + ':' + job.operationReceipt?.id + ':' + job.operationReceipt?.attempt}
+        {...{ job, busy, locked, autoAttach, payment, onPayment, onBack, onRefresh, onCancel, onNotify }}
+      />
+    );
+  }
+
   return (
     <>
       <div className="rs-row">
@@ -66,18 +107,20 @@ export function TakeOrder({
         </button>
         <b>{job.name}</b>
       </div>
-      {(!staff || job.status !== 'draft') && (
-        <p>
-          {job.status} {active && ' · ' + (job.progress || 0) + '%'} · {job.media.length} photos
-        </p>
-      )}
-      {staff && active && (
-        <progress
-          className="rs-staff-progress"
-          aria-label="Reel generation"
-          max={100}
-          value={job.progress || undefined}
-        />
+      {job.status === 'completed' && (master || clips.length > 0) ? (
+        <div className="rs-order-ready" role="status">
+          <CircleCheck /> Ready to review
+          <span>
+            {job.media.length} {job.media.length === 1 ? 'photo' : 'photos'}
+          </span>
+        </div>
+      ) : (
+        (!staff || job.status !== 'draft') &&
+        job.status !== 'failed' && (
+          <p>
+            {job.status} · {job.media.length} photos
+          </p>
+        )
       )}
       {job.status === 'draft' && canResume && (
         <>
@@ -119,7 +162,7 @@ export function TakeOrder({
       )}
       {job.status === 'draft' && !locked && !quote && canResume && (
         <button disabled={busy} onClick={onQuote}>
-          Check total
+          <FileCheck2 /> Check total
         </button>
       )}
       {!locked &&
@@ -129,8 +172,8 @@ export function TakeOrder({
             <>
               <h3>Video order · {dollars(quote.pricing.totalPriceCents)}</h3>
               <p>
-                Separate from your Robbie edit. Credit is reserved until the video finishes. Keep this
-                editor open during card checkout.
+                Separate from your Robbie edit. Credit is reserved until the video finishes. Keep this editor
+                open during card checkout.
               </p>
               <div className="rs-row">
                 <button
@@ -138,13 +181,10 @@ export function TakeOrder({
                   className="rs-primary"
                   onClick={() => onSubmit('credits')}
                 >
-                  Use editing credit · {dollars(quote.pricing.totalPriceCents)}
+                  <Wallet /> Use editing credit · {dollars(quote.pricing.totalPriceCents)}
                 </button>
-                <button
-                  disabled={busy || !quote.card.available}
-                  onClick={() => onSubmit('card')}
-                >
-                  Pay by card
+                <button disabled={busy || !quote.card.available} onClick={() => onSubmit('card')}>
+                  <CreditCard /> Pay by card
                 </button>
               </div>
               <p>Editing credit available · {dollars(quote.credits.availableCents)}</p>
@@ -156,46 +196,18 @@ export function TakeOrder({
           <div className="rs-staff-action">
             <p>Uses provider resources. No client credits or card will be charged.</p>
             <button className="rs-primary" disabled={busy} onClick={() => onSubmit()}>
-              Approve and generate tour
+              <Sparkles /> Approve and generate tour
             </button>
           </div>
         ) : (
           <button className="rs-primary" disabled={busy} onClick={() => onSubmit()}>
-            {tour ? 'Approve and generate tour' : 'Generate takes'}
+            <Sparkles /> {tour ? 'Approve and generate tour' : 'Generate takes'}
           </button>
         ))}
-      {active && (
-        <>
-          <p role="status">
-            {autoAttach && job.generation?.phase !== 'payment'
-              ? tour
-                ? 'Keep this window open to add all scenes to your timeline. You can also reopen the tour in Studio takes.'
-                : 'Keep this window open to add your takes automatically. If you leave, reopen this order in Studio takes.'
-              : 'Reopen this project in Studio takes to check progress later.'}
-          </p>
-          {!locked &&
-            job.generation?.phase === 'payment' &&
-            (payment ? (
-              <a href={payment} target="_blank" rel="noreferrer">
-                Open secure card checkout ↗
-              </a>
-            ) : (
-              <button disabled={busy} onClick={onPayment}>
-                Get payment link
-              </button>
-            ))}
-          <div className="rs-row">
-            <button disabled={busy} onClick={onRefresh}>
-              Refresh
-            </button>
-            <button disabled={busy} onClick={onCancel}>
-              Cancel generation
-            </button>
-          </div>
-        </>
-      )}
       {job.status === 'failed' && (
-        <p role="alert">Creation failed. Review the original job in Listing Studio before retrying.</p>
+        <p role="alert" className="rs-order-failed">
+          <CircleAlert /> Creation failed. Review the original job in Listing Studio before retrying.
+        </p>
       )}
       {job.status === 'completed' &&
         (tour ? (
@@ -251,7 +263,7 @@ export function TakeOrder({
                   )
                 }
               >
-                Replace all shots
+                <Check /> Replace all shots
               </button>
             )}
           </>

@@ -1,0 +1,423 @@
+/* The active order stays compact, including on phones where scene editing is full-screen. */
+html .rs-ui.rs-dialog[role='dialog'] {
+  --rg-mint: #127456;
+  --rg-stop: #ab293b;
+  --rg-glow: #6950b6;
+}
+html .rs-ui.rs-dialog[role='dialog']:has(> .rs-generation) {
+  width: min(674px, 95vw);
+  max-width: none;
+  height: auto;
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  gap: 15px;
+  padding: 20px;
+  border: 1px solid var(--rs-edge);
+  border-radius: 22px;
+  box-shadow: 0 20px 88px #09041542;
+  scroll-padding: 14px;
+}
+html.dark .rs-ui.rs-dialog[role='dialog'] {
+  --rg-mint: #8be1c9;
+  --rg-stop: #ffacb2;
+  --rg-glow: #d4b2ff;
+}
+.rs-ui.rs-dialog .rs-order-ready,
+.rs-ui.rs-dialog .rs-order-failed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: var(--rg-mint);
+  font-size: 13px;
+  font-weight: 600;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.rs-order-ready > span {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--rs-dim);
+}
+.rs-ui.rs-dialog .rs-order-failed {
+  color: var(--rg-stop);
+}
+.rs-ui.rs-dialog:has(> .rs-order-ready) .rs-tour-playback {
+  width: min(100%, 31dvh, max(132px, calc((100dvh - 334px) * 9 / 16)));
+}
+.rs-dialog:has(> .rs-generation) .rs-staff-steps {
+  padding: 0 0 2px;
+  border: 0;
+}
+.rs-dialog:has(> .rs-generation) .rs-staff-steps [data-done='true'] > span {
+  background: color-mix(in srgb, var(--rg-mint) 15%, var(--rs-panel));
+  color: var(--rg-mint);
+}
+.rs-dialog:has(> .rs-generation) .rs-staff-steps [aria-current] > span {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--reel-accent) 15%, transparent);
+}
+.rs-generation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  container-type: inline-size;
+  container-name: generation;
+}
+.rg-feature {
+  display: flex;
+  align-items: center;
+  padding: 22px;
+  gap: 24px;
+  background:
+    radial-gradient(
+      ellipse at 12% 100%,
+      color-mix(in srgb, var(--rg-glow) 16%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(115deg, var(--rs-soft), color-mix(in srgb, var(--rg-mint) 6%, var(--rs-panel)));
+  border: 1px solid color-mix(in srgb, var(--rg-glow) 19%, var(--rs-edge));
+  border-radius: 17px;
+}
+.rg-stack {
+  position: relative;
+  width: 116px;
+  height: 106px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+.rg-stack img {
+  position: absolute;
+  width: 66%;
+  height: 100%;
+  border: 2px solid #ffffffb0;
+  border-radius: 11px;
+  object-fit: cover;
+  box-shadow: 0 5px 15px #0d092548;
+  filter: brightness(0.82);
+}
+.rg-stack img[data-layer='0'] {
+  z-index: 2;
+}
+.rg-stack img[data-layer='1'] {
+  transform: translate(-25%, 1%) rotate(-13deg) scale(0.89);
+}
+.rg-stack img[data-layer='2'] {
+  transform: translate(25%, 1%) rotate(13deg) scale(0.89);
+}
+.rg-orbit {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #191525cf;
+  backdrop-filter: blur(7px);
+  color: #f1e0ff;
+  box-shadow: 0 2px 16px #15093442;
+}
+.rg-orbit::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid #ffffff40;
+  border-top-color: #e1bcff;
+  border-right-color: #85efdb;
+}
+.rs-generation .rg-orbit svg {
+  width: 22px;
+  height: 22px;
+}
+.rg-detail {
+  flex: 1;
+  min-width: 0;
+}
+.rg-stage,
+.rg-meta,
+.rg-meta > span,
+.rg-message,
+.rg-pay,
+.rg-confirm strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rg-stage {
+  justify-content: space-between;
+  color: var(--reel-accent);
+  font-size: 13px;
+  font-weight: 650;
+}
+.rg-stage strong {
+  font-size: 21px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.rs-dialog .rg-detail h3 {
+  font-family: 'Fraunces', 'Playfair Display Variable', Georgia, serif;
+  font-size: clamp(21px, 4.8cqw, 29px);
+  line-height: 1.08;
+  font-weight: 480;
+  letter-spacing: -0.035em;
+  margin: 6px 0 9px;
+}
+.rg-meta {
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  color: var(--rs-dim);
+  font-size: 12px;
+}
+.rg-meta > span {
+  white-space: nowrap;
+}
+.rs-generation .rg-meta svg {
+  width: 14px;
+  height: 14px;
+}
+.rg-track {
+  height: 7px;
+  margin-top: 16px;
+  background: color-mix(in srgb, var(--rs-dim) 18%, transparent);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.rg-track > span {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+  width: 38%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--rg-glow), var(--rg-mint));
+}
+.rg-message {
+  align-items: flex-start;
+  gap: 9px;
+  padding: 0 2px;
+  color: var(--rs-dim);
+}
+.rs-ui .rg-message p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.48;
+  color: inherit;
+}
+.rs-ui .rg-message svg {
+  margin-top: 2px;
+  color: var(--reel-accent);
+}
+.rs-ui .rg-message[data-subscribed='true'] svg {
+  color: var(--rg-mint);
+}
+.rg-pay {
+  justify-content: center;
+  min-height: 36px;
+}
+.rg-actions,
+.rg-confirm {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--rs-edge);
+  padding-top: 14px;
+  gap: 8px;
+}
+.rs-ui.rs-dialog .rs-generation button {
+  min-height: 39px;
+  padding-inline: 13px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 11px;
+}
+.rs-ui.rs-dialog .rg-actions button:nth-child(-n + 2) svg {
+  color: var(--reel-accent);
+}
+.rs-ui.rs-dialog .rs-generation button.rg-cancel {
+  margin-left: auto;
+  color: var(--rg-stop);
+  background: color-mix(in srgb, var(--rg-stop) 9%, transparent);
+}
+.rs-ui.rs-dialog .rs-generation button.rg-cancel:hover {
+  background: color-mix(in srgb, var(--rg-stop) 16%, transparent);
+}
+.rs-ui.rs-dialog .rs-generation .rg-notify {
+  background: var(--reel-accent);
+  color: var(--reel-on);
+  min-width: 120px;
+  transition: filter 0.16s ease;
+}
+.rs-ui.rs-dialog .rs-generation .rg-notify[aria-pressed='true'] {
+  color: var(--rg-mint);
+  background: color-mix(in srgb, var(--rg-mint) 14%, var(--rs-panel));
+}
+.rs-ui.rs-dialog .rs-generation .rg-notify:hover {
+  filter: brightness(1.09);
+}
+.rg-confirm {
+  flex-wrap: wrap;
+}
+.rg-confirm strong {
+  flex: 1;
+  font-size: 14px;
+}
+.rg-confirm strong svg {
+  color: var(--rg-stop);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rs-generation[data-waiting='false'] .rg-orbit::before,
+  .rg-busy {
+    animation: rg-turn 1.45s linear infinite;
+  }
+  .rs-generation[data-waiting='false'] .rg-orbit svg {
+    animation: rg-pulse 2s ease-in-out infinite;
+  }
+  .rg-track > span {
+    transition: width 0.55s ease-out;
+  }
+  .rg-track > span::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 22%, #fff8, transparent 78%);
+    animation: rg-sweep 2.1s ease-in-out infinite;
+  }
+  .rg-track:not([aria-valuenow]) > span {
+    animation: rg-search 1.8s ease-in-out infinite alternate;
+  }
+}
+@keyframes rg-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes rg-pulse {
+  50% {
+    transform: scale(0.84);
+    opacity: 0.73;
+  }
+}
+@keyframes rg-sweep {
+  from {
+    transform: translateX(-105%);
+  }
+  to {
+    transform: translateX(110%);
+  }
+}
+@keyframes rg-search {
+  to {
+    transform: translateX(163%);
+  }
+}
+
+@media (max-width: 767px) {
+  html .rs-ui.rs-dialog[role='dialog']:has(> .rs-generation) {
+    padding: 16px;
+    gap: 14px;
+  }
+  .rs-ui.rs-dialog:has(> .rs-generation) > button.absolute {
+    top: 7px;
+  }
+}
+@container generation (max-width: 545px) {
+  .rg-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .rs-ui.rs-dialog .rg-actions button,
+  .rs-ui.rs-dialog .rg-confirm button {
+    padding: 4px 5px;
+    min-height: 43px;
+    min-width: 0;
+    width: 100%;
+  }
+  .rs-ui.rs-dialog .rg-actions button.rg-notify {
+    min-width: 0;
+  }
+  .rg-actions button.rg-cancel:last-child,
+  .rg-confirm strong {
+    grid-column: 1 / -1;
+  }
+  .rg-confirm {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .rg-feature {
+    padding: 16px 14px;
+    gap: 16px;
+  }
+  .rg-stack {
+    width: 80px;
+    height: 85px;
+  }
+  .rg-orbit {
+    width: 34px;
+    height: 34px;
+  }
+  .rs-generation .rg-orbit svg {
+    width: 17px;
+    height: 17px;
+  }
+  .rg-stage {
+    font-size: 12px;
+  }
+  .rg-stage strong {
+    font-size: 18px;
+  }
+  .rg-meta {
+    font-size: 11px;
+    gap: 4px 10px;
+  }
+  .rg-track {
+    margin-top: 12px;
+  }
+}
+@container generation (max-width: 385px) {
+  .rg-feature {
+    flex-direction: column;
+    text-align: center;
+    gap: 11px;
+  }
+  .rg-stack {
+    width: 97px;
+    height: 87px;
+  }
+  .rg-detail {
+    width: 100%;
+  }
+  .rg-meta {
+    justify-content: center;
+  }
+  .rg-stage {
+    font-size: 13px;
+  }
+  .rs-ui.rs-dialog .rg-actions button {
+    font-size: clamp(11px, 4cqw, 13px);
+  }
+}
+@media (max-height: 440px) and (min-width: 601px) {
+  html .rs-ui.rs-dialog[role='dialog']:has(> .rs-generation) {
+    gap: 9px;
+    padding: 12px 16px;
+  }
+  .rs-generation {
+    gap: 9px;
+  }
+  .rg-feature {
+    padding-block: 12px;
+  }
+  .rg-stack {
+    height: 86px;
+    width: 94px;
+  }
+  .rg-track {
+    margin-top: 10px;
+  }
+  .rg-actions {
+    padding-top: 9px;
+  }
+}

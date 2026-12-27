@@ -26,7 +26,8 @@ export interface V4Workspace {
   /** Video editor: short-lived signed links to finished videos (by render id) and generated clips (by clip id). */
   videoFiles?: { clips: Record<string, string>; renders: Record<string, { url: string; downloadUrl: string; posterUrl: string }> } | null;
   generationScope?: { mediaIds: string[] | null; completedMediaIds: string[] } | null;
-  operationReceipt?: { id: string; type: string | null; requestId: string | null } | null;
+  operationReceipt?: { id: string; type: string | null; requestId: string | null; attempt?: number } | null;
+  videoNotificationEnabled?: boolean | null;
   id: string; name: string; presetId: string; media: V4Media[]; config: V4Config;
   status: 'draft' | 'preparing' | 'ready' | 'generating' | 'completed' | 'failed' | 'cancelled';
   progress: number | null; error: string | null; outputs: V4Output[]; preparedFrames: V4PreparedFrame[];

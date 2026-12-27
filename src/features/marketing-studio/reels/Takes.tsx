@@ -33,7 +33,7 @@ import { TakeOrder } from './TakeOrder';
 import { TakeRouteGuide, TakeScenes } from './TakeScenes';
 import { resolveHost } from './presenterPhoto';
 import { PresenterControls, type Casting, type PresenterStep } from './PresenterControls';
-import { defaultHost, presenterMotion, verticalById } from './verticals';
+import { defaultHost, editorTemplateId, presenterMotion, verticalById } from './verticals';
 import './presenter.css';
 import './presenter-mobile.css';
 import './takes.css';
@@ -43,6 +43,14 @@ import { ReelDialog } from './ReelDialog';
 
 const preset = findPreset('video-editor');
 const empty: V4Media[] = [];
+
+function sameGeneration(order: V4Workspace, next: V4Workspace) {
+  return (
+    order.id === next.id &&
+    order.operationReceipt?.id === next.operationReceipt?.id &&
+    (order.operationReceipt?.attempt ?? 1) === (next.operationReceipt?.attempt ?? 1)
+  );
+}
 
 type Props = {
   recipe: Recipe;
@@ -58,6 +66,10 @@ type Props = {
   propertyCheck?: string;
   listing?: Listing;
   listingId?: string | null;
+  initialOrder?: V4Workspace;
+  leaveOrder?: () => void;
+  project?: string;
+  film?: string;
 };
 export function Takes({
   recipe,
@@ -73,6 +85,10 @@ export function Takes({
   propertyCheck,
   listing,
   listingId,
+  initialOrder,
+  leaveOrder,
+  project,
+  film,
 }: Props) {
   const { locked, tester } = useVideoBeta();
   const [scene, setScene] = useState(0);
@@ -97,7 +113,8 @@ export function Takes({
   };
   const [catalog, setCatalog] = useState<VideoCatalog | null>();
   const [jobs, setJobs] = useState<StudioWorkspaceSummary[]>([]);
-  const [job, setJob] = useState<V4Workspace>();
+  const [job, setJob] = useState<V4Workspace>(initialOrder);
+  const [expiredOrder, setExpiredOrder] = useState(false);
   const [quote, setQuote] = useState<VideoPrice>();
   const [payment, setPayment] = useState<string>();
   const [photos, setPhotos] = useState<V4Media[]>([]);
@@ -150,7 +167,13 @@ export function Takes({
     ) || [];
   const indices = useMemo(() => (all ? recipe.shots.map((_, i) => i) : [index]), [all, recipe.shots, index]);
   const shotKey = setupKey && setupKey + ':' + indices.join(',');
-  const options = useTakeOptions(autoAttach && enabled && !restoring, selection, check, listing, listingId);
+  const options = useTakeOptions(
+    autoAttach && !initialOrder && enabled && !restoring,
+    selection,
+    check,
+    listing,
+    listingId,
+  );
   const pool = useMemo(() => options.items.map(shootPhoto), [options.items]);
   const choices = continuous ? independentPhotos([...pool, ...photos]) : pool;
   const targetListing = listingId || listing?.id;
@@ -207,6 +230,10 @@ export function Takes({
       .catch(() => {
         if (alive) setCatalog(null);
       });
+    if (initialOrder)
+      return () => {
+        alive = false;
+      };
     work
       .list()
       .then((list) => {
@@ -218,7 +245,7 @@ export function Takes({
     return () => {
       alive = false;
     };
-  }, [recipe, check]);
+  }, [recipe, check, initialOrder]);
   useEffect(() => {
     if (!active || busy) return;
     let alive = true;
@@ -228,7 +255,12 @@ export function Takes({
       try {
         check();
         const fresh = await work.get(job.id);
+        check();
         if (alive) {
+          if (initialOrder && !sameGeneration(initialOrder, fresh)) {
+            setExpiredOrder(true);
+            return;
+          }
           setJob(fresh);
           fail('');
         }
@@ -246,7 +278,7 @@ export function Takes({
       alive = false;
       clearTimeout(timer);
     };
-  }, [job, active, busy, check]);
+  }, [job, active, busy, check, initialOrder]);
 
   async function run(fn: () => Promise<void>) {
     if (inFlight.current) return;
@@ -266,6 +298,10 @@ export function Takes({
   async function open(id: string) {
     const next = await work.get(id);
     check();
+    if (initialOrder && !sameGeneration(initialOrder, next)) {
+      setExpiredOrder(true);
+      return;
+    }
     setQuote(undefined);
     setPayment(undefined);
     setJob(next);
@@ -509,6 +545,13 @@ export function Takes({
     if (master) onClips(0, [master.source], master);
     else if (!tour) onClips(start, takeSources(job, ids));
   }
+  if (expiredOrder)
+    return (
+      <ReelDialog close={close} title="Studio takes">
+        <p role="alert">This order has changed. Open the latest notification to review the new generation.</p>
+        <button onClick={close}>Back to editor</button>
+      </ReelDialog>
+    );
   if (picker)
     return (
       <MediaPicker
@@ -907,6 +950,7 @@ export function Takes({
           shotCount={recipe.shots.length}
           index={index}
           onBack={() => {
+            leaveOrder?.();
             delivery.clear();
             setJobs((items) =>
               items.map((item) =>
@@ -922,6 +966,29 @@ export function Takes({
           onSubmit={(funding) => void run(() => submit(funding))}
           onPayment={() => void run(() => pay(job.id))}
           onRefresh={() => void run(() => open(job.id))}
+          onNotify={(enabled) =>
+            void run(async () => {
+              const operationId = job.operationReceipt?.id;
+              if (!operationId || job.version == null) throw Error('Refresh this order to set a notification.');
+              // A tour opened from the library can belong to a different template than the editor.
+              const template = tour ? editorTemplateId(tour.templateId) : recipe.id;
+              const sameEdit = template === recipe.id;
+              const next = await video.setVideoNotification(job.id, {
+                enabled,
+                operationId,
+                version: job.version,
+                template,
+                listing: sameEdit ? targetListing || undefined : undefined,
+                project: sameEdit ? project || undefined : undefined,
+                film: sameEdit ? film || undefined : undefined,
+              });
+              check();
+              if (!sameGeneration(job, next)) {
+                throw Error('This generation has changed. Refresh the order before setting an alert.');
+              }
+              setJob(next);
+            })
+          }
           onCancel={() =>
             void run(async () => {
               delivery.clear();
@@ -931,7 +998,7 @@ export function Takes({
           take={take}
         />
       )}
-      {busy && (!staff || job) && (
+      {busy && !active && (!staff || job) && (
         <p role="status">
           <LoaderCircle className="animate-spin" /> Checking order…
         </p>

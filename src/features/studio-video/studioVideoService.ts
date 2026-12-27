@@ -1,4 +1,5 @@
 import { apiClient } from '@/services/api';
+import type { V4Workspace } from '@/components/studio/v4/types';
 import type { PhotoScene, VideoCatalog, VideoPrice, VideoTimeline } from './types';
 
 const workspacePath = (id: string) => `/studio/workspaces/${encodeURIComponent(id)}`;
@@ -10,6 +11,25 @@ export interface VideoAudioAsset {
 }
 
 export const studioVideoService = {
+  async setVideoNotification(
+    workspaceId: string,
+    preference: {
+      enabled: boolean;
+      operationId: string;
+      version: number;
+      template: number;
+      listing?: string;
+      project?: string;
+      film?: string;
+    },
+  ): Promise<V4Workspace> {
+    const { data } = await apiClient.put<{ data: V4Workspace }>(
+      workspacePath(workspaceId) + '/video-notification',
+      preference,
+    );
+    return data.data;
+  },
+
   async catalog(): Promise<VideoCatalog> {
     const { data } = await apiClient.get('/studio/videos/catalog');
     return data.data as VideoCatalog;

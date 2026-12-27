@@ -209,11 +209,6 @@ html .rs-ui.rs-dialog[role='dialog']:has(> .rs-staff-steps) {
 .rs-ui.rs-dialog .rs-staff-scenes .rs-box textarea {
   min-height: 4.9em;
 }
-.rs-staff-progress {
-  accent-color: var(--reel-accent);
-  width: 100%;
-  height: 8px;
-}
 .rs-ui.rs-dialog .rs-staff-action {
   position: sticky;
   bottom: calc(-1 * var(--staff-pad));
