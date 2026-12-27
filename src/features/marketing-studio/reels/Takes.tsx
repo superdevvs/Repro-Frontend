@@ -29,11 +29,12 @@ import {
 import { ReelFloorplanPicker } from './ReelFloorplan';
 import { useReelFloorplan } from './useReelFloorplan';
 import { StaffJourney } from './StaffRemix';
+import { sameGeneration, setTakeNotification } from './takeNotification';
 import { TakeOrder } from './TakeOrder';
 import { TakeRouteGuide, TakeScenes } from './TakeScenes';
 import { resolveHost } from './presenterPhoto';
 import { PresenterControls, type Casting, type PresenterStep } from './PresenterControls';
-import { defaultHost, editorTemplateId, presenterMotion, verticalById } from './verticals';
+import { defaultHost, presenterMotion, verticalById } from './verticals';
 import './presenter.css';
 import './presenter-mobile.css';
 import './takes.css';
@@ -43,14 +44,6 @@ import { ReelDialog } from './ReelDialog';
 
 const preset = findPreset('video-editor');
 const empty: V4Media[] = [];
-
-function sameGeneration(order: V4Workspace, next: V4Workspace) {
-  return (
-    order.id === next.id &&
-    order.operationReceipt?.id === next.operationReceipt?.id &&
-    (order.operationReceipt?.attempt ?? 1) === (next.operationReceipt?.attempt ?? 1)
-  );
-}
 
 type Props = {
   recipe: Recipe;
@@ -968,24 +961,13 @@ export function Takes({
           onRefresh={() => void run(() => open(job.id))}
           onNotify={(enabled) =>
             void run(async () => {
-              const operationId = job.operationReceipt?.id;
-              if (!operationId || job.version == null) throw Error('Refresh this order to set a notification.');
-              // A tour opened from the library can belong to a different template than the editor.
-              const template = tour ? editorTemplateId(tour.templateId) : recipe.id;
-              const sameEdit = template === recipe.id;
-              const next = await video.setVideoNotification(job.id, {
-                enabled,
-                operationId,
-                version: job.version,
-                template,
-                listing: sameEdit ? targetListing || undefined : undefined,
-                project: sameEdit ? project || undefined : undefined,
-                film: sameEdit ? film || undefined : undefined,
+              const next = await setTakeNotification(job, enabled, {
+                template: recipe.id,
+                listing: targetListing,
+                project,
+                film,
               });
               check();
-              if (!sameGeneration(job, next)) {
-                throw Error('This generation has changed. Refresh the order before setting an alert.');
-              }
               setJob(next);
             })
           }

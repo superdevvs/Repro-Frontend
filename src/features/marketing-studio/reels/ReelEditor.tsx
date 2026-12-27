@@ -5,7 +5,6 @@ import {
   Copy,
   Download,
   Ellipsis,
-  Film,
   LayoutGrid,
   MapPin,
   Maximize2,
@@ -21,7 +20,6 @@ import {
   SkipForward,
   Sparkles,
   Trash2,
-  Type,
   Undo2,
   Volume2,
   VolumeX,
@@ -72,35 +70,10 @@ import './reels.css';
 import './reels-mobile.css';
 import './reelTheme.css';
 
-type Props = { onExit: () => void; project?: StudioProject };
 import { readRecovery, writeRecovery, recoveryKey, type Snapshot } from './reelRecovery';
-type Overlay =
-  | 'brief'
-  | 'replace'
-  | 'add'
-  | 'takes'
-  | 'notification'
-  | 'photos'
-  | 'export'
-  | 'template'
-  | 'save'
-  | 'leave'
-  | 'options'
-  | 'map';
-const tabs = [
-  ['Shots', Film],
-  ['Text', Type],
-  ['Music', Music2],
-] as const;
-function readTemplates(key: string): Recipe[] {
-  try {
-    return (JSON.parse(localStorage.getItem(key) || '[]') as unknown[])
-      .filter(validRecipe)
-      .map((r) => asTemplate(r, r.name));
-  } catch {
-    return [];
-  }
-}
+import { readTemplates, tabs, type Overlay } from './reelEditorOptions';
+
+type Props = { onExit: () => void; project?: StudioProject };
 
 export default function ReelEditor(props: Props) {
   const { user } = useAuth();
