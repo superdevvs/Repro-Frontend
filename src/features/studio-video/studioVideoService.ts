@@ -49,11 +49,20 @@ export const studioVideoService = {
   },
 
   async reelPreview(templateId: number, hash: string, signal: AbortSignal): Promise<Blob> {
-    const { data } = await apiClient.get<Blob>(`/studio/videos/reel-previews/${templateId}/${hash}`, {
-      responseType: 'blob', signal,
-    });
-    if (!data.size || !data.type.startsWith('video/')) throw Error('Demo film unavailable.');
-    return data;
+    // Large XHR blob downloads can fail in embedded Chromium before decoding.
+    // Keep the authenticated request, then create the player blob from the complete buffer.
+    const { data, headers, status } = await apiClient.get<ArrayBuffer>(
+      `/studio/videos/reel-previews/${templateId}/${hash}`,
+      { responseType: 'arraybuffer', signal },
+    );
+    const type = String(headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+    const length = headers['content-length'];
+    const encoded = headers['content-encoding'];
+    if (
+      status !== 200 || type !== 'video/mp4' || !data?.byteLength ||
+      ((!encoded || encoded === 'identity') && length != null && Number(length) !== data.byteLength)
+    ) throw Error('Demo film unavailable.');
+    return new Blob([data], { type });
   },
 
   /** Server-side preflight; returns the normalised timeline or throws a 422 with field errors. */
