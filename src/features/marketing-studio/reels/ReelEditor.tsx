@@ -28,7 +28,8 @@ import {
   WandSparkles,
   X,
 } from 'lucide-react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import type { V4Workspace } from '@/components/studio/v4/types';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { useStudioProject, type StudioProject } from '../studioProject';
@@ -53,10 +54,11 @@ import { ReelDialog } from './ReelDialog';
 import { briefKey, useReelBrief } from './reelBriefDraft';
 import { RobbieBrief } from './RobbieBrief';
 import { Replace } from './Replace';
-import { defaultHost, filmCard, verticalById } from './verticals';
+import { defaultHost, editorTemplateId, filmCard, verticalById } from './verticals';
 import { recipes } from './recipes';
 import type { Casting } from './PresenterControls';
 import { Takes } from './Takes';
+import { LinkedTake } from './LinkedTake';
 import { importMaster } from './continuous';
 import { useReelMap } from './useReelMap';
 import { ReelMapDialog } from './ReelMapDialog';
@@ -77,6 +79,7 @@ type Overlay =
   | 'replace'
   | 'add'
   | 'takes'
+  | 'notification'
   | 'photos'
   | 'export'
   | 'template'
@@ -99,7 +102,25 @@ function readTemplates(key: string): Recipe[] {
   }
 }
 
-export default function ReelEditor({ onExit, project }: Props) {
+export default function ReelEditor(props: Props) {
+  const { user } = useAuth();
+  const location = useLocation();
+  const [params] = useSearchParams();
+  if (!params.has('take')) return <ReelDocument {...props} />;
+  // Clicking another alert (even on this same editor route) starts a fresh, scoped read.
+  return (
+    <LinkedTake
+      key={user.id + ':' + location.key + ':' + location.search}
+      params={params}
+      scope={String(user.id)}
+      onExit={props.onExit}
+    >
+      {(order) => <ReelDocument {...props} order={order} />}
+    </LinkedTake>
+  );
+}
+
+function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace }) {
   const { user } = useAuth();
   const { active: videoBeta, locked: videoLocked } = useVideoBeta();
   const { expired, check, run } = useStudioSession(String(user.id));
@@ -108,7 +129,8 @@ export default function ReelEditor({ onExit, project }: Props) {
   const library = 'reel-templates:v1:' + user.id;
   const [templates, setTemplates] = useState(() => readTemplates(library));
   const [templateName, setName] = useState('');
-  const templateKey = params.get('template');
+  const plan = order?.config.timeline?.continuousReel;
+  const templateKey = plan ? String(editorTemplateId(plan.templateId)) : params.get('template');
   const templateId = templateKey && /^\d+$/.test(templateKey) ? Number(templateKey) : -1;
   const variant = params.get('film');
   const requested = !project
@@ -147,15 +169,16 @@ export default function ReelEditor({ onExit, project }: Props) {
     version: revision,
     onSaved: (receipt) => setRevision(receipt.version),
   });
-  const [overlay, open] = useState<Overlay>(() =>
-    (requested || (project && r && !resume)) && params.get('start') === 'generate'
+  const [overlay, open] = useState<Overlay>(() => {
+    if (order) return 'notification';
+    return (requested || (project && r && !resume)) && params.get('start') === 'generate'
       ? defaultHost(r?.id ?? requested?.id)
         ? 'takes'
         : 'photos'
       : !project && !resume && params.get('robbie') === '1'
         ? 'brief'
-        : undefined,
-  );
+        : undefined;
+  });
   const [tab, setTab] = useState<string>('Shots');
   const mobile = useMediaQuery('(max-width: 767px)');
   const [panel, showPanel] = useState(false);
@@ -359,7 +382,7 @@ export default function ReelEditor({ onExit, project }: Props) {
     return () => document.removeEventListener('keydown', shortcut);
   });
   if (expired) return <p role="alert">{sessionChanged}</p>;
-  if ((templateKey !== null && !project && !requested) || (project && !validRecipe(initial)))
+  if ((order && !r) || (templateKey !== null && !project && !requested) || (project && !validRecipe(initial)))
     return (
       <div role="alert">
         This vertical video could not be restored. <button onClick={onExit}>Return to Marketing</button>
@@ -803,8 +826,12 @@ export default function ReelEditor({ onExit, project }: Props) {
           </button>
         </ReelDialog>
       )}
-      {takes && !studio.pending && (
+      {(overlay === 'notification' || (takes && !studio.pending)) && (
         <Takes
+          initialOrder={overlay === 'notification' ? order : undefined}
+          leaveOrder={overlay === 'notification' ? () => modal('takes') : undefined}
+          project={project?.project_id}
+          film={variant || undefined}
           autoAttach
           propertyCheck={filmCard(r.id, variant)?.propertyCheck}
           listingId={listingId}

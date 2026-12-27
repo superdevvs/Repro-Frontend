@@ -59,6 +59,7 @@ function StudioRoute({ scope, agent }: { scope: string; agent: string }) {
   if (
     format === 'reel' &&
     !projectId &&
+    !params.has('take') &&
     !params.has('template') &&
     !params.has('library') &&
     !params.has('robbie')
