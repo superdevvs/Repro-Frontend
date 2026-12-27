@@ -1,0 +1,132 @@
+.dock {
+  --glint: #884dd2;
+  position: fixed;
+  z-index: 32;
+  bottom: max(12px, env(safe-area-inset-bottom), calc(8px + var(--keyboard, 0px)));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100vw - 24px));
+  padding: 6px;
+  display: grid;
+  grid-template-columns: 1fr 1fr 54px 1fr 1fr;
+  align-items: center;
+  background: color-mix(in srgb, var(--desk-panel) 95%, transparent);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--desk-line);
+  border-radius: 28px;
+  font: 500 11px/1.2 Inter, system-ui, sans-serif;
+  color: var(--desk-muted);
+}
+:global(.dark) .dock {
+  --glint: #d8b8f5;
+}
+.dock > a, .composer button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  touch-action: manipulation;
+  color: inherit;
+  border-radius: 21px;
+}
+.dock > a {
+  min-width: 0;
+  height: 48px;
+  flex-direction: column;
+  gap: 4px;
+  text-decoration: none;
+}
+.dock > a svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.75;
+}
+.dock > a[aria-current] {
+  color: var(--desk-on-accent);
+  background: var(--desk-accent);
+  font-weight: 600;
+}
+.dock > a:nth-last-child(2) {
+  grid-column: 4;
+}
+.composer {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  width: 50px;
+  height: 50px;
+  overflow: hidden;
+  border-radius: 26px;
+  border: 1px solid transparent;
+  color: var(--desk-ink);
+}
+.composer .toggle {
+  flex: 0 0 48px;
+  height: 48px;
+}
+.toggle svg {
+  width: 33px;
+  height: 33px;
+  overflow: visible;
+}
+.composer input {
+  padding: 0 4px;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  font: 400 16px/1.3 Inter, system-ui, sans-serif;
+  color: inherit;
+  background: transparent;
+  caret-color: var(--glint);
+}
+.dock .composer input:focus-visible {
+  outline: none;
+}
+.composer input::placeholder {
+  color: var(--desk-muted);
+  opacity: 1;
+}
+.composer .send {
+  flex: 0 0 42px;
+  height: 42px;
+  margin-right: 3px;
+  background: var(--desk-accent);
+  color: var(--desk-on-accent);
+}
+.composer .send:disabled {
+  opacity: .6;
+}
+.dock :is(a, button):focus-visible {
+  outline: 2px solid var(--glint);
+  outline-offset: -2px;
+}
+.dock[data-expanded='true'] .composer {
+  width: calc(100% - 10px);
+  background: color-mix(in srgb, var(--glint) 7%, var(--desk-panel));
+  border-color: var(--glint);
+}
+.dock[data-expanded='true'] > a,
+.dock[data-expanded='false'] :is(input, .send) {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .composer {
+    transition: width .32s cubic-bezier(.2,.8,.2,1), background-color .18s, border-color .18s;
+  }
+  .dock[data-expanded='true'] :is(input, .send),
+  .dock[data-expanded='false'] > a {
+    transition: opacity .16s .13s;
+  }
+  .dock[data-expanded='true'] .toggle svg {
+    animation: wake .4s ease-out;
+  }
+  @keyframes wake {
+    0% { transform: scale(1); }
+    35% { transform: scale(.78) rotate(-9deg); }
+    70% { transform: scale(1.06); }
+  }
+}

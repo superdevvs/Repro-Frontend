@@ -93,7 +93,7 @@ function SocialPages({ scope }: { scope: string }) {
           path="*"
           element={
             <div className={styles.page}>
-              <StudioSwitcher compact={gallery && !mobile} />
+              {(!mobile || !gallery) && <StudioSwitcher compact={gallery} />}
               {mobile && (
                 <Routes>
                   {Object.entries(sections).map(([path, title]) => (

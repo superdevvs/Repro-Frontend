@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import { StudioShell } from './SocialStudio';
@@ -25,7 +25,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   localStorage.clear();
+  sessionStorage.clear();
 });
+
+function ReelLocation() {
+  return <output>{useLocation().search}</output>;
+}
 
 function setup(
   url = '/marketing-studio/social?listing=lane&format=post',
@@ -49,6 +54,7 @@ function setup(
               </main>
             }
           />
+          <Route path="/marketing-studio/reel" element={<ReelLocation />} />
           <Route path="/marketing-studio/social/designs/draft" element={<div>Editing draft</div>} />
         </Routes>
       </MemoryRouter>
@@ -364,4 +370,27 @@ it('opens the featured carousel through the existing preview, without posting or
   fireEvent.click(screen.getByRole('button', { name: 'Use this template' }));
   expect(create.mock.calls[0][0].format).toBe('carousel');
   expect(schedule).not.toHaveBeenCalled();
+});
+
+it('uses one dock on mobile, keeps shortcuts, and sends the scoped draft to the Reel editor', () => {
+  phone();
+  setup('/marketing-studio/social?view=home&listing=lane%20%26%20park');
+  expect(screen.getAllByRole('navigation', { name: 'Marketing Studio' })).toHaveLength(1);
+  expect(screen.getByRole('link', { name: 'Listing Studio' })).toHaveAttribute('href', '/marketing-studio/listing');
+  expect(screen.queryByRole('textbox', { name: 'Your Reel idea' })).toBeNull();
+  press('Saved');
+  expect(screen.getByText('No saved ideas yet')).toBeVisible();
+  press('Explore feed');
+  press('Edit with Robbie');
+  const message = 'Sunset at the pool';
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your Reel idea' }), { target: { value: message } });
+  press('Studio');
+  expect(screen.getAllByRole('navigation', { name: 'Marketing Studio' })).toHaveLength(1);
+  expect(screen.getByRole('link', { name: 'Listings' })).toBeInTheDocument();
+  press('Feed');
+  press('Edit with Robbie');
+  expect(screen.getByRole('textbox', { name: 'Your Reel idea' })).toHaveValue(message);
+  press('Start with Robbie');
+  expect(screen.getByText('?robbie=1&listing=lane+%26+park')).toBeInTheDocument();
+  expect(sessionStorage.getItem('reel-brief:v1:7:lane & park')).toBe(message);
 });

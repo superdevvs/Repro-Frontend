@@ -514,7 +514,7 @@
   .cf-feed {
     height: auto;
     display: block;
-    padding: 0 0 62px;
+    padding: 0;
   }
   .cf-feature {
     margin-inline: calc(-1 * var(--gutter));
@@ -540,16 +540,25 @@
   }
   .cf-browse {
     position: static;
-    margin-top: 12px;
+    margin-top: 0;
   }
-  .cf-tools {
-    position: fixed;
-    bottom: calc(82px + env(safe-area-inset-bottom));
+  .cf-shortcuts,
+  .cf-shortcuts :is(a, button) {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    color: var(--desk-muted);
+    font-size: 13px;
+    font-weight: 550;
   }
-  .cf-tools input {
-    font-size: 16px;
+  .cf-shortcuts {
+    justify-content: space-between;
   }
-  .cf-tools form {
-    width: min(71vw, 335px);
+  .cf-shortcuts button {
+    font-size: 13px !important; /* Match the link despite the global mobile button size. */
+  }
+  .cf-shortcuts button[aria-pressed='true'] {
+    color: var(--desk-accent);
   }
 }

@@ -12,12 +12,16 @@ import {
   Play,
   Square,
   WandSparkles,
+  ArrowUpRight,
 } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import { canFilmContinuous } from '../reels/continuous';
-import { Mark } from '../reels/ReelDock';
+import { Mark } from '../RobbieMark';
+import { MobileRobbieDock } from '../MobileRobbieDock';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { LISTING_STUDIO_CLIENT_PATH } from '@/config/listingStudio';
 import { briefKey, useReelBrief } from '../reels/reelBriefDraft';
 import { reelRoute } from '../reels/reelRoute';
 import { templateClips, type VerticalCard } from '../reels/verticals';
@@ -131,16 +135,30 @@ function Composer({
 }) {
   const navigate = useNavigate();
   const [draft, type] = useReelBrief(briefKey(scope, listing));
+  const mobile = useIsMobile();
+  const start = () => {
+    const query = new URLSearchParams({ robbie: '1' });
+    if (listing) query.set('listing', listing);
+    navigate('/marketing-studio/reel?' + query);
+  };
+  const bookmarks = (
+    <button aria-pressed={saved} aria-label="Saved" onClick={toggle}>
+      <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
+      <span>Saved</span>
+    </button>
+  );
+  if (mobile) return (
+    <>
+      <div className="cf-shortcuts" data-cinema-no-swipe="">
+        <Link to={LISTING_STUDIO_CLIENT_PATH}>Listing Studio <ArrowUpRight size={15} /></Link>
+        {bookmarks}
+      </div>
+      <MobileRobbieDock studio="social" listing={listing} draft={draft} write={type} onSubmit={start} />
+    </>
+  );
   return (
     <div className="cf-tools">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const query = new URLSearchParams({ robbie: '1' });
-          if (listing) query.set('listing', listing);
-          navigate('/marketing-studio/reel?' + query);
-        }}
-      >
+      <form onSubmit={(event) => { event.preventDefault(); start(); }}>
         <Mark />
         <input
           aria-label="Your Reel idea"
@@ -153,10 +171,7 @@ function Composer({
           <ArrowUp size={17} />
         </button>
       </form>
-      <button aria-pressed={saved} aria-label="Saved" onClick={toggle}>
-        <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
-        <span>Saved</span>
-      </button>
+      {bookmarks}
     </div>
   );
 }
@@ -432,13 +447,6 @@ export function CinemaFeed({
         </div>
       </div>
       <div className="cf-browse">
-        <CinemaWall
-          entries={library}
-          saved={saved}
-          render={view}
-          onStudio={onStudio}
-          onExplore={() => setSaved(false)}
-        />
         <Composer
           key={briefKey(scope, listing)}
           scope={scope}
@@ -448,6 +456,13 @@ export function CinemaFeed({
             preview(undefined);
             setSaved(!saved);
           }}
+        />
+        <CinemaWall
+          entries={library}
+          saved={saved}
+          render={view}
+          onStudio={onStudio}
+          onExplore={() => setSaved(false)}
         />
       </div>
       {active && (

@@ -32,7 +32,7 @@ const renderGallery = (path = '/') => render(<MemoryRouter initialEntries={[path
   <QueryClientProvider client={client}><ListingGallery scope="44" /></QueryClientProvider>
 </MemoryRouter>);
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); session.openMedia.mockClear(); session.role = 'admin'; });
-afterEach(() => { cleanup(); client.clear(); });
+afterEach(() => { cleanup(); client.clear(); vi.unstubAllGlobals(); });
 
 it.each(['admin', 'salesRep'])('lets %s open a listing preset on a selected released photo', async role => {
   session.role = role;
@@ -95,4 +95,25 @@ it('preserves a scoped edit draft across closing and reopening, and requires an 
   fireEvent.click(screen.getByRole('button', { name: 'Review your edit' }));
   fireEvent.click(screen.getByRole('button', { name: 'Review sky replacement settings' }));
   expect(await screen.findByText('Preview sky-replacement')).toBeVisible();
+});
+
+it('opens a mobile Robbie draft for review without submitting an edit and restores it after closing', async () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  }));
+  const a = renderGallery();
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const request = 'Warm golden hour';
+  expect(screen.queryByRole('textbox', { name: 'Describe your edit' })).toBeNull();
+  press('Edit with Robbie');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Describe your edit' }), { target: { value: request } });
+  press('Review your edit');
+  expect(await screen.findByRole('dialog')).toBeVisible();
+  expect(screen.getByLabelText('Photo edit')).toHaveValue('golden-hour');
+  expect(screen.queryByText('Preview golden-hour')).toBeNull();
+  press('Close');
+  a.unmount();
+  renderGallery();
+  press('Edit with Robbie');
+  expect(screen.getByRole('textbox', { name: 'Describe your edit' })).toHaveValue(request);
 });

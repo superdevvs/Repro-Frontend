@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronRight, Images, Sparkles } f
 import type { Listing } from '../social/studioApi';
 import type { useStudioProject } from '../studioProject';
 import { ReelDialog } from './ReelDialog';
-import { Mark } from './ReelDock';
+import { Mark } from '../RobbieMark';
 import { recipes } from './recipes';
 import { fillSamples, fromPlan, label, scores, type Recipe, type Source } from './reelModel';
 import { asksForMontage, reelDirection, reelIdeas } from './reelIdeas';

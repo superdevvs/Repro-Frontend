@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUp, Bookmark, House, Layers, Palette, Printer, SlidersHorizontal } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowUp, Bookmark, SlidersHorizontal } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { RobbieIcon } from '@/components/icons/RobbieIcon';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { useMediaQuery } from '@/hooks/use-media-query';
+import { MobileRobbieDock } from './MobileRobbieDock';
 import { usePermission } from '@/hooks/usePermission';
 import { useStudioMedia } from './media';
 import { categories, listingIdeas, type Category, type ListingIdea } from './ListingIdeas';
@@ -30,7 +30,7 @@ type PromptProps = {
   edit(idea: ListingIdea): void; openEditor(): void;
 };
 
-function ListingPrompt({ draft, write, editor, blocked, edit, openEditor }: PromptProps) {
+function ListingPrompt({ draft, write, editor, blocked, edit, openEditor, mobile }: PromptProps & { mobile: boolean }) {
   const { can } = usePermission();
   const { selection } = useStudioMedia();
   const photo = selection[0];
@@ -41,20 +41,27 @@ function ListingPrompt({ draft, write, editor, blocked, edit, openEditor }: Prom
   const idea = listingIdeas.find(item => item.id === tool);
   const chat = !editor && can('robbie', 'view');
   const label = 'Edit with Robbie';
-  const compact = useMediaQuery('(max-width:365px)');
+  const review = () => {
+    if (blocked) return;
+    if (!draft.trim()) { input.current?.focus(); return; }
+    setTool(suggest(draft) || '');
+    setOpened(true);
+  };
   return <>
-    <form className={s.prompt} aria-label="Photo edit request" onSubmit={event => {
-      event.preventDefault();
-      if (blocked) return;
-      if (!draft.trim()) { input.current?.focus(); return; }
-      setTool(suggest(draft) || '');
-      setOpened(true);
-    }}>
-      <span className={s.icon} aria-hidden><RobbieIcon state="ready" size={34} /><i>✦</i><i>✦</i><i>✦</i></span>
-      <input ref={input} type="text" aria-label="Describe your edit" placeholder={compact ? 'Robbie…' : label + '…'}
-        value={draft} autoComplete="off" maxLength={1200} onChange={event => write(event.target.value)} />
-      <button type="submit" aria-label="Review your edit" disabled={blocked}><ArrowUp size={18} /></button>
-    </form>
+    {mobile ? (
+      <MobileRobbieDock studio="listing" listing={photo?.listingId} draft={draft}
+        write={write} blocked={blocked} onSubmit={review} />
+    ) : (
+      <form className={s.prompt} aria-label="Photo edit request" onSubmit={event => {
+        event.preventDefault();
+        review();
+      }}>
+        <span className={s.icon} aria-hidden><RobbieIcon state="ready" size={34} /><i>✦</i><i>✦</i><i>✦</i></span>
+        <input ref={input} type="text" aria-label="Describe your edit" placeholder={label + '…'}
+          value={draft} autoComplete="off" maxLength={1200} onChange={event => write(event.target.value)} />
+        <button type="submit" aria-label="Review your edit" disabled={blocked}><ArrowUp size={18} /></button>
+      </form>
+    )}
     <Dialog open={opened} onOpenChange={setOpened}>
       <DialogContent className="max-h-[94dvh] w-[94vw] max-w-lg overflow-auto rounded-2xl">
         <DialogTitle>{label}</DialogTitle>
@@ -81,22 +88,13 @@ export function ListingDock({ category, filter, ...prompt }: PromptProps & {
   category: Category; filter(category: Category): void;
 }) {
   const mobile = useIsMobile();
-  const { selection } = useStudioMedia();
-  const id = selection[0]?.listingId;
-  const href = (path: string) => '/marketing-studio' + path +
-    (id ? (path.includes('?') ? '&' : '?') + 'listing=' + encodeURIComponent(id) : '');
+  if (mobile) return <ListingPrompt mobile={mobile} {...prompt} />;
   const entry = (value: Category) => <button type="button" key={value} aria-pressed={value === category} onClick={() => filter(value)}>
     {value === 'Explore' && <SlidersHorizontal size={15} />}{value === 'Saved' && <Bookmark size={15} />}{value}
   </button>;
-  return <nav aria-label={mobile ? 'Marketing Studio' : 'Photo idea category'} className={s.dock}>
-    <div>{mobile ? <>
-      <Link aria-label="Marketing Studio home" to={href('')}><House size={18} />Home</Link>
-      <Link aria-label="Social Media Studio" to={href(id ? '/social?view=home' : '/social')}><Layers size={18} />Social</Link>
-    </> : categories.slice(0, 3).map(entry)}</div>
-    <ListingPrompt {...prompt} />
-    <div>{mobile ? <>
-      <Link aria-label="Print Studio" to={href('/print')}><Printer size={18} />Print</Link>
-      <Link aria-label="Brand Kit" to={href('/print?tab=Brand+kit')}><Palette size={18} />Brand</Link>
-    </> : categories.slice(3).map(entry)}</div>
+  return <nav aria-label="Photo idea category" className={s.dock}>
+    <div>{categories.slice(0, 3).map(entry)}</div>
+    <ListingPrompt mobile={mobile} {...prompt} />
+    <div>{categories.slice(3).map(entry)}</div>
   </nav>;
 }

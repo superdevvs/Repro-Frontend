@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DeskHeader } from '../DeskHeader';
+import { StudioSwitcher } from '../StudioSwitcher';
 import { reelRoute } from '../reels/reelRoute';
 import { readStudioBookmarks, reelBookmarkId, writeStudioBookmarks } from '../reels/reelBookmarks';
 import { canFilmContinuous } from '../reels/continuous';
@@ -304,6 +305,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
   );
   return (
     <>
+      {mobile && !feed && <StudioSwitcher />}
       <DeskHeader
         title="Social Studio"
         createLabel="Create"

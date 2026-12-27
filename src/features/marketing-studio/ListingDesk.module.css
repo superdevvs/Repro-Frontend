@@ -168,24 +168,4 @@
   .header .create{padding:0;width:36px;border-radius:12px}
   .shoot small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .search input{font-size:16px}
-  .dock{
-    width:min(calc(100vw - 24px),545px);
-    grid-template-columns:clamp(72px,20vw,100px) minmax(0,1fr) clamp(72px,20vw,100px);
-    padding:7px;
-    bottom:max(12px,env(safe-area-inset-bottom));
-  }
-  .dock>div a{padding:0;flex-direction:column;gap:4px;font-size:10.5px;min-height:46px}
-  .prompt{padding-left:3px;gap:2px}
-  .prompt input{font-size:16px;letter-spacing:-.04em;padding-left:2px}
-  .prompt input::placeholder{font-size:clamp(11px,3vw,12px);letter-spacing:-.02em}
-  .prompt button{width:32px;height:32px}
-  .icon{transform:scale(.84)}
-  .dock:has(.prompt:focus-within){display:flex}
-  .dock:has(.prompt:focus-within)>div{display:none}
-  .prompt:focus-within{flex:1}
-}
-@media(max-width:365px){
-  .dock{width:calc(100vw - 12px);gap:0;padding:5px}
-  .prompt:not(:focus-within) .icon{width:30px}
-  .prompt:not(:focus-within) button{width:29px;height:29px}
 }

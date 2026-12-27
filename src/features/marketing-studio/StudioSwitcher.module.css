@@ -347,7 +347,7 @@
     background: #131117b8;
     backdrop-filter: blur(14px);
   }
-  .bar[data-overlay] .top svg { color: white }
+  .bar[data-overlay] .top svg:not(.create svg) { color: white }
   .bar[data-overlay] .top .create svg { color: currentColor }
   .bar[data-overlay] .switcher button { color: white }
   .bar[data-overlay] .switcher button[aria-pressed='true'] { color: #1b1820 }
