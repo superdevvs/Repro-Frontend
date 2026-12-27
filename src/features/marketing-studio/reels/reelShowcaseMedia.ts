@@ -1,10 +1,10 @@
-import { previewFilms, verticalById } from './verticals';
+import { templateClips, verticalById } from './verticals';
 
 const root = '/studio-video/reel-showcase/';
 
 // Preview assets stay on the authenticated Studio route. Never commit media URLs or signed credentials.
 export function approvedShowcase(id: number, index = 0) {
-  return previewFilms(id)[index];
+  return templateClips(id)[index];
 }
 
 type Story = {
@@ -47,8 +47,7 @@ const stories: Partial<Record<number, Story>> = {
 };
 
 export function storyboard(id: number) {
-  const story = stories[id];
-  return story && { ...story, hook: verticalById.get(id)?.recipe.shots[0].line };
+  return stories[id];
 }
 
 export function storyboardFrame(id: number, index: number) {

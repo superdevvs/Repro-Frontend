@@ -1,13 +1,13 @@
-import { allVerticalCards, verticalById } from './verticals';
+import { allVerticalCards, approvedLoop, verticalById } from './verticals';
 import { showcasePoster, storyboardFrame } from './reelShowcaseMedia';
 import { photoRoom } from './takePhotos';
 
-export type ReelIdea = { name: string; hook: string; payoff: string; cover: string; templateId: number; named?: boolean };
+export type ReelIdea = { name: string; hook: string; payoff: string; cover: string; templateId: number; named?: boolean; loop?: boolean };
 type Concept = [number, string, string, string];
 
 // These are creative starting points. Never claim a particular room, adjacency or daylight
 // from looking at a photo. Only editor labels and media filenames are available at this step.
-export function reelIdeas(brief: string, names: string[]) {
+export function reelIdeas(brief: string, names: string[], currentLoop?: number) {
   const labels: Record<string, string> = {
     facade: 'front exterior', rear: 'backyard', living: 'living room', dining: 'dining room', bath: 'bathroom',
   };
@@ -101,21 +101,34 @@ export function reelIdeas(brief: string, names: string[]) {
   // title over a shorter one, including the original classic editor IDs.
   const normalize = (value: string) => ' ' + value.toLowerCase().replace(/[’']/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
   const words = normalize(brief);
-  const exact = allVerticalCards
+  const noLoop = /\b(?:non|no|without|avoid|dont|do not|not) (?:a |the )?(?:seamless )?loop(?:ing|s)?\b/.test(words);
+  const wantsLoop = !noLoop && /\b(?:loop(?:ing|ed|s)?|return to the (?:first|opening) (?:frame|shot|photo))\b/.test(words);
+  const title = allVerticalCards
     .filter((c) => words.includes(normalize(c.recipe.name)))
-    .sort((a,b) => b.recipe.name.length - a.recipe.name.length)[0]
-    ?? allVerticalCards.find((c) => c.host && words.includes(normalize(c.host)));
+    .sort((a,b) => b.recipe.name.length - a.recipe.name.length)[0];
+  const edition = !title && allVerticalCards.find((c) => {
+    const loop = approvedLoop(c.recipe.id);
+    return loop && words.includes(normalize(loop.title));
+  });
+  const exact = title || edition || allVerticalCards.find((c) => c.host && words.includes(normalize(c.host)))
+    || (wantsLoop && !dog && !cat && !gus && currentLoop && approvedLoop(currentLoop) && verticalById.get(currentLoop));
   if (exact) {
-    ideas[0] = [exact.recipe.id - 1000, exact.recipe.name, exact.recipe.shots[0].line, exact.recipe.brief];
+    ideas[0] = [exact.recipe.id - 1000, edition ? approvedLoop(exact.recipe.id).title : exact.recipe.name, exact.recipe.shots[0].line, exact.recipe.brief];
   }
   return {
     route,
-    ideas: ideas.map(([id, name, hook, payoff], i): ReelIdea => ({
-      templateId: exact && !i ? exact.recipe.id : gus ? 1005 : dog ? 1003 : cat ? 1004 : 1000 + id,
-      ...(exact && !i ? { named: true } : {}),
-      name, hook, payoff, cover: (exact && !i ? showcasePoster(exact.recipe.id) ?? exact.cover : dog && !gus ? storyboardFrame(1003, [0, 5, 7][i]) : showcasePoster(1000 + id))
-        || verticalById.get(1000 + id).cover,
-    })),
+    ideas: ideas.map(([id, name, hook, payoff], i): ReelIdea => {
+      const templateId = exact && !i ? exact.recipe.id : gus ? 1005 : dog ? 1003 : cat ? 1004 : 1000 + id;
+      const loop = !noLoop && (wantsLoop || (!i && (title || edition))) && approvedLoop(templateId);
+      return {
+        templateId,
+        ...(exact && !i ? { named: true } : {}),
+        ...(loop ? { loop: true } : {}),
+        name, hook, payoff,
+        cover: (exact && !i ? showcasePoster(exact.recipe.id) ?? exact.cover : dog && !gus ? storyboardFrame(1003, [0, 5, 7][i]) : showcasePoster(1000 + id))
+          || verticalById.get(1000 + id).cover,
+      };
+    }),
     steady,
   };
 }
@@ -126,8 +139,8 @@ export function asksForMontage(brief: string, choice: ReelIdea) {
   return /\b(cuts?|montage|transitions?)\b/i.test(withoutTitle.replace(/\b(?:no|without)\s+(?:cuts?|transitions?)\b/ig, ''));
 }
 
-export function reelDirection(idea: ReelIdea, route: string, steady: boolean, source: string) {
-  const template = idea.named && verticalById.get(idea.templateId);
+export function reelDirection(idea: ReelIdea, route: string, steady: boolean, source: string, loop = false) {
+  const template = (idea.named || loop) && verticalById.get(idea.templateId);
   const reference = template && [
     'Use the following story as a reference. Adapt the route to the supplied property and the requested changes. Preserve its hook and payoff.',
     template.propertyCheck,

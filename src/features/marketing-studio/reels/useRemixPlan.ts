@@ -113,6 +113,17 @@ type Args = {
 };
 
 const blank: Plan = { photos: [], directions: {}, variation: 0 };
+
+function routeFor(recipe: Recipe, input: Input, scores: Map<string, PhotoQuality>, previous = blank, variation = 0) {
+  const route = suggestPhotos(recipe.shots, input.pool, scores, previous.photos, variation, recipe.loop);
+  if (!recipe.loop || route.length || !input.explicit || !input.pool.length) return route;
+  // The user can deliberately reuse fewer photos than the loop's room guide.
+  // Keep the opening and return linked even when filling those gaps manually.
+  const count = recipe.shots.length - 1;
+  const pool = input.pool;
+  return recipe.shots.map((_, i) => pool[(Math.floor(((i % count) * pool.length) / count) + variation) % pool.length]);
+}
+
 export function useRemixPlan({
   enabled,
   auto,
@@ -145,14 +156,15 @@ export function useRemixPlan({
     if (!loading) return;
     const controller = new AbortController();
     const indices = recipe.shots.map((_, i) => i);
-    const saved = !picked && restoreShots(key, input.pool, indices, true);
+    const draft = !picked && restoreShots(key, input.pool, indices, true);
+    const saved = draft && (!recipe.loop || draft.photos[0]?.id === draft.photos.at(-1)?.id) && draft;
     void inspectPhotos(input.pool, controller.signal)
       .catch(() => new Map<string, PhotoQuality>())
       .then((scores) => {
         if (controller.signal.aborted) return;
         const plan = saved
           ? { ...blank, ...saved, restored: true }
-          : { ...blank, photos: suggestPhotos(recipe.shots, input.pool, scores) };
+          : { ...blank, photos: routeFor(recipe, input, scores) };
         if (picked) rememberShots(key, plan.photos, plan.directions);
         setResult({ input, plan, scores });
       });
@@ -197,7 +209,7 @@ export function useRemixPlan({
       update({ photos, directions, variation: plan.variation, edited: true }),
     regenerate: () => {
       const variation = plan.variation + 1;
-      const photos = suggestPhotos(recipe.shots, input.pool, current.scores, plan.photos, variation);
+      const photos = routeFor(recipe, input, current.scores, plan, variation);
       update({ ...blank, photos, variation }, plan);
     },
     undo: current?.undo ? () => update(current.undo) : undefined,

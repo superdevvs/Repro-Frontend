@@ -8,6 +8,7 @@ import type { VideoCatalog, VideoPrice, VideoTimeline } from '@/features/studio-
 import { MediaContext } from '../media/useStudioMedia';
 import { shootPhotos } from '../media/mediaApi';
 import { Takes } from './Takes';
+import { matchPhotos, shootPhoto } from './takePhotos';
 import { filmCard } from './verticals';
 import * as quality from './photoQuality';
 
@@ -19,6 +20,7 @@ vi.mock('@/components/studio/v4/MediaPicker', () => ({ MediaPicker: () => null }
 vi.mock('@/features/studio-video/VideoInterest', () => ({ VideoInterest: () => null }));
 
 const recipe = filmCard(1005).recipe;
+const golden = filmCard(1015).recipe;
 const photos = shootPhotos({
   id: 'home',
   address: 'Willow Lane',
@@ -46,6 +48,7 @@ function setup(
     plan = recipe,
     selection = photos,
     clips = false,
+    setupKey = 'staff-test',
   } = {},
 ) {
   auth.user.role = role;
@@ -91,7 +94,7 @@ function setup(
     >
       <Takes
         recipe={plan}
-        setupKey="staff-test"
+        setupKey={setupKey}
         index={0}
         check={() => signal}
         autoAttach
@@ -114,6 +117,116 @@ afterEach(() => {
 const action = (name: string | RegExp) => screen.getByRole('button', { name });
 const stage = () =>
   screen.getByLabelText('Reel workflow').querySelector('[aria-current="step"]')?.textContent;
+
+const milo = filmCard(1003).recipe;
+const angles = ['Kitchen', 'Balcony', 'Deck west', 'Living', 'Dining', 'Yard south', 'Yard north', 'Deck east']
+  .map((name, i) => ({ ...photos[0], name, id: String(i + 1), fileId: i + 1 }));
+const photo = (n: number) => screen.getByLabelText('Photo for shot ' + n) as HTMLSelectElement;
+const loopRoute = () => milo.shots.map((_, i) => photo(i + 1).value);
+
+it('reserves every room for unlabeled loop selections before filling repeated angles', () => {
+  const views = angles.map((item) => shootPhoto({ ...item, name: 'DSC' + item.id + '.jpg' }));
+  const ordered = (count: number) =>
+    matchPhotos(milo.shots, views.slice(0, count), true, milo.loop).map((item) => item.fileId);
+  expect(ordered(4)).toEqual([]);
+  expect(ordered(5)).toEqual([1, 2, 3, 4, 1, 5, 5, 1]);
+  expect(ordered(7)).toEqual([1, 2, 3, 4, 5, 6, 7, 1]);
+  expect(matchPhotos(milo.shots, [...views, { ...views[0], shootId: 12 }], true, milo.loop)).toEqual([]);
+});
+
+it('matches the deck in the signed-in picker and changes both ends when either photo is replaced', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-02T12:00:00Z'));
+  const { openMedia } = setup('client', { plan: milo, selection: angles });
+  await screen.findByLabelText('Photo for shot 8');
+  expect([photo(1).value, photo(5).value].sort()).toEqual(['file:3', 'file:8']);
+  expect(loopRoute().slice(1, 4)).toEqual(['file:4', 'file:5', 'file:1']);
+  expect(loopRoute().slice(5, 7).sort()).toEqual(['file:6', 'file:7']);
+  expect(photo(8).value).toBe(photo(1).value);
+  expect(screen.getByText(/Scenes 1 and 8 share/)).toBeTruthy();
+  fireEvent.change(photo(8), { target: { value: 'file:2' } });
+  expect(photo(1).value).toBe('file:2');
+  fireEvent.change(photo(1), { target: { value: 'file:3' } });
+  expect(photo(8).value).toBe('file:3');
+  fireEvent.click(action('Change photos'));
+  expect(openMedia).toHaveBeenCalledWith(expect.objectContaining({ min: 1, max: 7 }));
+  const picker = openMedia.mock.calls[0][0];
+  expect(picker.selected).toHaveLength(7);
+  const selected = angles.filter((item) => item.fileId !== 2);
+  await act(async () => picker.onApply(selected));
+  await screen.findByText('Robbie’s picks');
+  const reviewed = loopRoute();
+  expect(reviewed.slice(0, -1).sort()).toEqual(selected.map((p) => 'file:' + p.fileId).sort());
+  expect(reviewed[7]).toBe(reviewed[0]);
+  fireEvent.click(action('Review video order'));
+  await waitFor(() => expect(work.create).toHaveBeenCalledTimes(1));
+  const draft = vi.mocked(work.create).mock.calls[0][0];
+  expect(draft.media).toHaveLength(7);
+  expect(draft.config.timeline.variants[0].clips.map((c) => c.mediaId)).toEqual(reviewed);
+  expect(work.run).not.toHaveBeenCalled();
+});
+
+it('keeps the opening and return linked through staff swaps and reopens edits from authorized photos', async () => {
+  const options = { plan: milo, selection: angles, mobile: true, setupKey: 'staff-milo' };
+  setup('editing_manager', options);
+  await screen.findByLabelText('Photo for shot 8');
+  const select = (n: number) => fireEvent.click(action(new RegExp('^Scene ' + n + ',')));
+  const original = loopRoute();
+  select(8);
+  fireEvent.click(action('Move photo 8 earlier'));
+  expect(photo(1).value).toBe(original[6]);
+  expect(photo(8).value).toBe(original[6]);
+  expect(photo(7).value).toBe(original[0]);
+  select(7);
+  fireEvent.click(action('Move photo 7 later'));
+  expect(loopRoute()).toEqual(original);
+  select(1);
+  fireEvent.click(action('Move photo 1 later'));
+  expect(photo(8).value).toBe(original[1]);
+  select(2);
+  fireEvent.click(action('Move photo 2 earlier'));
+  expect(loopRoute()).toEqual(original);
+  fireEvent.change(photo(2), { target: { value: 'file:2' } });
+  expect(photo(8).value).toBe(original[0]);
+  const edited = loopRoute();
+  cleanup();
+  setup('editing_manager', options);
+  await screen.findByText(/Recovered scene edits/);
+  expect(loopRoute()).toEqual(edited);
+  expect(work.create).not.toHaveBeenCalled();
+  expect(work.run).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem('staff-milo:loop:0,1,2,3,4,5,6,7')).toBeTruthy();
+});
+
+it('saves a locked loop as a draft with no pricing or generation', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-29T12:00:00Z'));
+  setup('client', { plan: milo, selection: angles });
+  await screen.findByLabelText('Photo for shot 8');
+  expect(photo(8).value).toBe(photo(1).value);
+  fireEvent.click(action('Save shot plan'));
+  await waitFor(() => expect(work.create).toHaveBeenCalledTimes(1));
+  expect(video.price).not.toHaveBeenCalled();
+  expect(work.run).not.toHaveBeenCalled();
+});
+
+it('regenerates a loop with the return still linked and restores both ends on undo', async () => {
+  setup('superadmin', { plan: milo, selection: angles });
+  await screen.findByText('Robbie’s picks');
+  const before = loopRoute();
+  const directions = () => milo.shots.map(
+    (_, i) => (screen.getByLabelText('Direction for shot ' + (i + 1)) as HTMLTextAreaElement).value,
+  );
+  const original = directions();
+  fireEvent.click(action('Regenerate'));
+  const next = loopRoute();
+  expect(next[7]).toBe(next[0]);
+  expect(next.every((id) => angles.some((photo) => 'file:' + photo.fileId === id))).toBe(true);
+  expect(directions()).not.toEqual(original);
+  fireEvent.click(action('Undo regeneration'));
+  expect(loopRoute()).toEqual(before);
+  expect(directions()).toEqual(original);
+  expect(work.create).not.toHaveBeenCalled();
+  expect(work.run).not.toHaveBeenCalled();
+});
 
 it.each(['editing_manager', 'superadmin'])(
   'guides a direct %s through editable scenes and explicit approval',
@@ -150,8 +263,17 @@ it.each(['editing_manager', 'superadmin'])(
   },
 );
 
-it('lets Robbie choose from more photos than the scene count', async () => {
+it('reserves the last beat for the opening photo in the loop picker', async () => {
   const { openMedia } = setup('editing_manager', { empty: true });
+  fireEvent.click(await screen.findByRole('button', { name: /Scene 1,.*Choose photos/ }));
+  expect(recipe.loop).toBe(true);
+  expect(openMedia).toHaveBeenCalledWith(expect.objectContaining({ min: 1, max: recipe.shots.length - 1 }));
+  expect(work.create).not.toHaveBeenCalled();
+  expect(work.run).not.toHaveBeenCalled();
+});
+
+it('lets Robbie choose from more photos than the scene count on a non-looping Reel', async () => {
+  const { openMedia } = setup('editing_manager', { empty: true, plan: golden });
   fireEvent.click(await screen.findByRole('button', { name: /Scene 1,.*Choose photos/ }));
   expect(openMedia).toHaveBeenCalledWith(expect.objectContaining({ min: 1, max: 200 }));
   expect(work.create).not.toHaveBeenCalled();
@@ -178,7 +300,6 @@ it.each([
   expect(work.run).not.toHaveBeenCalled();
 });
 
-const golden = filmCard(1015).recipe;
 const numbered = Array.from({ length: 13 }, (_, i) => ({
   ...photos[0],
   id: String(i + 1),

@@ -2,10 +2,33 @@ import type { V4Media } from '@/components/studio/v4/types';
 import type { VideoHost } from '@/features/studio-video/types';
 import type { Recipe, Shot } from './reelModel';
 import { similarPhotos, type PhotoQuality } from './photoQuality';
-import { matchesRoom, photoRoom } from './takePhotos';
+import { matchesRoom, matchPhotos, photoRoom } from './takePhotos';
 import { presenterMotion, verticalById } from './verticals';
 
 type Scores = ReadonlyMap<string, PhotoQuality>;
+
+// Let the loop matcher reserve each room and link the return. Rank only the
+// eligible angles, keeping spare views available for exact room references.
+function loopPhotos(shots: Shot[], pool: V4Media[], quality: Scores, previous: V4Media[], variation: number) {
+  const prior = [...new Set(previous.map((p) => p.id))];
+  const rank = (photo: V4Media) => {
+    const slot = prior.indexOf(photo.id);
+    if (slot < 0) return quality.get(photo.id)?.score ?? 0.4;
+    // Prefer unused alternatives, then change which previously used photo leads.
+    const offset = Math.max(0, variation - 1) % Math.max(1, prior.length - 1);
+    return ((slot + offset) % prior.length) - prior.length;
+  };
+  const choices = [...new Map(pool.map((p) => [p.id, p])).values()].sort((a, b) => rank(b) - rank(a));
+  const distinct: V4Media[] = [];
+  while (distinct.length < shots.length - 1 && choices.length) {
+    const next = choices.findIndex(
+      (photo) => !distinct.some((used) => similarPhotos(quality.get(used.id), quality.get(photo.id))),
+    );
+    if (next < 0) break;
+    distinct.push(...choices.splice(next, 1));
+  }
+  return matchPhotos(shots, [...distinct, ...choices], true, true);
+}
 
 // Assign explicit references before room labels, then fill the open beats. A
 // numbered filename is never evidence that the picture shows a specific room.
@@ -15,8 +38,10 @@ export function suggestPhotos(
   quality: Scores,
   previous: V4Media[] = [],
   variation = 0,
+  loop = false,
 ): V4Media[] {
   if (!pool.length || new Set(pool.map((p) => p.shootId || 'upload')).size !== 1) return [];
+  if (loop) return loopPhotos(shots, pool, quality, previous, variation);
   const counts = new Map<string, number>();
   const rooms = new Set<string>();
   const route: V4Media[] = [];
@@ -143,7 +168,7 @@ export function directScene(
   // Custom directions, presenter actions, staging and map guidance are retained.
   const canonical = verticalById.get(recipe.id)?.recipe.shots[i]?.motion;
   const drone = authored.startsWith('Stabilized drone. ') ? 'Stabilized drone. ' : '';
-  const replaceCamera = !drone && !host && authored === canonical;
+  const replaceCamera = !recipe.loop && !drone && !host && authored === canonical;
   const action = replaceCamera ? authored.replace(/^[^.]+\. (?=.)/, '') : authored;
   const framing = [
     'Start wide and ease into the movement.',
@@ -155,7 +180,8 @@ export function directScene(
     'Favor the left third of the frame.',
     'Ease to a stop and hold the final composition.',
   ][moveIndex];
-  const cue = replaceCamera ? camera : framing;
+  const cue =
+    recipe.loop && last ? 'Return to the exact opening angle and framing.' : replaceCamera ? camera : framing;
   const prompt = [cue, name + ' framing.', '']
     .map((prefix) => (prefix ? prefix + ' ' : '') + action)
     .find((text) => text.length <= 300);

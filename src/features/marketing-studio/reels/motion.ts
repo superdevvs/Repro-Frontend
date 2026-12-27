@@ -1,6 +1,47 @@
 import { cameras, continuesTake, sourceWindow, sourceKey, type Recipe, type Shot } from './reelModel';
 import { reelDisclosure } from './reelDisclosure';
 import {diagramKey, drawMap} from './reelMap';
+import { approvedLoop } from './verticals';
+
+let manrope: Promise<void> | undefined;
+function loadManrope() {
+  if (!document.fonts || typeof FontFace === 'undefined') return;
+  if (!manrope) {
+    const face = new FontFace('Manrope', 'url("/fonts/landor/manrope-variable.ttf")', { weight: '200 800' });
+    manrope = face.load().then((loaded) => { document.fonts.add(loaded); }).catch(() => undefined);
+  }
+  return manrope;
+}
+
+// The published captions have their own clock. Some lines continue across a
+// scene boundary and others split one editable beat into two spoken phrases.
+function loopCaption(recipe: Recipe, index: number, local: number, time: number) {
+  const loop = recipe.loop && approvedLoop(recipe.id);
+  if (!loop) return;
+  const fade = (elapsed: number) => {
+    const t = Math.min(1, Math.max(0, elapsed));
+    return (3 - 2 * t) * t * t;
+  };
+  const opacity = (from: number, to: number) => fade(from / 0.2) * fade(to / 0.19);
+  const { shots } = recipe;
+  const { beats, cues } = loop;
+  // Once a scene is deleted, inserted or reordered, follow the new edit.
+  if (!cues?.length || shots.length !== beats.length || shots.some((shot, i) => shot.room !== beats[i][1])) {
+    return { line: shots[index].line.trim(), alpha: opacity(local, shots[index].sec - local), ratio: 0.2 };
+  }
+  // Keep the cues attached to their original beats when the editor retimes a shot.
+  const clock = shots.every((shot, i) => shot.sec === beats[i][0]) ? time :
+    beats.slice(0, index).reduce((t, beat) => t + beat[0], 0) + local / shots[index].sec * beats[index][0];
+  for (const [start, end, i, ratio, phrase] of cues) {
+    const line = shots[i].line.trim();
+    const edited = phrase != null && line !== beats[i][2];
+    const stop = edited ? cues.reduce((last, cue) => cue[2] === i ? Math.max(last, cue[1]) : last, end) : end;
+    if (clock < start || clock >= stop) continue;
+    return { line: edited ? line : phrase ?? line, ratio, alpha: opacity(clock - start, stop - clock) };
+  }
+  return null;
+}
+
 // Timeline time is authoritative for playback, still previews and export.
 export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, string>, scale = 1) {
   const W = 540,
@@ -195,6 +236,10 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     if (disposed || !s) return false;
     const waiting = sources(s.shots, s.index).map((x) => warm(x.player, x.camera, s.p));
     if (fontReady && recipe.showText !== false) waiting.push(fontReady.then(() => true));
+    if (recipe.loop && !recipe.font && recipe.showText !== false) {
+      const pending = loadManrope();
+      if (pending) waiting.push(pending.then(() => true));
+    }
     if(recipe.floorplan) waiting.push(loadDiagram(recipe));
     if (needsTail(s)) {
       const old = s.index - 1;
@@ -304,6 +349,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
 
   function typeface(style, size, emph = false) {
     const px = size + 'px ';
+    if (style === 'loop') return '800 ' + px + 'Manrope, Inter, "Segoe UI", Arial, sans-serif';
     if (style === 'serif') return (emph ? 'italic ' : '') + 'bold ' + px + 'Georgia, serif';
     return (style === 'bold' ? '730 ' : '580 ') + px + 'Inter, "Segoe UI", Helvetica, Arial, sans-serif';
   }
@@ -412,15 +458,19 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     const { shot, index, local, length, shots } = s;
     const id = recipe.id;
     const winner = id === 7 && index === shots.length - 1;
-    const lineText = shot.line.trim();
+    const cue = loopCaption(recipe, index, local, time);
+    if (cue === null || cue?.alpha === 0) return;
+    const lineText = cue?.line ?? shot.line.trim();
     if (!lineText) return;
     const content = winner ? lineText.replace(/\s+·\s+/, '\n') : lineText;
-    const mode = recipe.font ?? 'clean';
+    const mode = recipe.font ?? (cue ? 'loop' : 'clean');
     // Leave the action rail clear on either side while centering on the image.
     const cx = W / 2;
-    const cy = recipe.placement === 'top' ? 206 : recipe.placement === 'lower' ? 624 : H / 2;
-    const width = 358;
-    const { rows, size, step, h } = fit(content, mode, width, 126, mode === 'serif' ? 28 : 26);
+    const cy = cue && (!recipe.placement || recipe.placement === 'top') ? cue.ratio * H :
+      recipe.placement === 'top' ? 206 : recipe.placement === 'lower' ? 624 : H / 2;
+    const width = cue ? 685 * W / 720 : 358;
+    const initial = mode === 'loop' ? 34 * W / 720 : mode === 'serif' ? 28 : 26;
+    const { rows, size, step, h } = fit(content, mode, width, 126, initial);
     const intro = ease((local + 0.075) / Math.min(0.33, length * 0.38));
     const out = clamp((length - local) / 0.11);
     const top = cy - h / 2;
@@ -432,7 +482,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
     ctx.lineCap = 'round';
-    ctx.globalAlpha = (0.82 + 0.18 * intro) * (0.78 + 0.22 * out);
+    ctx.globalAlpha = cue?.alpha ?? (0.82 + 0.18 * intro) * (0.78 + 0.22 * out);
     if (id === 10 || id === 8) {
       const pulse = id === 10 ? hit * 0.02 : Math.sin(local * 18) * 0.035 * Math.exp(-local * 5);
       ctx.translate(cx, cy);
@@ -480,7 +530,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
       const last = i === rows.length - 1;
       ctx.font = typeface(mode, size, mode === 'serif' && last && i > 0);
       const y = top + step * (i + 0.5);
-      lettering(text, cx, y, width, size, last && i > 0 ? accent : paper);
+      lettering(text, cx, y, width, size, last && i > 0 ? accent : cue ? '#fefefd' : paper);
     }
     ctx.restore();
   }

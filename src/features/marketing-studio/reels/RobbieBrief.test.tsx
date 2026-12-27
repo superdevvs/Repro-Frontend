@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { showcasePoster } from './reelShowcaseMedia';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
@@ -6,7 +7,9 @@ import { RobbieBrief } from './RobbieBrief';
 import { MediaContext } from '../media/useStudioMedia';
 import type { Listing } from '../social/studioApi';
 import { asksForMontage, reelDirection, reelIdeas } from './reelIdeas';
-import { allVerticalCards } from './verticals';
+import { allVerticalCards, approvedLoop, defaultHost, verticalById } from './verticals';
+import { canFilmContinuous, continuousTimeline } from './continuous';
+import { matchPhotos } from './takePhotos';
 import { validRecipe } from './reelModel';
 import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import type { VideoCatalog } from '@/features/studio-video/types';
@@ -41,6 +44,101 @@ function mount(props: Partial<ComponentProps<typeof RobbieBrief>> = {}, openMedi
 }
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+it('hands a named loop to the order editor with both custom lines, directions and its opening photo', async () => {
+  vi.spyOn(studioVideoService, 'catalog').mockResolvedValue({
+    creation: { enabled: false, continuousReel: true },
+  } as VideoCatalog);
+  const { generate, adopt } = mount({ initialBrief: 'Follow Milo in a seamless loop.' });
+  generate.mockResolvedValueOnce({
+    edit_id: 'loop-id',
+    plan: {
+      title: 'Milo’s return', summary: 'Go back to the door.', accent: '#D8C293', pages: [],
+      shots: [4, 3.5, 3.5, 3.5, 3.5, 3.5, 3.5, 5].map((duration, i) => ({
+        assetIndex: [2, 1, 0, 1, 2, 1, 0, 2][i], duration, title: 'View ' + i, caption: 'Line ' + i,
+        motion: 'Custom direction ' + i, audio: 'Paws', transition: 'cut',
+      })),
+    },
+  });
+  fireEvent.change(screen.getByLabelText('Opening line'), { target: { value: 'He has a plan.' } });
+  fireEvent.change(screen.getByLabelText('Final invitation'), { target: { value: 'One more lap?' } });
+  click('Build shot plan');
+  const review = await screen.findByRole('button', { name: 'Review video order' });
+  expect(generate).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+    continuousReel: true, loopTemplateId: 1003, seconds: 30,
+    direction: expect.stringMatching(/exactly eight scenes.*opening photo/),
+  }));
+  expect(screen.getAllByLabelText('Caption')).toHaveLength(8);
+  expect(screen.getAllByLabelText('Camera and action')).toHaveLength(8);
+  expect(adopt).not.toHaveBeenCalled();
+  fireEvent.change(within(screen.getByRole('region', { name: 'Payoff' })).getByLabelText('Camera and action'),
+    { target: { value: 'Circle to face Milo again.' } });
+  fireEvent.click(review);
+  expect(adopt).toHaveBeenCalledWith(expect.objectContaining({ id: 1003, loop: true }), 'loop-id', true, listing);
+  const plan = adopt.mock.calls[0][0];
+  expect(validRecipe(plan)).toBe(true);
+  expect(canFilmContinuous(plan)).toBe(true);
+  const photos = listing.assets.map((a) => ({
+    ...a, shootId: listing.shootId, url: '', thumbnailUrl: '', kind: 'image' as const,
+  }));
+  const ordered = matchPhotos(plan.shots, photos, true, plan.loop);
+  const order = continuousTimeline(plan, ordered, plan.shots.map((s: { motion: string }) => s.motion), defaultHost(plan.id));
+  expect(order.continuousReel).toMatchObject({ templateId: 1003, loop: true });
+  expect(order.continuousReel.beats.map((b) => b.seconds)).toEqual([4, 3.5, 3.5, 3.5, 3.5, 3.5, 3.5, 5]);
+  expect(order.continuousReel.beats.map((b) => b.caption)).toEqual([
+    'He has a plan.', 'Line 1', 'Line 2', 'Line 3', 'Line 4', 'Line 5', 'Line 6', 'One more lap?',
+  ]);
+  expect(order.variants[0].clips.map((clip) => clip.mediaId)).toEqual([
+    'backyard', 'kitchen', 'front', 'kitchen', 'backyard', 'kitchen', 'front', 'backyard',
+  ]);
+  expect(order.variants[0].clips[2].effect).toMatchObject({ prompt: 'Custom direction 2' });
+  expect(order.variants[0].clips[7].effect).toMatchObject({ prompt: 'Circle to face Milo again.' });
+});
+
+it('recognizes approved template and edition names, without turning all character stories into loops', () => {
+  for (const { recipe } of allVerticalCards) {
+    const approved = approvedLoop(recipe.id);
+    if (!approved) continue;
+    for (const name of [recipe.name, approved.title]) {
+      const idea = reelIdeas('Use ' + name + ' here.', []).ideas[0];
+      expect(idea, name).toMatchObject({ templateId: recipe.id, named: true, loop: true });
+    }
+    expect(reelIdeas(recipe.name + ' without a loop', []).ideas[0].loop).toBeUndefined();
+  }
+  expect(reelIdeas('A continuous tour with Milo', []).ideas[0].loop).toBeUndefined();
+  expect(reelIdeas('Make this loop', [], 1003).ideas[0]).toMatchObject({ templateId: 1003, loop: true });
+  expect(reelIdeas('A Cut on Every Leaf loop', []).ideas[0].loop).toBeUndefined();
+});
+
+it('keeps plain tours and explicit montages separate from loops even with the same template', async () => {
+  vi.spyOn(studioVideoService, 'catalog').mockResolvedValue({
+    creation: { enabled: true, continuousReel: true },
+  } as VideoCatalog);
+  const { generate, adopt } = mount({ initialBrief: 'Milo Gets a Vote without a loop' });
+  click('Build shot plan');
+  fireEvent.click(await screen.findByRole('button', { name: 'Use this plan' }));
+  expect(generate.mock.calls[0][1]).not.toHaveProperty('loopTemplateId');
+  expect(adopt.mock.calls[0][0].shots).toHaveLength(6);
+  expect(adopt.mock.calls[0][0].loop).toBeUndefined();
+  cleanup();
+  const montage = mount({ initialBrief: 'Milo Gets a Vote with quick cuts' });
+  click('Build shot plan');
+  fireEvent.click(await screen.findByRole('button', { name: 'Use this plan' }));
+  expect(montage.generate.mock.calls[0][1]).not.toHaveProperty('continuousReel');
+  expect(montage.adopt.mock.calls[0][0].loop).toBeUndefined();
+});
+
+it('does not offer a separate order for a malformed loop reply', async () => {
+  vi.spyOn(studioVideoService, 'catalog').mockResolvedValue({
+    creation: { enabled: true, continuousReel: true },
+  } as VideoCatalog);
+  const { generate, adopt } = mount({ initialBrief: verticalById.get(1003).recipe.name });
+  click('Build shot plan');
+  expect((await screen.findByRole('alert')).textContent).toContain('eight scenes');
+  expect(generate).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('button', { name: 'Review video order' })).toBeNull();
+  expect(adopt).not.toHaveBeenCalled();
+});
 
 it('keeps a continuous brief editable when the catalog is unavailable', async () => {
   vi.spyOn(studioVideoService, 'catalog').mockRejectedValue(new Error('Could not check tour availability.'));
@@ -164,11 +262,11 @@ it('keeps the previous listing when a picker selection spans properties', () => 
   expect(adopt).not.toHaveBeenCalled();
 });
 
-it('keeps every named story selectable, including IDs without a film and ID zero', () => {
-  for (const {recipe} of allVerticalCards) {
+it('keeps the original artwork for every named story, including ID zero', () => {
+  for (const {recipe, cover} of allVerticalCards) {
     const idea = reelIdeas('Use ' + recipe.name + ' here.', ['living.jpg']).ideas[0];
     expect(idea.templateId,recipe.name).toBe(recipe.id);
-    expect(idea.cover,recipe.name).toBeTruthy();
+    expect(idea.cover,recipe.name).toBe(showcasePoster(recipe.id) ?? cover);
     const direction = reelDirection(idea,'living room',true,'photos');
     expect(direction).toContain(recipe.shots[0].motion);
     expect(direction.length).toBeLessThanOrEqual(3800);

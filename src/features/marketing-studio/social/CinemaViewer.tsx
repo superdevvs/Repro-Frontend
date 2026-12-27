@@ -13,7 +13,7 @@ import { canFilmContinuous, needsFloorplan } from '../reels/continuous';
 import { duration } from '../reels/reelModel';
 import { reelRoute } from '../reels/reelRoute';
 import { useReelAvailability } from '../reels/useReelAvailability';
-import { filmCard, previewFilms, type VerticalCard } from '../reels/verticals';
+import { filmCard, templateClips, type VerticalCard } from '../reels/verticals';
 import './cinemaViewer.css';
 
 type Direction = 1 | -1;
@@ -51,11 +51,12 @@ function useFilms(id: number, identity: string, selected: number, wide: boolean)
 
   useEffect(() => {
     const controller = new AbortController();
-    const films = previewFilms(id);
+    const films = templateClips(id);
     const active = films[selected];
     if (!active) return;
     const order = [active];
-    if (wide && films.length > 1) {
+    // Full loop versions are large. Fetch only a selected version, even on desktop.
+    if (wide && films.length > 1 && !films[0].loop) {
       order.push(films[(selected + 1) % films.length]);
       if (films.length > 2) order.push(films[(selected + films.length - 1) % films.length]);
     }
@@ -107,15 +108,16 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave }: 
     try { return !reduced && !sessionStorage.getItem(cueKey); } catch { return false; }
   });
   const id = card.recipe.id;
-  const films = previewFilms(id);
+  const films = templateClips(id);
   const film = films[selected];
   const { sources, reload } = useFilms(id, user?.id + ':' + !!isImpersonating, selected, wide);
   const source = film ? sources[film.sha256] : null;
-  const { recipe, cover } = film?.plan ? filmCard(id, film.sha256) ?? card : card;
+  const { recipe, cover } = film ? filmCard(id, film.sha256) ?? card : card;
   const continuous = canFilmContinuous(recipe);
   const { canGenerate, checking } = useReelAvailability(!locked && continuous);
   const total = duration(recipe);
   const video = useRef<HTMLVideoElement>(null);
+  const resumeAt = useRef(0);
   const frame = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ x: number; y: number; id: number }>();
   const suppressClick = useRef(false);
@@ -147,14 +149,24 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave }: 
   }, [paused, source]);
 
   const adjacent = (dir: Direction) => (selected + dir + films.length) % films.length;
-  function move(dir: Direction, horizontal: boolean) {
-    if (horizontal && !multiple) return;
+  function choose(index: number, dir: Direction) {
+    if (index === selected) return;
     showPeek(false);
-    if (!horizontal) return onStep(dir);
-    seek(0);
+    // The captioned and clean versions share a timeline and ambient audio.
+    resumeAt.current = film?.loop && films[index].loop ? video.current?.currentTime ?? elapsed : 0;
+    seek(resumeAt.current);
     fail(false);
     setDirection(dir);
-    select(adjacent(dir));
+    select(index);
+  }
+
+  function move(dir: Direction, horizontal: boolean) {
+    if (horizontal) {
+      if (multiple) choose(adjacent(dir), dir);
+      return;
+    }
+    showPeek(false);
+    onStep(dir);
   }
 
   function key(e: KeyboardEvent) {
@@ -192,6 +204,9 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave }: 
       <button type="button" className={'cv-alt ' + (dir === 1 ? 'cv-right' : 'cv-left')}
         aria-label={label + ' · ' + next.home} onClick={() => move(dir, true)}>
         {wide && clip && <video key={clip} muted playsInline preload="metadata" src={clip + '#t=0.1'} aria-hidden="true" />}
+        {wide && !clip && films[0].loop && (
+          <img alt="" src={card.cover} />
+        )}
         <span>
           {dir === -1 && <ChevronLeft />}
           {wide && next.home}
@@ -249,7 +264,12 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave }: 
                 <img alt="" src={cover} />
                 {source && !failed && (
                   <video key={source} ref={video} muted={muted} playsInline loop src={source}
-                    data-direction={direction} aria-label={recipe.name + ' film'}
+                    data-direction={direction}
+                    aria-label={recipe.name + (film?.loop ? (film.clean ? ' clean loop' : ' captioned loop') : ' film')}
+                    onLoadedMetadata={(e) => {
+                      if (resumeAt.current) e.currentTarget.currentTime = resumeAt.current;
+                      resumeAt.current = 0;
+                    }}
                     onTimeUpdate={(e) => seek(e.currentTarget.currentTime)}
                     onError={() => fail(true)} />
                 )}
@@ -261,9 +281,18 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave }: 
                   onChange={(e) => { if (video.current) video.current.currentTime = Number(e.target.value); }}
                   style={{ backgroundSize: Math.min(100, 100 * elapsed / total) + '% 100%' }} />
                   : <span className="cv-spacer" />}
-                <span className="cv-kind">Reels <VideoBetaPill /></span>
+                <span className="cv-kind">{film?.loop ? '30s loop' : 'Reels'} <VideoBetaPill /></span>
                 <span className="cv-home" aria-live="polite">
-                  {film?.home}
+                  {film?.loop ? (
+                    <span className="cv-versions" role="group" aria-label="Loop version">
+                      {films.map((choice, i) => choice.loop && (
+                        <button type="button" key={choice.sha256} aria-pressed={i === selected}
+                          title={choice.home} onClick={() => choose(i, i > selected ? 1 : -1)}>
+                          {choice.clean ? 'Clean' : 'Story'}
+                        </button>
+                      ))}
+                    </span>
+                  ) : film?.home}
                   {multiple && <span aria-hidden="true">{films.map((v, i) => <i key={v.sha256} data-current={i === selected} />)}</span>}
                 </span>
                 <span className="cv-time">{film ? stamp(elapsed) + ' / ' : ''}{stamp(total)}</span>
@@ -275,7 +304,7 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave }: 
                 </div>
               )}
               <div className="cv-info">
-                <span className="cv-tag">{card.tag}</span>
+                <span className="cv-tag">{film?.loop ? film.home : card.tag}</span>
                 <Dialog.Title data-long={recipe.name.length > 18}>{recipe.name}</Dialog.Title>
                 <p>{recipe.shots.length} scenes · 9:16{needsFloorplan(id) && ' · Floor plan required'}</p>
                 <div className="cv-actions" onClickCapture={(e) => {

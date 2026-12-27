@@ -1,5 +1,5 @@
 import { reelBookmarkId } from '../reels/reelBookmarks';
-import { allVerticalCards, previewFilms, verticalById, type VerticalCard } from '../reels/verticals';
+import { allVerticalCards, templateClips, verticalById, type VerticalCard } from '../reels/verticals';
 import { ideas, samplePhoto, type SocialIdea } from './templateArt';
 
 export type Entry = VerticalCard | SocialIdea;
@@ -7,7 +7,7 @@ export const tour = (item: Entry): item is VerticalCard => 'recipe' in item;
 export const key = (item: Entry) => (tour(item) ? reelBookmarkId(item.key) : item.id);
 export const title = (item: Entry) => (tour(item) ? item.recipe.name : item.pages[0].headline);
 export const cover = (item: Entry) => (tour(item) ? item.cover : samplePhoto(item.pages[0].asset)?.url);
-export const playable = (item: Entry) => tour(item) && previewFilms(item.recipe.id).length > 0;
+export const playable = (item: Entry) => tour(item) && templateClips(item.recipe.id).length > 0;
 
 const picks = (...ids: (number | string)[]) =>
   ids.flatMap((id): Entry[] => {

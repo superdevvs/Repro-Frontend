@@ -1,7 +1,7 @@
 import type { V4Media, V4Workspace } from '@/components/studio/v4/types';
 import type { ContinuousReel, VideoHost, VideoTimeline } from '@/features/studio-video/types';
 import { duration, startAt, takeTimeline, validRecipe, type Recipe, type Source } from './reelModel';
-import { defaultHost, editorTemplateId, orderTemplateId, verticalById } from './verticals';
+import { approvedLoop, defaultHost, editorTemplateId, filmCard, orderTemplateId, templateClips, verticalById } from './verticals';
 export { hasMapOption as handFinishedMap, mapNotice } from './reelMap';
 
 const planStories = new Set([1105, 1109, 1110, 1111, 1112, 1114, 1115, 1116, 1117, 1130, 1131, 1133, 1135, 1136, 1139, 1140, 1142, 1145, 1147]);
@@ -12,7 +12,13 @@ function tourDirection(recipe: Recipe, presenter?: VideoHost, propertyCheck?: st
   const original = defaultHost(recipe.id);
   // A remix or replacement presenter has its own action. Never reintroduce the original cast.
   if (recipe.category === 'Robbie remix' || (original && original.mode !== presenter?.mode)) return;
-  const guidance = propertyCheck ?? verticalById.get(recipe.id)?.propertyCheck;
+  const originalCard = !recipe.loop && approvedLoop(recipe.id)
+    ? templateClips(recipe.id).filter((film) => !film.loop)
+      .map((film) => filmCard(recipe.id, film.sha256))
+      .find((card) => card?.recipe.shots.length === recipe.shots.length &&
+        card.recipe.shots.every((s, i) => s.motion === recipe.shots[i].motion || s.line === recipe.shots[i].line))
+    : verticalById.get(recipe.id);
+  const guidance = propertyCheck ?? originalCard?.propertyCheck;
   return guidance
     ?.replace(/@Image\d+|<[^>]+>/gi, '')
     .replace(/across views 4, 5 and 6/gi, 'throughout the connected rooms')
@@ -27,6 +33,8 @@ export function canFilmContinuous(recipe: Recipe) {
   const card = verticalById.get(recipe.id);
   return (
     !!card &&
+    (!recipe.loop || (!!approvedLoop(recipe.id) && recipe.shots.length === 8 &&
+      recipe.shots[0].sec === 4 && recipe.shots.at(-1)?.sec === 5)) &&
     [6, 8].includes(recipe.shots.length) &&
     duration(recipe) === 30 &&
     recipe.shots.every((shot) => shot.sec >= 1.5 && shot.sec <= 15)
@@ -65,6 +73,8 @@ export function continuousTimeline(
     throw Error('Review the timing and photo for every scene of the 30-second tour.');
   if (new Set(photos.map((photo) => photo.shootId || 'upload')).size !== 1)
     throw Error('Choose photos from one listing or use only your uploads for this tour.');
+  if (recipe.loop && photos[0]?.id !== photos.at(-1)?.id)
+    throw Error('Use the opening photo again for the loop ending.');
   if (needsFloorplan(recipe.id)) {
     if (
       !floorplan ||
@@ -96,6 +106,7 @@ export function continuousTimeline(
       templateId: orderTemplateId(recipe.id),
       title: recipe.name.trim(),
       beats,
+      ...(recipe.loop && { loop: true, ...(recipe.showText === false && { hideCaptions: true }) }),
       ...(direction && { direction }),
       ...(floorplan && { floorplanMediaId: 'file:' + floorplan.fileId }),
     },
@@ -118,6 +129,7 @@ export function orderSignature(timeline: VideoTimeline) {
       plan.title,
       plan.direction,
       plan.floorplanMediaId,
+      ...(plan.loop || plan.hideCaptions ? [plan.loop, plan.hideCaptions] : []),
       plan.beats.map((b) => [b.seconds, b.caption]),
     ],
     variant?.clips.map(({ id, mediaId, duration, effect }) => [
@@ -178,15 +190,21 @@ export function completedMaster(job?: V4Workspace): Master | undefined {
 
 export function importMaster(recipe: Recipe, { source, plan, directions }: Master): Recipe {
   const editorId = editorTemplateId(plan.templateId);
-  const base =
-    recipe.id === editorId && recipe.shots.length === plan.beats.length
-      ? recipe
-      : verticalById.get(editorId)?.recipe;
+  const selected = recipe.id === editorId && recipe.shots.length === plan.beats.length &&
+    !!recipe.loop === !!plan.loop;
+  // Reopen pre-loop orders on their own route, even when launched from today's default.
+  const prior = !plan.loop && approvedLoop(editorId)
+    ? templateClips(editorId).filter((film) => !film.loop).map((film) => filmCard(editorId, film.sha256)?.recipe)
+    : [];
+  const base = selected ? recipe : prior.find((item) => item?.shots.every((s, i) =>
+    s.motion === directions[i] || s.line === plan.beats[i]?.caption)) ?? prior[0] ?? verticalById.get(editorId)?.recipe;
   if (!base) throw Error('The template for this tour has changed.');
   const result: Recipe = {
     ...base,
     floorplan: undefined,
     name: plan.title,
+    loop: plan.loop,
+    ...(plan.loop && { showText: !plan.hideCaptions }),
     shots: plan.beats.map((beat, i) => ({
       ...base.shots[Math.min(i, base.shots.length - 1)],
       sec: beat.seconds,

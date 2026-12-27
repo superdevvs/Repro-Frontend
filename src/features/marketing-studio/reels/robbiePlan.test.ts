@@ -58,6 +58,60 @@ it('prioritizes clean, distinct views, then changes the order without losing req
   expect(suggestPhotos(shots, [photos[0], { ...photos[1], shootId: 1 }], quality)).toEqual([]);
 });
 
+it('ranks loop photos without consuming a required room or dropping the return', () => {
+  const { shots } = filmCard(1003).recipe;
+  const photos = items.map(shootPhoto);
+  const scores = new Map([
+    [photos[6].id, { score: 1, signature: [0.2] }],
+    [photos[7].id, { score: 0.99, signature: [0.21] }],
+  ]);
+  expect(suggestPhotos(shots, photos.slice(0, 4), scores, [], 0, true)).toEqual([]);
+  const minimum = suggestPhotos(shots, photos.slice(0, 5), scores, [], 0, true);
+  expect(minimum.map((p) => p.fileId)).toEqual([1, 2, 3, 4, 1, 5, 5, 1]);
+  const first = suggestPhotos(shots, photos, scores, [], 0, true);
+  expect(first[0]).toBe(photos[6]);
+  expect(first.at(-1)).toBe(first[0]);
+  expect(first).not.toContain(photos[7]);
+  const next = suggestPhotos(shots, photos, scores, first, 1, true);
+  expect(next.at(-1)).toBe(next[0]);
+  expect(next[0]).not.toBe(first[0]);
+  expect(new Set(next).size).toBe(7);
+  expect(suggestPhotos(shots, [...photos, { ...photos[0], shootId: 2 }], scores, [], 0, true)).toEqual([]);
+});
+
+it('keeps deck and yard angles on their own beats when regenerating a loop', () => {
+  const { shots } = filmCard(1003).recipe;
+  const photos = [
+    'Kitchen',
+    'Balcony',
+    'Deck west',
+    'Living',
+    'Dining',
+    'Yard south',
+    'Yard north',
+    'Deck east',
+  ].map((name, i) => shootPhoto({ ...items[i], name }));
+  const first = suggestPhotos(shots, photos, new Map(), [], 0, true);
+  expect(first.map((p) => p.fileId)).toEqual([3, 4, 5, 1, 8, 6, 7, 3]);
+  const next = suggestPhotos(shots, photos, new Map(), first, 1, true);
+  expect(next.map((p) => p.fileId)).toEqual([8, 4, 5, 1, 3, 7, 6, 8]);
+});
+
+it('preserves the approved return camera and subject action in every loop variation', () => {
+  const photo = shootPhoto(items[0]);
+  for (const id of [1003, 1004, 1005, 1009]) {
+    const { recipe } = filmCard(id);
+    const last = recipe.shots.length - 1;
+    const closing = directScene(recipe, last, photo, 1, defaultHost(id));
+    expect(closing.prompt).toContain(recipe.shots[last].motion);
+    expect(closing.prompt).toContain('opening angle');
+    expect(closing.prompt.length).toBeLessThanOrEqual(300);
+    const changedHost = directScene(recipe, last, photo, 1, { mode: 'female' });
+    expect(changedHost.prompt).toContain('opening angle');
+    expect(changedHost.prompt).not.toContain(recipe.shots[last].motion);
+  }
+});
+
 it('preserves required template actions, captions and presenter replacements in regenerated scenes', () => {
   const photo = shootPhoto(items[0]);
   for (const { recipe } of allVerticalCards) {

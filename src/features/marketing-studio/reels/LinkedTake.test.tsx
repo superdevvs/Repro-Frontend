@@ -45,6 +45,7 @@ const film = previewFilms(1003)[0].sha256;
 function order(template = 1003): V4Workspace {
   const recipe = verticalById.get(template).recipe;
   const media = recipe.shots.map((_, i) => ({ id: 'file:' + i, name: 'Photo' + i, shootId: 7 }) as V4Media);
+  if (recipe.loop) media[media.length - 1] = media[0];
   const timeline = continuousTimeline(
     recipe,
     media,

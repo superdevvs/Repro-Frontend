@@ -29,6 +29,7 @@ export type Shot = {
   focalY?: number;
 };
 export type Recipe = {
+  loop?: boolean;
   floorplan?: ReelMap;
   id: number;
   name: string;
@@ -76,6 +77,7 @@ export function validRecipe(value: unknown): value is Recipe {
   const r = value as Recipe;
   return (
     !!r &&
+    (r.loop === undefined || typeof r.loop === 'boolean') &&
     Number.isInteger(r.id) &&
     (!!recipes[r.id] || verticalById.has(r.id)) &&
     text(r.name, 120) &&
@@ -160,6 +162,7 @@ export function fromPlan(plan: StudioPlan, assets: Shot[], base: Recipe): Recipe
   });
   return {
     ...base,
+    loop: undefined,
     floorplan: undefined,
     name: plan.title.slice(0, 120),
     brief: plan.summary.slice(0, 2000),

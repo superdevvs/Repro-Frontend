@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SocialGallery } from '../social/SocialGallery';
 import { studio, type Listing } from '../social/studioApi';
 import { VerticalGallery } from './VerticalGallery';
-import { filmCard, previewFilms, verticalById } from './verticals';
+import { filmCard, templateClips, verticalById } from './verticals';
 import { canFilmContinuous } from './continuous';
 import { duration } from './reelModel';
 import * as media from './reelShowcaseMedia';
@@ -94,7 +94,7 @@ it.each(['editing_manager', 'superadmin'])('opens the featured continuous tour f
   session.user.role = role;
   start(true, role === 'editing_manager');
   const card = verticalById.get(1026);
-  const film = previewFilms(1026)[0];
+  const film = templateClips(1026)[0];
   const remix = screen.getByRole('link', { name: 'Remix One Last Light' });
   const search = new URL((remix as HTMLAnchorElement).href).searchParams;
   expect(Object.fromEntries(search)).toEqual({
@@ -106,6 +106,7 @@ it.each(['editing_manager', 'superadmin'])('opens the featured continuous tour f
   expect(remix.querySelector('img')?.getAttribute('src')).toBe(card.cover);
   expect(card.recipe.name).toBe('One Last Light');
   expect(card.recipe.shots).toHaveLength(6);
+  expect(card.recipe.loop).toBeFalsy();
   expect(duration(card.recipe)).toBe(30);
   expect(canFilmContinuous(card.recipe)).toBe(true);
   expect(screen.getByRole('link', { name: 'Vertical Videos' }).getAttribute('href')).toBe(
@@ -191,12 +192,12 @@ it('keeps a previously saved classic distinct from the new featured tour', async
 });
 
 it.each([
-  ['editing_manager', 1005, 1],
+  ['editing_manager', 1005, 3],
   ['superadmin', 1015, 0],
 ] as const)('keeps the chosen film and plan through %s Remix', async (role, id, index) => {
   session.user.role = role;
   start(false, role === 'editing_manager');
-  const film = previewFilms(id)[index];
+  const film = templateClips(id)[index];
   const { recipe, propertyCheck } = filmCard(id, film.sha256);
   fireEvent.click(screen.getByLabelText('Preview ' + verticalById.get(id).recipe.name));
   const preview = within(screen.getByRole('dialog'));

@@ -23,7 +23,7 @@ import { showcasePoster, showcaseTitle } from './reelShowcaseMedia';
 import { StudioSwitcher } from '../StudioSwitcher';
 import { ReelDock } from './ReelDock';
 import { designsPath, ReelLibrary, ReelProperty } from './ReelLibrary';
-import { series, allVerticalCards, type VerticalCard } from './verticals';
+import { series, allVerticalCards, templateClips, type VerticalCard } from './verticals';
 import { duration } from './reelModel';
 import './cinematic.css';
 
@@ -120,6 +120,7 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
   function tile(card: VerticalCard, hero = false) {
     const id = card.recipe.id;
     const title = showcaseTitle(id) || card.recipe.name;
+    const preview = templateClips(id)[0];
     const label = labels[pilots.indexOf(card.key)] || card.tag;
     const marked = saved.includes(card.key);
     return (
@@ -127,6 +128,7 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
         <button
           className={'cine-view' + (card.key === '1001' ? ' vg-feature' : '')}
           aria-label={'Preview ' + title}
+          aria-description={preview?.loop ? duration(card.recipe) + 's full loop' : undefined}
           onClick={() => select(card)}
         >
           <img
@@ -145,8 +147,14 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
           <span className="cine-caption">
             <strong>{hero ? title.replace(/^The /, '') : title}</strong>
             <small>
-              {mobile && hero && card.key === '1047' ? 'Light tracing' : duration(card.recipe) + ' sec'}{' '}
-              <i>/</i> {mobile && hero && card.key === '1047' ? '30 sec' : '9:16'}
+              {preview?.loop ? (
+                <>{duration(card.recipe)}s loop <i>/</i> 9:16</>
+              ) : (
+                <>
+                  {mobile && hero && card.key === '1047' ? 'Light tracing' : duration(card.recipe) + ' sec'}{' '}
+                  <i>/</i> {mobile && hero && card.key === '1047' ? '30 sec' : '9:16'}
+                </>
+              )}
             </small>
           </span>
           {hero && card.key === '1047' && mobile && <ArrowRight size={18} />}

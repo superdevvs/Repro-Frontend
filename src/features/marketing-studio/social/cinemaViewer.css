@@ -68,6 +68,7 @@ html:not(.dark) .cv-viewer {
 .cv-play,
 .cv-play img,
 .cv-frame video,
+.cv-alt img,
 .cv-alt video,
 .cv-play::after,
 .cv-alt::after {
@@ -81,6 +82,7 @@ html:not(.dark) .cv-viewer {
 }
 .cv-play img,
 .cv-frame video,
+.cv-alt img,
 .cv-alt video,
 .cv-play::after,
 .cv-alt::after {
@@ -240,6 +242,28 @@ html:not(.dark) .cv-viewer {
   justify-content: center;
   gap: 4px;
   margin-top: 6px;
+}
+.cv-home .cv-versions {
+  pointer-events: auto;
+  margin: 0 auto;
+  width: fit-content;
+  padding: 2px;
+  gap: 0;
+  border-radius: 99px;
+  background: #09090e8c;
+}
+.cv-home .cv-versions + span {
+  justify-content: center;
+}
+.cv-versions button {
+  border-radius: 99px;
+  min-height: 30px;
+  padding-inline: clamp(6px, 2cqw, 10px);
+  font-size: clamp(11px, 3.1cqw, 13px);
+}
+.cv-versions button[aria-pressed='true'] {
+  color: var(--cv-ink);
+  background: var(--cv-accent);
 }
 .cv-home i {
   width: 5px;
@@ -452,6 +476,7 @@ html:not(.dark) .cv-viewer {
   }
   .cv-alt span { align-items: center; }
   .cv-alt::after,
+  .cv-alt img,
   .cv-alt video {
     display: none;
   }

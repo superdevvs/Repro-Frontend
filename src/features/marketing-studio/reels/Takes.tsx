@@ -18,7 +18,7 @@ import { directScene } from './robbiePlan';
 import { RemixControls } from './RemixControls';
 import { useRemixPlan, prepareMedia, fromPicker, selectionIssue } from './useRemixPlan';
 import { clipPlan, forgetShots, rememberShots } from './takeSetup';
-import { matchesRoom, shootPhoto, useTakeOptions } from './takePhotos';
+import { matchesRoom, orderPhotos, shootPhoto, useTakeOptions } from './takePhotos';
 import { checkScenes, confirmedOrder, takeSources, useTakeDelivery } from './takeDelivery';
 import {
   canFilmContinuous,
@@ -147,7 +147,9 @@ export function Takes({
     () => (all ? recipe.shots.map((_, i) => i) : [clipIndex]),
     [all, recipe.shots, clipIndex],
   );
-  const shotKey = setupKey && setupKey + ':' + indices.join(',');
+  const loop = continuous && recipe.loop === true;
+  const limit = loop ? indices.length - 1 : continuous ? maxPicks : indices.length;
+  const shotKey = setupKey && setupKey + (loop ? ':loop:' : ':') + indices.join(',');
   const options = useTakeOptions(
     autoAttach && !initialOrder && enabled && !restoring,
     selection,
@@ -324,8 +326,8 @@ export function Takes({
         : all
           ? []
           : [input[clipIndex] || input[0]].filter(Boolean);
-    if (!items.length || (continuous ? items.length > maxPicks : items.length !== indices.length))
-      throw Error('Choose one listing photo for each shot.');
+    if (!items.length || (continuous ? items.length > limit : items.length !== indices.length))
+      throw Error(loop ? 'Choose up to ' + limit + ' photos for this loop.' : 'Choose one listing photo for each shot.');
     if (targetListing && items.some((item) => item.fileId && item.listingId !== targetListing))
       throw Error('Choose photos from this listing, or change the listing before you start.');
     if (continuous) {
@@ -375,10 +377,7 @@ export function Takes({
   }
   function assignPhoto(i: number, photo: V4Media, from?: number) {
     if (!photo) return;
-    const next = [...photos];
-    const existing = from ?? (continuous ? -1 : photos.findIndex((item) => item.id === photo.id));
-    if (existing >= 0) next[existing] = photos[i];
-    next[i] = photo;
+    const next = orderPhotos(photos, i, photo, from, continuous, loop);
     if (continuous) {
       remix.edit(next, directions);
       request.current = crypto.randomUUID();
@@ -407,9 +406,9 @@ export function Takes({
       preserveSelection: supported && !all,
       validate: supported ? (items) => selectionIssue(items, targetListing, needsPlan) : undefined,
       min: continuous ? 1 : indices.length,
-      max: continuous ? maxPicks : indices.length,
+      max: limit,
       selected: continuous
-        ? remix.selected
+        ? remix.selected.slice(0, limit)
         : picked.length
           ? picked
           : all
@@ -556,14 +555,14 @@ export function Takes({
         onClose={() => setPicker(false)}
         onSelect={(items) => {
           if (
-            !items.length ||
+            !items.length || items.length > limit ||
             (continuous && new Set(items.map((p) => p.shootId || 'upload')).size !== 1) ||
             (!continuous && items.length !== indices.length) ||
             items.some((m) => m.kind === 'video')
           ) {
             fail(
               continuous
-                ? 'Choose photos from one listing or use only your uploads.'
+                ? loop ? 'Choose up to ' + limit + ' photos from one listing or your uploads.' : 'Choose photos from one listing or use only your uploads.'
                 : 'Select exactly ' + indices.length + ' photo' + (all ? 's' : '') + ' in shot order.',
             );
             return;
@@ -799,6 +798,11 @@ export function Takes({
                       )
                     }
                   />
+                  {loop && (
+                    <p className="rs-take-note">
+                      Scenes 1 and {indices.length} share the same photo. Changing either updates both.
+                    </p>
+                  )}
                   {needsPlan && (
                     <ReelFloorplanPicker
                       state={floorplans}

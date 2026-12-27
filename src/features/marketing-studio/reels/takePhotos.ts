@@ -24,11 +24,16 @@ const rooms: [string, RegExp][] = [
   ['facade', /\b(facade|front|exterior|curb|porch|driveway|day|lawn|gate|approach)\b/],
 ];
 
-export function photoRoom(name: string) {
-  const words = name
+function photoWords(name: string) {
+  return name
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .toLowerCase()
-    .replace(/[^a-z]+/g, ' ');
+    .replace(/[^a-z]+/g, ' ')
+    .trim();
+}
+
+export function photoRoom(name: string) {
+  const words = photoWords(name);
   return rooms.find(([, pattern]) => pattern.test(words))?.[0];
 }
 
@@ -55,29 +60,45 @@ export function matchesRoom(shot: Shot, photo: V4Media) {
   return named(shot, photo) || (!!room && photoRoom(photo.name) === room);
 }
 
-export function matchPhotos(shots: Shot[], photos: V4Media[], reuseNamed = false) {
+export function matchPhotos(shots: Shot[], photos: V4Media[], reuseNamed = false, loop = false) {
   if (reuseNamed) {
     if (!photos.length || new Set(photos.map((p) => p.shootId || 'upload')).size !== 1) return [];
     // Work through the matching angles before repeating one. A detail of the same
     // kitchen should reuse its reference, even if a spare bathroom photo exists.
     const used = new Map<string, number>();
-    const route = shots.map((shot) => {
+    const path = loop ? shots.slice(0, -1) : shots;
+    const route = path.map((shot) => {
       const exact = photos.find((p) => named(shot, p));
-      const match =
-        exact ??
-        photos
-          .filter((p) => matchesRoom(shot, p))
-          .sort((a, b) => (used.get(a.id) ?? 0) - (used.get(b.id) ?? 0))[0];
+      // On a loop prefer the named location (e.g. deck) over an alias (e.g. balcony).
+      const rank = (photo: V4Media) => {
+        const specific = loop && shot.room && photoWords(photo.name).split(' ').includes(shot.room);
+        return (used.get(photo.id) ?? 0) * 2 - (specific ? 1 : 0);
+      };
+      const match = exact ?? photos.filter((p) => matchesRoom(shot, p)).sort((a, b) => rank(a) - rank(b))[0];
       if (match) used.set(match.id, (used.get(match.id) ?? 0) + 1);
       return match;
     });
+    const rest = photos.filter((p) => !used.has(p.id));
+    if (loop) {
+      // Reserve an angle for each new room before spending spare photos on repeat visits.
+      // Five unlabeled photos can cover deck, living, dining, kitchen, deck, yard, yard, deck.
+      const first = path.map((s, i) => (s.room ? path.findIndex((p) => p.room === s.room) : i));
+      let required = first.filter((start, i) => start === i && !route[i]).length;
+      if (rest.length < required) return [];
+      let cursor = 0;
+      for (const [i, start] of first.entries()) {
+        if (route[i]) continue;
+        if (i === start) required--;
+        route[i] = rest.length - cursor > required ? rest[cursor++] : route[start];
+      }
+      return route.length ? [...route, route[0]] : [];
+    }
     if (route.every(Boolean)) return route;
     // Partial matches are offered only when every gap can be assigned a
     // separate remaining view. The editor continues to show the match count.
-    const rest = photos.filter((p) => !used.has(p.id));
-    if (used.size && rest.length >= route.filter((v) => !v).length) {
-      let cursor = 0;
-      return route.map((v) => v ?? rest[cursor++]);
+    if (used.size && rest.length >= route.filter((v)=>!v).length) {
+      let cursor=0;
+      return route.map((v)=>v ?? rest[cursor++]);
     }
   }
   const pool = new Map(photos.map((p) => [p.id, p]));
@@ -108,6 +129,28 @@ export function matchPhotos(shots: Shot[], photos: V4Media[], reuseNamed = false
     if (room) seen.add(room);
   });
   return result;
+}
+
+// A swap can originate from either neighbor of a linked endpoint. Copy the touched
+// endpoint to the other, leaving all interior photos and camera directions alone.
+export function orderPhotos(
+  photos: V4Media[],
+  i: number,
+  photo: V4Media,
+  from: number | undefined,
+  continuous: boolean,
+  loop: boolean,
+) {
+  const next = [...photos];
+  const existing = from ?? (continuous ? -1 : photos.findIndex((item) => item.id === photo.id));
+  if (existing >= 0) next[existing] = photos[i];
+  next[i] = photo;
+  if (loop) {
+    const last = next.length - 1;
+    if (i === last || existing === last) next[0] = next[last];
+    else next[last] = next[0];
+  }
+  return next;
 }
 
 // Only the shared picker's released photo endpoint supplies suggestions. Never upload a local

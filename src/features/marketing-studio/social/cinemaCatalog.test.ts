@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allVerticalCards, previewFilms } from '../reels/verticals';
+import { allVerticalCards, filmCard, previewFilms, templateClips } from '../reels/verticals';
 import { ideas } from './templateArt';
 import { arrange, cinemaCatalog, key, playable, tour } from './cinemaCatalog';
 
@@ -27,9 +27,28 @@ describe('Cinema catalog', () => {
       expect(new Set(formats)).toEqual(new Set(['film', 'photo', 'post', 'story', 'carousel']));
     }
     const heroFilms = featured.filter(tour);
-    expect(heroFilms).toHaveLength(allVerticalCards.filter((c) => previewFilms(c.recipe.id).length).length);
+    expect(heroFilms).toHaveLength(allVerticalCards.filter((c) => templateClips(c.recipe.id).length).length);
     expect(heroFilms.every(playable)).toBe(true);
     expect(new Set(featured.map(key)).size).toBe(featured.length);
+  });
+
+  it('shows loops only for the four approved Reels and retains every original film', () => {
+    const loops = [1003, 1004, 1005, 1009];
+    for (const { recipe } of allVerticalCards) {
+      const clips = templateClips(recipe.id);
+      if (!loops.includes(recipe.id)) {
+        expect(clips).toEqual(previewFilms(recipe.id));
+        continue;
+      }
+      const [story, clean, ...previous] = clips;
+      expect(story.loop).toBe(true);
+      expect(clean).toMatchObject({ loop: true, clean: true });
+      expect(recipe.shots).toHaveLength(8);
+      expect(filmCard(recipe.id, story.sha256)?.recipe.showText).toBe(true);
+      expect(filmCard(recipe.id, clean.sha256)?.recipe.showText).toBe(false);
+      expect(previous).toEqual(previewFilms(recipe.id));
+      expect(new Set(clips.map(({ sha256 }) => sha256)).size).toBe(clips.length);
+    }
   });
 
   it.each([2, 3, 4])('meets the next pass with one gutter in all %i columns', (columns) => {
