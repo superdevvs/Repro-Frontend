@@ -128,6 +128,8 @@ const getApiErrorMessage = (error: unknown, fallback: string): string => {
 export interface ManualNotificationDialogProps {
   /** Numeric shoot id the notification concerns. */
   shootId: number;
+  /** Start with the delivery email only for fully delivered shoots. */
+  isDelivered?: boolean;
   /** Open / closed state controlled by the parent. */
   open: boolean;
   /** Notify parent that the dialog should close. */
@@ -149,13 +151,19 @@ export interface ManualNotificationDialogProps {
  *   6. On send, dispatches via POST /messaging/notifications/manual-send and surfaces a
  *      success / error toast.
  */
-export function ManualNotificationDialog({
+export function ManualNotificationDialog(props: ManualNotificationDialogProps) {
+  // Each opening starts a new draft. Never carry a recipient or template across shoots.
+  return props.open ? <ManualNotificationForm key={props.shootId} {...props} /> : null;
+}
+
+function ManualNotificationForm({
   shootId,
+  isDelivered,
   open,
   onClose,
   shootLabel,
 }: ManualNotificationDialogProps) {
-  const [type, setType] = useState<ManualNotificationType>('shoot_scheduled');
+  const [type, setType] = useState<ManualNotificationType>(isDelivered ? 'shoot_delivered' : 'shoot_scheduled');
   const [recipientType, setRecipientType] = useState<ManualNotificationRecipient>('client');
   const [channel, setChannel] = useState<ManualNotificationChannel>('email');
 
@@ -217,6 +225,8 @@ export function ManualNotificationDialog({
         channel,
       }),
     enabled: open && Number.isFinite(shootId) && shootId > 0 && !catalogueBlocksType,
+    // Media approval and payment can change during the global 30-second cache window.
+    staleTime: 0,
     refetchOnWindowFocus: false,
     placeholderData: undefined,
   });
@@ -270,9 +280,6 @@ export function ManualNotificationDialog({
   );
   const hasMissingVariables = missingVariables.length > 0;
   const hasMissingRequired = missingRequired.length > 0;
-  const previewBlocksSend = previewQuery.data?.can_send === false
-    || Boolean(previewQuery.data?.block_reason)
-    || hasMissingRequired;
   const catalogueBlockReason = selectedCatalogueItem?.block_reason ?? null;
   const previewBlockReason = previewQuery.data?.block_reason ?? null;
   const dashboardLink = previewQuery.data?.dashboard_link
@@ -280,13 +287,17 @@ export function ManualNotificationDialog({
     ?? null;
 
   const isPreviewLoading = previewQuery.isFetching || catalogueQuery.isFetching;
-  const isPreviewError = previewQuery.isError || catalogueQuery.isError;
+  const isPreviewError = previewQuery.isError || catalogueQuery.isError || previewQuery.fetchStatus === 'paused';
   const isSending = sendMutation.isPending;
-  const canSend = !isPreviewLoading
+  const canSend = previewQuery.isSuccess && !previewQuery.isPlaceholderData
+    && previewQuery.data?.can_send === true
+    && !isPreviewLoading
     && !isPreviewError
     && !isSending
     && !catalogueBlocksType
-    && !previewBlocksSend;
+    && !catalogueBlockReason
+    && !previewBlockReason
+    && !hasMissingRequired;
 
   const previewSubject = previewQuery.data?.subject ?? '';
   const previewBodyText = previewQuery.data?.body_text ?? '';

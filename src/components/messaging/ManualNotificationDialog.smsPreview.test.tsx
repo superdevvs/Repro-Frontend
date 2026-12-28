@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ShootData } from '@/types/shoots';
+import { ShootDetailsModalTransientDialogs } from '@/components/shoots/details/ShootDetailsModalTransientDialogs';
 import { ManualNotificationDialog } from './ManualNotificationDialog';
 
 const mocks = vi.hoisted(() => {
@@ -40,6 +42,78 @@ beforeAll(() => { HTMLElement.prototype.scrollIntoView = vi.fn(); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('Manual notification channel preview', () => {
+  it('starts historical deliveries on Shoot Delivered and resets draft choices when switching shoots', async () => {
+    mocks.preview.mockImplementation(async ({ type, channel }) => ({
+      body_text: `Preview ${type} ${channel}`, missing_variables: [], can_send: true,
+    }));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const dialog = (shoot: Partial<ShootData>) => (
+      <QueryClientProvider client={queryClient}>
+        <ShootDetailsModalTransientDialogs
+          shoot={shoot as ShootData} canSendManualNotification isManualNotificationOpen
+          onCloseManualNotification={vi.fn()} submitConfirm={null} submittingRole="admin"
+          isSubmittingRaw={false} isSubmittingEdits={false} hasInflightUploads={false}
+          onCancelSubmit={vi.fn()} onConfirmSubmit={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+    const delivered = { id: '619', status: 'delivered', deliveryStatus: 'delivered' };
+    const { rerender } = render(dialog(delivered));
+    expect(await screen.findByText('Preview shoot_delivered email')).toBeVisible();
+    expect(mocks.preview).toHaveBeenNthCalledWith(1, { shoot_id: 619, type: 'shoot_delivered', recipient_type: 'client', channel: 'email' });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Notification' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Shoot on hold' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sales rep' }));
+    fireEvent.click(screen.getByRole('button', { name: 'SMS' }));
+    rerender(dialog(delivered));
+    expect(await screen.findByText('Preview shoot_on_hold sms')).toBeVisible();
+    rerender(dialog({ id: '620', status: 'scheduled' }));
+    expect(await screen.findByText('Preview shoot_scheduled email')).toBeVisible();
+    expect(mocks.preview).toHaveBeenLastCalledWith({ shoot_id: 620, type: 'shoot_scheduled', recipient_type: 'client', channel: 'email' });
+    rerender(dialog({ ...delivered, id: '621', deliveryStatus: 'partially_delivered' }));
+    expect(await screen.findByText('Preview shoot_scheduled email')).toBeVisible();
+    expect(mocks.preview).toHaveBeenLastCalledWith(expect.objectContaining({ shoot_id: 621, type: 'shoot_scheduled' }));
+  });
+
+  it('rechecks delivery links on reopen and prevents sending a cached or blocked preview', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+    const dialog = (open: boolean) => (
+      <QueryClientProvider client={queryClient}>
+        <ManualNotificationDialog shootId={619} isDelivered open={open} onClose={vi.fn()} />
+      </QueryClientProvider>
+    );
+    let resolvePreview!: (value: unknown) => void;
+    const pending = new Promise(resolve => { resolvePreview = resolve; });
+    mocks.preview.mockResolvedValueOnce({ body_text: 'Available downloads', can_send: true })
+      .mockResolvedValueOnce({ body_text: 'Different notification', can_send: true })
+      .mockReturnValueOnce(pending);
+    const { rerender } = render(dialog(true));
+    expect(await screen.findByText('Available downloads')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Notify' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('combobox', { name: 'Notification' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Shoot scheduled' }));
+    await screen.findByText('Different notification');
+    rerender(dialog(false));
+    rerender(dialog(true));
+    expect(screen.getByRole('button', { name: 'Notify' })).toBeDisabled();
+    expect(mocks.preview).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'shoot_delivered' }));
+    await act(async () => resolvePreview({ can_send: false, block_reason: 'No verified media available.' }));
+    expect(await screen.findByTestId('manual-notification-block')).toHaveTextContent('No verified media available.');
+    fireEvent.click(screen.getByRole('button', { name: 'Notify' }));
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it('requires a successful preview with explicit send permission', async () => {
+    mocks.preview.mockResolvedValueOnce({ body_text: 'Incomplete preview' }).mockRejectedValueOnce(new Error('Preview failed'));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={queryClient}><ManualNotificationDialog shootId={619} isDelivered open onClose={vi.fn()} /></QueryClientProvider>);
+    await screen.findByText('Incomplete preview');
+    expect(screen.getByRole('button', { name: 'Notify' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'SMS' }));
+    expect(await screen.findByText('Preview failed')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Notify' })).toBeDisabled();
+  });
+
   it.each(['Shoot on hold', 'Shoot cancelled'])('can preview and send %s to the sales rep', async (label) => {
     mocks.preview.mockImplementation(async ({ recipient_type }) => ({ subject: 'Notification', body_text: 'Preview message', body_html: null, missing_variables: [], can_send: true, recipients: recipient_type === 'rep' ? [{ id: 9, name: 'Alex Sales', recipient_type: 'rep' }] : [] }));
     mocks.send.mockResolvedValue({ channel: 'email', status: 'sent' });

@@ -1,5 +1,6 @@
 import type { ShootData } from '@/types/shoots';
 import { ManualNotificationDialog } from '@/components/messaging/ManualNotificationDialog';
+import { isShootFullyDelivered } from '@/utils/shootDeliveryProgress';
 import { ConfirmSubmitDialog } from './ConfirmSubmitDialog';
 import { ResumeFromHoldScheduleDialog } from './ResumeFromHoldScheduleDialog';
 import type { ResumeSchedulePayload } from '@/utils/shootResumeSchedule';
@@ -61,6 +62,7 @@ export function ShootDetailsModalTransientDialogs({
       {canSendManualNotification && (
         <ManualNotificationDialog
           shootId={Number(shoot.id)}
+          isDelivered={isShootFullyDelivered(shoot)}
           shootLabel={shoot.location?.fullAddress || shoot.location?.address || `#${shoot.id}`}
           open={isManualNotificationOpen}
           onClose={onCloseManualNotification}

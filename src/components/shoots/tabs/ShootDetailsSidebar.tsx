@@ -28,6 +28,7 @@ import { serviceAllowsPhotographerAssignment } from '@/utils/photographerAssignm
 import { getVisibleClientContact } from '@/utils/clientContactVisibility';
 import { OverviewServiceProgressSection } from './overview/OverviewServiceProgressSection';
 import { ManualNotificationDialog } from '@/components/messaging/ManualNotificationDialog';
+import { isShootFullyDelivered } from '@/utils/shootDeliveryProgress';
 import { getShootServiceItems, isInvoiceAdjustmentServiceItem } from '@/utils/shootServiceItems';
 import { getAdoptedShootSchedule } from '@/utils/shootSchedule';
 
@@ -672,6 +673,7 @@ export function ShootDetailsSidebar({
       {canNotify && (
         <ManualNotificationDialog
           shootId={Number(shoot.id)}
+          isDelivered={isShootFullyDelivered(shoot)}
           shootLabel={shoot.location?.fullAddress || shoot.location?.address || `#${shoot.id}`}
           open={isManualNotificationOpen}
           onClose={() => setIsManualNotificationOpen(false)}
