@@ -118,11 +118,13 @@
   width: 60%;
   height: 60%;
 }
-.cf-label .cf-like {
+.cf-feed .cf-like {
   --like-edge: rgb(11 12 21 / .76);
   --like-icon: 32px;
   --like-size: 11px;
   --like-height: 44px;
+}
+.cf-label .cf-like {
   grid-area: 2 / 1;
   pointer-events: auto;
 }
@@ -168,15 +170,23 @@
   margin: 8px 0 0;
   text-wrap: balance;
 }
+/* Reserve the heart's tap target so Remix stays put as counts arrive. */
+.cf-actions {
+  display: grid;
+  grid-template: 100% / 44px max-content;
+  align-items: center;
+  column-gap: 5px;
+  height: clamp(35px, 5.6cqh, 45px);
+  margin: 2.35cqh 0 2.8cqh -8px;
+}
 .cf-use {
-  width: max-content;
+  grid-column: 2;
+  height: 100%;
   font-size: 14px;
   font-weight: 600;
   border-radius: 30px;
   background: var(--desk-accent);
   color: var(--desk-on-accent);
-  height: clamp(35px, 5.6cqh, 45px);
-  margin: 2.35cqh 0 2.8cqh;
   padding: 0 20px;
   text-decoration: none;
 }

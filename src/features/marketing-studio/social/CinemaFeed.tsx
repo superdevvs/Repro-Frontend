@@ -25,7 +25,7 @@ import { reelRoute } from '../reels/reelRoute';
 import { templateClips, type VerticalCard } from '../reels/verticals';
 import { useReelAvailability } from '../reels/useReelAvailability';
 import { ideas, type SocialIdea } from './templateArt';
-import { cinemaCatalog, cover, feedFormat, key, title, tour, type Entry, type FeedKind } from './cinemaCatalog';
+import { cinemaCatalog, cover, feedFormat, key, title, tour, type Entry } from './cinemaCatalog';
 import type { LikeControl } from './useTemplateLikes';
 import { FeedFormatIcon } from './FeedFormat';
 import { CinemaWall } from './CinemaWall';
@@ -282,13 +282,6 @@ export function CinemaFeed({
       </button>
     );
   };
-  const markers = (item: Entry, kind: FeedKind, hero = false) => (
-    <div className="cf-label">
-      <FeedFormatIcon kind={kind} />
-      {hero && tour(item) && <VideoBetaPill />}
-      {like?.(key(item), title(item), 'cf-like')}
-    </div>
-  );
   const view = (item: Entry, position: CSSProperties) => {
     const reel = tour(item);
     const format = feedFormat(item);
@@ -324,7 +317,10 @@ export function CinemaFeed({
           </span>
         </button>
         {mark(item)}
-        {markers(item, format.kind)}
+        <div className="cf-label">
+          <FeedFormatIcon kind={format.kind} />
+          {like?.(key(item), title(item), 'cf-like')}
+        </div>
       </article>
     );
   };
@@ -350,7 +346,10 @@ export function CinemaFeed({
           <img src={cover(current)} alt="" />
           {isTour && <Preview cache={cache} card={current} enabled={moving} feature />}
         </button>
-        {markers(current, currentFormat.kind, true)}
+        <div className="cf-label">
+          <FeedFormatIcon kind={currentFormat.kind} />
+          {isTour && <VideoBetaPill />}
+        </div>
         <div className="cf-corner">
           {mark(current)}
           <button aria-label="Open full screen" onClick={() => openItem(current)}>
@@ -362,24 +361,27 @@ export function CinemaFeed({
             <small>{isTour ? current.tag : current.group}</small>
             <h2>{title(current)}</h2>
           </div>
-          {isTour && canRemix ? (
-            <Link
-              className="cf-use"
-              aria-label={(direct ? 'Remix ' : 'Open editor for ') + title(current)}
-              to={reelRoute(current.recipe.id, listing, {
-                generate: direct,
-                film: currentClip?.sha256,
-              })}
-            >
-              <WandSparkles size={16} />
-              {direct ? 'Remix' : 'Open editor'}
-            </Link>
-          ) : (
-            <button className="cf-use" onClick={() => openItem(current)}>
-              <WandSparkles size={16} />
-              {isTour ? 'I’m interested' : 'Use ' + current.format}
-            </button>
-          )}
+          <div className="cf-actions">
+            {like?.(key(current), title(current), 'cf-like')}
+            {isTour && canRemix ? (
+              <Link
+                className="cf-use"
+                aria-label={(direct ? 'Remix ' : 'Open editor for ') + title(current)}
+                to={reelRoute(current.recipe.id, listing, {
+                  generate: direct,
+                  film: currentClip?.sha256,
+                })}
+              >
+                <WandSparkles size={16} />
+                {direct ? 'Remix' : 'Open editor'}
+              </Link>
+            ) : (
+              <button className="cf-use" onClick={() => openItem(current)}>
+                <WandSparkles size={16} />
+                {isTour ? 'I’m interested' : 'Use ' + current.format}
+              </button>
+            )}
+          </div>
           <div className="cf-next">
             <strong>Up next</strong>
             <span>{moving && <i key={pos} style={{ animationDuration: period + 'ms' }} />}</span>

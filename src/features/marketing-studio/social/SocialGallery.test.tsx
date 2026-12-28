@@ -395,6 +395,24 @@ it('uses one dock on mobile, keeps shortcuts, and sends the scoped draft to the 
   expect(sessionStorage.getItem('reel-brief:v1:7:lane & park')).toBe(message);
 });
 
+it('keeps the featured Like immediately before the main action as the feed advances', async () => {
+  localStorage.setItem('user', JSON.stringify({ id: 7, role: 'client' }));
+  localStorage.setItem('authToken', 'test');
+  vi.spyOn(studio, 'likes').mockResolvedValue({});
+  const write = vi.spyOn(studio, 'setLike').mockResolvedValue({ count: 1, liked: true });
+  setup('/marketing-studio/social');
+  const like = await screen.findByRole('button', { name: 'Like One Last Light, 0 likes' });
+  expect(like.nextElementSibling).toHaveClass('cf-use');
+  fireEvent.click(like);
+  expect(write).toHaveBeenCalledWith('reel-1026', true, expect.any(AbortSignal));
+  expect(await screen.findByRole('button', { name: 'Like One Last Light, 1 like', pressed: true })).toBeVisible();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  press('Next feature');
+  press('Next feature');
+  const usePost = screen.getByRole('button', { name: 'Use post' });
+  expect(usePost.previousElementSibling).toHaveAccessibleName('Like Open house, 0 likes');
+});
+
 it('syncs real likes through feed, post preview and Studio without changing bookmarks', async () => {
   localStorage.setItem('user', JSON.stringify({id: 7, role: 'client'}));
   localStorage.setItem('authToken', 'test');
@@ -402,11 +420,7 @@ it('syncs real likes through feed, post preview and Studio without changing book
   const write = vi.spyOn(studio, 'setLike').mockResolvedValue({count: 101, liked: true});
   setup('/marketing-studio/social');
   const like = await screen.findByRole('button', {name: 'Like Open house, 100 likes'});
-  const heroLike = screen.getByRole('button', {name: 'Like One Last Light, 0 likes'});
-  for (const control of [like, heroLike]) {
-    expect(control.closest('.cf-label')?.querySelector('.cf-kind svg')).toBeInTheDocument();
-    expect(control.closest('.cf-corner, .cf-face, .cf-hero')).toBeNull();
-  }
+  expect(like.closest('.cf-label')?.querySelector('.cf-kind svg')).toBeInTheDocument();
   fireEvent.click(like);
   expect(await screen.findByRole('button', {name: 'Like Open house, 101 likes', pressed: true})).toBeVisible();
   expect(write).toHaveBeenCalledWith('p09', true, expect.any(AbortSignal));
