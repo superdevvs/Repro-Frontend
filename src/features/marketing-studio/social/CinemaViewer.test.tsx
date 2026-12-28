@@ -6,6 +6,7 @@ import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import type { VideoCatalog } from '@/features/studio-video/types';
 import { templateClips, verticalById } from '../reels/verticals';
 import { CinemaViewer } from './CinemaViewer';
+import { ClassicLikeButton } from './ClassicLikeButton';
 
 const session = vi.hoisted(() => ({ user: { id: 17, role: 'editing_manager' }, isImpersonating: false }));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => session }));
@@ -51,11 +52,11 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-function open(id: number, card = verticalById.get(id)!) {
+function open(id: number, card = verticalById.get(id)!, like?: React.ReactNode) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <CinemaViewer card={card} onClose={close} listing="lane & park" onStep={step} onSave={save} saved={false} />
+        <CinemaViewer card={card} onClose={close} listing="lane & park" onStep={step} onSave={save} saved={false} like={like} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -140,17 +141,50 @@ it('keeps the clean loop playable on mobile while beta access stays locked', asy
   expect(catalog).not.toHaveBeenCalled();
 });
 
-it('uses only the two distinct neighboring homes as clickable desktop covers', async () => {
-  wide = true;
+it.each(['phone', 'desktop'])('keeps Save above and Like before Remix without directional buttons on %s', async (view) => {
+  wide = view === 'desktop';
+  const toggle = vi.fn();
+  open(1003, undefined, (
+    <ClassicLikeButton className="cv-like" title="Milo Gets a Vote" count={101} liked={false} onToggle={toggle} />
+  ));
+  const action = await screen.findByRole('link', { name: 'Remix' });
+  const bookmark = screen.getByRole('button', { name: 'Save Reel', pressed: false });
+  const heart = screen.getByRole('button', { name: 'Like Milo Gets a Vote, 101 likes', pressed: false });
+  expect(screen.queryAllByRole('button', { name: /^(Previous|Next) (Reel|variation)\b/ })).toHaveLength(0);
+  expect(bookmark.closest('.cv-top')).toBeTruthy();
+  const actions = action.closest('.cv-actions')!;
+  expect(Array.from(actions.querySelectorAll('button, a')).slice(0, 2)).toEqual([heart, action]);
+
+  fireEvent.click(heart);
+  expect(toggle).toHaveBeenCalledOnce();
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(bookmark);
+  expect(save).toHaveBeenCalledOnce();
+  expect(toggle).toHaveBeenCalledOnce();
+  expect(step).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  expect(remix().film).toBe(templateClips(1003)[0].sha256);
+});
+
+it.each(['phone', 'desktop'])('selects variations directly and loads only the chosen films on %s', async (view) => {
+  wide = view === 'desktop';
   open(1007);
   const films = templateClips(1007);
-  await waitFor(() => expect(create).toHaveBeenCalledTimes(3));
-  expect(document.querySelectorAll('.cv-alt video')).toHaveLength(2);
-  fireEvent.click(screen.getByRole('button', { name: 'Previous variation · ' + films[2].home }));
+  const dot = (index: number, pressed: boolean) =>
+    screen.getByRole('button', { name: 'Show ' + films[index].home, pressed });
+  await screen.findByRole('link', { name: 'Remix' });
+  await waitFor(() => expect(create).toHaveBeenCalledOnce());
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(dot(0, true)).toBeTruthy();
+  expect(dot(1, false)).toBeTruthy();
+  fireEvent.click(dot(2, false));
+  await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+  expect(dot(2, true)).toBeTruthy();
   expect(remix().film).toBe(films[2].sha256);
-  fireEvent.click(screen.getByRole('button', { name: 'Next variation · ' + films[0].home }));
+  fireEvent.click(dot(0, false));
   expect(remix().film).toBe(films[0].sha256);
-  expect(request).toHaveBeenCalledTimes(3);
+  expect(request.mock.calls.map(([, hash]) => hash)).toEqual([films[0].sha256, films[2].sha256]);
+  expect(step).not.toHaveBeenCalled();
 });
 
 it('allows one vertical wheel step per gesture, skips fake variants and cancels pending reads', async () => {
@@ -158,7 +192,7 @@ it('allows one vertical wheel step per gesture, skips fake variants and cancels 
   request.mockReturnValueOnce(new Promise((ok) => { resolve = ok; }));
   const { unmount } = open(1026);
   const modal = screen.getByRole('dialog');
-  expect(screen.queryByRole('button', { name: /variation/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Show / })).toBeNull();
   fireEvent.wheel(modal, { deltaY: 70 });
   fireEvent.wheel(modal, { deltaY: 40 });
   expect(step.mock.calls).toEqual([[1]]);
@@ -169,7 +203,7 @@ it('allows one vertical wheel step per gesture, skips fake variants and cancels 
   expect(create).not.toHaveBeenCalled();
 });
 
-it('shows the first-entry cue once and switches variations by horizontal swipe', async () => {
+it('shows the first-entry cue once and navigates both ways on each swipe axis', async () => {
   const screen1 = open(1005);
   const films = templateClips(1005);
   expect(screen.getByText('Swipe up for the next Reel')).toBeTruthy();
@@ -183,9 +217,14 @@ it('shows the first-entry cue once and switches variations by horizontal swipe',
   swipe('pointerdown', 284, 420);
   swipe('pointerup', 81, 415);
   expect(remix().film).toBe(films[1].sha256);
+  swipe('pointerdown', 81, 415);
+  swipe('pointerup', 284, 420);
+  expect(remix().film).toBe(films[0].sha256);
   swipe('pointerdown', 140, 390);
   swipe('pointerup', 145, 90);
-  expect(step).toHaveBeenCalledWith(1);
+  swipe('pointerdown', 145, 90);
+  swipe('pointerup', 140, 390);
+  expect(step.mock.calls).toEqual([[1], [-1]]);
   screen1.unmount();
   open(1026);
   await waitFor(() => expect(screen.getByLabelText('Pause Reel')).toBeTruthy());

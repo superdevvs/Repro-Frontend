@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import {
-  Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Pause, Play, Volume2, VolumeX,
-  WandSparkles, X,
-} from 'lucide-react';
+import { Bookmark, Play, Volume2, VolumeX, WandSparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useMediaQuery } from '@/hooks/use-media-query';
@@ -34,9 +31,8 @@ const stamp = (seconds: number) =>
 let nextWheel = 0;
 const cueKey = 'social-cinema:swipe-hint';
 
-// Keep only the current template's reviewed films in memory. A neighboring film
-// can become the active player without a second download.
-function useFilms(id: number, identity: string, selected: number, wide: boolean) {
+// Download a cut only when selected and reuse it if the viewer switches back.
+function useFilms(id: number, identity: string, hash?: string) {
   const [sources, setSources] = useState<Record<string, string | null>>({});
   const [retry, refresh] = useState(0);
   const urls = useRef(new Map<string, string>());
@@ -51,34 +47,22 @@ function useFilms(id: number, identity: string, selected: number, wide: boolean)
   }, [id, identity]);
 
   useEffect(() => {
+    if (!hash || urls.current.has(hash)) return;
     const controller = new AbortController();
-    const films = templateClips(id);
-    const active = films[selected];
-    if (!active) return;
-    const order = [active];
-    // Full loop versions are large. Fetch only a selected version, even on desktop.
-    if (wide && films.length > 1 && !films[0].loop) {
-      order.push(films[(selected + 1) % films.length]);
-      if (films.length > 2) order.push(films[(selected + films.length - 1) % films.length]);
-    }
-    async function load() {
-      for (const { sha256 } of order) {
+    async function load(sha256: string) {
+      try {
+        const blob = await studioVideoService.reelPreview(id, sha256, controller.signal);
         if (controller.signal.aborted) return;
-        if (urls.current.has(sha256)) continue;
-        try {
-          const blob = await studioVideoService.reelPreview(id, sha256, controller.signal);
-          if (controller.signal.aborted) return;
-          const url = URL.createObjectURL(blob);
-          urls.current.set(sha256, url);
-          setSources((prev) => ({ ...prev, [sha256]: url }));
-        } catch {
-          if (!controller.signal.aborted) setSources((prev) => ({ ...prev, [sha256]: null }));
-        }
+        const url = URL.createObjectURL(blob);
+        urls.current.set(sha256, url);
+        setSources((prev) => ({ ...prev, [sha256]: url }));
+      } catch {
+        if (!controller.signal.aborted) setSources((prev) => ({ ...prev, [sha256]: null }));
       }
     }
-    void load();
+    void load(hash);
     return () => controller.abort();
-  }, [id, identity, selected, wide, retry]);
+  }, [id, identity, hash, retry]);
 
   function reload(hash: string) {
     const url = urls.current.get(hash);
@@ -111,7 +95,7 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
   const id = card.recipe.id;
   const films = templateClips(id);
   const film = films[selected];
-  const { sources, reload } = useFilms(id, user?.id + ':' + !!isImpersonating, selected, wide);
+  const { sources, reload } = useFilms(id, user?.id + ':' + !!isImpersonating, film?.sha256);
   const source = film ? sources[film.sha256] : null;
   const { recipe, cover } = film ? filmCard(id, film.sha256) ?? card : card;
   const continuous = canFilmContinuous(recipe);
@@ -194,34 +178,11 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
     if (Math.abs(delta) >= 42) move(delta < 0 ? 1 : -1, horizontal);
   }
 
-  function neighbor(dir: Direction) {
-    if (!multiple) return null;
-    const next = films[adjacent(dir)];
-    // With two films there is just one distinct alternative.
-    if (wide && films.length === 2 && (selected === 0 ? dir === -1 : dir === 1)) return null;
-    const clip = sources[next.sha256];
-    const label = dir === 1 ? 'Next variation' : 'Previous variation';
-    return (
-      <button type="button" className={'cv-alt ' + (dir === 1 ? 'cv-right' : 'cv-left')}
-        aria-label={label + ' · ' + next.home} onClick={() => move(dir, true)}>
-        {wide && clip && <video key={clip} muted playsInline preload="metadata" src={clip + '#t=0.1'} aria-hidden="true" />}
-        {wide && !clip && films[0].loop && (
-          <img alt="" src={card.cover} />
-        )}
-        <span>
-          {dir === -1 && <ChevronLeft />}
-          {wide && next.home}
-          {dir === 1 && <ChevronRight />}
-        </span>
-      </button>
-    );
-  }
-
   return (
     <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="cv-shade" />
-        <Dialog.Content className="cv-viewer" aria-describedby={undefined}
+        <Dialog.Content className="cv-viewer"
           onOpenAutoFocus={(event) => { event.preventDefault(); frame.current?.focus(); }}
           onEscapeKeyDown={(e) => { if (frame.current?.querySelector('dialog[open]')) e.preventDefault(); }}
           onKeyDown={key}
@@ -234,9 +195,11 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
             move(delta > 0 ? 1 : -1, sideways);
           }}>
           <img className="cv-backdrop" alt="" src={cover} />
-          <Dialog.Close className="cv-control cv-close" aria-label="Close Reel"><X /></Dialog.Close>
+          <Dialog.Description className="sr-only">
+            Swipe vertically, scroll or use the up and down keys to change Reels.
+            {multiple && ' Swipe horizontally or use the left and right keys to switch variations.'}
+          </Dialog.Description>
           <div className="cv-deck">
-            {neighbor(-1)}
             <div ref={frame} className="cv-frame" tabIndex={-1} data-peek={peek}
               data-playing={!!source && !failed && !paused} data-locked={locked}
               onPointerDown={(e) => {
@@ -277,12 +240,16 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                 {source && !failed && paused && <span className="cv-control"><Play /></span>}
               </button>
               <div className="cv-top">
-                {film ? <input type="range" aria-label="Playback position" min={0} max={total} step={0.1}
-                  disabled={!source || unavailable} value={Math.min(total, elapsed)}
-                  onChange={(e) => { if (video.current) video.current.currentTime = Number(e.target.value); }}
-                  style={{ backgroundSize: Math.min(100, 100 * elapsed / total) + '% 100%' }} />
-                  : <span className="cv-spacer" />}
-                <span className="cv-kind">{film?.loop ? '30s loop' : 'Reels'} <VideoBetaPill /></span>
+                <div className="cv-progress">
+                  <span className="sr-only">{film?.loop ? '30s loop' : 'Reels'}</span>
+                  <VideoBetaPill />
+                  {film && <input type="range" aria-label="Playback position" min={0} max={total} step={0.1}
+                    disabled={!source || unavailable} value={Math.min(total, elapsed)}
+                    onChange={(e) => { if (video.current) video.current.currentTime = Number(e.target.value); }}
+                    style={{ backgroundSize: Math.min(100, 100 * elapsed / total) + '% 100%' }} />}
+                  <span className="cv-time">{film ? stamp(elapsed) + ' / ' : ''}{stamp(total)}</span>
+                </div>
+                <Dialog.Close className="cv-control cv-close" aria-label="Close Reel"><X /></Dialog.Close>
                 <span className="cv-home" aria-live="polite">
                   {film?.loop ? (
                     <span className="cv-versions" role="group" aria-label="Loop version">
@@ -294,10 +261,19 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                       ))}
                     </span>
                   ) : film?.home}
-                  {multiple && <span aria-hidden="true">{films.map((v, i) => <i key={v.sha256} data-current={i === selected} />)}</span>}
+                  {multiple && (
+                    <span className="cv-dots" role="group" aria-label="Reel variations">
+                      {films.map((choice, i) => (
+                        <button key={choice.sha256} type="button" title={choice.home}
+                          aria-label={'Show ' + choice.home} aria-pressed={i === selected}
+                          onClick={() => choose(i, i > selected ? 1 : -1)} />
+                      ))}
+                    </span>
+                  )}
                 </span>
-                <span className="cv-time">{film ? stamp(elapsed) + ' / ' : ''}{stamp(total)}</span>
-                {like}
+                <button type="button" className="cv-control cv-save" aria-label="Save Reel" aria-pressed={saved} onClick={onSave}>
+                  <Bookmark fill={saved ? 'currentColor' : 'none'} />
+                </button>
               </div>
               {(!source || unavailable) && (
                 <div className="cv-status" role="status">
@@ -312,9 +288,7 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                 <div className="cv-actions" onClickCapture={(e) => {
                   if ((e.target as HTMLElement).closest('.sv-interest')) pause(true);
                 }}>
-                  <button type="button" className="cv-control" aria-label="Save Reel" aria-pressed={saved} onClick={onSave}>
-                    <Bookmark fill={saved ? 'currentColor' : 'none'} />
-                  </button>
+                  {like}
                   {locked ? <VideoBetaNotice source="reels" /> : checking ? (
                     <span className="cv-remix" role="status">Checking access…</span>
                   ) : (
@@ -329,17 +303,8 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                 </div>
               </div>
             </div>
-            {neighbor(1)}
           </div>
-          {peek && <div className="cv-cue" aria-hidden="true"><ChevronUp />{wide ? 'Scroll' : 'Swipe up'} for the next Reel</div>}
-          <div className="cv-switch">
-            <button type="button" className="cv-control" aria-label="Previous Reel" onClick={() => move(-1, false)}><ChevronUp /></button>
-            <button type="button" className="cv-control" aria-label="Next Reel" onClick={() => move(1, false)}><ChevronDown /></button>
-          </div>
-          <div className="cv-keys" aria-hidden="true">
-            <span><kbd>↑</kbd><kbd>↓</kbd> Reels</span>
-            {multiple && <span><kbd>←</kbd><kbd>→</kbd> Variations</span>}
-          </div>
+          {peek && <div className="cv-cue" aria-hidden="true">{wide ? 'Scroll' : 'Swipe up'} for the next Reel</div>}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
