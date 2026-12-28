@@ -402,6 +402,11 @@ it('syncs real likes through feed, post preview and Studio without changing book
   const write = vi.spyOn(studio, 'setLike').mockResolvedValue({count: 101, liked: true});
   setup('/marketing-studio/social');
   const like = await screen.findByRole('button', {name: 'Like Open house, 100 likes'});
+  const heroLike = screen.getByRole('button', {name: 'Like One Last Light, 0 likes'});
+  for (const control of [like, heroLike]) {
+    expect(control.closest('.cf-label')?.querySelector('.cf-kind svg')).toBeInTheDocument();
+    expect(control.closest('.cf-corner, .cf-face, .cf-hero')).toBeNull();
+  }
   fireEvent.click(like);
   expect(await screen.findByRole('button', {name: 'Like Open house, 101 likes', pressed: true})).toBeVisible();
   expect(write).toHaveBeenCalledWith('p09', true, expect.any(AbortSignal));

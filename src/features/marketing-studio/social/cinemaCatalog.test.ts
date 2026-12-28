@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allVerticalCards, filmCard, previewFilms, templateClips } from '../reels/verticals';
 import { ideas } from './templateArt';
-import { arrange, cinemaCatalog, key, playable, tour } from './cinemaCatalog';
+import { arrange, cinemaCatalog, feedFormat, key, playable, tour } from './cinemaCatalog';
 
 const extra = { ...ideas[1], id: 'c81' };
 const artwork = [...ideas, extra];
@@ -30,6 +30,18 @@ describe('Cinema catalog', () => {
     expect(heroFilms).toHaveLength(allVerticalCards.filter((c) => templateClips(c.recipe.id).length).length);
     expect(heroFilms.every(playable)).toBe(true);
     expect(new Set(featured.map(key)).size).toBe(featured.length);
+  });
+
+  it('distinguishes photos, slides, stories and still-only tours from playable Reels', () => {
+    expect(new Set(wall.map((item) => feedFormat(item).kind))).toEqual(
+      new Set(['post', 'story', 'carousel', 'reel', 'preview']),
+    );
+    for (const item of wall) {
+      const format = feedFormat(item);
+      expect(format.kind === 'reel').toBe(playable(item));
+      if (!tour(item)) expect(format.kind).toBe(item.format);
+      if (tour(item) && !playable(item)) expect(format.description).toContain('photo preview');
+    }
   });
 
   it('shows loops only for the four approved Reels and retains every original film', () => {

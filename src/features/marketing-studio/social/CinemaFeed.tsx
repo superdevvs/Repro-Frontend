@@ -6,11 +6,9 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Image as Photo,
   Expand,
   Pause,
   Play,
-  Square,
   WandSparkles,
   ArrowUpRight,
 } from 'lucide-react';
@@ -27,8 +25,9 @@ import { reelRoute } from '../reels/reelRoute';
 import { templateClips, type VerticalCard } from '../reels/verticals';
 import { useReelAvailability } from '../reels/useReelAvailability';
 import { ideas, type SocialIdea } from './templateArt';
-import { cinemaCatalog, cover, key, playable, title, tour, type Entry } from './cinemaCatalog';
+import { cinemaCatalog, cover, feedFormat, key, title, tour, type Entry, type FeedKind } from './cinemaCatalog';
 import type { LikeControl } from './useTemplateLikes';
+import { FeedFormatIcon } from './FeedFormat';
 import { CinemaWall } from './CinemaWall';
 import { CinemaViewer } from './CinemaViewer';
 import './cinemaFeed.css';
@@ -283,12 +282,18 @@ export function CinemaFeed({
       </button>
     );
   };
+  const markers = (item: Entry, kind: FeedKind, hero = false) => (
+    <div className="cf-label">
+      <FeedFormatIcon kind={kind} />
+      {hero && tour(item) && <VideoBetaPill />}
+      {like?.(key(item), title(item), 'cf-like')}
+    </div>
+  );
   const view = (item: Entry, position: CSSProperties) => {
     const reel = tour(item);
-    const hasFilm = playable(item);
-    const loop = reel && templateClips(item.recipe.id)[0]?.loop;
+    const format = feedFormat(item);
+    const hasFilm = format.kind === 'reel';
     const hint = reel ? item.tag : item.pages[0].kicker;
-    const seconds = reel ? Math.round(item.recipe.shots.reduce((total, shot) => total + shot.sec, 0)) : 0;
     return (
       <article
         className={'cf-item ' + (reel ? 'cf-film' : item.id === 'p09' ? 'cf-invite' : 'cf-post')}
@@ -300,6 +305,7 @@ export function CinemaFeed({
           className="cf-face"
           data-cf-peek={hasFilm ? key(item) : undefined}
           aria-label={'Preview ' + title(item)}
+          aria-description={format.description}
           onClick={() => openItem(item)}
           onPointerEnter={(e) => {
             if (e.pointerType === 'mouse' && hasFilm) preview(key(item));
@@ -312,37 +318,18 @@ export function CinemaFeed({
           {reel && hasFilm && peek === key(item) && (
             <Preview cache={cache} card={item} enabled={live && !reduced && !paused} onEnd={stopPreview} />
           )}
-          <span className="cf-kind">
-            {reel && !hasFilm ? (
-              <>
-                <Photo size={12} /> Photo preview
-              </>
-            ) : reel ? (
-              <>
-                <Play size={12} />
-                {seconds}{loop ? 's loop' : 's'}
-              </>
-            ) : (
-              <>
-                <Square size={12} />
-                {item.format === 'post' ? 'Post' : item.format}
-              </>
-            )}
-          </span>
           <span className="cf-print">
             <em>{title(item)}</em>
-            <small>
-              {reel && !hasFilm ? seconds + 's · ' : ''}
-              {hint}
-            </small>
+            <small>{hint}</small>
           </span>
         </button>
         {mark(item)}
-        {like?.(key(item), title(item), 'cf-like')}
+        {markers(item, format.kind)}
       </article>
     );
   };
   const isTour = tour(current);
+  const currentFormat = feedFormat(current);
   const currentClip = isTour ? templateClips(current.recipe.id)[0] : undefined;
   const direct = isTour && canGenerate && canFilmContinuous(current.recipe);
   const at = active ? tours.findIndex((t) => t.key === active.key) : -1;
@@ -357,33 +344,19 @@ export function CinemaFeed({
           className="cf-hero"
           key={key(current)}
           aria-label={'Watch ' + title(current)}
+          aria-description={currentFormat.description}
           onClick={() => openItem(current)}
         >
           <img src={cover(current)} alt="" />
           {isTour && <Preview cache={cache} card={current} enabled={moving} feature />}
         </button>
-        <div className="cf-label">
-          {isTour ? (
-            <>
-              <span>
-                <Play size={13} />
-                {currentClip?.loop ? '30s loop' : 'Reel'}
-              </span>
-              <VideoBetaPill />
-            </>
-          ) : (
-            <span>
-              <Square size={12} /> {current.format === 'post' ? 'Post' : current.format}
-            </span>
-          )}
-        </div>
+        {markers(current, currentFormat.kind, true)}
         <div className="cf-corner">
           {mark(current)}
           <button aria-label="Open full screen" onClick={() => openItem(current)}>
             <Expand size={16} />
           </button>
         </div>
-        {like?.(key(current), title(current), 'cf-like')}
         <div className="cf-info">
           <div className="cf-name" key={key(current)}>
             <small>{isTour ? current.tag : current.group}</small>
@@ -438,15 +411,20 @@ export function CinemaFeed({
             }}
           >
             <div key={pos}>
-              {next.map((item) => (
-                <button key={key(item)} aria-label={'Open ' + title(item)} onClick={() => openItem(item)}>
-                  <img alt="" src={cover(item)} />
-                  <span>
-                    {tour(item) ? <Play /> : <Square />}
-                    {tour(item) ? 'Reel' : item.format === 'post' ? 'Post' : item.format}
-                  </span>
-                </button>
-              ))}
+              {next.map((item) => {
+                const format = feedFormat(item);
+                return (
+                  <button
+                    key={key(item)}
+                    aria-label={'Open ' + title(item)}
+                    aria-description={format.description}
+                    onClick={() => openItem(item)}
+                  >
+                    <img alt="" src={cover(item)} />
+                    <FeedFormatIcon kind={format.kind} />
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

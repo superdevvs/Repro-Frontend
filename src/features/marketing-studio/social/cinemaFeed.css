@@ -66,15 +66,12 @@
 .cf-label,
 .cf-corner,
 .cf-info,
-.cf-kind,
 .cf-item .cf-bookmark,
 .cf-print {
   position: absolute;
   z-index: 1;
 }
-.cf-label,
 .cf-corner,
-.cf-label > span:first-child,
 .cf-kind,
 .cf-corner button,
 .cf-item .cf-bookmark,
@@ -84,23 +81,27 @@
 .cf-studio,
 .cf-tools,
 .cf-tools form,
-.cf-tools button,
-.cf-queue span {
+.cf-tools button {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
 }
-.cf-label,
-.cf-corner {
-  top: 4cqw;
-  height: 36px;
-}
 .cf-label {
-  left: 4cqw;
+  display: grid;
+  grid-template-columns: var(--format-size) auto;
+  place-items: center;
+  gap: 1px 7px;
   pointer-events: none;
 }
-.cf-label > span:first-child,
+.cf-feature .cf-label,
+.cf-corner {
+  top: 4cqw;
+}
+.cf-feature .cf-label {
+  --format-size: 35px;
+  left: 4cqw;
+}
 .cf-kind,
 .cf-corner button,
 .cf-next button {
@@ -108,12 +109,22 @@
   background: #0b0b0f88;
   backdrop-filter: blur(12px);
 }
-.cf-label > span:first-child,
 .cf-kind {
-  height: 27px;
-  padding: 0 10px;
-  font-size: 11.5px;
-  font-weight: 550;
+  width: var(--format-size);
+  height: var(--format-size);
+  color: white;
+}
+.cf-kind svg {
+  width: 60%;
+  height: 60%;
+}
+.cf-label .cf-like {
+  --like-edge: rgb(11 12 21 / .76);
+  --like-icon: 32px;
+  --like-size: 11px;
+  --like-height: 44px;
+  grid-area: 2 / 1;
+  pointer-events: auto;
 }
 .cf-label .studio-video-beta {
   background: #ead7ff;
@@ -214,19 +225,17 @@
   flex: 0 0 19.4cqw;
   height: min(24cqw, 14.4cqh);
 }
-.cf-queue span {
+.cf-queue .cf-kind {
+  --format-size: clamp(20px, 5.8cqw, 26px);
   position: absolute;
-  inset: 40% 0 0;
-  justify-content: flex-start;
-  align-items: end;
-  padding: 0 0 7px 8px;
-  background: linear-gradient(transparent, #070609bf);
-  font-size: 10px;
-  gap: 4px;
+  left: 5px;
+  bottom: 5px;
+  background: #0b0b0f99;
+  backdrop-filter: none;
 }
-.cf-queue span svg {
-  width: 11px;
-  height: 14px;
+.cf-queue .cf-kind svg {
+  width: 68%;
+  height: 68%;
 }
 .cf-browse {
   position: relative;
@@ -253,19 +262,22 @@
 .cf-invite {
   background: #f3ebd8;
 }
-.cf-kind {
-  top: 11px;
-  left: 11px;
-  text-transform: capitalize;
+.cf-item .cf-label,
+.cf-item .cf-bookmark {
+  --format-size: 31px;
+  --card-inset: 10px;
+  top: var(--card-inset);
+}
+.cf-item .cf-label {
+  left: var(--card-inset);
 }
 .cf-item .cf-bookmark {
-  right: 10px;
-  top: 10px;
+  right: var(--card-inset);
   border-radius: 32px;
   background: white;
   color: #16251f;
-  width: 31px;
-  height: 31px;
+  width: var(--format-size);
+  height: var(--format-size);
 }
 .cf-feed .cf-bookmark[aria-pressed='true'] {
   background: var(--desk-accent);
@@ -489,18 +501,10 @@
   .cf-tools form {
     width: min(71vw, 335px);
   }
-  .cf-kind {
-    left: 7px;
-    top: 8px;
-    font-size: 10px;
-    height: 24px;
-    padding-inline: 8px;
-  }
+  .cf-item .cf-label,
   .cf-item .cf-bookmark {
-    width: 28px;
-    height: 28px;
-    top: 7px;
-    right: 7px;
+    --format-size: 28px;
+    --card-inset: 8px;
   }
   .cf-name h2 {
     font-size: min(13cqw, 7.5cqh);
@@ -529,7 +533,7 @@
   .cf-hero:after {
     background: linear-gradient(#060511c9, transparent 32%, #0a0a1022 42%, #09080fd4 81%, #09080ff5);
   }
-  .cf-label,
+  .cf-feature .cf-label,
   .cf-corner {
     top: calc(var(--sd-header-height, 60px) + 9px);
   }
@@ -563,48 +567,21 @@
   }
 }
 
-.cf-item > .cf-like,
-.cf-feature > .cf-like {
-  --like-edge: rgb(11 12 21 / .68);
-  position: absolute;
-  z-index: 1;
-  right: 4px;
-  top: 43px;
-}
-.cf-feature > .cf-like {
-  right: calc(4cqw - 4px);
-  top: calc(4cqw + 42px);
-}
 @container (width < 195px) {
-  .cf-item > .cf-like {
-    top: 36px;
-    right: 1px;
+  .cf-item .cf-label,
+  .cf-item .cf-bookmark {
+    --format-size: 28px;
+    --card-inset: 8px;
   }
-}
-@media (max-width: 767px), (max-height: 500px) and (max-width: 1024px) {
-  .cf-feature > .cf-like {
-    top: calc(var(--sd-header-height, 60px) + 51px);
+  .cf-item .cf-like {
+    --like-icon: 29px;
+    --like-size: 10.5px;
   }
 }
 @container (width < 165px) {
-  .cf-item > .cf-like {
-    --like-height: 42px;
-    --like-icon: 35px;
-    --like-size: 11px;
-  }
   .cf-item .cf-print small {
     font-size: 8px;
     line-height: 1.2;
     margin-top: 3cqw;
-  }
-  .cf-item .cf-kind {
-    gap: 3px;
-    padding-inline: 6px;
-    max-width: calc(100% - 48px);
-    font-size: 9px;
-    line-height: 1.15;
-  }
-  .cf-kind svg {
-    flex: none;
   }
 }

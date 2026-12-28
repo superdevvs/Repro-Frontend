@@ -1,3 +1,4 @@
+import { duration } from '../reels/reelModel';
 import { reelBookmarkId } from '../reels/reelBookmarks';
 import { allVerticalCards, templateClips, verticalById, type VerticalCard } from '../reels/verticals';
 import { ideas, samplePhoto, type SocialIdea } from './templateArt';
@@ -8,6 +9,20 @@ export const key = (item: Entry) => (tour(item) ? reelBookmarkId(item.key) : ite
 export const title = (item: Entry) => (tour(item) ? item.recipe.name : item.pages[0].headline);
 export const cover = (item: Entry) => (tour(item) ? item.cover : samplePhoto(item.pages[0].asset)?.url);
 export const playable = (item: Entry) => tour(item) && templateClips(item.recipe.id).length > 0;
+
+export type FeedKind = SocialIdea['format'] | 'reel' | 'preview';
+const artworkLabels = { post: 'Post', carousel: 'Carousel', story: 'Story' };
+
+export function feedFormat(item: Entry): { kind: FeedKind; description: string } {
+  if (!tour(item)) return { kind: item.format, description: artworkLabels[item.format] };
+
+  const clip = templateClips(item.recipe.id)[0];
+  const seconds = Math.round(duration(item.recipe));
+  return {
+    kind: clip ? 'reel' : 'preview',
+    description: `Reel, ${seconds}s${clip?.loop ? ' loop' : ''}${clip ? '' : ', photo preview'}`,
+  };
+}
 
 const picks = (...ids: (number | string)[]) =>
   ids.flatMap((id): Entry[] => {

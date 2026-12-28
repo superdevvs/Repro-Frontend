@@ -101,6 +101,33 @@ it('uses the viewer for visitors, pauses on preview, and opens a photo post with
   press('Use post');
   expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'p09' }));
 });
+it('uses distinct icon-only formats on the spotlight, wall and Up next strip', () => {
+  const { container } = setup();
+  const post = screen.getByRole('button', { name: 'Preview Open house' });
+  const reel = screen.getByRole('button', { name: 'Preview Thread the Arch' });
+  expect(post).toHaveAttribute('aria-description', 'Post');
+  expect(reel).toHaveAttribute('aria-description', 'Reel, 30s');
+  const icon = (button: Element) => button.parentElement!.querySelector('.cf-label .cf-kind svg')!;
+  expect(icon(post)).toBeInTheDocument();
+  expect(icon(reel)).toBeInTheDocument();
+  expect(icon(post).isEqualNode(icon(reel))).toBe(false);
+  expect(icon(screen.getByRole('button', { name: 'Watch One Last Light' })).isEqualNode(icon(reel))).toBe(true);
+  const queue = container.querySelectorAll('.cf-queue button');
+  expect(queue).toHaveLength(5);
+  for (const button of queue) {
+    expect(button).toHaveAttribute('aria-description');
+    expect(button).toHaveTextContent(/^$/);
+    expect(button.querySelector('.cf-kind svg')).toBeInTheDocument();
+  }
+  for (const badge of container.querySelectorAll('.cf-kind')) {
+    expect(badge).toHaveTextContent(/^$/);
+    expect(badge).toHaveAttribute('aria-hidden', 'true');
+  }
+  press('Next feature');
+  press('Next feature');
+  const featured = screen.getByRole('button', { name: 'Watch Open house' });
+  expect(icon(featured).isEqualNode(icon(post))).toBe(true);
+});
 it('fades the hovered card after 3 seconds and respects pause', async () => {
   const app = setup();
   const card = screen.getByRole('button', { name: 'Preview Thread the Arch' });
@@ -147,7 +174,10 @@ it('keeps the editor available without a generation link if only clip creation i
 it('keeps the original saved Step inside bookmark and the 30 second classic', () => {
   setup(true, undefined, ['private-tour']);
   press('Saved');
-  expect(screen.getByRole('button', { name: 'Preview Step inside' })).toHaveTextContent('30s');
+  expect(screen.getByRole('button', { name: 'Preview Step inside' })).toHaveAttribute(
+    'aria-description',
+    expect.stringContaining('30s'),
+  );
   press('Save Step inside');
   expect(favorite).toHaveBeenCalledWith('private-tour');
 });
@@ -155,7 +185,8 @@ it('labels Milo as a loop and downloads only its muted story on hover', async ()
   setup(true, undefined, ['reel-1003']);
   press('Saved');
   const card = screen.getByRole('button', { name: 'Preview Milo Gets a Vote' });
-  expect(card).toHaveTextContent('30s loop');
+  expect(card).toHaveAttribute('aria-description', 'Reel, 30s loop');
+  expect(card).not.toHaveTextContent('30s loop');
   const [story] = templateClips(1003);
   fireEvent(card, Object.assign(new MouseEvent('pointerover', { bubbles: true }), { pointerType: 'mouse' }));
   await act(async () => {
