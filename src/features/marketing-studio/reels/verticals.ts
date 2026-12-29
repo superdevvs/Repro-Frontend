@@ -139,12 +139,12 @@ export const hasCaptionPair = (clips: ReviewedFilm[]) =>
 const guidedRoutes: Record<number, { brief: string; check: string; captions: Record<number, string> }> = {
   1111: {
     brief: 'Find the kitchen before the camera does, then race upstairs for the view.',
-    check: 'Follow each doorway on one route. Change floors only on the stairs.',
+    check: 'Follow each doorway on one route. Follow the actual stair rail from foot to landing. Let the upstairs view open only at the last step.',
     captions: { 0: 'Can you find the kitchen first?', 3: 'Race you upstairs.', 5: 'You win the view.' },
   },
   1114: {
     brief: 'A trip around the pool house starts and ends at the water. Can you find the second way out?',
-    check: 'Confirm that the lounge and bedroom open onto different parts of the same pool.',
+    check: 'Confirm that the lounge and bedroom open onto different parts of the same pool. Keep the water on one bearing and give each doorway a distinctive frame edge.',
     captions: { 0: 'Can you find the other way out?', 1: 'Let’s try the living room first.' },
   },
 };

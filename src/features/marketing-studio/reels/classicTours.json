@@ -3,7 +3,7 @@
     "id": 0,
     "orderId": 1089,
     "description": "Your first minute with the keys, squeezed into thirty seconds. The tour ends by turning back toward the next person through the door.",
-    "check": "Use an open entrance and a connected route to the brightest gathering spot. Keep the same time of day and a natural walking height.",
+    "check": "Use an open entrance and a connected route to the brightest gathering spot. Keep the same time of day and a natural walking height. Lead with the handle reflection. Circle the last seat to look toward the person who might arrive next.",
     "beats": [
       {
         "asset": "frontPorch",
@@ -53,7 +53,7 @@
     "id": 1,
     "orderId": 1090,
     "description": "Imagine the first evening in an empty living room. One small change at a time turns it into a reading nook.",
-    "check": "Virtual staging concept. Choose empty views of the same room, keeping doors and windows registered. Furnishings are illustrative. Each piece stays once placed. Keep paths clear.",
+    "check": "Virtual staging concept. Choose empty views of the same room, keeping doors and windows registered. Furnishings are illustrative. Each piece stays once placed. Keep paths clear. Let each item enter visibly from an edge. Keep the floor seams and doorway registered under the new shadows.",
     "beats": [
       {
         "asset": "living",
@@ -103,7 +103,7 @@
     "id": 2,
     "orderId": 1091,
     "description": "Follow the last patch of sunlight until the windows become the brightest part of the house.",
-    "check": "Use the same front elevation. Hold rooflines, landscaping and window spacing fixed. Twilight advances steadily and only existing fixtures light up.",
+    "check": "Use the same front elevation. Hold rooflines, landscaping and window spacing fixed. Twilight advances steadily and only existing fixtures light up. Keep a high window as a landmark. Bring the porch on first, then the room above.",
     "beats": [
       {
         "asset": "facade",
@@ -153,7 +153,7 @@
     "id": 3,
     "orderId": 1092,
     "description": "An aerial arrival gets lower and lower until a small visitor waiting at the door takes over the frame.",
-    "check": "Use an unobstructed aerial descent on the entry side and real street, garden and door views. One small sparrow remains perched beside the entrance with a believable contact shadow.",
+    "check": "Use an unobstructed aerial descent on the entry side and real street, garden and door views. One small sparrow remains perched beside the entrance with a believable contact shadow. Let a tiny head tilt give away the perched sparrow. Brake before the step.",
     "beats": [
       {
         "asset": "aerial",
@@ -203,7 +203,7 @@
     "id": 4,
     "orderId": 1093,
     "description": "Two connected spaces compete for the best seat in the house. Choose a side from the shared doorway.",
-    "check": "Use two adjacent sitting areas with real sightlines. Show option A and B sequentially from the same threshold. Keep both rooms at a common scale.",
+    "check": "Use two adjacent sitting areas with real sightlines. Show option A and B sequentially from the same threshold. Keep both rooms at a common scale. Use the same doorpost to compare both seats. End with the two choices on opposite sides of the frame.",
     "beats": [
       {
         "asset": "foyer",
@@ -253,7 +253,7 @@
     "id": 5,
     "orderId": 1094,
     "description": "Take a sound-led walk through a quiet home. A few small sounds lead the way to a favorite window.",
-    "check": "Use connected rooms and a window looking outside. Keep a quiet bed of natural room tone, soft footsteps and spatially consistent outdoor sound. No added dialogue.",
+    "check": "Use connected rooms and a window looking outside. Keep a quiet bed of natural room tone, soft footsteps and spatially consistent outdoor sound. No added dialogue. Let the sound of the exterior arrive before the window comes into focus.",
     "beats": [
       {
         "asset": "foyer",
@@ -303,7 +303,7 @@
     "id": 6,
     "orderId": 1095,
     "description": "An architectural sketch fills in one line at a time before the finished facade takes its place.",
-    "check": "Illustrative build concept only. Match a single real facade from one camera axis. Use temporary fine linework over the photograph, never reconstruct unseen floors or change the building.",
+    "check": "Illustrative build concept only. Match a single real facade from one camera axis. Use temporary fine linework over the photograph, never reconstruct unseen floors or change the building. Keep the fine graphite stroke on existing corners and remove its last trace before the finish.",
     "beats": [
       {
         "asset": "facade",
@@ -353,7 +353,7 @@
     "id": 7,
     "orderId": 1096,
     "description": "Three visual clues invite a price guess before the viewer checks the active listing.",
-    "check": "Use verified listing photos of one home. Keep numbers and valuations out of the image. The editor can add an approved current asking price to the closing caption.",
+    "check": "Use verified listing photos of one home. Keep numbers and valuations out of the image. The editor can add an approved current asking price to the closing caption. Keep the best view just outside the frame until the dining turn. Leave pricing to the verified listing.",
     "beats": [
       {
         "asset": "facade",
@@ -403,7 +403,7 @@
     "id": 8,
     "orderId": 1097,
     "description": "A small dog conducts a very serious inspection and eventually chooses a sunny patch for a nap.",
-    "check": "One small wiry brown terrier with a white chest and plain blue collar. Keep four paws planted in sequence, a consistent shadow and natural ears. Follow real open doorways on one level.",
+    "check": "One small wiry brown terrier with a white chest and plain blue collar. Keep four paws planted in sequence, a consistent shadow and natural ears. Follow real open doorways on one level. Follow at shoulder height with four distinct paw contacts. Sink gently as the terrier curls up.",
     "beats": [
       {
         "asset": "frontPorch",
@@ -437,7 +437,7 @@
         "asset": "dining",
         "motion": "Lower",
         "caption": "One more important test.",
-        "shot": "Stay at paw height as the dog trots toward a patch of light beside the dining area.",
+        "shot": "Stay at paw height as the dog walks briskly toward a patch of light beside the dining area.",
         "sec": 5
       },
       {
@@ -453,7 +453,7 @@
     "id": 9,
     "orderId": 1098,
     "description": "A viewer asks whether the kitchen feels connected to the rest of the house. Answer with one uninterrupted walk.",
-    "check": "Use the actual route from the living space to the kitchen. Show walls and thresholds honestly. Avoid implying an open layout or a sightline that the photos do not support.",
+    "check": "Use the actual route from the living space to the kitchen. Show walls and thresholds honestly. Avoid implying an open layout or a sightline that the photos do not support. Track each actual step between sofa and counter. Let a wall occlude the source when the path turns.",
     "beats": [
       {
         "asset": "living",
@@ -503,7 +503,7 @@
     "id": 10,
     "orderId": 1199,
     "description": "A rhythm challenge filmed in one movement. Real steps and a run of repeating edges provide the beat.",
-    "check": "Use repeating physical lines in one connected space. Each visual accent comes from a foreground edge passing the lens. Use natural footsteps and room sound only.",
+    "check": "Use repeating physical lines in one connected space. Each visual accent comes from a foreground edge passing the lens. Use natural footsteps and room sound only. Let a clear footfall restart the move. Curve around the counter and pass the chairs from the opposite side.",
     "beats": [
       {
         "asset": "foyer",
@@ -542,9 +542,9 @@
       },
       {
         "asset": "dining",
-        "motion": "Ease back",
+        "motion": "Arc forward",
         "caption": "And back on your feet.",
-        "shot": "Restart the movement on one clear footfall and glide past the same chairs in reverse order, ending on the doorway.",
+        "shot": "On one clear footfall, turn around the end of the counter. Follow the opposite side of the dining chairs to frame the doorway.",
         "sec": 6
       }
     ]
@@ -553,7 +553,7 @@
     "id": 11,
     "orderId": 1200,
     "description": "A personal open-house invitation that ends with the viewer standing inside the front door.",
-    "check": "Use daylight exterior and connected interior photographs. The editor can add a verified event date and time to the closing caption. Do not infer availability, stage a crowd or show invented signage.",
+    "check": "Use daylight exterior and connected interior photographs. The editor can add a verified event date and time to the closing caption. Do not infer availability, stage a crowd or show invented signage. Loop through the main space to the inside of the entrance. Pivot to frame the room a guest would walk into.",
     "beats": [
       {
         "asset": "facade",
