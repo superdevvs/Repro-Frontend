@@ -249,7 +249,9 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
     id: 'private-tour',
     title: 'Step inside',
     label: 'A private tour',
-    href: canRemix ? reelRoute(0, selectedListing, { generate: canGenerate }) : path('vertical-videos'),
+    href: canRemix
+      ? reelRoute(0, selectedListing, { film: templateClips(0)[0]?.sha256, generate: canGenerate })
+      : path('vertical-videos'),
     action: canRemix ? action : undefined,
   };
   const featuredTour = {

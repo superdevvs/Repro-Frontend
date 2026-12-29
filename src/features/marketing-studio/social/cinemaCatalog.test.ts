@@ -19,12 +19,12 @@ describe('Cinema catalog', () => {
     expect(cinemaCatalog([...artwork, extra]).wall.map(key)).toEqual(wall.map(key));
   });
 
-  it('mixes the full catalog, with playable films in the hero and photo previews still in the wall', () => {
+  it('mixes the full catalog with playable films in the hero and any remaining photo previews in the wall', () => {
     for (let start = 19; start + 24 <= wall.length; start += 24) {
       const formats = wall
         .slice(start, start + 24)
         .map((item) => (!tour(item) ? item.format : playable(item) ? 'film' : 'photo'));
-      expect(new Set(formats)).toEqual(new Set(['film', 'photo', 'post', 'story', 'carousel']));
+      expect(formats).toEqual(expect.arrayContaining(['film', 'post', 'story', 'carousel']));
     }
     const heroFilms = featured.filter(tour);
     expect(heroFilms).toHaveLength(allVerticalCards.filter((c) => templateClips(c.recipe.id).length).length);
@@ -34,7 +34,7 @@ describe('Cinema catalog', () => {
 
   it('distinguishes photos, slides, stories and still-only tours from playable Reels', () => {
     expect(new Set(wall.map((item) => feedFormat(item).kind))).toEqual(
-      new Set(['post', 'story', 'carousel', 'reel', 'preview']),
+      new Set(['post', 'story', 'carousel', 'reel', ...(tours.some(item => !playable(item)) ? ['preview'] : [])]),
     );
     for (const item of wall) {
       const format = feedFormat(item);
@@ -50,6 +50,10 @@ describe('Cinema catalog', () => {
       const clips = templateClips(recipe.id);
       if (!loops.includes(recipe.id)) {
         expect(clips).toEqual(previewFilms(recipe.id));
+        for (const clip of clips) {
+          expect(clip.loop).toBeFalsy();
+          expect(filmCard(recipe.id, clip.sha256)?.recipe.showText !== false).toBe(!clip.clean);
+        }
         continue;
       }
       const [story, clean, ...previous] = clips;

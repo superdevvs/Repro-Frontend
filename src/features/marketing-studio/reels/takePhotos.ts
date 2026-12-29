@@ -60,6 +60,24 @@ export function matchesRoom(shot: Shot, photo: V4Media) {
   return named(shot, photo) || (!!room && photoRoom(photo.name) === room);
 }
 
+// A balcony and a deck are related choices, but the deck is a stronger
+// reference when the camera is meant to step out onto a deck.
+export function namesRequestedRoom(shot: Shot, photo: V4Media) {
+  if (!shot.room) return false;
+  const room = photoWords(shot.room);
+  return !!room && (' ' + photoWords(photo.name) + ' ').includes(' ' + room + ' ');
+}
+
+export function roomMismatch(shot: Shot, photo: V4Media) {
+  const expected = photoRoom(shot.room ?? '');
+  const actual = photoRoom(photo.name);
+  if (!expected || !actual || expected === actual || named(shot, photo) || namesRequestedRoom(shot, photo))
+    return;
+  // A time-of-day label is not evidence of a room mismatch.
+  if (expected === 'dusk' || actual === 'dusk') return;
+  return 'Check this photo for the ' + shot.room + ' scene. Its filename suggests ' + actual + '.';
+}
+
 export function matchPhotos(shots: Shot[], photos: V4Media[], reuseNamed = false, loop = false) {
   if (reuseNamed) {
     if (!photos.length || new Set(photos.map((p) => p.shootId || 'upload')).size !== 1) return [];
@@ -71,7 +89,7 @@ export function matchPhotos(shots: Shot[], photos: V4Media[], reuseNamed = false
       const exact = photos.find((p) => named(shot, p));
       // On a loop prefer the named location (e.g. deck) over an alias (e.g. balcony).
       const rank = (photo: V4Media) => {
-        const specific = loop && shot.room && photoWords(photo.name).split(' ').includes(shot.room);
+        const specific = loop && namesRequestedRoom(shot, photo);
         return (used.get(photo.id) ?? 0) * 2 - (specific ? 1 : 0);
       };
       const match = exact ?? photos.filter((p) => matchesRoom(shot, p)).sort((a, b) => rank(a) - rank(b))[0];

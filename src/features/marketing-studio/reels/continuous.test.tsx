@@ -21,6 +21,7 @@ import { continuesTake, duration, sourceWindow, startAt, validRecipe } from './r
 import { reelDisclosure } from './reelDisclosure';
 import { matchPhotos, shootPhoto } from './takePhotos';
 import { Takes } from './Takes';
+import reviewed from './reviewedFilms.json';
 import { allVerticalCards, classicCards, defaultHost, editorTemplateId, filmCard, orderTemplateId, previewFilms, templateClips, verticalById, verticalCards } from './verticals';
 
 vi.mock('@/services/api', () => ({ apiClient: {} }));
@@ -104,10 +105,11 @@ afterEach(() => {
 });
 
 it('makes one native 30s order for every reviewed film and keeps its exact editable windows and sound', () => {
-  const films = verticalCards.flatMap(({ recipe }) =>
+  const films = allVerticalCards.flatMap(({ recipe }) =>
     previewFilms(recipe.id).map((f) => filmCard(recipe.id, f.sha256)),
   );
-  expect(films).toHaveLength(125);
+  expect(films).toHaveLength(Object.values(reviewed).flat().length);
+  expect(films.length).toBeGreaterThanOrEqual(125);
   for (const { recipe, propertyCheck } of films) {
     expect(canFilmContinuous(recipe)).toBe(true);
     const timeline = continuousTimeline(
@@ -123,10 +125,11 @@ it('makes one native 30s order for every reviewed film and keeps its exact edita
     expect(timeline).toMatchObject({
       format: 'portrait',
       resolution: '720p',
-      continuousReel: { templateId: recipe.id },
+      continuousReel: { templateId: orderTemplateId(recipe.id) },
     });
     expect(timeline.variants[0].clips.map((c) => c.duration)).toEqual(recipe.shots.map((s) => s.sec));
     const result = importMaster(recipe, completedMaster(job(timeline, 'completed')));
+    expect(result.showText).toBe(recipe.showText !== false);
     expect(validRecipe(result)).toBe(true);
     expect(duration(result)).toBe(30);
     expect(new Set(result.shots.map((s) => s.source.id)).size).toBe(1);
@@ -141,6 +144,25 @@ it('makes one native 30s order for every reviewed film and keeps its exact edita
       expect(continuesTake(result.shots, i)).toBe(i > 0);
     });
     expect(JSON.stringify(result)).not.toContain('private-');
+  }
+});
+
+it('keeps caption state in the approved order and restores clean takes from a different project', () => {
+  for (const {recipe} of allVerticalCards.filter(({recipe}) => !recipe.loop)) {
+    const order = continuousTimeline(
+      { ...recipe, showText: false }, media.slice(0, recipe.shots.length),
+      recipe.shots.map((s) => s.motion), defaultHost(recipe.id),
+      needsFloorplan(recipe.id) ? floorplan : undefined,
+    );
+    expect(order.continuousReel.hideCaptions).toBe(true);
+    expect(order.continuousReel.loop).toBeUndefined();
+    const changed = structuredClone(order);
+    delete changed.continuousReel.hideCaptions;
+    expect(sameContinuousOrder(order, changed)).toBe(false);
+    const restored = importMaster(palm, completedMaster(job(order, 'completed')));
+    expect(restored).toMatchObject({ id: recipe.id, showText: false });
+    expect(restored.shots.map((shot) => shot.line)).toEqual(recipe.shots.map((shot) => shot.line));
+    expect(importMaster(restored, completedMaster(job(changed, 'completed'))).showText).toBe(true);
   }
 });
 
@@ -166,9 +188,12 @@ it('keeps drafts on their original IDs and recovers all 200 approved masters, ev
 });
 
 // Opt in to the cross-repository backend test. These fixtures contain only fake file IDs.
-const exportPath = process.env.STUDIO_TEST_CONTINUOUS_ORDERS;
-if (exportPath)
-  it('exports the complete set of canonical continuous orders for server validation', () => {
+for (const [edition, exportPath] of [
+  ['story', process.env.STUDIO_TEST_CONTINUOUS_ORDERS],
+  ['clean', process.env.STUDIO_TEST_CONTINUOUS_CLEAN_ORDERS],
+] as const) {
+  if (!exportPath) continue;
+  it('exports the complete set of ' + edition + ' continuous orders for server validation', () => {
     expect(isAbsolute(exportPath) && exportPath.endsWith('.json')).toBe(true);
     const cards = allVerticalCards.filter(({ recipe }) => canFilmContinuous(recipe));
     expect(cards).toHaveLength(200);
@@ -177,7 +202,7 @@ if (exportPath)
       const selection = media.slice(0, recipe.shots.length);
       selection[selection.length - 1] = recipe.loop ? selection[0] : selection.at(-2);
       return continuousTimeline(
-        recipe,
+        edition === 'clean' ? { ...recipe, showText: false } : recipe,
         selection,
         recipe.shots.map((s) => s.motion),
         defaultHost(recipe.id),
@@ -187,6 +212,7 @@ if (exportPath)
     });
     writeFileSync(exportPath, JSON.stringify(orders, null, 2), { flag: 'wx' });
   });
+}
 
 it('uses the selected crocodile plan, never mixes shoots, and declines changes after approval', () => {
   expect(citrus.shots[5].line).toMatch(/waterbed/);

@@ -106,7 +106,8 @@ export function continuousTimeline(
       templateId: orderTemplateId(recipe.id),
       title: recipe.name.trim(),
       beats,
-      ...(recipe.loop && { loop: true, ...(recipe.showText === false && { hideCaptions: true }) }),
+      ...(recipe.loop && { loop: true }),
+      ...(recipe.showText === false && { hideCaptions: true }),
       ...(direction && { direction }),
       ...(floorplan && { floorplanMediaId: 'file:' + floorplan.fileId }),
     },
@@ -204,7 +205,7 @@ export function importMaster(recipe: Recipe, { source, plan, directions }: Maste
     floorplan: undefined,
     name: plan.title,
     loop: plan.loop,
-    ...(plan.loop && { showText: !plan.hideCaptions }),
+    showText: !plan.hideCaptions,
     shots: plan.beats.map((beat, i) => ({
       ...base.shots[Math.min(i, base.shots.length - 1)],
       sec: beat.seconds,

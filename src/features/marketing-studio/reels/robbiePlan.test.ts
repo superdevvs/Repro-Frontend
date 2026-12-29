@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { workspaceSources } from '@/services/studioWorkspaceService';
 import type { StudioMediaItem } from '../media/types';
 import { suggestPhotos, directScene } from './robbiePlan';
-import { shootPhoto } from './takePhotos';
+import { roomMismatch, shootPhoto } from './takePhotos';
 import { selectedPhotos, prepareMedia, selectionIssue } from './useRemixPlan';
 import { allVerticalCards, defaultHost, filmCard } from './verticals';
 
@@ -56,6 +56,19 @@ it('prioritizes clean, distinct views, then changes the order without losing req
   expect(second[3]).toBe(photos[6]);
   expect(second[6]).toBe(photos[9]);
   expect(suggestPhotos(shots, [photos[0], { ...photos[1], shootId: 1 }], quality)).toEqual([]);
+});
+
+it('reserves a named deck for its own scene and calls out clear filename conflicts', () => {
+  const photos = ['Deck east.jpg', 'Balcony wide.jpg', 'Living Room.jpg'].map(
+    (name, i) => shootPhoto({ ...items[i], name }),
+  );
+  const shots = ['terrace', 'deck', 'living'].map((room) => ({...recipe.shots[0], room}));
+  const route = suggestPhotos(shots, photos, new Map());
+  expect(route.map((item) => item.name)).toEqual(['Balcony wide.jpg', 'Deck east.jpg', 'Living Room.jpg']);
+  expect(roomMismatch(shots[0], route[0])).toBeUndefined();
+  expect(roomMismatch(shots[2], route[1])).toContain('living scene');
+  expect(roomMismatch(shots[2], shootPhoto(items[0]))).toBeUndefined();
+  expect(roomMismatch(shots[2], { ...photos[2], name: 'Twilight.jpg' })).toBeUndefined();
 });
 
 it('ranks loop photos without consuming a required room or dropping the return', () => {
@@ -120,13 +133,19 @@ it('preserves required template actions, captions and presenter replacements in 
       const alternate = directScene(recipe, i, photo, 1, host);
       expect(alternate.prompt.length, recipe.name).toBeLessThanOrEqual(300);
       expect(alternate.prompt.trim()).not.toBe('');
-      if ([1, 1042, 1122, 1125].includes(recipe.id))
-        expect(alternate.prompt).toContain(shot.motion.slice(shot.motion.indexOf('. ') + 2));
+      if (recipe.id !== 1015) expect(alternate.prompt, recipe.name).toContain(shot.motion);
     }
   }
   const replacement = directScene(filmCard(1005).recipe, 0, photo, 1, { mode: 'female' });
   expect(replacement.prompt).toContain('presenter welcomes');
   expect(replacement.prompt).not.toMatch(/Gus/);
+});
+
+it('retains a custom camera cue on Golden Hour even with an unnamed reference', () => {
+  const motion = 'Track left around the island. Ease past the stools.';
+  const custom = { ...recipe, shots: [{ ...recipe.shots[0], motion }, ...recipe.shots.slice(1)] };
+  for (const variation of [0, 1, 2, 3])
+    expect(directScene(custom, 0, shootPhoto(items[0]), variation).prompt).toContain(motion);
 });
 
 it('defers local files until review and resolves only used photos once, including repeats', async () => {

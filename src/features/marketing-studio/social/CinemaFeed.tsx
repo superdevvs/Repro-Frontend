@@ -22,7 +22,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { LISTING_STUDIO_CLIENT_PATH } from '@/config/listingStudio';
 import { briefKey, useReelBrief } from '../reels/reelBriefDraft';
 import { reelRoute } from '../reels/reelRoute';
-import { templateClips, type VerticalCard } from '../reels/verticals';
+import { orderTemplateId, templateClips, type VerticalCard } from '../reels/verticals';
 import { useReelAvailability } from '../reels/useReelAvailability';
 import { ideas, type SocialIdea } from './templateArt';
 import { cinemaCatalog, cover, feedFormat, key, title, tour, type Entry } from './cinemaCatalog';
@@ -82,7 +82,7 @@ function Preview({
     async function load(v: HTMLVideoElement, digest: string) {
       try {
         const blob =
-          cache.get(token) ?? (await studioVideoService.reelPreview(id, digest, controller.signal));
+          cache.get(token) ?? (await studioVideoService.reelPreview(orderTemplateId(id), digest, controller.signal));
         if (controller.signal.aborted) return;
         if (blob.size <= 24 * 1024 * 1024) {
           if (cache.size >= 6 && !cache.has(token)) cache.delete(cache.keys().next().value!);

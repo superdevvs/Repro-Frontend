@@ -2,7 +2,7 @@ import type { V4Media } from '@/components/studio/v4/types';
 import type { VideoHost } from '@/features/studio-video/types';
 import type { Recipe, Shot } from './reelModel';
 import { similarPhotos, type PhotoQuality } from './photoQuality';
-import { matchesRoom, matchPhotos, photoRoom } from './takePhotos';
+import { matchesRoom, matchPhotos, namesRequestedRoom, photoRoom } from './takePhotos';
 import { presenterMotion, verticalById } from './verticals';
 
 type Scores = ReadonlyMap<string, PhotoQuality>;
@@ -76,14 +76,18 @@ export function suggestPhotos(
     counts.set(photo.id, (counts.get(photo.id) ?? 0) + 1);
     if (room) rooms.add(room);
   };
-  for (const exact of [true, false]) {
+  // Reserve exact labels before general room aliases. A terrace scene must
+  // not take the only deck angle before the later deck scene gets a chance.
+  for (const priority of ['file', 'specific', 'room']) {
     shots.forEach((shot, i) => {
       if (route[i]) return;
       const options = candidates.filter(({ photo }) =>
-        exact ? !!shot.room && shot.room === photo.name.slice(0, 60) : matchesRoom(shot, photo),
+        priority === 'file' ? !!shot.room && shot.room === photo.name.slice(0, 60)
+          : priority === 'specific' ? namesRequestedRoom(shot, photo) && matchesRoom(shot, photo)
+            : matchesRoom(shot, photo),
       );
       if (options.length) pick(i, options);
-      else if (!exact) open.push(i);
+      else if (priority === 'room') open.push(i);
     });
   }
   // Vary which beat gets first choice, so repeated attempts don't just
@@ -132,14 +136,16 @@ export function directScene(
   if (!photo) return { label: shot.room, prompt: authored };
   const room = photoRoom(photo.name);
   const match = matchesRoom(shot, photo);
-  const sunset = recipe.id === 1015 && !host && recipe.category !== 'Robbie remix' && !shot.source;
+  const canonical = verticalById.get(recipe.id)?.recipe.shots[i]?.motion;
+  const sunset = recipe.id === 1015 && !host && recipe.category !== 'Robbie remix' &&
+    !shot.source && authored === canonical;
   if (!variation && (!sunset || match)) return { label: shot.room, prompt: authored };
   const last = i === recipe.shots.length - 1;
-  const moveIndex =
-    i === 0 ? [0, 5, 2][variation % 3] : last ? [7, 3, 0][variation % 3] : 1 + ((i - 1 + variation) % 6);
-  const [name, camera] = moves[moveIndex];
-  const label = name + (room ? ' · ' + room : '');
   if (sunset && !match) {
+    const moveIndex =
+      i === 0 ? [0, 5, 2][variation % 3] : last ? [7, 3, 0][variation % 3] : 1 + ((i - 1 + variation) % 6);
+    const [name, camera] = moves[moveIndex];
+    const label = name + (room ? ' · ' + room : '');
     const story = [
       'Open wide on the last light of day.',
       'Catch a thin line of gold on a visible edge.',
@@ -164,26 +170,33 @@ export function directScene(
     return { label, prompt: scene + ' ' + camera + ' Keep the original layout and objects.' };
   }
 
-  // Replace only a camera cue we can identify from the shipped template.
-  // Custom directions, presenter actions, staging and map guidance are retained.
-  const canonical = verticalById.get(recipe.id)?.recipe.shots[i]?.motion;
-  const drone = authored.startsWith('Stabilized drone. ') ? 'Stabilized drone. ' : '';
-  const replaceCamera = !recipe.loop && !drone && !host && authored === canonical;
-  const action = replaceCamera ? authored.replace(/^[^.]+\. (?=.)/, '') : authored;
-  const framing = [
-    'Start wide and ease into the movement.',
-    'Hold focus on the subject as the frame changes.',
-    'Keep the foreground soft and the far edge sharp.',
-    'Let the light lead the eye across the frame.',
-    'Keep the horizon steady and use a low viewpoint.',
-    'Begin slowly and build to a gentle glide.',
-    'Favor the left third of the frame.',
-    'Ease to a stop and hold the final composition.',
-  ][moveIndex];
-  const cue =
-    recipe.loop && last ? 'Return to the exact opening angle and framing.' : replaceCamera ? camera : framing;
-  const prompt = [cue, name + ' framing.', '']
-    .map((prefix) => (prefix ? prefix + ' ' : '') + action)
+  // The first sentence often carries the route itself (e.g. descend, turn left,
+  // dolly zoom). Vary emphasis and pacing without replacing the camera path.
+  const [emphasis, cue] = recipe.loop && last
+    ? ['Return', 'Return to the exact opening angle and framing.']
+    : i === 0
+      ? [
+          ['Opening detail', 'Keep the opening subject sharp from the first frame.'],
+          ['Slow start', 'Let the opening read before gathering speed.'],
+          ['Depth', 'Separate the first subject from its background.'],
+        ][variation % 3]
+      : last
+        ? [
+            ['Final view', 'Settle gently into the final composition.'],
+            ['Payoff', 'Give the final detail a beat to register.'],
+            ['Soft landing', 'Slow smoothly toward the final frame.'],
+          ][variation % 3]
+        : [
+            ['Continuity', 'Keep a shared landmark visible between views.'],
+            ['Detail', 'Resolve the fine texture on the main subject.'],
+            ['Depth', 'Keep natural parallax between near and distant edges.'],
+            ['Light', 'Preserve detail from highlights into shadow.'],
+            ['Perspective', 'Keep the horizon steady and verticals straight.'],
+            ['Pacing', 'Carry the incoming momentum smoothly into this beat.'],
+            ['Framing', 'Keep the view ahead clear of foreground obstructions.'],
+          ][(i + variation) % 7];
+  const prompt = [cue, emphasis + '.', '']
+    .map((prefix) => (prefix ? prefix + ' ' : '') + authored)
     .find((text) => text.length <= 300);
-  return { label, prompt: prompt ?? authored };
+  return { label: [emphasis, shot.room].filter(Boolean).join(' · '), prompt: prompt ?? authored };
 }

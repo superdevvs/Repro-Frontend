@@ -5,6 +5,7 @@ import type { VideoEffectPreset } from '@/features/studio-video/types';
 import { handFinishedMap, mapNotice } from './continuous';
 import type { Recipe } from './reelModel';
 import { StaffSceneStrip } from './StaffRemix';
+import { roomMismatch } from './takePhotos';
 
 type GuideProps = {
   staff: boolean;
@@ -43,7 +44,7 @@ export function TakeRouteGuide({ staff, templateId, propertyCheck, inspected, av
     <section className="rs-take-note">
       <strong>Continuous tour · 30s · 9:16</strong>
       <p>
-        Follow a connected path through one property. Check the doors, room order and lighting in each photo.
+        Robbie uses filenames to match rooms. Check that each photo leads naturally to the next.
         Repeat a view for close-ups.
       </p>
       {notes}
@@ -111,6 +112,7 @@ export function TakeScenes({
       <div className={staff ? 'rs-staff-scenes' : 'rs-stack'}>
         {indices.map((i, j) => {
           const fx = ai.find((e) => e.slug === selected[i]);
+          const mismatch = continuous && photos[j] && roomMismatch(recipe.shots[i], photos[j]);
           return (
             <div key={i} className="rs-box" hidden={staff && (i !== currentScene || !photos.length)}>
               <div className="rs-row">
@@ -175,6 +177,7 @@ export function TakeScenes({
                   })}
                 </select>
               )}
+              {mismatch && <p className="rs-take-note">{mismatch}</p>}
               {!hasHost && !continuous && (
                 <select
                   disabled={busy}

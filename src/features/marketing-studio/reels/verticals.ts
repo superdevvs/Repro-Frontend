@@ -116,13 +116,23 @@ type Plan = Pick<
 >;
 type ReviewedFilm = {
   loop?: true;
-  clean?: true;
+  clean?: boolean;
   home: string;
   sha256: string;
   plan?: Pick<Plan, 'description' | 'beats' | 'check'>;
 };
+// The editor keeps draft, bookmark and deep link IDs 0–11. Private previews
+// and generated orders share the same permanent 1001–1200 catalog IDs.
+const orderIds = new Map(classics.map(({id, orderId}) => [id, orderId]));
+const savedIds = new Map(classics.map(({id, orderId}) => [orderId, id]));
+export const orderTemplateId = (id: number) => orderIds.get(id) ?? id;
+export const editorTemplateId = (id: number) => savedIds.get(id) ?? id;
 const reviewed: Partial<Record<number, ReviewedFilm[]>> = films;
-export const previewFilms = (id: number) => reviewed[id] ?? [];
+export const previewFilms = (id: number) => reviewed[orderTemplateId(id)] ?? [];
+
+// A Story/Clean pair shares a recording. Different houses and older tours do not.
+export const hasCaptionPair = (clips: ReviewedFilm[]) =>
+  clips[1]?.clean === true && !clips[0].clean && clips[0].loop === clips[1].loop;
 
 // These two example films have a hand-finished route overlay. The generated tour
 // follows the same path with captions that work on the full-frame camera view.
@@ -213,18 +223,6 @@ export function filmCard(id: number, hash?: string | null) {
   return (hash && earlierCards.get(id)?.get(hash)) || verticalById.get(id);
 }
 
-// A previously selected film must keep the script that shipped with it.
-const earlierCards = new Map(plans.map((plan) => {
-  const id = 1000 + plan.id;
-  const loop = approvedLoop(id);
-  const variants = new Map<string, VerticalCard>();
-  for (const film of previewFilms(id)) {
-    if (loop || film.plan) variants.set(film.sha256, asCard({ ...plan, ...film.plan }));
-  }
-  if (loop) variants.set(loop.clean, loopCard(asCard(plan), loop, true));
-  return [id, variants] as const;
-}));
-
 const loopPreviews = new Map<number, ReviewedFilm[]>();
 for (const [key, entry] of Object.entries(loops)) {
   const id = Number(key);
@@ -263,7 +261,18 @@ export const allVerticalCards = [...verticalCards, ...classicCards];
 export const verticalById = new Map(allVerticalCards.map((c) => [c.recipe.id, c]));
 export const classicHeroes = classicPosters;
 export const allRecipes = [...classicCards.map((c) => c.recipe), ...verticalCards.map((c) => c.recipe)];
-const orderIds = new Map(classics.map(({id, orderId}) => [id, orderId]));
-const savedIds = new Map(classics.map(({id, orderId}) => [orderId, id]));
-export const orderTemplateId = (id: number) => orderIds.get(id) ?? id;
-export const editorTemplateId = (id: number) => savedIds.get(id) ?? id;
+
+// A previously selected film must keep the script and caption choice it shipped with.
+const earlierCards = new Map(allVerticalCards.map((card) => {
+  const id = card.recipe.id;
+  const plan = plans.find((item) => item.id + 1000 === id);
+  const loop = approvedLoop(id);
+  const variants = new Map<string, VerticalCard>();
+  for (const film of previewFilms(id)) {
+    const base = plan && (loop || film.plan) ? asCard({ ...plan, ...film.plan }) : card;
+    if (film.clean) variants.set(film.sha256, { ...base, recipe: { ...base.recipe, showText: false } });
+    else if (base !== card) variants.set(film.sha256, base);
+  }
+  if (loop) variants.set(loop.clean, loopCard(card, loop, true));
+  return [id, variants] as const;
+}));

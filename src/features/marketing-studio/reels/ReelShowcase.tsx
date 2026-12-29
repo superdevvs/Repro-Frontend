@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowLeft, ArrowRight, Bookmark, Pause, Play, Repeat2, Volume2, VolumeX, WandSparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { approvedLoop, filmCard, templateClips, type VerticalCard } from './verticals';
+import { approvedLoop, filmCard, hasCaptionPair, orderTemplateId, templateClips, type VerticalCard } from './verticals';
 import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { duration, indexAt, samplePath, sourceKey, stamp, type Recipe } from './reelModel';
@@ -38,9 +38,11 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
   const resume = useRef<Playback>();
   const list = templateClips(initial.recipe.id);
   const clip = list[selected];
+  const versions = hasCaptionPair(list);
+  const paired = selected < 2 && versions;
   const media = failed ? undefined : approvedShowcase(initial.recipe.id, selected);
   // A loop and its older tours need distinct editor links even when generation is locked.
-  const variant = !locked || initial.recipe.loop || clip?.plan ? clip?.sha256 : undefined;
+  const variant = !locked || initial.recipe.loop || clip?.plan || paired ? clip?.sha256 : undefined;
   const card = variant ? (filmCard(initial.recipe.id, variant) ?? initial) : initial;
   const route = base && base + (variant ? '&film=' + variant : '');
   const [opener] = useState(() => document.activeElement);
@@ -55,7 +57,7 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
   function choose(index: number) {
     if (selected === index) return;
     const player = video.current;
-    if (!clip?.loop || !list[index].loop) {
+    if (!paired || index >= 2) {
       resume.current = undefined;
     } else if (player && player.readyState > 0) {
       const { currentTime, paused, muted, volume } = player;
@@ -144,10 +146,11 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
                         type="button"
                         key={sha256}
                         aria-pressed={i === selected}
-                        aria-description={loop ? (clean ? 'Loop without captions' : 'Loop with captions') : undefined}
+                        aria-description={loop ? (clean ? 'Loop without captions' : 'Loop with captions')
+                          : versions && i < 2 ? (clean ? 'No captions' : 'With captions') : undefined}
                         onClick={() => choose(i)}
                       >
-                        {home}
+                        {!loop && versions && i < 2 ? (clean ? 'Clean' : 'Story') : home}
                       </button>
                     ))}
                   </div>
@@ -155,7 +158,7 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
               </div>
               <section className="rs-details">
                 <p className="rs-meta">
-                  {media?.loop ? (media.clean ? 'No captions' : 'With captions') :
+                  {media && paired ? (media.clean ? 'No captions' : 'With captions') :
                     tester ? recipe.shots.length + ' scenes' : story ? 'Story reel' : card.tag}
                   <span>/</span> {duration(recipe)}s template <span>/</span> 9:16
                 </p>
@@ -246,7 +249,7 @@ function Preview({ card, media, video, setFailed, restorePlayback }: PreviewProp
     const controller = new AbortController();
     let url: string | undefined;
     studioVideoService
-      .reelPreview(card.recipe.id, hash, controller.signal)
+      .reelPreview(orderTemplateId(card.recipe.id), hash, controller.signal)
       .then((blob) => {
         if (controller.signal.aborted) return;
         url = URL.createObjectURL(blob);
@@ -356,7 +359,7 @@ function Storyboard({ recipe }: { recipe: Recipe }) {
         alt=""
         className={frames && index === 1 ? 'rs-door' : undefined}
       />
-      {started && (
+      {started && recipe.showText !== false && (
         <div className="rs-caption">
           <span>
             {String(index + 1).padStart(2, '0')} / {shot.room}

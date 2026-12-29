@@ -11,6 +11,14 @@ import { ClassicLikeButton } from './ClassicLikeButton';
 const session = vi.hoisted(() => ({ user: { id: 17, role: 'editing_manager' }, isImpersonating: false }));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => session }));
 vi.mock('@/services/api', () => ({ apiClient: {} }));
+// Exercise both a newly published Classic and the no-film fallback independently of release timing.
+vi.mock('../reels/reviewedFilms.json', async (original) => ({
+  default: {
+    ...(await original<{ default: typeof import('../reels/reviewedFilms.json') }>()).default,
+    1089: [{ home: 'Demo house', sha256: 'a'.repeat(64) }, { home: 'Clean tour', sha256: 'b'.repeat(64), clean: true }],
+    1126: [],
+  },
+}));
 
 const request = vi.spyOn(studioVideoService, 'reelPreview');
 const catalog = vi.spyOn(studioVideoService, 'catalog');
@@ -257,6 +265,21 @@ it.each([['client', false], ['superadmin', true], ['editing_manager', true]] as 
     expect(!!screen.queryByRole('button', { name: /interested/i })).toBe(!impersonating);
   },
 );
+
+it('requests a Classic by private ID and remixes the selected clean edition under the original bookmark', async () => {
+  session.user.role = 'client';
+  vi.setSystemTime(new Date('2027-01-01T05:00:00Z'));
+  open(0);
+  const first = await screen.findByLabelText('Step inside captioned film');
+  expect(request).toHaveBeenCalledWith(1089, 'a'.repeat(64), expect.any(AbortSignal));
+  fireEvent.timeUpdate(first, { target: { currentTime: 7.5 } });
+  fireEvent.click(screen.getByRole('button', { name: 'Clean' }));
+  const clean = await screen.findByLabelText('Step inside clean film') as HTMLVideoElement;
+  fireEvent.loadedMetadata(clean);
+  expect(clean.currentTime).toBe(7.5);
+  expect(request).toHaveBeenCalledWith(1089, 'b'.repeat(64), expect.any(AbortSignal));
+  expect(remix()).toEqual({ template: '0', film: 'b'.repeat(64), listing: 'lane & park', start: 'generate' });
+});
 
 it('uses the real template without substituting a sample when no film exists', async () => {
   open(1126);

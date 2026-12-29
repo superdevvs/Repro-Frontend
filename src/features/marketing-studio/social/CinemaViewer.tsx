@@ -10,7 +10,7 @@ import { canFilmContinuous, needsFloorplan } from '../reels/continuous';
 import { duration } from '../reels/reelModel';
 import { reelRoute } from '../reels/reelRoute';
 import { useReelAvailability } from '../reels/useReelAvailability';
-import { filmCard, templateClips, type VerticalCard } from '../reels/verticals';
+import { filmCard, hasCaptionPair, orderTemplateId, templateClips, type VerticalCard } from '../reels/verticals';
 import './cinemaViewer.css';
 
 type Direction = 1 | -1;
@@ -95,7 +95,8 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
   const id = card.recipe.id;
   const films = templateClips(id);
   const film = films[selected];
-  const { sources, reload } = useFilms(id, user?.id + ':' + !!isImpersonating, film?.sha256);
+  const paired = selected < 2 && hasCaptionPair(films);
+  const { sources, reload } = useFilms(orderTemplateId(id), user?.id + ':' + !!isImpersonating, film?.sha256);
   const source = film ? sources[film.sha256] : null;
   const { recipe, cover } = film ? filmCard(id, film.sha256) ?? card : card;
   const continuous = canFilmContinuous(recipe);
@@ -138,7 +139,7 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
     if (index === selected) return;
     showPeek(false);
     // The captioned and clean versions share a timeline and ambient audio.
-    resumeAt.current = film?.loop && films[index].loop ? video.current?.currentTime ?? elapsed : 0;
+    resumeAt.current = paired && index < 2 ? video.current?.currentTime ?? elapsed : 0;
     seek(resumeAt.current);
     fail(false);
     setDirection(dir);
@@ -229,7 +230,8 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                 {source && !failed && (
                   <video key={source} ref={video} muted={muted} playsInline loop src={source}
                     data-direction={direction}
-                    aria-label={recipe.name + (film?.loop ? (film.clean ? ' clean loop' : ' captioned loop') : ' film')}
+                    aria-label={recipe.name + (paired ? (film.clean ? ' clean' : ' captioned') : '') +
+                      (film?.loop ? ' loop' : ' film')}
                     onLoadedMetadata={(e) => {
                       if (resumeAt.current) e.currentTarget.currentTime = resumeAt.current;
                       resumeAt.current = 0;
@@ -251,9 +253,9 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                 </div>
                 <Dialog.Close className="cv-control cv-close" aria-label="Close Reel"><X /></Dialog.Close>
                 <span className="cv-home" aria-live="polite">
-                  {film?.loop ? (
-                    <span className="cv-versions" role="group" aria-label="Loop version">
-                      {films.map((choice, i) => choice.loop && (
+                  {paired ? (
+                    <span className="cv-versions" role="group" aria-label={film.loop ? 'Loop version' : 'Reel version'}>
+                      {films.slice(0, 2).map((choice, i) => (
                         <button type="button" key={choice.sha256} aria-pressed={i === selected}
                           title={choice.home} onClick={() => choose(i, i > selected ? 1 : -1)}>
                           {choice.clean ? 'Clean' : 'Story'}
@@ -261,7 +263,7 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                       ))}
                     </span>
                   ) : film?.home}
-                  {multiple && (
+                  {multiple && (!paired || films.length > 2) && (
                     <span className="cv-dots" role="group" aria-label="Reel variations">
                       {films.map((choice, i) => (
                         <button key={choice.sha256} type="button" title={choice.home}
@@ -282,7 +284,7 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                 </div>
               )}
               <div className="cv-info">
-                <span className="cv-tag">{film?.loop ? film.home : card.tag}</span>
+                <span className="cv-tag">{film?.loop ? film.home : paired ? films[0].home : card.tag}</span>
                 <Dialog.Title data-long={recipe.name.length > 18}>{recipe.name}</Dialog.Title>
                 <p>{recipe.shots.length} scenes · 9:16{needsFloorplan(id) && ' · Floor plan required'}</p>
                 <div className="cv-actions" onClickCapture={(e) => {

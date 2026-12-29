@@ -22,6 +22,12 @@ vi.mock('./useReelAvailability', () => ({
 const takes = vi.hoisted(() => vi.fn<(_props: unknown) => null>(() => null));
 vi.mock('./Takes', () => ({ Takes: takes }));
 vi.mock('@/services/api', () => ({ apiClient: {} }));
+vi.mock('./reviewedFilms.json', async (original) => ({
+  default: {
+    ...(await original<{ default: typeof import('./reviewedFilms.json') }>()).default,
+    1089: [{ home: 'Demo house', sha256: 'a'.repeat(64) }, { home: 'Clean tour', sha256: 'b'.repeat(64), clean: true }],
+  },
+}));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => session }));
 vi.mock('../social/useStudioSession', () => {
   const run = (fn: () => Promise<unknown>) => fn();
@@ -171,6 +177,26 @@ it.each([['client', true], ['superadmin', false]] as const)(
     else expect(preview.getByText(/Continuous tours are unavailable/)).toBeTruthy();
   },
 );
+
+it('opens the clean Classic from the gallery with editable captions hidden and no automatic checkout', async () => {
+  session.user.role = 'client';
+  vi.setSystemTime(new Date('2027-01-01T00:00:01-05:00'));
+  start(false, true);
+  fireEvent.click(screen.getByLabelText('Preview Step inside'));
+  const dialog = within(screen.getByRole('dialog'));
+  fireEvent.click(dialog.getByRole('button', { name: 'Clean' }));
+  const link = dialog.getByRole('link', { name: 'Remix' }) as HTMLAnchorElement;
+  expect(Object.fromEntries(new URL(link.href).searchParams)).toEqual({
+    template: '0', listing: listing.id, film: 'b'.repeat(64), start: 'generate',
+  });
+  expect(takes).not.toHaveBeenCalled();
+  fireEvent.click(link);
+  await waitFor(() => expect(takes).toHaveBeenCalled());
+  expect(takes.mock.calls.at(-1)?.[0]).toMatchObject({
+    recipe: { id: 0, showText: false, shots: verticalById.get(0).recipe.shots },
+    film: 'b'.repeat(64), startWithPhotos: true, listingId: listing.id, autoAttach: true,
+  });
+});
 
 it('keeps a previously saved classic distinct from the new featured tour', async () => {
   localStorage.setItem('marketing-studio:ideas:7', JSON.stringify(['private-tour']));

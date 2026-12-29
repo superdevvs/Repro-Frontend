@@ -208,6 +208,35 @@ it('saves a locked loop as a draft with no pricing or generation', async () => {
   expect(work.run).not.toHaveBeenCalled();
 });
 
+it('delivers an approved clean Classic for a client after launch and charges only the reviewed amount', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-01T05:00:01Z'));
+  const plan = { ...filmCard(0).recipe, showText: false };
+  const { delivered } = setup('client', { plan, mobile: true });
+  vi.mocked(video.price).mockResolvedValue({
+    required: true, available: true,
+    pricing: { totalPriceCents: 1350, creditCostCents: 1350, versions: 1, aiClips: 1, reusedClips: 0, lines: [] },
+    credits: { available: true, availableCents: 5000, shortfallCents: 0, reason: null },
+    card: { available: true, reason: null },
+  });
+  await screen.findByLabelText('Photo for shot 3');
+  fireEvent.click(action('Review video order'));
+  const confirm = await screen.findByRole('button', { name: /Use editing credit · \$13\.50/ });
+  expect(screen.getByText(/Captions are off/)).toBeTruthy();
+  expect(work.run).not.toHaveBeenCalled();
+  expect(vi.mocked(work.create).mock.calls[0][0].config.timeline.continuousReel).toMatchObject({
+    templateId: 1089, hideCaptions: true,
+  });
+  fireEvent.click(confirm);
+  await screen.findByRole('progressbar', { name: 'Reel generation' });
+  expect(work.run).toHaveBeenCalledExactlyOnceWith('reel', 'generate', {
+    version: 5, requestId: 'takes-reel-5', billing: { funding: 'credits', expectedCents: 1350 },
+  });
+  expect(delivered).not.toHaveBeenCalled();
+  fireEvent.click(action('Refresh'));
+  await waitFor(() => expect(delivered).toHaveBeenCalledOnce());
+  expect(delivered.mock.calls[0][2].plan).toMatchObject({ templateId: 1089, hideCaptions: true });
+});
+
 it('regenerates a loop with the return still linked and restores both ends on undo', async () => {
   setup('superadmin', { plan: milo, selection: angles });
   await screen.findByText('Robbie’s picks');
