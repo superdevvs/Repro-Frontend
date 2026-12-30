@@ -102,7 +102,10 @@ it.each([true, false])('reopens the Citrus Villa project with its own guidance, 
   const card = filmCard(1005, film.sha256)!;
   const recipe = structuredClone(card.recipe);
   if (!withId) delete recipe.film;
-  const project = { project_id: crypto.randomUUID(), version: 1, document: { v: 1, recipe } } as StudioProject;
+  const project: StudioProject = {
+    project_id: crypto.randomUUID(), version: 1, title: recipe.name, format: 'reel', mode: 'draft',
+    updated_at: new Date().toISOString(), document: { v: 1, recipe },
+  };
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/marketing-studio/reel/saved?start=generate']}>
