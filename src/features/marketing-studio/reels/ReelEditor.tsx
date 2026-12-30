@@ -50,7 +50,7 @@ import { ReelDialog } from './ReelDialog';
 import { briefKey, useReelBrief } from './reelBriefDraft';
 import { RobbieBrief } from './RobbieBrief';
 import { Replace } from './Replace';
-import { defaultHost, editorTemplateId, filmCard, verticalById } from './verticals';
+import { defaultHost, editorTemplateId, filmCard, recipeCard, verticalById } from './verticals';
 import { recipes } from './recipes';
 import type { Casting } from './PresenterControls';
 import { Takes } from './Takes';
@@ -131,6 +131,7 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
   );
   const [pristine, setPristine] = useState<Recipe>(requested);
   const r = current?.recipe;
+  const selection = r && recipeCard(r);
   const [saved, setSaved] = useState(project?.document?.recipe);
   const [casting, setCasting] = useState<Casting>();
   const [castRecipe, bindCast] = useState<number>();
@@ -302,7 +303,7 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
     modal();
     const ok = await studio.save(
       r.name,
-      { v: 1, recipe: r, ...(listingId ? { listing: listingId } : {}) },
+      { v: 1, recipe: { ...r, film: selection?.recipe.film }, ...(listingId ? { listing: listingId } : {}) },
       mode,
     );
     if (ok) {
@@ -752,9 +753,9 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
           initialOrder={overlay === 'notification' ? order : undefined}
           leaveOrder={overlay === 'notification' ? () => modal('takes') : undefined}
           project={project?.project_id}
-          film={variant || undefined}
+          film={selection?.recipe.film}
           autoAttach
-          propertyCheck={filmCard(r.id, variant)?.propertyCheck}
+          propertyCheck={selection?.propertyCheck}
           listingId={listingId}
           listing={listing?.id === listingId ? listing : undefined}
           setupKey={key + ':shots:' + user.role + ':' + r.id + ':' + revision}

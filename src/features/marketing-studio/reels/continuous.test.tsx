@@ -22,6 +22,8 @@ import { reelDisclosure } from './reelDisclosure';
 import { matchPhotos, shootPhoto } from './takePhotos';
 import { Takes } from './Takes';
 import reviewed from './reviewedFilms.json';
+import aliases from './filmAliases.json';
+import { captionPairStart, recipeCard } from './verticals';
 import { allVerticalCards, classicCards, defaultHost, editorTemplateId, filmCard, orderTemplateId, previewFilms, templateClips, verticalById, verticalCards } from './verticals';
 
 vi.mock('@/services/api', () => ({ apiClient: {} }));
@@ -51,6 +53,50 @@ const palm = filmCard(1005, previewFilms(1005)[0].sha256).recipe;
 const citrus = filmCard(1005, previewFilms(1005)[1].sha256).recipe;
 const direction = palm.shots.map((s) => s.motion);
 const floorplan = { shootId: 24, fileId: 99, name: 'Ground floor' };
+
+it('resolves superseded film hashes only on their own template and keeps Clean paired with its Story', () => {
+  const byHash = new Map<string, number>();
+  for (const {recipe} of allVerticalCards) {
+    const clips = templateClips(recipe.id);
+    clips.forEach((clip, i) => {
+      byHash.set(clip.sha256, recipe.id);
+      if (clip.clean) expect(captionPairStart(clips, i)).toBe(i - 1);
+    });
+  }
+  for (const [old, current] of Object.entries(aliases as Record<string, string>)) {
+    const id = byHash.get(current);
+    expect(id, current).toBeDefined();
+    expect(filmCard(id, old)?.recipe.film).toBe(current);
+    expect(filmCard(id === 0 ? 1 : 0, old)?.recipe.film).toBeUndefined();
+  }
+});
+
+it('keeps the extended preview location out of the client generation instructions', () => {
+  for (const film of templateClips(1020)) {
+    const { recipe } = filmCard(1020, film.sha256);
+    const timeline = continuousTimeline(recipe, media.slice(0, recipe.shots.length), recipe.shots.map(s => s.motion));
+    expect(duration(recipe)).toBe(30);
+    expect([timeline.continuousReel.direction, ...recipe.shots.map(s => s.motion)].join(' ')).not.toMatch(/Brett Manor/i);
+  }
+});
+
+it('recovers each older home after saving, including projects created before film IDs', () => {
+  for (const id of [1003, 1004, 1005, 1009]) {
+    for (const film of previewFilms(id)) {
+      const card = filmCard(id, film.sha256);
+      const restored = JSON.parse(JSON.stringify(card.recipe));
+      expect(restored.film).toBe(film.sha256);
+      expect(recipeCard(restored)?.propertyCheck).toBe(card.propertyCheck);
+      delete restored.film;
+      expect(recipeCard(restored)?.propertyCheck).toBe(card.propertyCheck);
+      const route = (selection: typeof restored) => continuousTimeline(
+        selection, media.slice(0, selection.shots.length), card.recipe.shots.map(s => s.motion), defaultHost(id),
+      ).continuousReel.direction;
+      expect(route(restored)).toBe(route(card.recipe));
+      expect(recipeCard(restored)?.propertyCheck).not.toBe(verticalById.get(id).propertyCheck);
+    }
+  }
+});
 
 it('orders and restores each complete loop without replacing older projects or linking different photos', () => {
   const loops = allVerticalCards.filter((card) => card.recipe.loop);

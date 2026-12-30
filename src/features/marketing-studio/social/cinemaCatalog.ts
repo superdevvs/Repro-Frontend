@@ -17,7 +17,10 @@ export function feedFormat(item: Entry): { kind: FeedKind; description: string }
   if (!tour(item)) return { kind: item.format, description: artworkLabels[item.format] };
 
   const clip = templateClips(item.recipe.id)[0];
-  const seconds = Math.round(duration(item.recipe));
+  const seconds = Math.round(clip?.previewSeconds ?? duration(item.recipe));
+  if (clip?.previewSeconds && seconds !== duration(item.recipe)) {
+    return { kind: 'reel', description: `Reel, ${seconds}s preview, ${duration(item.recipe)}s Remix` };
+  }
   return {
     kind: clip ? 'reel' : 'preview',
     description: `Reel, ${seconds}s${clip?.loop ? ' loop' : ''}${clip ? '' : ', photo preview'}`,

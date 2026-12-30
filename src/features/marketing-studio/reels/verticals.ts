@@ -1,6 +1,7 @@
 import loops from './approvedLoops.json';
 import plans from './storyboards.json';
 import films from './reviewedFilms.json';
+import aliases from './filmAliases.json';
 import { recipes, samples } from './recipes';
 import classics from './classicTours.json';
 import type { Recipe, Shot } from './reelModel';
@@ -117,9 +118,10 @@ type Plan = Pick<
 type ReviewedFilm = {
   loop?: true;
   clean?: boolean;
+  previewSeconds?: number;
   home: string;
   sha256: string;
-  plan?: Pick<Plan, 'description' | 'beats' | 'check'>;
+  plan?: Pick<Plan, 'description' | 'beats' | 'check'> & Partial<Pick<Plan, 'title' | 'cover'>>;
 };
 // The editor keeps draft, bookmark and deep link IDs 0–11. Private previews
 // and generated orders share the same permanent 1001–1200 catalog IDs.
@@ -131,8 +133,12 @@ const reviewed: Partial<Record<number, ReviewedFilm[]>> = films;
 export const previewFilms = (id: number) => reviewed[orderTemplateId(id)] ?? [];
 
 // A Story/Clean pair shares a recording. Different houses and older tours do not.
-export const hasCaptionPair = (clips: ReviewedFilm[]) =>
-  clips[1]?.clean === true && !clips[0].clean && clips[0].loop === clips[1].loop;
+export function captionPairStart(clips: ReviewedFilm[], index: number) {
+  const first = clips[index]?.clean ? index - 1 : index;
+  const story = clips[first], clean = clips[first + 1];
+  return story && !story.clean && clean?.clean && story.loop === clean.loop &&
+    (story.previewSeconds ?? 30) === (clean.previewSeconds ?? 30) ? first : -1;
+}
 
 // These two example films have a hand-finished route overlay. The generated tour
 // follows the same path with captions that work on the full-frame camera view.
@@ -220,7 +226,8 @@ function loopCard(card: VerticalCard, loop: ApprovedLoop, clean = false): Vertic
 }
 
 export function filmCard(id: number, hash?: string | null) {
-  return (hash && earlierCards.get(id)?.get(hash)) || verticalById.get(id);
+  const cards = earlierCards.get(id);
+  return (hash && (cards?.get(hash) ?? cards?.get((aliases as Record<string, string>)[hash]))) || verticalById.get(id);
 }
 
 const loopPreviews = new Map<number, ReviewedFilm[]>();
@@ -245,6 +252,7 @@ export const verticalCards: VerticalCard[] = plans
 // favorites and recovery, while giving the worker a contiguous, collision-free catalog.
 export const classicCards: VerticalCard[] = classics.map((tour) => {
   const base = recipes[tour.id];
+  const name = 'title' in tour && typeof tour.title === 'string' ? tour.title : base.name;
   const poster = '/studio-video/effects/' + samples[classicPosters[tour.id]] + '.jpg';
   const card = asCard({
     id: tour.orderId - 1000, title: base.name, description: tour.description,
@@ -254,7 +262,7 @@ export const classicCards: VerticalCard[] = classics.map((tour) => {
     ...card,
     key: String(base.id),
     cover: poster,
-    recipe: { ...base, brief: tour.description, sound: 'off', shots: card.recipe.shots },
+    recipe: { ...base, name, brief: tour.description, sound: 'off', shots: card.recipe.shots },
   };
 });
 export const allVerticalCards = [...verticalCards, ...classicCards];
@@ -268,11 +276,40 @@ const earlierCards = new Map(allVerticalCards.map((card) => {
   const plan = plans.find((item) => item.id + 1000 === id);
   const loop = approvedLoop(id);
   const variants = new Map<string, VerticalCard>();
-  for (const film of previewFilms(id)) {
-    const base = plan && (loop || film.plan) ? asCard({ ...plan, ...film.plan }) : card;
-    if (film.clean) variants.set(film.sha256, { ...base, recipe: { ...base.recipe, showText: false } });
-    else if (base !== card) variants.set(film.sha256, base);
+  for (const film of templateClips(id)) {
+    let base = card;
+    if (!film.loop && plan && (loop || film.plan)) {
+      base = asCard({ ...plan, ...film.plan });
+    } else if (!plan && film.plan) {
+      const { description, check, beats, title, cover } = film.plan;
+      const name = title ?? card.recipe.name;
+      const variant = asCard({
+        id: orderTemplateId(id) - 1000, title: name, description, check, beats,
+        group: card.group, tag: card.tag, cover: cover ?? '', seconds: 30,
+      });
+      base = {
+        ...card, propertyCheck: check, cover: cover ? variant.cover : card.cover,
+        recipe: { ...card.recipe, name, brief: description, shots: variant.recipe.shots },
+      };
+    }
+    variants.set(film.sha256, {
+      ...base,
+      recipe: { ...base.recipe, film: film.sha256, ...(film.clean && { showText: false }) },
+    });
   }
-  if (loop) variants.set(loop.clean, loopCard(card, loop, true));
   return [id, variants] as const;
 }));
+
+/** Earlier saves predate film IDs. Match their own shots before falling back to a default. */
+export function recipeCard(recipe: Recipe) {
+  const exact = filmCard(recipe.id, recipe.film);
+  if (exact?.recipe.film && !!exact.recipe.loop === !!recipe.loop) return exact;
+  const candidates = [...(earlierCards.get(recipe.id)?.values() ?? [])]
+    .filter(({ recipe: source }) => !!source.loop === !!recipe.loop);
+  const matches = candidates.filter(({ recipe: source }) =>
+    source.shots.length === recipe.shots.length &&
+    source.shots.every((shot, i) => shot.motion === recipe.shots[i].motion || shot.line === recipe.shots[i].line));
+  const options = matches.length ? matches : candidates.filter(({ recipe: source }) => source.brief === recipe.brief);
+  return options.find(({recipe: source}) => (source.showText === false) === (recipe.showText === false))
+    ?? options[0] ?? candidates[0] ?? verticalById.get(recipe.id);
+}

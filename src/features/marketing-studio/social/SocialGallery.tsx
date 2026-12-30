@@ -304,7 +304,8 @@ function Gallery({ scope, format, blank, listing, recent, desk, likes, readOnly 
           id: reelBookmarkId(key),
           title: recipe.name,
           label: recipe.id === 0 ? classic.label : tag,
-          detail: clip?.loop ? '30s loop · ' + recipe.shots.length + ' scenes · 9:16' : recipe.shots.length + ' scenes · 30 sec · 9:16',
+          detail: clip?.previewSeconds ? clip.previewSeconds + 's preview · 30s Remix · 9:16'
+            : clip?.loop ? '30s loop · ' + recipe.shots.length + ' scenes · 9:16' : recipe.shots.length + ' scenes · 30 sec · 9:16',
           cover,
           href: canRemix
             ? reelRoute(recipe.id, selectedListing, { film: clip?.sha256, generate })

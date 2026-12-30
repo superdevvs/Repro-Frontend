@@ -6,11 +6,15 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileS
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
+import { mergeFilms, previewLength } from './reviewed-film-import.mjs';
 
 const base = fileURLToPath(new URL('../', import.meta.url));
 const source = join(base, 'src/features/marketing-studio/reels');
 const ledger = join(source, 'reviewedFilms.json');
 const catalog = join(source, 'storyboards.json');
+const classicCatalog = join(source, 'classicTours.json');
+const aliasFile = join(source, 'filmAliases.json');
 const [manifest, destination] = process.argv.slice(2);
 assert(manifest && destination, 'Pass a live.json file and a staging directory outside the repository');
 const root = dirname(realpathSync(manifest));
@@ -24,6 +28,8 @@ mkdirSync(to, { recursive: true });
 assert(!inside(base, realpathSync(to)) && !inside(root, realpathSync(to)));
 const read = (file) => JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 const boards = read(catalog);
+const classics = read(classicCatalog);
+const aliases = read(aliasFile);
 const releases = existsSync(ledger) ? read(ledger) : {};
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const checked = (value, max) => {
@@ -58,15 +64,18 @@ for (const t of read(manifest).templates) {
   if (!t.films?.length || (t.status && t.status !== 'ready')) continue;
   assert(Number.isInteger(t.id) && !seen.has(t.id), 'Duplicate or invalid id ' + t.id);
   seen.add(t.id);
-  const board = boards.find((b) => b.id === t.id - 1000);
+  const classic = classics.find((b) => b.orderId === t.id);
+  const board = classic ?? boards.find((b) => b.id === t.id - 1000);
   assert(
-    board && board.group === t.group && t.seconds === 30,
+    board && (classic ? 'Classics' : board.group) === t.group && t.seconds === 30,
     'Unknown template or changed category ' + t.id,
   );
-  Object.assign(board, { title: checked(t.title, 120), seconds: 30, ...plan(t, t.id) });
+  const prior = { ...plan(board, t.id), ...(board.title && { title: board.title }) };
+  Object.assign(board, { title: checked(t.title, 120), ...plan(t, t.id) });
   if (t.id === 1005) board.tag = 'Gus the crocodile';
   const films = [];
   for (const f of t.films) {
+    assert(!f.loop, 'Use the approved loop release process for loops');
     const path = realpathSync(resolve(root, f.src));
     assert(inside(root, path) && /\.mp4$/i.test(path), 'Use a local approved MP4 from this gallery');
     const { streams } = JSON.parse(
@@ -85,10 +94,10 @@ for (const t of read(manifest).templates) {
       ),
     );
     const video = streams.find((s) => s.codec_type === 'video');
+    const seconds = previewLength(f.previewSeconds, video?.duration);
     assert(
       video &&
         video.codec_name === 'h264' &&
-        Math.abs(Number(video.duration) - 30) < 0.1 &&
         video.width >= 720 &&
         video.width * 16 === video.height * 9,
       'Invalid vertical preview for ' + t.id,
@@ -102,15 +111,29 @@ for (const t of read(manifest).templates) {
     if (!existsSync(target)) writeFileSync(target, bytes, { flag: 'wx' });
     assert.equal(digest(readFileSync(target)), sha256, 'Preview mismatch');
     assert(!films.some((item) => item.sha256 === sha256), 'Duplicate preview for ' + t.id);
-    films.push({ home: checked(f.home, 100), sha256, ...(f.plan ? { plan: plan(f.plan, t.id) } : {}) });
+    const variant = f.plan && {
+      ...plan(f.plan, t.id),
+      ...(f.plan.title && {title: checked(f.plan.title, 120)}),
+    };
+    films.push({
+      home: checked(f.home, 100), sha256,
+      clean: f.clean, replaces: f.replaces,
+      ...(seconds !== 30 && { previewSeconds: seconds }),
+      ...(variant && { plan: variant }),
+    });
     exported++;
   }
-  releases[t.id] = films;
+  const current = { ...plan(board, t.id), title: board.title };
+  releases[t.id] = mergeFilms(releases[t.id] ?? [], films,
+    isDeepStrictEqual(current, prior) ? undefined : prior, aliases);
 }
 assert(seen.size, 'No reviewed films found');
 assert.equal(new Set(boards.map((b) => b.id)).size, boards.length);
 writeFileSync(catalog, '[\n' + boards.map((b) => '  ' + JSON.stringify(b)).join(',\n') + '\n]\n');
 writeFileSync(ledger, JSON.stringify(releases, null, 2) + '\n');
+if (classics.some(({ orderId }) => seen.has(orderId)))
+  writeFileSync(classicCatalog, JSON.stringify(classics, null, 2) + '\n');
+writeFileSync(aliasFile, JSON.stringify(aliases, null, 2) + '\n');
 // An incremental release can stage just a subset in a fresh directory.
 const bundle = Object.fromEntries(
   Object.entries(releases).flatMap(([id, films]) => {

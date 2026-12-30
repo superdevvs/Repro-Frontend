@@ -10,7 +10,7 @@ import { canFilmContinuous, needsFloorplan } from '../reels/continuous';
 import { duration } from '../reels/reelModel';
 import { reelRoute } from '../reels/reelRoute';
 import { useReelAvailability } from '../reels/useReelAvailability';
-import { filmCard, hasCaptionPair, orderTemplateId, templateClips, type VerticalCard } from '../reels/verticals';
+import { captionPairStart, filmCard, orderTemplateId, templateClips, type VerticalCard } from '../reels/verticals';
 import './cinemaViewer.css';
 
 type Direction = 1 | -1;
@@ -97,13 +97,16 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
   const id = card.recipe.id;
   const films = templateClips(id);
   const film = films[selected];
-  const paired = selected < 2 && hasCaptionPair(films);
+  const pair = captionPairStart(films, selected);
+  const paired = pair >= 0;
   const { sources, reload } = useFilms(orderTemplateId(id), user?.id + ':' + !!isImpersonating, film?.sha256);
   const source = film ? sources[film.sha256] : null;
   const { recipe, cover } = film ? filmCard(id, film.sha256) ?? card : card;
   const continuous = canFilmContinuous(recipe);
   const { canGenerate, checking } = useReelAvailability(!readOnly && !locked && continuous);
-  const total = duration(recipe);
+  const templateSeconds = duration(recipe);
+  const [measured, setMeasured] = useState<number>();
+  const total = measured ?? film?.previewSeconds ?? templateSeconds;
   const video = useRef<HTMLVideoElement>(null);
   const resumeAt = useRef(0);
   const frame = useRef<HTMLDivElement>(null);
@@ -141,8 +144,9 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
     if (index === selected) return;
     showPeek(false);
     // The captioned and clean versions share a timeline and ambient audio.
-    resumeAt.current = paired && index < 2 ? video.current?.currentTime ?? elapsed : 0;
+    resumeAt.current = paired && captionPairStart(films, index) === pair ? video.current?.currentTime ?? elapsed : 0;
     seek(resumeAt.current);
+    setMeasured(undefined);
     fail(false);
     setDirection(dir);
     select(index);
@@ -235,6 +239,8 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                     aria-label={recipe.name + (paired ? (film.clean ? ' clean' : ' captioned') : '') +
                       (film?.loop ? ' loop' : ' film')}
                     onLoadedMetadata={(e) => {
+                      const length = e.currentTarget.duration;
+                      if (Number.isFinite(length) && length >= 0.1) setMeasured(Math.round(length * 10) / 10);
                       if (resumeAt.current) e.currentTarget.currentTime = resumeAt.current;
                       resumeAt.current = 0;
                     }}
@@ -257,9 +263,9 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                 <span className="cv-home" aria-live="polite">
                   {paired ? (
                     <span className="cv-versions" role="group" aria-label={film.loop ? 'Loop version' : 'Reel version'}>
-                      {films.slice(0, 2).map((choice, i) => (
-                        <button type="button" key={choice.sha256} aria-pressed={i === selected}
-                          title={choice.home} onClick={() => choose(i, i > selected ? 1 : -1)}>
+                      {films.slice(pair, pair + 2).map((choice, i) => (
+                        <button type="button" key={choice.sha256} aria-pressed={pair + i === selected}
+                          title={choice.home} onClick={() => choose(pair + i, pair + i > selected ? 1 : -1)}>
                           {choice.clean ? 'Clean' : 'Story'}
                         </button>
                       ))}
@@ -288,8 +294,9 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                 </div>
               )}
               <div className="cv-info">
-                <span className="cv-tag">{film?.loop ? film.home : paired ? films[0].home : card.tag}</span>
+                <span className="cv-tag">{film?.loop ? film.home : paired ? films[pair].home : card.tag}</span>
                 <Dialog.Title data-long={recipe.name.length > 18}>{recipe.name}</Dialog.Title>
+                {total !== templateSeconds && <div className="cv-length">{total}s preview · {templateSeconds}s Remix</div>}
                 <p>{recipe.shots.length} scenes · 9:16{needsFloorplan(id) && ' · Floor plan required'}</p>
                 <div className="cv-actions" onClickCapture={(e) => {
                   if ((e.target as HTMLElement).closest('.sv-interest')) pause(true);

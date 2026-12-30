@@ -16,6 +16,10 @@ vi.mock('../reels/reviewedFilms.json', async (original) => ({
   default: {
     ...(await original<{ default: typeof import('../reels/reviewedFilms.json') }>()).default,
     1089: [{ home: 'Demo house', sha256: 'a'.repeat(64) }, { home: 'Clean tour', sha256: 'b'.repeat(64), clean: true }],
+    1020: [
+      { home: 'Brett Manor', sha256: 'c'.repeat(64), previewSeconds: 44 },
+      { home: 'Clean', sha256: 'd'.repeat(64), previewSeconds: 44, clean: true },
+    ],
     1126: [],
   },
 }));
@@ -70,6 +74,29 @@ function open(id: number, card = verticalById.get(id)!, like?: React.ReactNode) 
   );
 }
 const remix = () => Object.fromEntries(new URL((screen.getByRole('link', { name: 'Remix' }) as HTMLAnchorElement).href).searchParams);
+
+it.each(['client', 'editing_manager'])('keeps the full 44s seek range and the 30s order distinct for %s', async (role) => {
+  session.user.role = role;
+  open(1020);
+  await waitFor(() => expect(document.querySelector('video')).toBeTruthy());
+  const video = document.querySelector('video')!;
+  expect(screen.getByText(/44s preview · 30s Remix/)).toBeTruthy();
+  const slider = screen.getByRole('slider') as HTMLInputElement;
+  expect(slider.max).toBe('44');
+  Object.defineProperty(video, 'duration', { value: 44 });
+  fireEvent.loadedMetadata(video);
+  fireEvent.change(slider, { target: { value: '42.5' } });
+  expect(video.currentTime).toBe(42.5);
+  fireEvent.timeUpdate(video);
+  expect(screen.getByText('0:42 / 0:44')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Clean' }));
+  await waitFor(() => expect(document.querySelector('video')?.src).toBe('blob:clip-2'));
+  const clean = document.querySelector('video')!;
+  fireEvent.loadedMetadata(clean);
+  expect(clean.currentTime).toBe(42.5);
+  if (role === 'client') expect(screen.queryByRole('link', { name: 'Remix' })).toBeNull();
+  else expect(remix().film).toBe('d'.repeat(64));
+});
 
 it.each(['editing_manager', 'superadmin'])('plays a reviewed film and keeps the exact %s order on Remix', async (role) => {
   session.user.role = role;

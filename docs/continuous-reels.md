@@ -12,6 +12,10 @@ Each template needs a Studio ID, its matching group, title, description, propert
 
 Commit the resulting `storyboards.json` and `reviewedFilms.json` under `src/features/marketing-studio/reels`. The latter stores hashes and labeled variants. The private staging directory contains `manifest.json` and the H.264 sources as `{templateId}/{sha256}.mp4`. Reusing the staging directory includes existing, still-referenced films in its manifest. Keep those files out of git, public static assets and client uploads.
 
+For a Classic, supply its permanent `orderId` and group `Classics`. The importer updates `classicTours.json` and preserves the existing editor ID. For a repaired cut, set `replaces` to the exact earlier SHA-256 for the same template. The importer keeps unmentioned homes and records replacements in `filmAliases.json` so older links and saved projects can still resolve their film. Review both files before release.
+
+List new Story and Clean versions together in that order. Mark the second film with `clean: true`. An extended preview requires a per-film `previewSeconds` matching the MP4 on both versions. Keep template seconds and beat totals at 30. A 44-second example therefore still generates a 30-second tour from the client’s listing. Run `node --test scripts/reviewed-film-import.test.mjs` to check partial imports and timing.
+
 ## Approved loops
 
 Only Milo Gets a Vote, The Tabby Verdict, Pool Rules and Mission Backyard have loop editions. Keep the existing posters and earlier films. The private loop manifest adds a captioned master and a clean master per template. Verify and install these eight private files with the preview installer before releasing the frontend. Keep source media out of the repositories.

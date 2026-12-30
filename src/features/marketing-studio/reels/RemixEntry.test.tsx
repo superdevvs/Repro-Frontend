@@ -10,6 +10,7 @@ import { canFilmContinuous } from './continuous';
 import { duration } from './reelModel';
 import * as media from './reelShowcaseMedia';
 import ReelEditor from './ReelEditor';
+import type { StudioProject } from '../studioProject';
 
 const session = vi.hoisted(() => ({
   user: { id: 7, role: 'editing_manager' },
@@ -95,6 +96,23 @@ function start(home: boolean, mobile = false) {
     </QueryClientProvider>,
   );
 }
+
+it.each([true, false])('reopens the Citrus Villa project with its own guidance, saved film ID %s', async (withId) => {
+  const film = templateClips(1005).find(item => item.home === 'Citrus Villa')!;
+  const card = filmCard(1005, film.sha256)!;
+  const recipe = structuredClone(card.recipe);
+  if (!withId) delete recipe.film;
+  const project = { project_id: crypto.randomUUID(), version: 1, document: { v: 1, recipe } } as StudioProject;
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/marketing-studio/reel/saved?start=generate']}>
+        <ReelEditor project={project} onExit={vi.fn()} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(takes).toHaveBeenCalled());
+  expect(takes.mock.calls.at(-1)?.[0]).toMatchObject({ film: film.sha256, propertyCheck: card.propertyCheck });
+});
 
 it.each(['editing_manager', 'superadmin'])('opens the featured continuous tour for %s', async role => {
   session.user.role = role;

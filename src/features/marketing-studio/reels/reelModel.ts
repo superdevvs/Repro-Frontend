@@ -29,6 +29,8 @@ export type Shot = {
   focalY?: number;
 };
 export type Recipe = {
+  /** Stable catalog selection, never a private playback URL. */
+  film?: string;
   loop?: boolean;
   floorplan?: ReelMap;
   id: number;
@@ -77,6 +79,7 @@ export function validRecipe(value: unknown): value is Recipe {
   const r = value as Recipe;
   return (
     !!r &&
+    (r.film === undefined || (typeof r.film === 'string' && /^[a-f0-9]{64}$/.test(r.film))) &&
     (r.loop === undefined || typeof r.loop === 'boolean') &&
     Number.isInteger(r.id) &&
     (!!recipes[r.id] || verticalById.has(r.id)) &&

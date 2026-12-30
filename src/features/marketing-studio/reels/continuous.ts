@@ -1,7 +1,7 @@
 import type { V4Media, V4Workspace } from '@/components/studio/v4/types';
 import type { ContinuousReel, VideoHost, VideoTimeline } from '@/features/studio-video/types';
 import { duration, startAt, takeTimeline, validRecipe, type Recipe, type Source } from './reelModel';
-import { approvedLoop, defaultHost, editorTemplateId, filmCard, orderTemplateId, templateClips, verticalById } from './verticals';
+import { approvedLoop, defaultHost, editorTemplateId, filmCard, orderTemplateId, recipeCard, templateClips, verticalById } from './verticals';
 export { hasMapOption as handFinishedMap, mapNotice } from './reelMap';
 
 const planStories = new Set([1105, 1109, 1110, 1111, 1112, 1114, 1115, 1116, 1117, 1130, 1131, 1133, 1135, 1136, 1139, 1140, 1142, 1145, 1147]);
@@ -12,13 +12,7 @@ function tourDirection(recipe: Recipe, presenter?: VideoHost, propertyCheck?: st
   const original = defaultHost(recipe.id);
   // A remix or replacement presenter has its own action. Never reintroduce the original cast.
   if (recipe.category === 'Robbie remix' || (original && original.mode !== presenter?.mode)) return;
-  const originalCard = !recipe.loop && approvedLoop(recipe.id)
-    ? templateClips(recipe.id).filter((film) => !film.loop)
-      .map((film) => filmCard(recipe.id, film.sha256))
-      .find((card) => card?.recipe.shots.length === recipe.shots.length &&
-        card.recipe.shots.every((s, i) => s.motion === recipe.shots[i].motion || s.line === recipe.shots[i].line))
-    : verticalById.get(recipe.id);
-  const guidance = propertyCheck ?? originalCard?.propertyCheck;
+  const guidance = propertyCheck ?? recipeCard(recipe)?.propertyCheck;
   return guidance
     ?.replace(/@Image\d+|<[^>]+>/gi, '')
     .replace(/across views 4, 5 and 6/gi, 'throughout the connected rooms')

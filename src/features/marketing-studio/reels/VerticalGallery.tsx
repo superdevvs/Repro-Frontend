@@ -151,7 +151,8 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
                 <>{duration(card.recipe)}s loop <i>/</i> 9:16</>
               ) : (
                 <>
-                  {mobile && hero && card.key === '1047' ? 'Light tracing' : duration(card.recipe) + ' sec'}{' '}
+                  {mobile && hero && card.key === '1047' ? 'Light tracing' :
+                    preview?.previewSeconds ? preview.previewSeconds + ' sec preview' : duration(card.recipe) + ' sec'}{' '}
                   <i>/</i> {mobile && hero && card.key === '1047' ? '30 sec' : '9:16'}
                 </>
               )}

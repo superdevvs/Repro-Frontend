@@ -243,6 +243,7 @@ html:not(.dark) .cv-viewer {
 .cv-info h2[data-long='true'] {
   font-size: min(10.5cqw, 5.8cqh);
 }
+.cv-length,
 .cv-info > p {
   font-size: clamp(11px, 3.1cqw, 14px);
   margin: 0;

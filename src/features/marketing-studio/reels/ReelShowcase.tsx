@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowLeft, ArrowRight, Bookmark, Pause, Play, Repeat2, Volume2, VolumeX, WandSparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { approvedLoop, filmCard, hasCaptionPair, orderTemplateId, templateClips, type VerticalCard } from './verticals';
+import { approvedLoop, captionPairStart, filmCard, orderTemplateId, templateClips, type VerticalCard } from './verticals';
 import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
 import { duration, indexAt, samplePath, sourceKey, stamp, type Recipe } from './reelModel';
@@ -38,8 +38,8 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
   const resume = useRef<Playback>();
   const list = templateClips(initial.recipe.id);
   const clip = list[selected];
-  const versions = hasCaptionPair(list);
-  const paired = selected < 2 && versions;
+  const pair = captionPairStart(list, selected);
+  const paired = pair >= 0;
   const media = failed ? undefined : approvedShowcase(initial.recipe.id, selected);
   // A loop and its older tours need distinct editor links even when generation is locked.
   const variant = !locked || initial.recipe.loop || clip?.plan || paired ? clip?.sha256 : undefined;
@@ -57,7 +57,7 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
   function choose(index: number) {
     if (selected === index) return;
     const player = video.current;
-    if (!paired || index >= 2) {
+    if (!paired || captionPairStart(list, index) !== pair) {
       resume.current = undefined;
     } else if (player && player.readyState > 0) {
       const { currentTime, paused, muted, volume } = player;
@@ -147,10 +147,12 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
                         key={sha256}
                         aria-pressed={i === selected}
                         aria-description={loop ? (clean ? 'Loop without captions' : 'Loop with captions')
-                          : versions && i < 2 ? (clean ? 'No captions' : 'With captions') : undefined}
+                          : captionPairStart(list, i) >= 0 ? (clean ? 'No captions' : 'With captions') : undefined}
                         onClick={() => choose(i)}
                       >
-                        {!loop && versions && i < 2 ? (clean ? 'Clean' : 'Story') : home}
+                        {!loop && captionPairStart(list, i) >= 0
+                          ? (list.length > 2 ? list[captionPairStart(list, i)].home + ' · ' : '') + (clean ? 'Clean' : 'Story')
+                          : home}
                       </button>
                     ))}
                   </div>
@@ -197,6 +199,11 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
                   </ol>
                 </details>
                 <VideoBetaNotice source="reels" />
+                {media?.previewSeconds && media.previewSeconds !== duration(recipe) && (
+                  <p className="rs-remix-note">
+                    This preview runs {media.previewSeconds} seconds. Your generated Reel runs {duration(recipe)} seconds.
+                  </p>
+                )}
                 {remix && (
                   <p className="rs-remix-note">
                     {tester

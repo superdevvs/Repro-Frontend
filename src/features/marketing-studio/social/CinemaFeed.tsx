@@ -379,7 +379,7 @@ export function CinemaFeed({
         </div>
         <div className="cf-info">
           <div className="cf-name" key={key(current)}>
-            <small>{isTour ? current.tag : current.group}</small>
+            <small>{currentClip?.previewSeconds ? currentFormat.description : isTour ? current.tag : current.group}</small>
             <h2>{title(current)}</h2>
           </div>
           <div className="cf-actions" data-preview={readOnly || undefined}>
