@@ -18,7 +18,7 @@ const upstream = fromBuilder('tar');
 test('node-gyp resolves the header adapter and electron-builder resolves upstream tar', () => {
   assert.equal(fromNodeGyp('tar/package.json').name, '@repro/node-gyp-tar-compat');
   assert.equal(fromBuilder('tar/package.json').name, 'tar');
-  assert.equal(fromBuilder('tar/package.json').version, '8.0.5');
+  assert.equal(fromBuilder('tar/package.json').version, '8.2.3');
 });
 
 test('extracts local and streamed headers with the options node-gyp passes', async t => {
