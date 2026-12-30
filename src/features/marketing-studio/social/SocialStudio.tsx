@@ -7,7 +7,8 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { createDesign, type SocialFormat } from './editorModel';
-import { SocialGallery } from './SocialGallery';
+import { SocialGallery, SocialPreviewGallery } from './SocialGallery';
+import { useStudioPreview } from '../StudioPreview';
 import { socialFormats } from './templateArt';
 import { useStudioMedia } from '../media';
 import { Icon, MediaThumb } from './StudioParts';
@@ -34,10 +35,39 @@ const Videos = lazy(() =>
 const sections = { calendar: 'Calendar', automations: 'Automations', accounts: 'Accounts' };
 export default function SocialStudio() {
   const { user, role, isImpersonating } = useAuth();
+  const preview = useStudioPreview();
+  if (preview && user?.id) return <PreviewPages key={user.id} scope={String(user.id)} />;
   if (!user?.id || !canOpenMarketing(user.role ?? role, isImpersonating, user.isActive))
     return <Navigate to="/dashboard" replace />;
   return <StudioShell key={user.id} scope={String(user.id)} />;
 }
+
+// Mount the public template gallery directly. The regular shell also opens editors
+// and starts private posts, drafts and account queries on the client's behalf.
+function PreviewPages({ scope }: { scope: string }) {
+  const mobile = useIsMobile();
+  const { pathname } = useLocation();
+  const [params] = useSearchParams();
+  const format = socialFormats.find((id) => id === params.get('format'));
+  if (
+    pathname.replace(/\/$/, '') !== root ||
+    (params.has('format') && !format) ||
+    (params.has('view') && !['home', 'ideas'].includes(params.get('view')!)) ||
+    [...params.keys()].some((key) => !['view', 'tab', 'format', 'q'].includes(key))
+  ) return <Navigate to={root} replace />;
+
+  return (
+    <div className="ss-shell">
+      <div className={styles.page}>
+        {!mobile && <StudioSwitcher compact />}
+        <div className="social-desk">
+          <SocialPreviewGallery key={format ?? 'home'} scope={scope} format={format ?? 'home'} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function StudioShell({ scope }: { scope: string }) {
   const [params] = useSearchParams();
   const { pathname } = useLocation();

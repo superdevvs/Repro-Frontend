@@ -1,6 +1,6 @@
 .cf-feed {
   --cf-gap: clamp(10px, 1vw, 18px);
-  --cf-h: calc(100dvh - var(--cinema-header, 90px) - env(safe-area-inset-top));
+  --cf-h: calc(100dvh - var(--studio-preview-height, 0px) - var(--cinema-header, 90px) - env(safe-area-inset-top));
   height: max(410px, var(--cf-h));
   display: grid;
   grid-template-columns: clamp(296px, min(38cqw, 67dvh), 680px) minmax(0, 1fr);
@@ -178,6 +178,11 @@
   column-gap: 5px;
   height: clamp(35px, 5.6cqh, 45px);
   margin: 2.35cqh 0 2.8cqh -8px;
+}
+.cf-actions[data-preview] {
+  grid-template-columns: 0 max-content;
+  margin-left: 0;
+  column-gap: 0;
 }
 .cf-use {
   grid-column: 2;
@@ -392,6 +397,10 @@
   height: 30px;
   border-radius: 50%;
 }
+.cf-tools form button:disabled {
+  cursor: default;
+  opacity: .55;
+}
 .cf-tools > button {
   font-size: 12px;
   padding: 0 13px;
@@ -537,7 +546,7 @@
   }
   @media (orientation: portrait) and (max-height: 630px) {
     .cf-feature {
-      max-height: max(390px, calc(100dvh - 148px - env(safe-area-inset-bottom)));
+      max-height: max(390px, calc(100dvh - var(--studio-preview-height, 0px) - 148px - env(safe-area-inset-bottom)));
     }
   }
   .cf-hero:after {

@@ -3,9 +3,10 @@ import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } 
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { canOpenMarketing, isMarketingStaff } from '@/utils/listingStudio';
-import { PrintStudio } from './PrintStudio';
+import { PrintStudio, PrintStudioPreview } from './PrintStudio';
+import { useStudioPreview } from './StudioPreview';
 import { projectApi } from './studioProject';
-import { StudioHome } from './StudioHome';
+import { StudioHome, StudioHomePreview } from './StudioHome';
 import styles from './StudioSwitcher.module.css';
 
 const Insights = lazy(() => import('./StudioInsights'));
@@ -13,7 +14,14 @@ const Reel = lazy(() => import('./reels/ReelEditor'));
 const Publication = lazy(() => import('./publications/PublicationEditor'));
 export default function MarketingStudio() {
   const { user, isImpersonating, role } = useAuth();
+  const preview = useStudioPreview();
   const { pathname } = useLocation();
+  if (preview) {
+    const page = pathname.replace(/\/$/, '');
+    if (page === '/marketing-studio/print') return <div className={styles.page}><PrintStudioPreview /></div>;
+    if (page === '/marketing-studio') return <div className={styles.page}><StudioHomePreview /></div>;
+    return <Navigate to="/marketing-studio" replace />;
+  }
   if (!user?.id || !canOpenMarketing(user.role ?? role, isImpersonating, user.isActive))
     return <Navigate to="/dashboard" replace />;
   if (pathname.replace(/\/$/, '') === '/marketing-studio/insights') {

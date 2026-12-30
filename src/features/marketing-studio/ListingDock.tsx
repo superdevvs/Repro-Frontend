@@ -26,11 +26,11 @@ function suggest(text: string) {
 }
 
 type PromptProps = {
-  draft: string; write(value: string): void; editor: boolean; blocked: boolean;
+  draft: string; write(value: string): void; editor: boolean; blocked: boolean; readOnly: boolean;
   edit(idea: ListingIdea): void; openEditor(): void;
 };
 
-function ListingPrompt({ draft, write, editor, blocked, edit, openEditor, mobile }: PromptProps & { mobile: boolean }) {
+function ListingPrompt({ draft, write, editor, blocked, readOnly, edit, openEditor, mobile }: PromptProps & { mobile: boolean }) {
   const { can } = usePermission();
   const { selection } = useStudioMedia();
   const photo = selection[0];
@@ -50,14 +50,14 @@ function ListingPrompt({ draft, write, editor, blocked, edit, openEditor, mobile
   return <>
     {mobile ? (
       <MobileRobbieDock studio="listing" listing={photo?.listingId} draft={draft}
-        write={write} blocked={blocked} onSubmit={review} />
+        write={write} blocked={blocked} readOnly={readOnly} onSubmit={review} />
     ) : (
       <form className={s.prompt} aria-label="Photo edit request" onSubmit={event => {
         event.preventDefault();
         review();
       }}>
         <span className={s.icon} aria-hidden><RobbieIcon state="ready" size={34} /><i>✦</i><i>✦</i><i>✦</i></span>
-        <input ref={input} type="text" aria-label="Describe your edit" placeholder={label + '…'}
+        <input ref={input} type="text" aria-label="Describe your edit" placeholder={label + '…'} disabled={readOnly}
           value={draft} autoComplete="off" maxLength={1200} onChange={event => write(event.target.value)} />
         <button type="submit" aria-label="Review your edit" disabled={blocked}><ArrowUp size={18} /></button>
       </form>
@@ -95,6 +95,6 @@ export function ListingDock({ category, filter, ...prompt }: PromptProps & {
   return <nav aria-label="Photo idea category" className={s.dock}>
     <div>{categories.slice(0, 3).map(entry)}</div>
     <ListingPrompt mobile={mobile} {...prompt} />
-    <div>{categories.slice(3).map(entry)}</div>
+    <div>{categories.slice(3).map(item => entry(prompt.readOnly && item === 'Saved' ? 'Seasonal' : item))}</div>
   </nav>;
 }

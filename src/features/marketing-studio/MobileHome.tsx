@@ -65,6 +65,66 @@ type Props = {
   retry?: () => void;
 };
 
+function MobileFormats({ all, href }: Pick<Props, 'href'> & { all: boolean }) {
+  return (
+    <div className={all ? s.grid : s.rail}>
+      {create.map(([title, route, asset]) => (
+        <Link to={href(route)} key={title}>
+          <figure className={s.format} data-format={title}>
+            <img
+              src={
+                title === 'Photo' ? '/studio-video/verticals/186.jpg' :
+                title === 'Vertical video' ? '/studio-video/verticals/182.jpg' :
+                '/studio-assets/' + asset + '.webp'
+              }
+              alt=""
+            />
+            {title !== 'Photo' && title !== 'Vertical video' && (
+              <span>{title === 'Story' ? 'Open house' : 'Just listed'}</span>
+            )}
+            {title === 'Vertical video' && <i>▶</i>}
+          </figure>
+          {title}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+const browseRoutes: Record<string, string> = {
+  'print?template=heritage': 'print?tab=Flyers',
+  'print?template=postcard': 'print?tab=Postcards',
+  presentation: 'print?tab=Slides',
+  'presentation?motion=1': 'print?tab=Motion+decks',
+  book: 'print?tab=Property+books',
+};
+
+export function MobileHomePreview({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <StudioSwitcher />
+      <div className={s.page}>
+        <div className={s.dashboard}><DashboardReturn /></div>
+        <header className={s.title}>
+          <img src="/REPRO-HQ-icon.png" alt="" />
+          <h1>Marketing Studio</h1>
+        </header>
+        <div className={s.hero}>
+          <h2>Explore design ideas</h2>
+          <div className={s.row}>
+            <Link to={root + '/social?view=home'}>Social feed <ArrowUpRight size={16} /></Link>
+            <Link to={root + '/print'}>Print templates <ArrowUpRight size={16} /></Link>
+          </div>
+        </div>
+        <div className={s.head}><h2>Browse by format</h2></div>
+        <MobileFormats all={false} href={route => root + '/' + (browseRoutes[route] ?? route)} />
+        <div className={s.head}><h2>Choose a studio</h2></div>
+        {children}
+      </div>
+    </>
+  );
+}
+
 export function MobileHome({
   scope,
   listing,
@@ -194,27 +254,7 @@ export function MobileHome({
                     <Link to={go('create')}>View all</Link>
                   </div>
                 )}
-                <div className={all ? s.grid : s.rail}>
-                  {create.map(([title, route, asset]) => (
-                    <Link to={href(route)} key={title}>
-                      <figure className={s.format} data-format={title}>
-                        <img
-                          src={
-                            title === 'Photo' ? '/studio-video/verticals/186.jpg' :
-                            title === 'Vertical video' ? '/studio-video/verticals/182.jpg' :
-                            '/studio-assets/' + asset + '.webp'
-                          }
-                          alt=""
-                        />
-                        {title !== 'Photo' && title !== 'Vertical video' && (
-                          <span>{title === 'Story' ? 'Open house' : 'Just listed'}</span>
-                        )}
-                        {title === 'Vertical video' && <i>▶</i>}
-                      </figure>
-                      {title}
-                    </Link>
-                  ))}
-                </div>
+                <MobileFormats all={all} href={href} />
                 {all && (
                   <Link className={s.primary} to={go('campaign')}>
                     <Sparkles size={17} />

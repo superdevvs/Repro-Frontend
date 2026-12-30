@@ -264,8 +264,13 @@ html:not(.dark) .cv-viewer {
   --like-height: 44px;
 }
 .cv-remix,
+.cv-preview,
 .cv-actions .sv-beta-notice {
   grid-area: 1 / 2;
+}
+.cv-preview {
+  font-size: 13px;
+  color: #efeff3;
 }
 .cv-actions .cv-control {
   grid-area: 1 / 3;

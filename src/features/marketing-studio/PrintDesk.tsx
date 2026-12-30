@@ -25,7 +25,7 @@ type Props = {
   navigate: (tab: string) => void;
   choose: (choice: Choice) => void;
   peek: (choice: Choice) => void;
-  edit: (id: string) => void;
+  edit?: (id: string) => void;
   bookmark: (choice: Choice) => ReactNode;
 };
 
@@ -81,7 +81,9 @@ function Heading({ title, label, action }: { title: string; label: string; actio
 export function PrintDesk({
   scope, brand, agent, projects, cloud = [], listing, all, navigate, choose, peek, edit, bookmark,
 }: Props) {
-  const { selection, openMedia } = useStudioMedia();
+  const readOnly = !edit;
+  const { selection: media, openMedia } = useStudioMedia();
+  const selection = useMemo(() => readOnly ? [] : media, [readOnly, media]);
   const go = useNavigate();
   const [selected, setSelected] = useState('');
   const [preview, setPreview] = useState(false);
@@ -89,7 +91,7 @@ export function PrintDesk({
   const local = projects.filter(p => !p.archived).sort((a, b) => b.modified - a.modified);
   const recent = [
     ...local.map(p => ({ title: p.name, date: p.modified, id: p.id, art: p.art,
-      photo: undefined, status: p.unsynced ? 'Local changes' : 'On device', open: () => edit(p.id) })),
+      photo: undefined, status: p.unsynced ? 'Local changes' : 'On device', open: () => edit?.(p.id) })),
     ...cloud.filter(p => p.format === 'book' || p.format === 'presentation' ||
       (p.format === 'print' && !projects.some(row => row.id === p.project_id)))
       .map(p => ({ title: p.title, date: Date.parse(p.updated_at), id: p.project_id, art: undefined,
@@ -125,10 +127,10 @@ export function PrintDesk({
   const featured = (choice: Choice, i: number) => {
     const [title, Icon] = formatsByGroup[choice.group as keyof typeof formatsByGroup];
     return <article className="pd-format" key={choice.group}>
-      <button aria-label={'Customize ' + title.toLowerCase()} onClick={() => choose(choice)}>
+      <button aria-label={(readOnly ? 'Preview ' : 'Customize ') + title.toLowerCase()} onClick={() => choose(choice)}>
         <Example {...{ choice, photos, title: address }} />
         <span className="pd-kind"><Icon size={12} />{title}</span>
-        {!i && <span className="pd-customize"><ArrowUpRight size={14} />Customize</span>}
+        {!i && <span className="pd-customize">{readOnly ? <><Eye size={14} />Preview</> : <><ArrowUpRight size={14} />Customize</>}</span>}
       </button>
       {bookmark(choice)}
     </article>;
@@ -144,7 +146,8 @@ export function PrintDesk({
       <div className="pd-featured">{[flyer, mail, book].map(featured)}</div>
       <div className="pd-rail">
       <section className="pd-card pd-details">
-        <Heading title="Print details" label="Projects" action={() => navigate('Projects')} />
+        <Heading title="Print details" label={readOnly ? 'Templates' : 'Projects'}
+          action={() => navigate(readOnly ? 'Templates' : 'Projects')} />
         <div className="pd-select">
           <div className="pg-art"><PrintPreview art={art} scope={scope} small /></div>
           <span><strong>{label}</strong><small>{format.sides} {format.sides === 1 ? 'page' : 'sides'} · {w > h ? 'Landscape' : 'Portrait'}</small></span>
@@ -158,28 +161,29 @@ export function PrintDesk({
         </div>
         <div className="pd-meta">
           <div><span>Format</span><strong>{format.kind}</strong></div>
-          <button onClick={pick}>
+          <button disabled={readOnly} onClick={pick}>
             <Images size={15} /><span>Photos</span>
             <strong>{!saved && sample ? 'Sample photos' : photoCount + (photoCount === 1 ? ' photo' : ' photos')}</strong>
           </button>
           <button onClick={() => navigate('Brand kit')}>
-            <Palette size={15} /><span>Brand kit</span><strong>{art.agent || art.firm || 'Set up'}</strong>
+            <Palette size={15} /><span>Brand kit</span><strong>{readOnly ? 'Preview' : art.agent || art.firm || 'Set up'}</strong>
           </button>
         </div>
-        {!saved && <button className="pd-photos" aria-label="Choose design photos" onClick={pick}>{thumbnails(3)}</button>}
-        <button className="pd-action" onClick={() => setPreview(true)}>
-          <Eye size={16} />Preview PDF
+        {readOnly ? <div className="pd-photos">{thumbnails(3)}</div> :
+          !saved && <button className="pd-photos" aria-label="Choose design photos" onClick={pick}>{thumbnails(3)}</button>}
+        <button className="pd-action" onClick={() => readOnly ? peek(flyer) : setPreview(true)}>
+          <Eye size={16} />{readOnly ? 'Preview design' : 'Preview PDF'}
         </button>
       </section>
-      <section className="pd-card pd-shots">
+      {!readOnly && <section className="pd-card pd-shots">
         <Heading title={sample ? 'Sample photos' : 'Shoot photos'} label={total ? 'View ' + total : 'Media'} action={pick} />
         <button className="pd-photos" aria-label="View shoot photos" onClick={pick}>{thumbnails(6)}</button>
         <button className="pd-action" onClick={pick}><Images size={16} />Choose photos</button>
-      </section>
+      </section>}
       </div>
       <section className="pd-recents">
         <Heading title={recent.length ? 'Continue editing' : 'Featured designs'}
-          label="All projects" action={albums} />
+          label={readOnly ? 'All designs' : 'All projects'} action={readOnly ? () => navigate('Templates') : albums} />
         <div className="pd-row">
           {recent.length ? recent.map(p => (
             <button className="pd-project" key={p.id} aria-label={'Open ' + p.title} onClick={p.open}>
@@ -196,7 +200,7 @@ export function PrintDesk({
         <Heading title="More print designs" label="View all" action={() => navigate('Templates')} />
         <div className="pd-row">{examples(more, true)}</div>
       </section>
-      {preview && <PrintProof scope={scope} art={art} name={label} close={() => setPreview(false)}
+      {edit && preview && <PrintProof scope={scope} art={art} name={label} close={() => setPreview(false)}
         open={() => saved ? edit(saved.id) : choose(flyer)} />}
     </div>
   );

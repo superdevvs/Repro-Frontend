@@ -35,6 +35,8 @@ type DeskActions = {
     detail?: string;
     href: string;
     action?: string;
+    onPreview?: () => void;
+    photoOnly?: boolean;
   };
 };
 
@@ -258,26 +260,38 @@ function ShootPhotos() {
 export function FeaturedReel({ videos, bookmark }: Pick<DeskActions, 'videos' | 'bookmark'>) {
   const { selection } = useStudioMedia();
   const label = videos.action === 'Open editor' ? 'Open editor for ' : 'Remix ';
-  return (
-    <article className="sd-feature sd-film" data-reel={videos.id}>
-      <Link
-        to={videos.href}
-        aria-label={videos.action ? label + videos.title : videos.title + ' · Browse vertical videos'}
-      >
-        <img alt="" src={videos.cover ?? samplePhoto('sofa').url} />
-        <span className="sd-chip">
-          <Film size={13} />
-          Reel <VideoBetaPill />
-        </span>
+  const cover = (
+    <>
+      <img alt="" src={videos.cover ?? samplePhoto('sofa').url} />
+      <span className="sd-chip">
+        {videos.photoOnly ? <><Image size={13} /> Photo preview</> : <><Film size={13} /> Reel <VideoBetaPill /></>}
+      </span>
+      {!videos.photoOnly && (
         <span className={videos.action ? 'sd-play sd-remix' : 'sd-play'}>
           {videos.action ? <><WandSparkles size={15} /> {videos.action}</> : <Play size={19} />}
         </span>
-        <span className="sd-cover">
-          <span>{videos.label}</span>
-          <em>{videos.title}</em>
-          <span>{videos.detail ?? (selection.length ? selection[0].address || 'A closer look' : '18 Willow Lane')}</span>
-        </span>
-      </Link>
+      )}
+      <span className="sd-cover">
+        <span>{videos.label}</span>
+        <em>{videos.title}</em>
+        <span>{videos.detail ?? (selection.length ? selection[0].address || 'A closer look' : '18 Willow Lane')}</span>
+      </span>
+    </>
+  );
+  return (
+    <article className="sd-feature sd-film" data-reel={videos.id}>
+      {videos.onPreview ? (
+        <button type="button" aria-label={'Preview ' + videos.title} onClick={videos.onPreview}>
+          {cover}
+        </button>
+      ) : (
+        <Link
+          to={videos.href}
+          aria-label={videos.action ? label + videos.title : videos.title + ' · Browse vertical videos'}
+        >
+          {cover}
+        </Link>
+      )}
       {bookmark(videos.id, videos.title)}
     </article>
   );
@@ -295,7 +309,7 @@ function Featured({
   return (
     <section className="sd-featured" aria-label="Featured designs">
       <article className="sd-feature sd-lead">
-        <h2 className="sr-only">Create a post</h2>
+        <h2 className="sr-only">{videos.onPreview ? 'Preview a post' : 'Create a post'}</h2>
         <button onClick={() => open(post)}>
           <img alt="" src={photo?.thumbnail || photo?.url || samplePhoto('villa').url} />
           <span className="sd-chip">
@@ -307,7 +321,7 @@ function Featured({
             <em>{photo ? photo.address || 'A closer look' : post.pages[0].headline}</em>
           </span>
           <span className="sd-use">
-            <ArrowUpRight size={13} /> Use design
+            <ArrowUpRight size={13} /> {videos.onPreview ? 'Preview' : 'Use design'}
           </span>
         </button>
         {bookmark(post.id, post.title)}
@@ -402,17 +416,17 @@ export function SocialDesk({
   postsPath,
   ...actions
 }: DeskActions & {
-  desk: SocialOverview;
+  desk: SocialOverview | undefined;
   children: ReactNode;
   post: SocialIdea;
   carousel: SocialIdea;
   postsPath: string;
 }) {
   return (
-    <div className="sd-board">
+    <div className="sd-board" data-preview={!desk || undefined}>
       <div className="sd-designs">
         <Featured post={post} carousel={carousel} {...actions} />
-        <RecentDesigns desk={desk} recent={actions.recent} />
+        {desk && <RecentDesigns desk={desk} recent={actions.recent} />}
         <section className="sd-more">
           <div className="sd-heading">
             <h2>More post ideas</h2>
@@ -423,10 +437,12 @@ export function SocialDesk({
           {children}
         </section>
       </div>
-      <div className="sd-panels">
-        <ThisWeek desk={desk} recent={actions.recent} />
-        <ShootPhotos />
-      </div>
+      {desk && (
+        <div className="sd-panels">
+          <ThisWeek desk={desk} recent={actions.recent} />
+          <ShootPhotos />
+        </div>
+      )}
     </div>
   );
 }

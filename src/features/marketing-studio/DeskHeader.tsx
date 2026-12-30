@@ -5,11 +5,14 @@ import { useAuth } from '@/components/auth/AuthProvider';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { isMarketingStaff } from '@/utils/listingStudio';
 import { useStudioMedia } from './media';
+import { useStudioPreview } from './StudioPreview';
 import s from './StudioSwitcher.module.css';
 
 export function DeskShoot({ inRail = false }: { inRail?: boolean }) {
   const { selection, openMedia, restoring } = useStudioMedia();
   const { user, role } = useAuth();
+  const preview = useStudioPreview();
+  if (preview) return null;
   const photo = selection[0];
   const label = isMarketingStaff(user?.role ?? role) ? 'Select shoot' : 'My shoots';
   const count = selection.length === 1 ? '1 photo' : selection.length + ' photos';
@@ -43,6 +46,7 @@ export function DeskHeader({
   title, onCreate, createLabel, onSearch, onProjects, disabled, switcher, overlay,
 }: DeskHeaderProps) {
   const mobile = useIsMobile();
+  const preview = useStudioPreview();
   const { openMedia, selection, restoring } = useStudioMedia();
   const count = selection.length;
   const media = (
@@ -58,23 +62,24 @@ export function DeskHeader({
         {mobile && <Link to="/dashboard" aria-label="Back to dashboard"><img src="/REPRO-HQ-icon.png" alt="" /></Link>}
         <h1 className={switcher && mobile ? 'sr-only' : undefined}>{title}</h1>
         {switcher && !mobile && <><div className={s.switcher}>{switcher}</div><DeskShoot /></>}
+        {preview && switcher && mobile && <div className={s.switcher}>{switcher}</div>}
         <button type="button" aria-label="Search designs" title="Search designs" onClick={onSearch}>
           <Search size={18} />
         </button>
-        {switcher && mobile && <div className={s.switcher}>{switcher}</div>}
-        {mobile ? onProjects && !switcher ? (
+        {!preview && switcher && mobile && <div className={s.switcher}>{switcher}</div>}
+        {!preview && (mobile ? onProjects && !switcher ? (
           <button type="button" aria-label="Open projects" onClick={onProjects}><FolderOpen size={18} /></button>
         ) : (
           <Link to="/marketing-studio/social/calendar" aria-label="Open calendar"><CalendarDays size={18} /></Link>
         ) : switcher && onProjects ? (
           <button type="button" className={s.projects} onClick={onProjects}><FolderOpen size={16} />My designs</button>
-        ) : media}
-        <button type="button" className={s.create} onClick={onCreate} disabled={disabled} aria-label={createLabel}>
+        ) : media)}
+        {!preview && <button type="button" className={s.create} onClick={onCreate} disabled={disabled} aria-label={createLabel}>
           <Plus size={mobile ? 18 : 16} />
           {!mobile && createLabel}
-        </button>
+        </button>}
       </div>
-      {mobile && !overlay && <div className={s.shootRow}><DeskShoot />{media}</div>}
+      {!preview && mobile && !overlay && <div className={s.shootRow}><DeskShoot />{media}</div>}
     </header>
   );
 }

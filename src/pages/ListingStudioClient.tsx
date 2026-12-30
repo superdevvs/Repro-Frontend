@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { Eye, Loader2, History, Images, House, Wallet } from 'lucide-react';
+import { Loader2, History, Images, House, Wallet } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -15,7 +15,7 @@ import { listingStudioClient, studioCheckoutUrl } from '@/services/listingStudio
 import type { StudioOrder, StudioService } from '@/types/listingStudioClient';
 import { useStudioAccount } from '@/hooks/useStudioAccount';
 import { studioClientScope } from '@/lib/studioBillingAccess';
-import { DashboardReturn, StudioSwitcher } from '@/features/marketing-studio/StudioSwitcher';
+import { StudioSwitcher } from '@/features/marketing-studio/StudioSwitcher';
 import type { StudioMediaItem } from '@/features/marketing-studio/media';
 import { ListingGallery } from '@/features/marketing-studio/ListingGallery';
 import { useVideoBeta } from '@/features/studio-video/VideoBeta';
@@ -47,7 +47,7 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
   const [pausedVideoOrder, setPausedVideoOrder] = useState<string | null>(null);
   const [checkoutBusy, setCheckoutBusy] = useState(false); const [error, setError] = useState(''); const [paymentNotice, setPaymentNotice] = useState(''); const checkoutLock = useRef(false);
   const account = useStudioAccount();
-  const returnedFromOffer = activeTab === 'new' && params.get('checkout') === 'returned';
+  const returnedFromOffer = !readOnly && activeTab === 'new' && params.get('checkout') === 'returned';
   useEffect(() => {
     if (!returnedFromOffer) return;
     if (account.data?.subscription?.status === 'active') {
@@ -120,9 +120,11 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
 
   const canvas = (activeTab === 'photos' && Boolean(selectedOrderId)) || (activeTab === 'new' && Boolean(file) && !revision);
   const newEdit = () => { setRevision(null); setFile(null); changeTab('new'); };
-  const landing = !readOnly && !file && !revision && !recovering && !returnedFromOffer &&
+  // Preview links to a photo or a new edit always open the safe comparison gallery.
+  const landing = readOnly ? activeTab === 'new' : !file && !revision && !recovering && !returnedFromOffer &&
     !params.has('listing') && !params.has('preset') && (!tab || tab === 'listing');
   const upload = (photo: File, preset: StudioService) => {
+    if (readOnly) return;
     setService(preset);
     setFile(photo);
     setParams(current => {
@@ -139,12 +141,7 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
   }, [activeTab, canvas, landing]);
 
   return <div ref={pageRef} className={canvas ? 'studio-client-page flex h-full min-h-0 flex-1 flex-col' : [studioStyles.page, landing ? '' : studioStyles.inset, 'studio-client-page flex min-w-0 flex-auto flex-col'].join(' ')}>
-    {!canvas && !readOnly && <StudioSwitcher compact={landing} />}
-    {readOnly && <DashboardReturn/>}
-    {readOnly && <div className="flex shrink-0 items-center gap-2 rounded-xl border bg-muted/40 px-3 py-2 text-xs leading-5 text-muted-foreground sm:text-sm">
-      <Eye aria-hidden="true" className="h-4 w-4 shrink-0" />
-      <p><strong className="font-medium text-foreground">Read-only preview.</strong> Editing, downloads and billing changes are disabled.</p>
-    </div>}
+    {!canvas && <StudioSwitcher compact={landing && !!account.data && !!catalog.data} />}
     {(account.isPending || catalog.isPending) && <p role="status" className="flex items-center gap-2 py-12 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />Loading your studio…</p>}
     {(account.isError || catalog.isError) && <div role="alert" className="space-y-3 rounded-2xl border border-destructive/30 p-5"><p className="text-sm">Your studio could not be loaded. Your photos and credit are saved.</p><Button variant="outline" onClick={refresh}>Try again</Button></div>}
     {account.data && catalog.data && <>

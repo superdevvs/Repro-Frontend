@@ -20,7 +20,7 @@ import { StudioSwitcher } from '../StudioSwitcher';
 import { reelRoute } from '../reels/reelRoute';
 import { readStudioBookmarks, reelBookmarkId, writeStudioBookmarks } from '../reels/reelBookmarks';
 import { canFilmContinuous } from '../reels/continuous';
-import { allVerticalCards, templateClips, series } from '../reels/verticals';
+import { allVerticalCards, templateClips, series, verticalById, type VerticalCard } from '../reels/verticals';
 import { useReelAvailability } from '../reels/useReelAvailability';
 import { useStudioMedia } from '../media';
 import { describeError, designListing, packDesign, root, studio } from './studioApi';
@@ -36,6 +36,7 @@ import { listingIdea } from './listingTemplate';
 import { IdeaCanvas } from './IdeaCanvas';
 import { useTemplateLikes } from './useTemplateLikes';
 import { CinemaFeed } from './CinemaFeed';
+import { CinemaViewer } from './CinemaViewer';
 import { FeaturedReel, RecentDesigns, SocialDesk, type SocialOverview } from './SocialDesk';
 import './gallery.css';
 
@@ -71,21 +72,37 @@ type Props = {
   recent: () => void;
   desk: SocialOverview;
 };
-export function SocialGallery({ scope, format, blank, listing, recent, desk }: Props) {
+export function SocialGallery(props: Props) {
+  const likes = useTemplateLikes(props.scope);
+  return <Gallery {...props} likes={likes} />;
+}
+
+type PreviewProps = { scope: string; format: GalleryFormat | 'home' };
+const noop = () => {};
+export function SocialPreviewGallery(props: PreviewProps) {
+  return <Gallery {...props} readOnly blank={noop} listing={noop} recent={noop} />;
+}
+
+type GalleryProps = Omit<Props, 'format' | 'desk'> & (
+  | { readOnly?: false; format: Props['format']; desk: SocialOverview; likes: ReturnType<typeof useTemplateLikes> }
+  | { readOnly: true; format: PreviewProps['format']; desk?: never; likes?: never }
+);
+
+function Gallery({ scope, format, blank, listing, recent, desk, likes, readOnly }: GalleryProps) {
   const mobile = useIsMobile();
   const { tester, locked } = useVideoBeta();
-  const canRemix = tester || !locked;
-  const { like, unavailable, retry } = useTemplateLikes(scope);
+  const canRemix = !readOnly && (tester || !locked);
   const [params] = useSearchParams();
   const [searching, toggle] = useState(() => !!params.get('q'));
   const navigate = useNavigate();
   const { selection, restoring, openMedia, clearMedia } = useStudioMedia();
-  const [favorites, setFavorites] = useState(() => readStudioBookmarks(scope));
+  const [favorites, setFavorites] = useState(() => readOnly ? [] : readStudioBookmarks(scope));
   const [saved, showSaved] = useState(false);
   const [category, filter] = useState('');
   const [search, setSearch] = useState(() => params.get('q') || '');
   const [size, setSize] = useState(0);
   const [preview, show] = useState<SocialIdea>();
+  const [reel, watch] = useState<VerticalCard>();
   const [page, go] = useState(0);
   const [limit, expand] = useState(20);
   const [saving, busy] = useState(false);
@@ -103,7 +120,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
     () => (home ? catalog : catalog.filter((i) => i.format === format)),
     [format, home],
   );
-  const selectedListing = selection.find((item) => item.listingId)?.listingId || params.get('listing');
+  const selectedListing = readOnly ? undefined : selection.find((item) => item.listingId)?.listingId || params.get('listing');
   const feed = home && params.get('tab') !== 'studio' && !params.get('q');
   const { canGenerate } = useReelAvailability(canRemix && home && !feed);
   const swipeStart = useRef<Touch>();
@@ -126,7 +143,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
   }
   // Keep vertical pull-to-refresh and the Up next rail independent of page swipes.
   const swipe =
-    mobile && !preview
+    mobile && !preview && !reel
       ? {
           onTouchStart(event: TouchEvent) {
             const target = event.target as Element;
@@ -169,7 +186,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
   const visible = overview ? highlights : matched.slice(0, limit);
   const sample = useMemo(() => preview && designFromIdea(preview, [], postSizes[size]), [preview, size]);
   const draft = useMemo(() => {
-    if (!preview || !selection.length) return;
+    if (readOnly || !preview || !selection.length) return;
     const picks = selection.slice(0, preview.pages.length);
     try {
       const listing = designListing(picks);
@@ -185,8 +202,9 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
     } catch (e) {
       return { problem: describeError(e) };
     }
-  }, [preview, selection, size]);
+  }, [readOnly, preview, selection, size]);
   function favorite(id: string) {
+    if (readOnly) return;
     const next = favorites.includes(id) ? favorites.filter((x) => x !== id) : [...favorites, id];
     setFavorites(next);
     if (!writeStudioBookmarks(scope, next)) notify('Saved for this session only.');
@@ -198,7 +216,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
     expand(20);
   }
   async function create() {
-    if (!preview || saving || restoring) return;
+    if (readOnly || !preview || saving || restoring) return;
     busy(true);
     fail('');
     try {
@@ -228,10 +246,11 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
     fail('');
   }
   function bookmark(id: string, name: string) {
+    if (readOnly) return null;
     const marked = favorites.includes(id);
     return (
       <>
-        {like(id, name, 'sd-like')}
+        {likes.like(id, name, 'sd-like')}
         <button
           className="sd-bookmark"
           onClick={() => favorite(id)}
@@ -263,18 +282,22 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
     href: reelRoute(1026, selectedListing, { film: templateClips(1026)[0]?.sha256, generate: canGenerate }),
     action,
   };
-  const featuredVideos = canRemix ? [featuredTour, classic] : [classic];
+  const featuredVideo = readOnly
+    ? { ...featuredTour, action: undefined, onPreview: () => watch(verticalById.get(1026)) }
+    : canRemix ? featuredTour : classic;
   const matchingVideos =
-    home && !category && !overview && !feed
+    (home || format === 'vertical-videos') && !category && !overview && !feed
       ? allVerticalCards.filter(({ recipe, key, group, tag, host }) =>
           (!saved || favorites.includes(reelBookmarkId(key))) &&
           [recipe.name, recipe.brief, series[group], tag, host, 'reel vertical video', recipe.id === 0 ? classic.label : '']
             .join(' ').toLowerCase().includes(search.trim().toLowerCase()),
         )
       : [];
+  const reels = matchingVideos.length ? matchingVideos : allVerticalCards;
   const grid = (
     <div className="sg-grid">
-      {matchingVideos.slice(0, limit).map(({ recipe, key, tag, cover }) => {
+      {matchingVideos.slice(0, limit).map((card) => {
+        const { recipe, key, tag, cover } = card;
         const generate = canGenerate && canFilmContinuous(recipe);
         const clip = templateClips(recipe.id)[0];
         const video = {
@@ -287,6 +310,8 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
             ? reelRoute(recipe.id, selectedListing, { film: clip?.sha256, generate })
             : path('vertical-videos') + '&preview=' + recipe.id,
           action: canRemix ? (generate ? 'Remix' : 'Open editor') : undefined,
+          onPreview: readOnly ? () => watch(card) : undefined,
+          photoOnly: readOnly && !clip,
         };
         return <FeaturedReel key={key} videos={video} bookmark={bookmark} />;
       })}
@@ -335,15 +360,16 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
           toggle(feed || !searching);
         }}
       />
-      {unavailable && (
-        <button type="button" className="sd-like-retry" onClick={() => void retry()}>
+      {likes?.unavailable && (
+        <button type="button" className="sd-like-retry" onClick={() => void likes.retry()}>
           Likes unavailable. Retry
         </button>
       )}
       <div ref={panel} className={feed ? 'sd-cinema' : 'sd-studio'} {...swipe}>
         {feed ? (
           <CinemaFeed
-            like={like}
+            readOnly={readOnly}
+            like={likes?.like}
             artwork={catalog}
             listing={selectedListing || undefined}
             scope={scope}
@@ -374,12 +400,12 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
                 ))}
               </nav>
               <div className="sd-actions">
-                {mobile && !saved && (
+                {!readOnly && mobile && !saved && (
                   <button onClick={recent} aria-label="My designs">
                     <FolderOpen size={17} />
                   </button>
                 )}
-                {(!mobile || saved) && (
+                {!readOnly && (!mobile || saved) && (
                   <button aria-label="Saved" aria-pressed={saved} onClick={() => showSaved(!saved)}>
                     <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
                     {!mobile && 'Saved'}
@@ -412,7 +438,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
                     />
                   </label>
                   {sizes}
-                  <select
+                  {categories.length > 0 && <select
                     aria-label="All categories"
                     value={category}
                     onChange={(e) => {
@@ -424,8 +450,8 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
                     {categories.map((k) => (
                       <option key={k}>{k}</option>
                     ))}
-                  </select>
-                  {mobile && !saved && (
+                  </select>}
+                  {!readOnly && mobile && !saved && (
                     <button className="sg-save" onClick={() => showSaved(true)}>
                       <Bookmark size={15} />
                       Saved
@@ -438,7 +464,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
                   )}
                 </div>
               )}
-              {searching && (
+              {!readOnly && searching && (
                 <div className="sd-shortcuts">
                   <button onClick={listing}>From a listing</button>
                   <button onClick={blank}>Start from scratch</button>
@@ -452,7 +478,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
                 </div>
               )}
               {notice && <p role="status">{notice}</p>}
-              {home && search.trim() && !saved && (
+              {desk && home && search.trim() && !saved && (
                 <RecentDesigns desk={desk} recent={recent} query={search} />
               )}
               {overview ? (
@@ -461,7 +487,7 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
                   open={open}
                   recent={recent}
                   bookmark={bookmark}
-                  videos={featuredVideos[0]}
+                  videos={featuredVideo}
                   post={post}
                   carousel={openHouse}
                   postsPath={path('post')}
@@ -486,6 +512,17 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
           </>
         )}
       </div>
+      {readOnly && reel && (
+        <CinemaViewer
+          key={reel.key}
+          readOnly
+          card={reel}
+          onClose={() => watch(undefined)}
+          onStep={(dir) => watch(reels[(reels.indexOf(reel) + dir + reels.length) % reels.length])}
+          saved={false}
+          onSave={noop}
+        />
+      )}
       <Dialog
         open={!!preview}
         onOpenChange={(v) => {
@@ -518,17 +555,17 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
               </small>
               <div className="sg-like-heading">
                 <DialogTitle>{draft?.idea?.title ?? preview.title}</DialogTitle>
-                {like(preview.id, preview.title, 'sg-like')}
+                {likes?.like(preview.id, preview.title, 'sg-like')}
               </div>
               <DialogDescription>
                 {draft?.idea ? 'Preview with your photos in the order you chose.' : preview.description}
               </DialogDescription>
               {sizes}
-              <button disabled={saving} onClick={() => openMedia({ max: preview.pages.length })}>
+              {!readOnly && <button disabled={saving} onClick={() => openMedia({ max: preview.pages.length })}>
                 <Images size={16} />
                 {selection.length ? 'Change photos' : 'Choose photos'}
-              </button>
-              {selection.length ? (
+              </button>}
+              {!readOnly && selection.length ? (
                 <div className="sg-selection">
                   {selection.slice(0, Math.min(preview.pages.length, 5)).map((item) => (
                     <img key={item.id} alt={item.name} src={item.thumbnail || item.url} />
@@ -539,15 +576,15 @@ export function SocialGallery({ scope, format, blank, listing, recent, desk }: P
                 </div>
               ) : null}
               <p>
-                {draft?.idea
+                {readOnly ? 'Read-only preview using sample photos.' : draft?.idea
                   ? 'Check the wording, listing status and tour details before sharing.'
                   : 'This design uses sample photos. Check the sample text and property details before sharing.'}
               </p>
               {error && <p role="alert">{error}</p>}
-              <button className="sg-primary" disabled={saving || restoring} onClick={() => void create()}>
+              {!readOnly && <button className="sg-primary" disabled={saving || restoring} onClick={() => void create()}>
                 <Check size={16} />
                 {saving ? 'Creating design…' : 'Use this template'}
-              </button>
+              </button>}
             </div>
           </DialogContent>
         )}

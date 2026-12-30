@@ -43,14 +43,14 @@ export const listingStudioHref = (location: { pathname: string; search: string; 
   return `${location.pathname}?${params.toString()}${location.hash}`;
 };
 
-// A superadmin preview only exposes the read-only listing tab.
+// The Studio routes check the full client preview identity before rendering.
 export function marketingDestination(
   location: { pathname: string; search: string; hash: string },
   role: string | undefined, secondary: string[] | undefined, impersonating: boolean,
   active?: boolean, originalRole?: string,
 ) {
   if (active === false) return;
-  if (impersonating) return role === 'client' && originalRole === 'superadmin' ? LISTING_STUDIO_CLIENT_PATH : undefined;
+  if (impersonating) return role === 'client' && originalRole === 'superadmin' ? '/marketing-studio' : undefined;
   if (canOpenMarketing(role)) return '/marketing-studio';
   if (canUseListingStudio(role, secondary)) return listingStudioHref(location, role, secondary);
 }

@@ -213,6 +213,7 @@ function LegacyEditingLink() {
 function ListingEntry() {
   const query = new URLSearchParams(useLocation().search);
   const { user, isImpersonating } = useAuth();
+  if (isImpersonating) return <MarketingListing />;
   // Preserve the original permission boundary for staff workspaces and shoot links.
   if (['workspace', 'section', 'rec', 'wf', 'd'].some(key => query.has(key))) {
     if (isMarketingRep(user?.role)) {

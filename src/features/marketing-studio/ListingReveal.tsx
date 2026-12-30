@@ -92,7 +92,7 @@ function Reveal({ idea, split, setSplit, onOpen, children }: {
 }
 
 export function ListingCard({ idea, saved, save, open, edit, blocked }: {
-  idea: ListingIdea; saved: boolean; blocked: boolean; save(): void; open(): void; edit(): void;
+  idea: ListingIdea; saved: boolean; blocked: boolean; save?(): void; open(): void; edit?(): void;
 }) {
   const [split, setSplit] = useState(idea.split);
   const Icon = idea.tool === 'twilight' ? Moon : idea.tool === 'declutter' ? Sparkles :
@@ -102,9 +102,9 @@ export function ListingCard({ idea, saved, save, open, edit, blocked }: {
     style={{ '--height': idea.height, '--mobile': idea.mobile } as React.CSSProperties}>
     <Reveal {...{ idea, split, setSplit }} onOpen={open}>
       <span className={s.tag}><Icon size={13} />{idea.category}</span>
-      <button className={s.save} data-save="" aria-label={'Bookmark ' + idea.title + (idea.id !== idea.tool ? ' · ' + idea.cue : '')}
-        aria-pressed={saved} onClick={save}><Bookmark size={16} fill={saved ? 'currentColor' : 'none'} /></button>
-      <button className={s.copy} onClick={edit} disabled={blocked} title={'Try ' + idea.title}>
+      {save && <button className={s.save} data-save="" aria-label={'Bookmark ' + idea.title + (idea.id !== idea.tool ? ' · ' + idea.cue : '')}
+        aria-pressed={saved} onClick={save}><Bookmark size={16} fill={saved ? 'currentColor' : 'none'} /></button>}
+      <button className={s.copy} onClick={edit ?? open} disabled={!!edit && blocked} title={(edit ? 'Try ' : 'Compare ') + idea.title}>
         <strong className={idea.tool === 'twilight' || idea.category === 'Lighting' ? s.italic : undefined}>{idea.title}</strong>
         <span>{idea.cue}</span>
       </button>
@@ -113,7 +113,7 @@ export function ListingCard({ idea, saved, save, open, edit, blocked }: {
 }
 
 export function ListingPreview({ ideas, idea, show, edit, blocked }: {
-  ideas: ListingIdea[]; idea: ListingIdea; blocked: boolean; show(idea?: ListingIdea): void; edit(): void;
+  ideas: ListingIdea[]; idea: ListingIdea; blocked: boolean; show(idea?: ListingIdea): void; edit?(): void;
 }) {
   const [split, setSplit] = useState(50);
   const next = (by: number) => {
@@ -135,7 +135,7 @@ export function ListingPreview({ ideas, idea, show, edit, blocked }: {
           <button key={name} aria-pressed={split === 100 - i * 50} onClick={() => setSplit(100 - i * 50)}>{name}</button>)}
         <button disabled={ideas.length < 2} aria-label="Next idea" onClick={() => next(1)}><ChevronRight size={17} /></button>
       </div>
-      <Button disabled={blocked} onClick={edit}>Try {idea.title.toLowerCase()}</Button>
+      {edit && <Button disabled={blocked} onClick={edit}>Try {idea.title.toLowerCase()}</Button>}
     </DialogContent>
   </Dialog>;
 }

@@ -18,7 +18,7 @@ import {
   Play,
   Search,
 } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { createArt, formats, dimensions, keys, type Brand, type Format, type Project } from './printModel';
 import { useStudioMedia } from './media';
 import { PrintPreview } from './PrintPreview';
@@ -231,7 +231,7 @@ function Card({
 }) {
   return (
     <article className="pg-item">
-      <button onClick={click} className="pg-tile">
+      <button onClick={click} className="pg-tile" aria-label={peek ? undefined : 'Preview ' + title}>
         {children}
         <span>
           <strong>{title}</strong>
@@ -258,10 +258,11 @@ type Props = {
   projects: Project[];
   tab: string;
   navigate: (to: string) => void;
-  start: (key: Format) => void;
-  edit: (id: string) => void;
-};
-export function PrintGallery({ scope, brand, projects, tab, navigate, start, edit, agent, cloud, listing }: Props) {
+} & (
+  | { readOnly: true; start?: never; edit?: never }
+  | { readOnly?: false; start: (key: Format) => void; edit: (id: string) => void }
+);
+export function PrintGallery({ scope, brand, projects, tab, navigate, start, edit, agent, cloud, listing, readOnly }: Props) {
   const phone = useIsMobile();
   const [typeReady, setTypeReady] = useState(!document.fonts);
   useEffect(() => {
@@ -278,10 +279,11 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
   const [style, setStyle] = useState('Featured');
   const { selection } = useStudioMedia();
   const storageKey = 'marketing:print:bookmarks:' + scope;
-  const [saved, setSaved] = useState(() => readBookmarks(storageKey));
+  const [saved, setSaved] = useState(() => readOnly ? [] : readBookmarks(storageKey));
   const [temporary, setTemporary] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
   const bookmark = (choice: Choice) => {
+    if (readOnly) return null;
     const id = templateId(choice);
     const marked = saved.includes(id);
     return (
@@ -327,7 +329,13 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
   );
   if (order === 'Name') list.sort((a, b) => a.title.localeCompare(b.title));
   if (order === 'Pages') list.sort((a, b) => b.pages - a.pages);
+  const peek = (o: Choice) => {
+    show(0);
+    play(false);
+    setPreview(o);
+  };
   const choose = (o: Choice) => {
+    if (readOnly) return peek(o);
     if (o.key) {
       setPreview(undefined);
       start(o.key);
@@ -339,11 +347,6 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
     const listing = selection[0]?.listingId || params.get('listing');
     if (listing) url.set('listing', listing);
     go('/marketing-studio/' + (o.group === 'Property books' ? 'book' : 'presentation') + '?' + url);
-  };
-  const peek = (o: Choice) => {
-    show(0);
-    play(false);
-    setPreview(o);
   };
   const render = (o: Choice) => (
     <Card
@@ -357,7 +360,7 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
           : o.sub
       }
       click={() => choose(o)}
-      peek={() => peek(o)}
+      peek={readOnly ? undefined : () => peek(o)}
     >
       <Preview choice={o} {...{ scope, brand, typeReady }} />
     </Card>
@@ -415,12 +418,12 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
         </div>
         {phone && <button aria-pressed={tab === 'Motion decks' && !savedOnly}
           onClick={() => navigate('Motion decks')}>Motion decks</button>}
-        <button className="pd-saved" aria-pressed={savedOnly} onClick={() => {
+        {!readOnly && <button className="pd-saved" aria-pressed={savedOnly} onClick={() => {
           reset();
           setSavedOnly(!savedOnly);
         }}>
           <Bookmark size={16} fill={savedOnly ? 'currentColor' : 'none'} /> Saved
-        </button>
+        </button>}
         <button aria-label="Filter designs" aria-pressed={searchOpen} onClick={() => {
           if (searchOpen) reset();
           else setSearchOpen(true);
@@ -551,10 +554,10 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
                   )}
                 </>
               )}
-              <button onClick={() => choose(preview)}>
+              {readOnly ? <DialogClose>Done</DialogClose> : <button onClick={() => choose(preview)}>
                 Use design
                 <ArrowRight size={16} />
-              </button>
+              </button>}
             </div>
           </DialogContent>
         )}

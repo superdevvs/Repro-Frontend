@@ -35,8 +35,8 @@ function bookmarks(key: string) {
   } catch { return []; }
 }
 
-export function ListingDesk({ scope, choose, client }: {
-  scope: string; choose(photo: StudioMediaItem, tool?: ListingPreset): void; client?: ClientEdits;
+export function ListingDesk({ scope, choose, client, readOnly }: {
+  scope: string; choose(photo: StudioMediaItem, tool?: ListingPreset): void; client?: ClientEdits; readOnly: boolean;
 }) {
   const { user } = useAuth();
   const { can } = usePermission();
@@ -49,14 +49,16 @@ export function ListingDesk({ scope, choose, client }: {
   const count = narrow ? 2 : tablet ? 3 : 4;
   const { selection, openMedia, recovery, restoring, clearMedia } = useStudioMedia();
   const photo = selection[0];
-  const blocked = restoring || !!recovery;
+  const blocked = readOnly || restoring || !!recovery;
   const key = 'listing-ideas:' + scope + ':' + user?.role;
   const navigate = useNavigate();
   const draftKey = key + ':draft';
   const [draft, setDraft] = useState(() => {
+    if (readOnly) return '';
     try { return sessionStorage.getItem(draftKey) || ''; } catch { return ''; }
   });
   const write = (value: string) => {
+    if (readOnly) return;
     setDraft(value);
     try { sessionStorage.setItem(draftKey, value); } catch { /* Keep the in-memory draft. */ }
   };
@@ -68,7 +70,7 @@ export function ListingDesk({ scope, choose, client }: {
       studioFileIds: selection.flatMap(item => item.shootId === photo?.shootId && item.fileId ? [item.fileId] : []),
     } });
   };
-  const [saved, setSaved] = useState(() => bookmarks(key));
+  const [saved, setSaved] = useState(() => readOnly ? [] : bookmarks(key));
   const [temporary, setTemporary] = useState(false);
   const [category, setCategory] = useState<Category>('Explore');
   const [error, setError] = useState('');
@@ -83,6 +85,7 @@ export function ListingDesk({ scope, choose, client }: {
   }, [category, search]);
   useLayoutEffect(() => { if (searching) input.current?.focus(); }, [searching]);
   const toggle = (id: string) => {
+    if (readOnly) return;
     const next = saved.includes(id) ? saved.filter(item => item !== id) : [...saved, id];
     setSaved(next);
     try { localStorage.setItem(key, JSON.stringify(next)); } catch { setTemporary(true); }
@@ -115,7 +118,9 @@ export function ListingDesk({ scope, choose, client }: {
   const columns = Array.from({ length: count }, (_, index) => visible.filter((_, i) => i % count === index));
   const videos = '/marketing-studio/social?format=vertical-videos' +
     (photo?.listingId ? '&listing=' + encodeURIComponent(photo.listingId) : '');
-  const shoot = <button className={s.shoot} disabled={restoring} onClick={() => openMedia({ shootsOnly: staff || rep })}>
+  const shoot = readOnly ? <span className="text-muted-foreground tabular-nums">
+    {client?.credits != null ? studioGenerationLabel(client.credits) : 'Before & after'}
+  </span> : <button className={s.shoot} disabled={restoring} onClick={() => openMedia({ shootsOnly: staff || rep })}>
     {photo ? <img src={photo.thumbnail || photo.url} alt="" /> : <Images size={16} />}
     <span>{restoring ? 'Restoring photos…' : photo?.address || (photo ? photo.name : staff || rep ? 'Select shoot' : 'My shoots')}</span>
     {selection.length > 1 && <small>{selection.length} selected</small>}
@@ -131,7 +136,9 @@ export function ListingDesk({ scope, choose, client }: {
       <button aria-label="Search ideas" title="Search ideas" aria-expanded={searching}
         onClick={() => { setSearching(!searching); setSearch(''); }}><Search size={18} /></button>
       {history && <Link to={history} aria-label="My edits" className={s.history}><FolderOpen size={17} />{!mobile && 'My edits'}</Link>}
-      <DropdownMenu>
+      {readOnly ? <Link to={root + '?tab=billing'} className={s.history} aria-label="Credits & plans" title="Credits & plans">
+        <CreditCard size={17} />{!mobile && 'Credits & plans'}
+      </Link> : <DropdownMenu>
         <DropdownMenuTrigger className={s.create} aria-label="New edit"><Plus size={17} />{!mobile && 'New edit'}</DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="max-h-[66dvh] overflow-auto">
           <DropdownMenuItem disabled={restoring} onSelect={() => openMedia({
@@ -151,18 +158,18 @@ export function ListingDesk({ scope, choose, client }: {
           {staff && can('dashboard','view') && <DropdownMenuItem asChild><Link to={studioRevisionsDashboardHref('')}>
             <FileCheck2 size={16} />Studio revisions</Link></DropdownMenuItem>}
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu>}
     </header>
     {mobile && <div className={s.tools}>
       {shoot}
       <label className={s.filter}><SlidersHorizontal size={16} />{category === 'Saved' ? 'Explore' : category}<ChevronDown size={13} />
         <select value={category} aria-label="Photo idea category" onChange={event => filter(event.target.value as Category)}>
-          {[...categories, 'Seasonal'].map(item => <option key={item}>{item}</option>)}
+          {[...categories, 'Seasonal'].filter(item => !readOnly || item !== 'Saved').map(item => <option key={item}>{item}</option>)}
         </select>
       </label>
-      <button aria-label="Saved" aria-pressed={category === 'Saved'} onClick={() => filter(category === 'Saved' ? 'Explore' : 'Saved')}>
+      {!readOnly && <button aria-label="Saved" aria-pressed={category === 'Saved'} onClick={() => filter(category === 'Saved' ? 'Explore' : 'Saved')}>
         <Bookmark size={17} fill={category === 'Saved' ? 'currentColor' : 'none'} />
-      </button>
+      </button>}
     </div>}
     <RepGenerationBalance />
     <label className={s.search} hidden={!searching && !search}>
@@ -172,7 +179,7 @@ export function ListingDesk({ scope, choose, client }: {
       <button aria-label="Close search" onClick={() => filter(category)}><X size={16} /></button>
     </label>
     {temporary && <p role="status">Bookmarks will last for this visit only.</p>}
-    {recovery && <div className={s.notice}>
+    {!readOnly && recovery && <div className={s.notice}>
       <p role="alert">{recovery.message}</p>
       <button onClick={recovery.retry}>Try again</button>
       <button onClick={() => openMedia()}>Review photos</button>
@@ -181,13 +188,14 @@ export function ListingDesk({ scope, choose, client }: {
     {error && <p role="alert">{error}</p>}
     {visible.length > 0 ? <div className={s.grid} style={{ gridTemplateColumns: 'repeat(' + count + ', minmax(0, 1fr))' }}>
       {columns.map((items, i) => <div className={s.column} key={i}>{items.map(idea =>
-        <ListingCard key={idea.id} idea={idea} saved={saved.includes(idea.id)} save={() => toggle(idea.id)}
-          open={() => show(idea)} edit={() => edit(idea)} blocked={blocked} />)}</div>)}
+        <ListingCard key={idea.id} idea={idea} saved={saved.includes(idea.id)} save={readOnly ? undefined : () => toggle(idea.id)}
+          open={() => show(idea)} edit={readOnly ? undefined : () => edit(idea)} blocked={blocked} />)}</div>)}
     </div> : <div className={s.notice}>
       {category === 'Saved' && !saved.length ? 'Bookmark an idea to find it here.' : 'No matching ideas.'}
       <button onClick={() => filter('Explore')}>Browse all</button>
     </div>}
-    {preview && <ListingPreview idea={preview} ideas={visible} show={show} blocked={blocked} edit={() => { show(undefined); edit(preview); }} />}
-    <ListingDock {...{ draft, write, openEditor, editor, blocked, category, filter, edit }} />
+    {preview && <ListingPreview idea={preview} ideas={visible} show={show} blocked={blocked}
+      edit={readOnly ? undefined : () => { show(undefined); edit(preview); }} />}
+    <ListingDock {...{ draft, write, openEditor, editor, blocked, readOnly, category, filter, edit }} />
   </section>;
 }

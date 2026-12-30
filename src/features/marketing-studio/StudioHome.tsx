@@ -24,7 +24,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import { useStudioMedia } from './media';
 import { isMarketingStaff } from '@/utils/listingStudio';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { MobileHome } from './MobileHome';
+import { MobileHome, MobileHomePreview } from './MobileHome';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { StudioSwitcher } from './StudioSwitcher';
 import { studio, type Listing } from './social/studioApi';
@@ -76,6 +76,72 @@ const choices = [
   ['Post', 'social?format=post', Images, 'Square, portrait or custom size', 'hero-after'],
   ['Story', 'social?format=story', Images, '9:16 portrait', 'workflow-twilight'],
 ] as const;
+
+function StudioCards({ href }: { href: (route: string) => string }) {
+  return (
+    <div className={css.studios}>
+      <Link to="/marketing-studio/listing">
+        <figure>
+          <img src="/studio-assets/workflow-twilight.webp" alt="" />
+        </figure>
+        <b>
+          Listing Studio <span>↗</span>
+        </b>
+        <small>Edit listing photos and create videos.</small>
+      </Link>
+      <Link to={href('social?view=home')}>
+        <figure>
+          {[182, 183, 181].map((k) => (
+            <img key={k} src={'/studio-video/verticals/' + k + '.jpg'} alt="" />
+          ))}
+        </figure>
+        <b>
+          Social Studio <span>↗</span>
+        </b>
+        <small>Posts, carousels, stories and vertical videos.</small>
+      </Link>
+      <Link to={href('print')}>
+        <figure>
+          <img src="/studio-assets/hero-after.webp" alt="" />
+          <img src="/studio-assets/selected-shoot.webp" alt="" />
+        </figure>
+        <b>
+          Print Studio <span>↗</span>
+        </b>
+        <small>Flyers, postcards, presentations and books.</small>
+      </Link>
+    </div>
+  );
+}
+
+// Keep the preview outside the project, shoot and draft queries on the signed-in home.
+export function StudioHomePreview() {
+  const mobile = useIsMobile();
+  const href = (route: string) => root + '/' + route;
+  if (mobile) return <MobileHomePreview><StudioCards href={href} /></MobileHomePreview>;
+  return (
+    <>
+      <StudioSwitcher />
+      <section className={css.home}>
+        <div className={css.row}><h1>Home</h1></div>
+        <div className={css.hero}>
+          <div className={css.photo}><img alt="" src="/studio-assets/workflow-twilight.webp" /></div>
+          <div className={css.copy}>
+            <span>Marketing Studio</span>
+            <h2>Explore design ideas</h2>
+            <p>Browse templates and preview Reels. Private designs stay hidden in this view.</p>
+            <div className={css.buttons}>
+              <Link to={href('social?view=home')}><Images size={15} /> Social feed</Link>
+              <Link to={href('print')}><LayoutGrid size={15} /> Print templates</Link>
+            </div>
+          </div>
+        </div>
+        <h2>Choose a studio</h2>
+        <StudioCards href={href} />
+      </section>
+    </>
+  );
+}
 
 export function StudioHome({ scope }: { scope: string }) {
   const [params] = useSearchParams();
@@ -296,38 +362,7 @@ export function StudioHome({ scope }: { scope: string }) {
           </div>
         </div>
         <h2>Choose a studio</h2>
-        <div className={css.studios}>
-          <Link to="/marketing-studio/listing">
-            <figure>
-              <img src="/studio-assets/workflow-twilight.webp" alt="" />
-            </figure>
-            <b>
-              Listing Studio <span>↗</span>
-            </b>
-            <small>Edit listing photos and create videos.</small>
-          </Link>
-          <Link to={href('social?view=home')}>
-            <figure>
-              {[182, 183, 181].map((k) => (
-                <img key={k} src={'/studio-video/verticals/' + k + '.jpg'} alt="" />
-              ))}
-            </figure>
-            <b>
-              Social Studio <span>↗</span>
-            </b>
-            <small>Posts, carousels, stories and vertical videos.</small>
-          </Link>
-          <Link to={href('print')}>
-            <figure>
-              <img src="/studio-assets/hero-after.webp" alt="" />
-              <img src="/studio-assets/selected-shoot.webp" alt="" />
-            </figure>
-            <b>
-              Print Studio <span>↗</span>
-            </b>
-            <small>Flyers, postcards, presentations and books.</small>
-          </Link>
-        </div>
+        <StudioCards href={href} />
         <div className={css.row}>
           <h2>Continue designing</h2>
           <div className={css.links}>

@@ -11,15 +11,17 @@ type Props = {
   write: (text: string) => void;
   onSubmit: () => void;
   blocked?: boolean;
+  readOnly?: boolean;
 };
 
-export function MobileRobbieDock({ studio, listing, draft, write, onSubmit, blocked }: Props) {
+export function MobileRobbieDock({ studio, listing, draft, write, onSubmit, blocked, readOnly }: Props) {
   const social = studio === 'social';
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  const [expanded, setOpen] = useState(false);
+  const open = expanded && !readOnly;
   const [composing, setComposing] = useState(false);
   const empty = !draft.trim();
   const href = (path: string) => '/marketing-studio' + path +
@@ -86,7 +88,8 @@ export function MobileRobbieDock({ studio, listing, draft, write, onSubmit, bloc
           onSubmit();
         }}
       >
-        <button type="button" className={s.toggle} ref={trigger} aria-controls={id}
+        <button type="button" className={s.toggle} ref={trigger} aria-controls={id} disabled={readOnly}
+          title={readOnly ? 'Robbie is unavailable in read-only preview' : undefined}
           aria-expanded={open} aria-label={open ? 'Collapse Robbie' : 'Edit with Robbie'}
           onClick={() => open ? collapse() : setOpen(true)}>
           <Mark />
@@ -94,7 +97,7 @@ export function MobileRobbieDock({ studio, listing, draft, write, onSubmit, bloc
         <input id={id} ref={input} aria-hidden={!open} disabled={!open} type="text" autoComplete="off" enterKeyHint="go"
           aria-label={social ? 'Your Reel idea' : 'Describe your edit'}
           placeholder="Edit with Robbie…" maxLength={social ? 1800 : 1200}
-          value={draft} onChange={event => write(event.target.value)}
+          value={readOnly ? '' : draft} onChange={event => { if (!readOnly) write(event.target.value); }}
           onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} />
         <button type="submit" aria-hidden={!open} className={s.send} disabled={!open || empty || blocked}
           aria-label={social ? 'Start with Robbie' : 'Review your edit'}><ArrowUp size={20} /></button>

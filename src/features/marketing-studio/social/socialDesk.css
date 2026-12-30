@@ -138,6 +138,9 @@
   gap: 22px;
   align-items: start;
 }
+.sd-board[data-preview] {
+  grid-template-columns: minmax(0, 1fr);
+}
 .sd-designs,
 .sd-panels,
 .sd-panel,

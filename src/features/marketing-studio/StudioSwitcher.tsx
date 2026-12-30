@@ -11,6 +11,7 @@ import { isMarketingRep, isMarketingStaff } from '@/utils/listingStudio';
 import { LISTING_STUDIO_CLIENT_PATH, listingStudioManageHref } from '@/config/listingStudio';
 import { useStudioMedia } from './media';
 import { DeskShoot } from './DeskHeader';
+import { useStudioPreview } from './StudioPreview';
 import styles from './StudioSwitcher.module.css';
 
 const root = '/marketing-studio';
@@ -37,6 +38,7 @@ export function StudioSwitcher({
   compact?: boolean;
 }) {
   const { user, role, isImpersonating } = useAuth();
+  const preview = useStudioPreview();
   const { pathname, search } = useLocation();
   const { selection, openMedia } = useStudioMedia();
   const mobile = useIsMobile();
@@ -44,7 +46,7 @@ export function StudioSwitcher({
   const staff = isMarketingStaff(user?.role ?? role) && !isImpersonating;
   const rep = isMarketingRep(user?.role ?? role) && !isImpersonating;
   const params = new URLSearchParams(search);
-  const property = selection[0]?.listingId || listingId || params.get('listing');
+  const property = preview ? undefined : selection[0]?.listingId || listingId || params.get('listing');
   const link = (path: string) => root + path + (property
     ? (path.includes('?') ? '&' : '?') + 'listing=' + encodeURIComponent(property) : '');
   const section = pathname.split('/')[2] || 'home';
@@ -91,20 +93,20 @@ export function StudioSwitcher({
           <img alt="" src="/REPRO-HQ-icon.png" />
           {!compact && <span>Marketing Studio</span>}
         </Link>
-        {!compact && <DeskShoot inRail />}
+        {!compact && !preview && <DeskShoot inRail />}
         {primary}
         <nav className={styles.secondary} aria-label="Studio shortcuts">
-          {links.map(([title, path, Icon, current]) => (
+          {links.filter(([, path]) => !preview || path === '/print?tab=Templates').map(([title, path, Icon, current]) => (
             <Link to={link(path)} key={path} aria-current={current ? 'page' : undefined} title={title} aria-label={title}>
               <Icon size={17} /><span>{title}</span>
             </Link>
           ))}
-          {!social && (
+          {!social && !preview && (
             <button type="button" onClick={() => openMedia()} title="Media" aria-label="Media">
               <Images size={17} /><span>Media</span>
             </button>
           )}
-          {compact && (
+          {(compact || preview) && (
             <Link to={staff || rep ? listingStudioManageHref() : LISTING_STUDIO_CLIENT_PATH + '?tab=billing'}
               title="Credits and plans" aria-label="Credits and plans"><CreditCard size={17} /></Link>
           )}
@@ -118,7 +120,7 @@ export function StudioSwitcher({
           <Link to="/dashboard" aria-label="Back to dashboard" title="Dashboard">
             <ArrowLeft size={16} /><span>Dashboard</span>
           </Link>
-          {theme && (
+          {theme && !preview && (
             <button type="button" onClick={() => theme.setTheme(targetTheme)} aria-label={themeLabel} title={themeLabel}>
               {initials || (targetTheme === 'dark' ? <Moon size={15} /> : <Sun size={15} />)}
             </button>

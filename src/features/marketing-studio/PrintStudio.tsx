@@ -16,6 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
+  blankBrand,
   createArt,
   formats,
   keys,
@@ -36,6 +37,53 @@ import { StudioSwitcher } from './StudioSwitcher';
 import './print.css';
 
 const printTabs = ['Overview', 'Flyers', 'Postcards', 'Slides', 'Motion decks', 'Property books', 'Templates', 'Projects'];
+
+// The live studio opens the local library and syncs projects on mount. Client
+// preview uses only the bundled template catalog, even on an editor deep link.
+export function PrintStudioPreview() {
+  const [params, setParams] = useSearchParams();
+  const phone = useIsMobile();
+  const requested = params.get('tab') || 'Overview';
+  const tab = printTabs.includes(requested) && requested !== 'Projects' ? requested : 'Overview';
+  const navigate = (to: string) => setParams(to === 'Overview' ? {} : { tab: to });
+  const scope = 'print-catalog-preview';
+  return (
+    <>
+      <StudioSwitcher />
+      {requested === 'Brand kit' ? (
+        <section className={'ps-root ps-secondary' + (phone ? ' ps-library-phone' : '')}>
+          {phone ? (
+            <PrintBrand scope={scope} brand={blankBrand} agent="" />
+          ) : (
+            <>
+              <header className="ps-heading">
+                <div>
+                  <h1>Brand kit</h1>
+                  <p>Sample artwork. Client brand details are hidden in preview.</p>
+                </div>
+                <button onClick={() => navigate('Overview')}><ChevronLeft size={17} />Print Studio</button>
+              </header>
+              <div className="ps-editor">
+                <div className="ps-stage">
+                  <PrintPreview scope={scope} art={createArt('card', blankBrand)} />
+                </div>
+                <fieldset disabled className="ps-sheet ps-fields">
+                  <h2>Agent profile</h2>
+                  <BrandFields brand={blankBrand} scope={scope} logo={false} save={() => undefined} />
+                </fieldset>
+              </div>
+            </>
+          )}
+        </section>
+      ) : (
+        <section className="pd-library">
+          <PrintGallery key={tab} scope={scope} brand={blankBrand} projects={[]} tab={tab} navigate={navigate} readOnly />
+        </section>
+      )}
+    </>
+  );
+}
+
 export function PrintStudio({
   scope,
   agent,

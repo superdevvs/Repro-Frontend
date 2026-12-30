@@ -21,7 +21,7 @@ export default function PrintBrand({
   brand: Brand;
   agent: string;
   scope: string;
-  save: (patch: Partial<Brand>) => void;
+  save?: (patch: Partial<Brand>) => void;
 }) {
   const [view, open] = useState<View>('Brand Kit');
   const [role, choose] = useState<keyof typeof roles>('headingFont');
@@ -35,7 +35,7 @@ export default function PrintBrand({
     if (previous.current === view) return;
     previous.current = view;
     title.current?.focus({ preventScroll: true });
-    title.current?.parentElement?.scrollIntoView({ block: 'start' });
+    title.current?.parentElement?.scrollIntoView?.({ block: 'start' });
   }, [view]);
   const { headingFont, bodyFont, accentFont } = brand;
   useEffect(() => {
@@ -55,7 +55,7 @@ export default function PrintBrand({
   const typography = view === 'Typography';
   const ink = brand.ink || palette[0];
   const contact = brand.agent || agent;
-  const name = brand.firm || contact || 'Your brand';
+  const name = brand.firm || contact || (save ? 'Your brand' : 'Sample brand');
   const swatches = palette.includes(ink) ? palette : [ink, ...palette];
   const heading = brand.headingFont || 'Georgia';
   const body = brand.bodyFont || 'Arial';
@@ -75,7 +75,7 @@ export default function PrintBrand({
             <Eye size={20} />
           </button>
         )}
-        {(home || preview) && (
+        {save && (home || preview) && (
           <button
             aria-label="All studio projects"
             onClick={() => navigate('/marketing-studio?view=projects')}
@@ -84,6 +84,7 @@ export default function PrintBrand({
           </button>
         )}
       </header>
+      {!save && <p>Sample artwork. Client brand details are hidden in preview.</p>}
       {fontError && (home || typography) && (
         <div className="ps-recover" role="alert">
           {fontError}
@@ -131,17 +132,17 @@ export default function PrintBrand({
             </button>
           )}
           <h2>{name}</h2>
-          <p>
+          {save && <p>
             New flyers, postcards, brochures, cards and signs use your brand on this device.
             Existing designs keep their settings.
-          </p>
+          </p>}
         </>
       )}
       {(home || preview) && (
         <>
           <div className="pg-phone-caption">
             <h2>Brand color</h2>
-            <label className="pb-color">
+            {save && <label className="pb-color">
               Edit
               <input
                 aria-label="Custom brand color"
@@ -149,22 +150,23 @@ export default function PrintBrand({
                 value={ink}
                 onChange={(e) => save({ ink: e.target.value })}
               />
-            </label>
+            </label>}
           </div>
           <div className={'pb-swatches' + (swatches.length > palette.length ? ' pb-custom' : '')}>
             {swatches.map((color) => (
               <button
                 key={color}
                 aria-pressed={brand.ink === color}
-                aria-label={'Use ' + color}
+                aria-label={save ? 'Use ' + color : color}
+                disabled={!save}
                 style={{ background: color, color: inkText(color) }}
-                onClick={() => save({ ink: color })}
+                onClick={() => save?.({ ink: color })}
               >
                 {brand.ink === color && <Check size={21} />}
               </button>
             ))}
           </div>
-          {brand.ink && (
+          {save && brand.ink && (
             <button className="pb-reset" onClick={() => save({ ink: '' })}>
               Use template colors
             </button>
@@ -174,17 +176,17 @@ export default function PrintBrand({
       {home && (
         <>
           <h2>Identity</h2>
-          <button className="pb-row" onClick={() => open('Logo and agent details')}>
+          <button className="pb-row" disabled={!save} onClick={() => open('Logo and agent details')}>
             <UserRound size={21} />
             <span>
               Logo and agent details
               <small>
-                {[brand.agent || agent, brand.firm].filter(Boolean).join(' · ') || 'Add your details'}
+                {save ? [brand.agent || agent, brand.firm].filter(Boolean).join(' · ') || 'Add your details' : 'Private'}
               </small>
             </span>
-            <ChevronRight size={17} />
+            {save && <ChevronRight size={17} />}
           </button>
-          <button className="pb-row" onClick={() => open('Typography')}>
+          <button className="pb-row" disabled={!save} onClick={() => open('Typography')}>
             <Type size={21} />
             <span>
               Typography
@@ -192,11 +194,11 @@ export default function PrintBrand({
                 {[...new Set([headingFont, bodyFont, accentFont].filter(Boolean))].join(' + ') || 'Use template fonts'}
               </small>
             </span>
-            <ChevronRight size={17} />
+            {save && <ChevronRight size={17} />}
           </button>
         </>
       )}
-      {typography && (
+      {save && typography && (
         <>
           <div className="pb-sample">
             <strong style={{ fontFamily: fontFamily(heading) }}>18 Willow Lane</strong>
@@ -219,7 +221,7 @@ export default function PrintBrand({
           )}
         </>
       )}
-      {view === 'Logo and agent details' && (
+      {save && view === 'Logo and agent details' && (
         <div className="ps-sheet ps-fields">
           <div className="ps-stage">
             <PrintPreview scope={scope} art={createArt('card', theme)} back={!!theme.logo} />

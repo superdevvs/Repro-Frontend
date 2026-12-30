@@ -17,10 +17,10 @@ const Viewer = lazy(() => import('@/components/shoots/tabs/media/MediaViewer').t
 
 export function ListingGallery({ scope, client }: { scope: string; client?: ClientEdits }) {
   const [params, setParams] = useSearchParams();
-  const id = params.get('listing');
-  const { user } = useAuth();
+  const { user, isImpersonating: readOnly } = useAuth();
+  const id = readOnly ? null : params.get('listing');
   const { selection, openMedia, restoring, recovery, clearMedia } = useStudioMedia();
-  const requested = params.get('preset');
+  const requested = readOnly ? null : params.get('preset');
   const preset: ListingPreset | undefined = requested === 'holiday'
     ? params.get('output') === 'video' ? 'holiday-video' : 'holiday-image'
     : listingIdeas.find(idea => idea.tool === requested)?.tool;
@@ -46,7 +46,7 @@ export function ListingGallery({ scope, client }: { scope: string; client?: Clie
     queryFn: () => studio.listing(id!),
     enabled: !!id, gcTime: 0, retry: false,
   });
-  if (!id && !preset) return <ListingDesk {...{ scope, client, choose }} />;
+  if (!id && !preset) return <ListingDesk {...{ scope, client, choose, readOnly }} />;
   if (!id) return <section aria-label="Listing photos" className={s.listing}>
     <RepGenerationBalance />
     <div>

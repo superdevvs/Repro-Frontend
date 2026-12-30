@@ -14,6 +14,7 @@ const auth = vi.hoisted(() => ({
   role: 'client',
   user: { secondary_roles: [] as string[], isActive: true },
   isImpersonating: false,
+  originalUser: null as null | { role: string },
   logout: vi.fn(),
 }));
 const deniedPermissions = vi.hoisted(() => new Set<string>());
@@ -38,6 +39,7 @@ beforeEach(() => {
   auth.user.secondary_roles = [];
   auth.user.isActive = true;
   auth.isImpersonating = false;
+  auth.originalUser = null;
   deniedPermissions.clear();
 });
 afterEach(() => {
@@ -49,6 +51,15 @@ describe('Listing Studio navigation', () => {
   it.each(['salesRep', 'rep', 'representative', 'superadmin', 'admin'])('opens the pricing workspace for primary %s without a legacy modal query', role => {
     expect(listingStudioHref({ pathname: '/dashboard', search: '?listingStudio=1&listingStudioTab=requests', hash: '#saved' }, role)).toBe('/marketing-studio/listing/manage');
   });
+  it('opens the current Marketing Studio home from either client preview menu', () => {
+    auth.isImpersonating = true;
+    auth.originalUser = { role: 'superadmin' };
+    render(<SidebarLinks role="client" isCollapsed={false} />, { wrapper });
+    expect(screen.getByRole('link', { name: 'Marketing Studio' })).toHaveAttribute('href', '/marketing-studio');
+    const { result } = renderHook(useMobileMenu, { wrapper });
+    expect(result.current.filteredItems.find(item => item.label === 'Marketing Studio')?.to).toBe('/marketing-studio');
+  });
+
   it.each(['admin','superadmin','editing_manager','client','salesRep'])('highlights a single entry on all listing pages for %s', role => {
     auth.role = role;
     deniedPermissions.add('ai-editing');

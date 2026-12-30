@@ -16,6 +16,7 @@ import './cinemaViewer.css';
 type Direction = 1 | -1;
 type ViewerProps = {
   card: VerticalCard;
+  readOnly?: boolean;
   onClose: () => void;
   onStep: (direction: Direction) => void;
   listing?: string;
@@ -78,7 +79,7 @@ function useFilms(id: number, identity: string, hash?: string) {
   return { sources, reload };
 }
 
-export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, like }: ViewerProps) {
+export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, like, readOnly }: ViewerProps) {
   const { locked } = useVideoBeta();
   const { user, isImpersonating } = useAuth();
   const wide = useMediaQuery('(min-width: 768px)');
@@ -90,6 +91,7 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
   const [elapsed, seek] = useState(0);
   const [failed, fail] = useState(false);
   const [peek, showPeek] = useState(() => {
+    if (readOnly) return false;
     try { return !reduced && !sessionStorage.getItem(cueKey); } catch { return false; }
   });
   const id = card.recipe.id;
@@ -100,7 +102,7 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
   const source = film ? sources[film.sha256] : null;
   const { recipe, cover } = film ? filmCard(id, film.sha256) ?? card : card;
   const continuous = canFilmContinuous(recipe);
-  const { canGenerate, checking } = useReelAvailability(!locked && continuous);
+  const { canGenerate, checking } = useReelAvailability(!readOnly && !locked && continuous);
   const total = duration(recipe);
   const video = useRef<HTMLVideoElement>(null);
   const resumeAt = useRef(0);
@@ -111,11 +113,11 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
   const unavailable = failed || source === null;
 
   useEffect(() => {
-    if (!peek) return;
+    if (readOnly || !peek) return;
     try { sessionStorage.setItem(cueKey, '1'); } catch { /* Only an orientation hint. */ }
     const timeout = window.setTimeout(() => showPeek(false), 2050);
     return () => clearTimeout(timeout);
-  }, [peek]);
+  }, [peek, readOnly]);
 
   useEffect(() => {
     const el = video.current;
@@ -202,7 +204,7 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
           </Dialog.Description>
           <div className="cv-deck">
             <div ref={frame} className="cv-frame" tabIndex={-1} data-peek={peek}
-              data-playing={!!source && !failed && !paused} data-locked={locked}
+              data-playing={!!source && !failed && !paused} data-locked={locked && !readOnly}
               onPointerDown={(e) => {
                 if (!e.isPrimary || e.button !== 0 || (e.target as HTMLElement).closest('dialog, input, a, button:not(.cv-play)')) return;
                 showPeek(false);
@@ -273,9 +275,11 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                     </span>
                   )}
                 </span>
-                <button type="button" className="cv-control cv-save" aria-label="Save Reel" aria-pressed={saved} onClick={onSave}>
-                  <Bookmark fill={saved ? 'currentColor' : 'none'} />
-                </button>
+                {!readOnly && (
+                  <button type="button" className="cv-control cv-save" aria-label="Save Reel" aria-pressed={saved} onClick={onSave}>
+                    <Bookmark fill={saved ? 'currentColor' : 'none'} />
+                  </button>
+                )}
               </div>
               {(!source || unavailable) && (
                 <div className="cv-status" role="status">
@@ -290,8 +294,8 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                 <div className="cv-actions" onClickCapture={(e) => {
                   if ((e.target as HTMLElement).closest('.sv-interest')) pause(true);
                 }}>
-                  {like}
-                  {locked ? <VideoBetaNotice source="reels" /> : checking ? (
+                  {!readOnly && like}
+                  {readOnly ? <span className="cv-preview">Read-only preview</span> : locked ? <VideoBetaNotice source="reels" /> : checking ? (
                     <span className="cv-remix" role="status">Checking access…</span>
                   ) : (
                     <Link className="cv-remix" to={reelRoute(id, listing, { film: film?.sha256, generate: canGenerate })}>

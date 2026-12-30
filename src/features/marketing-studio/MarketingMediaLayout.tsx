@@ -1,16 +1,19 @@
 import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
-import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Eye, LogOut } from 'lucide-react';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { EmailVerificationNotice } from '@/components/auth/EmailVerificationNotice';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { canUseListingStudioDashboard, LISTING_STUDIO_QUERY } from '@/utils/listingStudio';
 import { StudioMediaProvider } from './media';
+import { useStudioPreview } from './StudioPreview';
 import styles from './StudioSwitcher.module.css';
 
 const ListingDialog = lazy(() => import('@/components/listing-studio/ListingStudioDialog'));
 
 export default function MarketingMediaLayout() {
-  const { isImpersonating, stopImpersonating, role, user } = useAuth();
+  const { isImpersonating, stopImpersonating, role, user, isLoading } = useAuth();
+  const preview = useStudioPreview();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = params.get('listingStudioTab');
@@ -23,9 +26,24 @@ export default function MarketingMediaLayout() {
   useLayoutEffect(() => {
     if (main.current) main.current.scrollTop = 0;
   }, [pathname, search]);
+  if (isLoading && isImpersonating) return <p role="status">Opening Studio…</p>;
+  if (isImpersonating && !preview) return <Navigate to="/dashboard" replace />;
   return (
     <StudioMediaProvider>
-      <main ref={main} className={styles.studio} aria-label="Marketing Studio">
+      {preview && (
+        <div className={styles.previewBar}>
+          <Eye size={16} aria-hidden />
+          <span>Viewing as {user?.name}</span>
+          <strong>Read-only</strong>
+          <button type="button" onClick={() => {
+            stopImpersonating();
+            navigate('/accounts', { replace: true });
+          }}>
+            <LogOut size={14} aria-hidden /> Exit view
+          </button>
+        </div>
+      )}
+      <main ref={main} className={styles.studio} data-preview={preview || undefined} aria-label="Marketing Studio">
         <Suspense
           fallback={
             <p className="p-6 text-sm" role="status">
@@ -33,18 +51,7 @@ export default function MarketingMediaLayout() {
             </p>
           }
         >
-          {isImpersonating && (
-            <button
-              className="w-full bg-amber-100 p-3 text-sm text-amber-900"
-              onClick={() => {
-                stopImpersonating();
-                navigate('/accounts', { replace: true });
-              }}
-            >
-              Viewing as {user?.name} · Exit view
-            </button>
-          )}
-          <ErrorBoundary key={pathname}>
+          <ErrorBoundary key={preview ? user?.id + ':' + pathname : pathname}>
             <EmailVerificationNotice>
               <Outlet />
             </EmailVerificationNotice>

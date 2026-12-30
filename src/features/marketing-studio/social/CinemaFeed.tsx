@@ -34,6 +34,7 @@ import './cinemaFeed.css';
 
 type Props = {
   scope: string;
+  readOnly?: boolean;
   listing?: string;
   artwork?: SocialIdea[];
   canRemix: boolean;
@@ -45,6 +46,7 @@ type Props = {
   like?: LikeControl;
 };
 const period = 6200;
+const noop = () => {};
 
 type Cache = Map<string, Blob>;
 
@@ -136,13 +138,29 @@ function Composer({
 }) {
   const navigate = useNavigate();
   const [draft, type] = useReelBrief(briefKey(scope, listing));
-  const mobile = useIsMobile();
   const start = () => {
     const query = new URLSearchParams({ robbie: '1' });
     if (listing) query.set('listing', listing);
     navigate('/marketing-studio/reel?' + query);
   };
-  const bookmarks = (
+  return (
+    <ComposerControls listing={listing} draft={draft} write={type} start={start} toggle={toggle} saved={saved} />
+  );
+}
+
+function ComposerControls({
+  listing, draft, write, start, toggle, saved, readOnly,
+}: {
+  listing?: string;
+  draft: string;
+  write: (text: string) => void;
+  start: () => void;
+  toggle?: () => void;
+  saved?: boolean;
+  readOnly?: boolean;
+}) {
+  const mobile = useIsMobile();
+  const bookmarks = !readOnly && (
     <button aria-pressed={saved} aria-label="Saved" onClick={toggle}>
       <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
       <span>Saved</span>
@@ -154,7 +172,7 @@ function Composer({
         <Link to={LISTING_STUDIO_CLIENT_PATH}>Listing Studio <ArrowUpRight size={15} /></Link>
         {bookmarks}
       </div>
-      <MobileRobbieDock studio="social" listing={listing} draft={draft} write={type} onSubmit={start} />
+      <MobileRobbieDock studio="social" listing={listing} draft={draft} write={write} onSubmit={start} readOnly={readOnly} />
     </>
   );
   return (
@@ -163,12 +181,13 @@ function Composer({
         <Mark />
         <input
           aria-label="Your Reel idea"
-          placeholder="Edit with Robbie…"
+          placeholder={readOnly ? 'Robbie · Read-only preview' : 'Edit with Robbie…'}
+          disabled={readOnly}
           maxLength={1800}
           value={draft}
-          onChange={(e) => type(e.target.value)}
+          onChange={(e) => write(e.target.value)}
         />
-        <button aria-label="Start with Robbie">
+        <button aria-label="Start with Robbie" disabled={readOnly}>
           <ArrowUp size={17} />
         </button>
       </form>
@@ -179,6 +198,7 @@ function Composer({
 
 export function CinemaFeed({
   scope,
+  readOnly,
   artwork = ideas,
   listing,
   open,
@@ -190,7 +210,7 @@ export function CinemaFeed({
   like,
 }: Props) {
   const root = useRef<HTMLElement>(null);
-  const { canGenerate } = useReelAvailability(canRemix);
+  const { canGenerate } = useReelAvailability(!readOnly && canRemix);
   const { wall, tours: feedTours, featured } = useMemo(() => cinemaCatalog(artwork), [artwork]);
   const railStart = useRef<number>();
   const [cache] = useState<Cache>(() => new Map());
@@ -270,6 +290,7 @@ export function CinemaFeed({
   }, [live, reduced, paused, saved]);
   const stopPreview = useCallback(() => preview(undefined), []);
   const mark = (item: Entry) => {
+    if (readOnly) return null;
     const yes = favorites.includes(key(item));
     return (
       <button
@@ -361,9 +382,14 @@ export function CinemaFeed({
             <small>{isTour ? current.tag : current.group}</small>
             <h2>{title(current)}</h2>
           </div>
-          <div className="cf-actions">
+          <div className="cf-actions" data-preview={readOnly || undefined}>
             {like?.(key(current), title(current), 'cf-like')}
-            {isTour && canRemix ? (
+            {readOnly ? (
+              <button className="cf-use" onClick={() => openItem(current)}>
+                {isTour ? <Play size={16} /> : <Expand size={16} />}
+                {isTour ? 'Watch Reel' : 'Preview'}
+              </button>
+            ) : isTour && canRemix ? (
               <Link
                 className="cf-use"
                 aria-label={(direct ? 'Remix ' : 'Open editor for ') + title(current)}
@@ -432,16 +458,20 @@ export function CinemaFeed({
         </div>
       </div>
       <div className="cf-browse">
-        <Composer
-          key={briefKey(scope, listing)}
-          scope={scope}
-          listing={listing}
-          saved={saved}
-          toggle={() => {
-            preview(undefined);
-            setSaved(!saved);
-          }}
-        />
+        {readOnly ? (
+          <ComposerControls readOnly draft="" write={noop} start={noop} />
+        ) : (
+          <Composer
+            key={briefKey(scope, listing)}
+            scope={scope}
+            listing={listing}
+            saved={saved}
+            toggle={() => {
+              preview(undefined);
+              setSaved(!saved);
+            }}
+          />
+        )}
         <CinemaWall
           entries={library}
           saved={saved}
@@ -453,6 +483,7 @@ export function CinemaFeed({
       {active && (
         <CinemaViewer
           key={active.key}
+          readOnly={readOnly}
           card={active}
           like={like?.(key(active), title(active), 'cv-like')}
           listing={listing}
