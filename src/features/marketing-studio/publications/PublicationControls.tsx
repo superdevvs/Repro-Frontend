@@ -106,7 +106,7 @@ export function PublicationHeader({
           </button>
           <button className="pub-wide" onClick={() => leave('/marketing-studio/reel')}>
             <Film size={14} />
-            Vertical videos
+            Verticals
           </button>
           <button className="pub-rob" aria-label="Robbie" onClick={() => open('robbie')}>
             <Sparkles size={15} />

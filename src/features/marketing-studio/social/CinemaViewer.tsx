@@ -100,10 +100,12 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
   const pair = captionPairStart(films, selected);
   const paired = pair >= 0;
   const { sources, reload } = useFilms(orderTemplateId(id), user?.id + ':' + !!isImpersonating, film?.sha256);
-  const source = film ? sources[film.sha256] : null;
+  const source = film ? sources[film.sha256] : card.previewSrc ?? null;
+  const hasFilm = !!(film || card.previewSrc);
   const { recipe, cover, tag } = film ? filmCard(id, film.sha256) ?? card : card;
   const continuous = canFilmContinuous(recipe);
   const { canGenerate, checking } = useReelAvailability(!readOnly && !locked && continuous);
+  const remix = canGenerate && continuous;
   const templateSeconds = duration(recipe);
   const [measured, setMeasured] = useState<number>();
   const total = measured ?? film?.previewSeconds ?? templateSeconds;
@@ -253,11 +255,11 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                 <div className="cv-progress">
                   <span className="sr-only">{film?.loop ? '30s loop' : 'Reels'}</span>
                   <VideoBetaPill />
-                  {film && <input type="range" aria-label="Playback position" min={0} max={total} step={0.1}
+                  {hasFilm && <input type="range" aria-label="Playback position" min={0} max={total} step={0.1}
                     disabled={!source || unavailable} value={Math.min(total, elapsed)}
                     onChange={(e) => { if (video.current) video.current.currentTime = Number(e.target.value); }}
                     style={{ backgroundSize: Math.min(100, 100 * elapsed / total) + '% 100%' }} />}
-                  <span className="cv-time">{film ? stamp(elapsed) + ' / ' : ''}{stamp(total)}</span>
+                  <span className="cv-time">{hasFilm ? stamp(elapsed) + ' / ' : ''}{stamp(total)}</span>
                 </div>
                 <Dialog.Close className="cv-control cv-close" aria-label="Close Reel"><X /></Dialog.Close>
                 <span className="cv-home" aria-live="polite">
@@ -289,8 +291,8 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
               </div>
               {(!source || unavailable) && (
                 <div className="cv-status" role="status">
-                  {unavailable ? (film ? 'Preview unavailable' : 'Photo preview') : 'Opening film…'}
-                  {unavailable && film && <button type="button" onClick={() => { fail(false); reload(film.sha256); }}>Retry</button>}
+                  {unavailable ? (hasFilm ? 'Preview unavailable' : 'Photo preview') : 'Opening film…'}
+                  {unavailable && hasFilm && <button type="button" onClick={() => { fail(false); if (film) reload(film.sha256); }}>Retry</button>}
                 </div>
               )}
               <div className="cv-info">
@@ -305,11 +307,11 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                   {readOnly ? <span className="cv-preview">Read-only preview</span> : locked ? <VideoBetaNotice source="reels" /> : checking ? (
                     <span className="cv-remix" role="status">Checking access…</span>
                   ) : (
-                    <Link className="cv-remix" to={reelRoute(id, listing, { film: film?.sha256, generate: canGenerate })}>
-                      <WandSparkles /> {canGenerate ? 'Remix' : 'Open editor'}
+                    <Link className="cv-remix" to={reelRoute(id, listing, { film: film?.sha256, generate: remix })}>
+                      <WandSparkles /> {remix ? 'Remix' : 'Open editor'}
                     </Link>
                   )}
-                  {film && <button type="button" className="cv-control" aria-label={muted ? 'Unmute' : 'Mute'}
+                  {hasFilm && <button type="button" className="cv-control" aria-label={muted ? 'Unmute' : 'Mute'}
                     disabled={!source || unavailable} onClick={() => mute(!muted)}>
                     {muted ? <VolumeX /> : <Volume2 />}
                   </button>}

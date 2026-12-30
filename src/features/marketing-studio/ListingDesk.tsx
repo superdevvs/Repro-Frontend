@@ -151,7 +151,7 @@ export function ListingDesk({ scope, choose, client, readOnly }: {
           {(editor || rep) &&
             <DropdownMenuItem disabled={blocked} onSelect={() => openEditor(true)}><Clapperboard size={16} />Video editor</DropdownMenuItem>
           }
-          <DropdownMenuItem asChild><Link to={videos}><Clapperboard size={16} />Vertical videos</Link></DropdownMenuItem>
+          <DropdownMenuItem asChild><Link to={videos}><Clapperboard size={16} />Verticals</Link></DropdownMenuItem>
           <DropdownMenuItem onSelect={() => filter('Seasonal')}><Snowflake size={16} />Seasonal ideas</DropdownMenuItem>
           <DropdownMenuItem asChild><Link to={staff || rep ? listingStudioManageHref() : root + '?tab=billing'}><CreditCard size={16} />
             {staff || rep ? 'Plans & accounts' : 'Credits & plans'}{client?.credits ? ' · ' + studioGenerationLabel(client.credits) : ''}</Link></DropdownMenuItem>

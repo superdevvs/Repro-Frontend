@@ -1,7 +1,9 @@
-import { cameras, continuesTake, sourceWindow, sourceKey, type Recipe, type Shot } from './reelModel';
+import { isPhoto, cameras, continuesTake, sourceWindow, sourceKey, type Recipe, type Shot } from './reelModel';
 import { reelDisclosure } from './reelDisclosure';
 import {diagramKey, drawMap} from './reelMap';
 import { approvedLoop } from './verticals';
+import { beatAt, isBeat } from './beatMusic';
+import { createBeatEffects } from './beatEffects';
 
 let manrope: Promise<void> | undefined;
 function loadManrope() {
@@ -94,24 +96,29 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
 
   function release(player) {
     const v = player.video;
-    v.pause();
+    if (!player.photo) v.pause();
     v.removeAttribute('src');
-    v.load();
+    if (!player.photo) v.load();
     players.delete(player.key);
   }
 
-  function acquire(index, clip, role = 0) {
+  function acquire(index, clip, role = 0, photo = false) {
     const src = videos[clip];
     if (!src || disposed) return null;
     // Consecutive shots can use the same source at different playheads.
     const key = index + ':' + role;
     let player = players.get(key);
-    if (player && player.src !== src) {
+    if (player && (player.src !== src || Boolean(player.photo) !== photo)) {
       release(player);
       player = null;
     }
     if (player) players.delete(key);
-    else {
+    else if (photo) {
+      const image = new Image();
+      image.crossOrigin = 'anonymous';
+      image.src = src;
+      player = { video: image, key, src, photo, ready: image.decode().then(() => true, () => false) };
+    } else {
       const video = document.createElement('video');
       video.muted = true;
       video.defaultMuted = true;
@@ -135,7 +142,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
   function sources(shots: Shot[], index: number) {
     return cameras(shots, index).map((camera, role) => ({
       camera,
-      player: acquire(decoder(shots, index), sourceKey(camera), role),
+      player: acquire(decoder(shots, index), sourceKey(camera), role, isPhoto(camera)),
     }));
   }
 
@@ -155,6 +162,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
   function at(player, shot, p, playing, jump) {
     if (!player) return null;
     const v = player.video;
+    if (player.photo) return v.complete && v.naturalWidth ? v : null;
     if (v.error || v.readyState < 1) return null;
     const { time, rate } = timing(v, p, shot);
     const drift = time - v.currentTime;
@@ -206,6 +214,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
   async function warm(player, shot, p) {
     if (!player) return false;
     const v = player.video;
+    if (player.photo) return player.ready;
     const request = Symbol();
     player.request = request;
     const current = () => !disposed && players.get(player.key) === player && player.request === request;
@@ -231,10 +240,22 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     );
   }
 
+  // The two upcoming stills can also appear as prints in the opening shot.
+  // Reuse the stage's bounded image cache and never seek another video here.
+  function openingPhotos(shots: Shot[]) {
+    return shots.slice(1, 3).flatMap((shot, i) => {
+      const player = isPhoto(shot) && acquire(i + 1, sourceKey(shot), 0, true);
+      return player ? [{ shot, player }] : [];
+    });
+  }
+
   async function ready(recipe: Recipe, time = 0) {
     const s = locate(recipe, time);
     if (disposed || !s) return false;
     const waiting = sources(s.shots, s.index).map((x) => warm(x.player, x.camera, s.p));
+    if (isBeat(recipe) && s.index === 0 && s.shot.fx !== 'split') {
+      for (const { player } of openingPhotos(s.shots)) waiting.push(player.ready.then(() => true));
+    }
     if (fontReady && recipe.showText !== false) waiting.push(fontReady.then(() => true));
     if (recipe.loop && !recipe.font && recipe.showText !== false) {
       const pending = loadManrope();
@@ -284,7 +305,8 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     ctx.fill();
   }
 
-  function footage(shots, index, p, playing, jump, recipe) {
+  let beatEffects: ReturnType<typeof createBeatEffects> | undefined;
+  function footage(shots, index, p, playing, jump, recipe, beat?: ReturnType<typeof beatAt>, impulse = 0) {
     const shot = shots[index];
     const views = sources(shots, index);
     const media = views.map(({ player, camera }) => at(player, camera, p, playing, jump));
@@ -307,24 +329,35 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
         }
         ctx.restore();
       }
+    } else if (beat && media[0]) {
+      beatEffects ??= createBeatEffects();
+      const prints = index === 0 ? openingPhotos(shots)
+        .filter(({ player }) => player.video.complete && player.video.naturalWidth)
+        .map(({ shot, player }) => ({ shot, source: player.video })) : [];
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, H);
+      ctx.clip();
+      beatEffects.draw(ctx, media[0], recipe, index, p, beat, impulse, prints);
+      ctx.restore();
     } else {
       const hit = shot.fx === 'snap' ? 0.19 * (1 - ease((p * span(shot)) / 0.27)) : 0;
       cover(media[0], 0, H, 1 + hit, shot);
     }
   }
 
-  function picture(recipe, s, playing, jump) {
+  function picture(recipe, s, playing, jump, beat?: ReturnType<typeof beatAt>, impulse = 0) {
     const { shots, index, shot, p, local, length } = s;
-    const u = clamp(local / Math.min(0.34, length * 0.3));
+    const u = clamp(local / Math.min(beat ? 0.18 : 0.34, length * 0.3));
     ctx.save();
     // Some GPU decoders report HAVE_CURRENT_DATA a frame before the first
     // texture can be drawn. Never let prior captions bleed into a fresh shot.
     if (jump || !playing) cover(null, 0, H);
-    if (needsTail(s)) {
+    if (needsTail(s) && u < 1) {
       const t = u * u * (3 - 2 * u);
       ctx.save();
       if (shot.fx === 'push') ctx.translate(-Math.round(t * W), 0);
-      footage(shots, index - 1, 1, false, false, recipe);
+      footage(shots, index - 1, 1, false, false, recipe, beat, impulse);
       ctx.restore();
       if (shot.fx === 'fade') ctx.globalAlpha = t;
       if (shot.fx === 'push') ctx.translate(W - Math.round(t * W), 0);
@@ -339,16 +372,18 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
         ctx.clip();
       }
     }
-    footage(shots, index, p, playing, jump, recipe);
+    footage(shots, index, p, playing, jump, recipe, beat, impulse);
     ctx.restore();
     if (shot.fx === 'flash' && index > 0 && local < 0.21) {
-      ctx.fillStyle = 'rgba(255,249,239,' + 0.72 * (1 - ease(local / 0.21)) + ')';
+      const flash = beat ? 0.44 * (1 - ease(local / 0.15)) : 0.72 * (1 - ease(local / 0.21));
+      ctx.fillStyle = 'rgba(255,249,239,' + flash + ')';
       ctx.fillRect(0, 0, W, H);
     }
   }
 
   function typeface(style, size, emph = false) {
     const px = size + 'px ';
+    if (style === 'tour') return px + 'Georgia, "Times New Roman", serif';
     if (style === 'loop') return '800 ' + px + 'Manrope, Inter, "Segoe UI", Arial, sans-serif';
     if (style === 'serif') return (emph ? 'italic ' : '') + 'bold ' + px + 'Georgia, serif';
     return (style === 'bold' ? '730 ' : '580 ') + px + 'Inter, "Segoe UI", Helvetica, Arial, sans-serif';
@@ -453,7 +488,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     ctx.restore();
   }
 
-  function title(recipe: Recipe, s, time: number) {
+  function title(recipe: Recipe, s, time: number, music?: ReturnType<typeof beatAt>) {
     if (recipe.showText === false) return;
     const { shot, index, local, length, shots } = s;
     const id = recipe.id;
@@ -463,13 +498,13 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     const lineText = cue?.line ?? shot.line.trim();
     if (!lineText) return;
     const content = winner ? lineText.replace(/\s+·\s+/, '\n') : lineText;
-    const mode = recipe.font ?? (cue ? 'loop' : 'clean');
+    const mode = recipe.font ?? (music ? 'tour' : cue ? 'loop' : 'clean');
     // Leave the action rail clear on either side while centering on the image.
     const cx = W / 2;
     const cy = cue && (!recipe.placement || recipe.placement === 'top') ? cue.ratio * H :
       recipe.placement === 'top' ? 206 : recipe.placement === 'lower' ? 624 : H / 2;
     const width = cue ? 685 * W / 720 : 358;
-    const initial = mode === 'loop' ? 34 * W / 720 : mode === 'serif' ? 28 : 26;
+    const initial = music ? (mode === 'tour' ? 52 : 40) : mode === 'loop' ? 34 * W / 720 : mode === 'serif' ? 28 : 26;
     const { rows, size, step, h } = fit(content, mode, width, 126, initial);
     const intro = ease((local + 0.075) / Math.min(0.33, length * 0.38));
     const out = clamp((length - local) / 0.11);
@@ -483,7 +518,24 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     ctx.textAlign = 'center';
     ctx.lineCap = 'round';
     ctx.globalAlpha = cue?.alpha ?? (0.82 + 0.18 * intro) * (0.78 + 0.22 * out);
-    if (id === 10 || id === 8) {
+    if (music) {
+      const show = ease(local / Math.min(0.29, length * 0.29));
+      const leave = ease((length - local) / 0.23);
+      const zoom = 0.96 + 0.04 * show + 0.008 * music.bass;
+      ctx.globalAlpha = show * leave;
+      ctx.translate(cx, cy + 17 * (1 - show) - 8 * (1 - leave));
+      ctx.scale(zoom, zoom);
+      ctx.translate(-cx, -cy);
+      const y = top - 16;
+      line(cx - 61 * show, y, cx - 10 * show, y, accent, 1.1);
+      line(cx + 10 * show, y, cx + 61 * show, y, accent, 1.1);
+      ctx.save();
+      ctx.translate(cx, y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = accent;
+      ctx.fillRect(-2.5, -2.5, 5, 5);
+      ctx.restore();
+    } else if (id === 10 || id === 8) {
       const pulse = id === 10 ? hit * 0.02 : Math.sin(local * 18) * 0.035 * Math.exp(-local * 5);
       ctx.translate(cx, cy);
       ctx.scale(1 + pulse, 1 + pulse);
@@ -548,8 +600,19 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     const key = recipe.id + ':' + current + ':' + sourceKey(s.shot);
     const jump = forceSeek || lastKey !== key || Math.abs(timeSeconds - lastTime) > 0.2;
     active = new Set();
-    picture(recipe, s, playing, jump);
-    title(recipe, s, timeSeconds);
+    const beat = isBeat(recipe) ? beatAt(recipe, timeSeconds) : undefined;
+    // Integrate a short attack and release from the audio clock. Using the
+    // same taps on seek and export avoids frame-rate-dependent animation.
+    let impulse = 0;
+    if (beat) {
+      const pulse = (offset: number) => {
+        const hit = beatAt(recipe, timeSeconds + offset);
+        return 0.68 * hit.attack + 0.32 * hit.bass;
+      };
+      impulse = 0.15 * pulse(0.034) + 0.38 * pulse(0) + 0.3 * pulse(-0.038) + 0.17 * pulse(-0.083);
+    }
+    picture(recipe, s, playing, jump, beat, impulse);
+    title(recipe, s, timeSeconds, beat);
     const disclosure = recipe.showText !== false && reelDisclosure(recipe, s.shot);
     if (disclosure) {
       // Stay clear of the title and the right-hand social controls.
@@ -566,11 +629,23 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     const next = (s.index + 1) % s.shots.length;
     if (decoder(s.shots, next) !== current && (!needsTail(s) || next !== s.index - 1)) {
       if (s.index !== lastIndex || jump || s.length - s.local < 0.45) {
-        for (const { player, camera } of sources(s.shots, next)) at(player, camera, 0, false, false);
+        for (const { player, camera } of sources(s.shots, next)) {
+          at(player, camera, 0, false, false);
+          if (beat && player?.photo && camera.focus && next !== s.shots.length - 1 && !player.preparing) {
+            // Prepare the next subject once, while its photo is already in
+            // the bounded player cache, before the next rapid cut.
+            player.preparing = true;
+            player.ready.then((loaded: boolean) => {
+              if (loaded && !disposed && players.get(player.key) === player) {
+                beatEffects?.prepare(player.video, camera.focus, next === 8);
+              }
+            });
+          }
+        }
       }
     }
     for (const player of players.values()) {
-      if (!active.has(player) && !player.video.paused) player.video.pause();
+      if (!player.photo && !active.has(player) && !player.video.paused) player.video.pause();
     }
     lastTime = timeSeconds;
     lastIndex = s.index;
@@ -580,7 +655,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
   function stop() {
     for (const player of players.values()) {
       player.request = undefined;
-      player.video.pause();
+      if (!player.photo) player.video.pause();
     }
     active.clear();
     lastKey = '';
@@ -593,6 +668,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     stop();
     for (const player of players.values()) release(player);
     layouts.clear();
+    beatEffects = undefined;
     if (diagram) diagram.removeAttribute('src');
     diagram=undefined;
     diagramReady=undefined;

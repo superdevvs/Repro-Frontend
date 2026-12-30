@@ -98,6 +98,18 @@ it.each(['client', 'editing_manager'])('keeps the full 44s seek range and the 30
   else expect(remix().film).toBe('d'.repeat(64));
 });
 
+it('streams Beat tour directly with sound and seeking, without requesting a worker film', () => {
+  open(9001);
+  const video = screen.getByLabelText('Beat tour film') as HTMLVideoElement;
+  expect(video.getAttribute('src')).toBe('/studio-video/beat-tour.mp4');
+  expect(screen.getByLabelText('Playback position').getAttribute('max')).toBe('26');
+  fireEvent.click(screen.getByLabelText('Unmute'));
+  expect(video.muted).toBe(false);
+  const link = screen.getByRole('link', { name: 'Open editor' }) as HTMLAnchorElement;
+  expect(Object.fromEntries(new URL(link.href).searchParams)).toEqual({ template: '9001', listing: 'lane & park' });
+  expect(request).not.toHaveBeenCalled();
+});
+
 it.each(['editing_manager', 'superadmin'])('plays a reviewed film and keeps the exact %s order on Remix', async (role) => {
   session.user.role = role;
   const { unmount } = open(1005);

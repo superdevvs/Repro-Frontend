@@ -74,7 +74,7 @@ export function StudioShell({ scope }: { scope: string }) {
   if (params.get('format') === 'vertical-videos' && pathname.replace(/\/$/, '') === root)
     return (
       <div className="sg-video-page">
-        <Suspense fallback={<p role="status">Loading vertical videos…</p>}>
+        <Suspense fallback={<p role="status">Loading Verticals…</p>}>
           <Videos />
         </Suspense>
       </div>
@@ -529,7 +529,7 @@ function Home({
               image: 'Square post · 1080 × 1080',
               carousel: 'Carousel · 1080 × 1350',
               story: 'Story · 1080 × 1920',
-              reel: 'Vertical video · 1080 × 1920',
+              reel: 'Verticals · 1080 × 1920',
               custom: 'Custom design',
             }).map(([key, label]) => (
               <button className="ss-btn" key={key} onClick={() => start(key as SocialFormat)}>

@@ -1,7 +1,8 @@
 import { useRef } from 'react';
 import { Copy, Music2, Plus, Trash2 } from 'lucide-react';
+import { beatTitle, isBeat } from './beatMusic';
 import { FilmStrip } from './ReelFrame';
-import { duration, label, maxShots, type Recipe } from './reelModel';
+import { duration, label, shotLimit, type Recipe } from './reelModel';
 import type { usePlayer } from './usePlayer';
 
 type Props = {
@@ -34,10 +35,11 @@ export function ReelTimeline({
   const drag = useRef<number>();
   const { index, time, select, seek } = player;
   const total = duration(r);
+  const full = r.shots.length >= shotLimit(r);
   return (
     <section className="rs-timeline">
       <div className="rs-row">
-        <button onClick={add} disabled={r.shots.length >= maxShots}>
+        <button onClick={add} disabled={full}>
           <Plus />
           Add shot
         </button>
@@ -45,7 +47,7 @@ export function ReelTimeline({
           aria-label="Duplicate shot"
           title="Duplicate shot"
           onClick={duplicate}
-          disabled={r.shots.length >= maxShots}
+          disabled={full}
         >
           <Copy />
         </button>
@@ -112,7 +114,7 @@ export function ReelTimeline({
         </div>
         <button className="rs-wave" aria-label="Edit music" onClick={() => setTab('Music')}>
           <Music2 />
-          {label(r.sound)}
+          {isBeat(r) ? beatTitle(r) : label(r.sound)}
           {r.sound !== 'off' &&
             Array.from({ length: Math.ceil((total * r.bpm) / 60) }, (_, i) => (
               <i

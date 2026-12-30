@@ -93,7 +93,7 @@ export function RobbieBrief({
           : single ? direction + ' Plan exactly six scenes of five seconds each for a single 30-second take. Reuse a photo for detail shots where appropriate.' : direction,
         ...(source.listing ? { listing: source.listing.address } : {}),
         ...(recipe && listing?.id === source.listing?.id
-          ? { current: recipe.shots.map((s) => s.line.trim() || 'Untitled shot') }
+          ? { current: recipe.shots.slice(0, 12).map((s) => s.line.trim() || 'Untitled shot') }
           : {}),
         ...(hook.trim() ? { hook: hook.trim() } : {}),
         ...(end.trim() ? { closing: end.trim() } : {}),

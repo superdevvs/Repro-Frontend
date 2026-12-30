@@ -8,6 +8,7 @@ import type { Recipe, Shot } from './reelModel';
 import type { VideoHost } from '@/features/studio-video/types';
 
 export const series: Record<string, string> = {
+  Music: 'Music',
   House: 'Whole house tours',
   Hosts: 'Characters',
   Wild: 'Wild houseguests',
@@ -69,6 +70,7 @@ export type VerticalCard = {
   key: string;
   group: string;
   cover: string;
+  previewSrc?: string;
   tag: string;
   recipe: Recipe;
   host?: string;
@@ -270,10 +272,79 @@ export const classicCards: VerticalCard[] = classics.map((tour) => {
     recipe: { ...base, name, brief: tour.description, sound: 'off', shots: card.recipe.shots },
   };
 });
-export const allVerticalCards = [...verticalCards, ...classicCards];
+// These are the only templates with corresponding continuous-tour worker IDs.
+export const continuousCards = [...verticalCards, ...classicCards];
+
+export const beatTour: VerticalCard = {
+  key: '9001',
+  group: 'Music',
+  cover: '/studio-video/beat-tour.jpg',
+  previewSrc: '/studio-video/beat-tour.mp4',
+  tag: '120 BPM',
+  propertyCheck: 'Choose a room with character for the opening. Give your standout feature the four-second hold at 12 seconds and finish with a wide exterior.',
+  recipe: {
+    id: 9001,
+    name: 'Beat tour',
+    category: series.Music,
+    filter: 'Music',
+    brief: '19 shots in 26 seconds, cut to a 120 BPM pulse. Two four-second scenes frame a quick tour through the living spaces before the camera heads outside.',
+    sound: 'pulse',
+    bpm: 120,
+    showText: false,
+    accent: '#FFB85C',
+    shots: [
+      { clip: 20, sec: 4, fx: 'cut', demoStill: 1, focus: {
+        label: 'Library ottoman', x: 0.59306, y: 0.61328, w: 0.14167, h: 0.06719,
+        outline: [0.522222,0.590625,0.536111,0.582812,0.558333,0.58125,0.577778,0.582812,0.597222,0.579688,
+          0.616667,0.58125,0.636111,0.58125,0.652778,0.584375,0.661111,0.592187,0.663889,0.635938,
+          0.655556,0.642188,0.641667,0.645312,0.605556,0.646875,0.591667,0.645312,0.575,0.646875,
+          0.547222,0.64375,0.536111,0.639062,0.522222,0.634375],
+      }, room: 'Library', line: 'The opening chapter', motion: 'Hold a wide view as the opening effect moves to the beat.' },
+      { clip: 19, sec: 2.5, fx: 'cut', demoStill: 2, room: 'Aerial approach', line: 'From above', motion: 'Descend toward the front entrance and accelerate into the cut.' },
+      { clip: 7, sec: 0.5, fx: 'cut', demoStill: 3, room: 'Foyer', line: 'Step inside', motion: 'Push quickly through the entry.' },
+      { clip: 20, sec: 1.5, fx: 'cut', demoStill: 4, focus: { x: 0.48, y: 0.667, w: 0.252, h: 0.177, label: 'Chair' }, room: 'Living room', line: 'Room to gather', motion: 'Glide right into the seating area.' },
+      { clip: 23, sec: 1, fx: 'cut', demoStill: 5, room: 'Dining room', line: 'Around the table', motion: 'Pan right across the dining table.' },
+      { clip: 20, sec: 1, fx: 'cut', demoStill: 6, room: 'Kitchen', line: 'Morning light', motion: 'Ease back along the counter.' },
+      { clip: 23, sec: 1, fx: 'cut', demoStill: 7, room: 'Kitchen island', line: 'At the center', motion: 'Track along the island and push in on the last beat.' },
+      { clip: 9, sec: 0.5, fx: 'cut', demoStill: 8, focus: { x: 0.707, y: 0.595, w: 0.281, h: 0.126, label: 'Chair' }, room: 'Conservatory', line: 'Sunlit', motion: 'Pull back slightly to reveal the room.' },
+      {
+        clip: 16, sec: 4, fx: 'cut', demoStill: 9, room: 'Billiards room', line: 'Game on',
+        motion: 'Lift the pool table on the bass, then push into the next detail.',
+        focus: { x: 0.5, y: 0.646, w: 1, h: 0.196, label: 'Pool table', outline: [
+          0, 0.56719, 0.13241, 0.54948, 0.84815, 0.54792, 1, 0.56719, 1, 0.62396,
+          0.98704, 0.62448, 0.9787, 0.64687, 0.94444, 0.64375, 0.94259, 0.64896, 0.9713, 0.65312,
+          0.94074, 0.65052, 0.94259, 0.64375, 0.88241, 0.63854, 0.85648, 0.62969, 0.84722, 0.71094,
+          0.84259, 0.71458, 0.83889, 0.71458, 0.83981, 0.72604, 0.86296, 0.72813, 0.87222, 0.73229,
+          0.86944, 0.73698, 0.85833, 0.7401, 0.83611, 0.74115, 0.81296, 0.73958, 0.7963, 0.73646,
+          0.78981, 0.73073, 0.79444, 0.72604, 0.82037, 0.72292, 0.82222, 0.71302, 0.81111, 0.70833,
+          0.77685, 0.68385, 0.76389, 0.68646, 0.73704, 0.68594, 0.71944, 0.68333, 0.71574, 0.67865,
+          0.72222, 0.675, 0.74167, 0.67292, 0.74167, 0.66875, 0.64815, 0.6599, 0.57037, 0.65625,
+          0.49537, 0.65469, 0.41111, 0.65677, 0.33704, 0.66146, 0.24815, 0.67031, 0.24815, 0.67656,
+          0.26574, 0.6776, 0.27222, 0.68073, 0.27037, 0.6849, 0.25463, 0.68802, 0.22685, 0.68854,
+          0.2037, 0.71094, 0.19074, 0.71667, 0.19259, 0.72604, 0.21019, 0.72604, 0.2213, 0.72917,
+          0.2213, 0.73542, 0.20926, 0.7401, 0.19074, 0.74323, 0.16296, 0.74375, 0.14537, 0.74167,
+          0.14074, 0.73698, 0.14444, 0.73177, 0.15463, 0.72865, 0.17222, 0.72708, 0.17222, 0.71719,
+          0.16667, 0.71458, 0.15648, 0.63073, 0, 0.62552,
+        ] },
+      },
+      { clip: 5, sec: 0.5, fx: 'cut', demoStill: 10, room: 'Chandelier', line: 'Look up', motion: 'Rotate and pull back from the ceiling detail.' },
+      { clip: 20, sec: 1, fx: 'cut', demoStill: 11, room: 'Staircase', line: 'Upstairs', motion: 'Rise along the stairs toward the landing.' },
+      { clip: 9, sec: 1, fx: 'cut', demoStill: 12, room: 'Bedroom', line: 'A quiet corner', motion: 'Drift left across the bedroom.' },
+      { clip: 18, sec: 1, fx: 'cut', demoStill: 13, room: 'Bath', line: 'Time to unwind', motion: 'Ease forward toward the bath.' },
+      { clip: 9, sec: 0.5, fx: 'cut', demoStill: 14, room: 'Windows', line: 'The view', motion: 'Push quickly toward the windows.' },
+      { clip: 23, sec: 1, fx: 'cut', demoStill: 15, room: 'Terrace', line: 'Step outside', motion: 'Glide out and tilt down over the terrace.' },
+      { clip: 24, sec: 1, fx: 'cut', demoStill: 16, room: 'Pool', line: 'By the water', motion: 'Pan right along the water.' },
+      { clip: 16, sec: 1, fx: 'cut', demoStill: 17, room: 'Overhead view', line: 'A new angle', motion: 'Pull up and rotate into the next shot.' },
+      { clip: 24, sec: 1, fx: 'cut', demoStill: 18, room: 'Pool at dusk', line: 'As night falls', motion: 'Ease back from the evening reflections.' },
+      { clip: 3, sec: 2, fx: 'cut', demoStill: 19, room: 'Exterior at dusk', line: 'One last look', motion: 'Pull back to the full facade and settle on the last beat.' },
+    ],
+  },
+};
+
+export const allVerticalCards = [beatTour, ...continuousCards];
 export const verticalById = new Map(allVerticalCards.map((c) => [c.recipe.id, c]));
 export const classicHeroes = classicPosters;
-export const allRecipes = [...classicCards.map((c) => c.recipe), ...verticalCards.map((c) => c.recipe)];
+export const allRecipes = [...classicCards.map((c) => c.recipe), ...verticalCards.map((c) => c.recipe), beatTour.recipe];
 
 // A previously selected film must keep the script and caption choice it shipped with.
 const earlierCards = new Map(allVerticalCards.map((card) => {

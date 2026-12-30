@@ -36,7 +36,7 @@ import {
   asTemplate,
   duration,
   fillSamples,
-  maxShots,
+  shotLimit,
   sourceKey,
   stamp,
   validRecipe,
@@ -45,6 +45,8 @@ import {
 } from './reelModel';
 import { useFootage } from './useFootage';
 import { usePlayer } from './usePlayer';
+import { isBeat } from './beatMusic';
+import { directTour, retarget } from './propertyDirector';
 import { Library } from './Library';
 import { ReelDialog } from './ReelDialog';
 import { briefKey, useReelBrief } from './reelBriefDraft';
@@ -155,7 +157,7 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
         ? 'brief'
         : undefined;
   });
-  const [tab, setTab] = useState<string>('Shots');
+  const [tab, setTab] = useState<string>(isBeat(r) ? 'Music' : 'Shots');
   const mobile = useMediaQuery('(max-width: 767px)');
   const [panel, showPanel] = useState(false);
   const takes = overlay === 'takes' || overlay === 'photos';
@@ -254,7 +256,10 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
     update({ ...r, ...changes });
   }
   function patchShot(changes: Partial<Shot>) {
-    const shots = r.shots.map((s, i) => (i === index ? { ...s, ...changes } : s));
+    const shots = r.shots.map((s, i) => {
+      if (i !== index) return s;
+      return isBeat(r) && 'focus' in changes ? retarget(s, changes, i === r.shots.length - 1) : { ...s, ...changes };
+    });
     const next = { ...r, shots };
     update(next, undefined, changes.sec !== undefined ? index : undefined);
   }
@@ -362,7 +367,7 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
   if ((order && !r) || (templateKey !== null && !project && !requested) || (project && !validRecipe(initial)))
     return (
       <div role="alert">
-        This vertical video could not be restored. <button onClick={onExit}>Return to Marketing</button>
+        This vertical could not be restored. <button onClick={onExit}>Return to Marketing</button>
       </div>
     );
   const close = () => modal();
@@ -461,7 +466,7 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
               />
               {mobile && (
                 <small>
-                  {videoBeta ? <VideoBetaPill /> : 'Vertical video ·'} 9:16
+                  {videoBeta ? <VideoBetaPill /> : 'Vertical ·'} 9:16
                   {dirty ? ' · Unsaved' : saved ? ' · Saved' : ''}
                 </small>
               )}
@@ -521,17 +526,21 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
               {mobile && <button onClick={() => showPanel(false)}>Done</button>}
             </div>
             <ReelControls
-              {...{ r, index, urls, tab, move, patch, patchShot, pause }}
+              {...{ r, index, urls, tab, move, patch, patchShot, pause, playing }}
+              preview={() => {
+                if (mobile) showPanel(false);
+                if (!unavailable) void player.play();
+              }}
               replace={() => modal('replace')}
             />
             <div className="rs-bottom">
               {mobile ? (
                 <>
-                  <button onClick={() => modal('add')} disabled={r.shots.length >= maxShots}>
+                  <button onClick={() => modal('add')} disabled={r.shots.length >= shotLimit(r)}>
                     <Plus />
                     Add
                   </button>
-                  <button onClick={() => attach({ ...shot }, true)} disabled={r.shots.length >= maxShots}>
+                  <button onClick={() => attach({ ...shot }, true)} disabled={r.shots.length >= shotLimit(r)}>
                     <Copy />
                     Duplicate
                   </button>
@@ -542,9 +551,9 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
                 </>
               ) : (
                 <>
-                  <button className="rs-primary" onClick={() => modal('takes')}>
+                  <button className="rs-primary" onClick={() => modal(isBeat(r) ? 'replace' : 'takes')}>
                     <WandSparkles />
-                    {defaultHost(r.id, r.film) ? 'Presenter & takes' : videoLocked ? 'Plan scenes' : 'Generate takes'}
+                    {isBeat(r) ? 'Choose footage' : defaultHost(r.id, r.film) ? 'Presenter & takes' : videoLocked ? 'Plan scenes' : 'Generate takes'}
                   </button>
                   <button
                     onClick={() => {
@@ -630,7 +639,7 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
                     recipe={r}
                     current={index}
                     {...{ time, urls, select, move }}
-                    takes={(host) => modal(host ? 'takes' : 'photos')}
+                    takes={(host) => modal(host ? 'takes' : isBeat(r) ? 'replace' : 'photos')}
                     edit={(name) => {
                       pause();
                       setTab(name);
@@ -795,6 +804,8 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
                     ? {
                         ...s,
                         source: clips[i - start],
+                        focus: undefined,
+                        photo: undefined,
                         zoom: 1,
                         focalX: 0.5,
                         focalY: 0.5,
@@ -818,9 +829,11 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
           add={overlay === 'add'}
           available={available}
           attach={(s, chosen) => attach(s, overlay === 'add', chosen)}
+          photos={isBeat(r)}
           samplesLeft={demo}
-          fill={(sources, chosen) => {
-            update(fillSamples(r, sources), undefined, index, chosen);
+          fill={(sources, chosen, photos, notes, arrange) => {
+            const next = isBeat(r) ? directTour(r, sources, photos, notes, arrange) : fillSamples(r, sources, photos);
+            update(next, undefined, index, chosen);
             modal();
           }}
           close={close}

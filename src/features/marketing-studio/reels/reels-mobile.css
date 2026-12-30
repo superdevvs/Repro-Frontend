@@ -66,10 +66,19 @@
     grid-row: 2;
     grid-template-rows: minmax(0, 1fr) 60px auto;
   }
-  .rs-screen {
+  /* Avoid size containment on phones. Collapsing the controls can otherwise
+     leave the canvas with no painted rectangle even while its clock runs. */
+  .rs-ui .rs-screen {
     padding-top: 2px;
+    container-type: normal;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
   }
-  .rs-film-frame {
+  .rs-ui .rs-film-frame {
+    height: 100%;
+    width: auto;
+    max-width: 100%;
     border-radius: 18px;
   }
   .rs-ui .rs-screen .rs-badge {

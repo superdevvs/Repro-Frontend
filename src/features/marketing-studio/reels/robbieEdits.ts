@@ -1,4 +1,4 @@
-import { validRecipe, type Recipe, type Shot } from './reelModel';
+import { minimumShot, validRecipe, type Recipe, type Shot } from './reelModel';
 
 export type ReelEdit = { recipe: Recipe; index: number; message: string } | { error: string };
 
@@ -14,7 +14,7 @@ const ordinals = [
   'ninth',
   'tenth',
   'eleventh',
-  'twelfth',
+  'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth',
 ];
 
 // Read the scene reference only in the instruction, never in literal caption text.
@@ -193,7 +193,7 @@ export function editReel(recipe: Recipe, index: number, text: string): ReelEdit 
   );
   if (duration) {
     const sec = Number(duration[1]);
-    if (sec < 1 || sec > 15) return { error: 'Choose a scene length from 1 to 15 seconds.' };
+    if (sec < minimumShot(recipe) || sec > 15) return { error: 'Choose a scene length from ' + minimumShot(recipe) + ' to 15 seconds.' };
     return change({ sec }, 'Set ' + subject + ' to ' + sec + (sec === 1 ? ' second.' : ' seconds.'));
   }
   const speed = action.match(
@@ -245,7 +245,7 @@ export function editReel(recipe: Recipe, index: number, text: string): ReelEdit 
     if (all ? shots.every((s) => !s.source) : !shots[at].source)
       return { error: 'Choose a scene with your own footage to change clip audio.' };
     return apply(
-      { shots: shots.map((s, i) => ((all || i === at) && s.source ? { ...s, clipVolume: level / 100 } : s)) },
+      { shots: shots.map((s, i) => ((all || i === at) && s.source && !s.photo ? { ...s, clipVolume: level / 100 } : s)) },
       'Set clip audio to ' + level + '% for ' + subject + '.',
       at,
     );

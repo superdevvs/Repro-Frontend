@@ -69,7 +69,7 @@ const choices = [
   ['Flyer', 'print?template=heritage', FileText, 'US Letter', 'workflow-photo-enhancement'],
   ['Postcard', 'print?template=postcard', Mail, '6 × 4 in', 'hero-after'],
   ['Carousel', 'social?create=carousel', Images, 'Swipeable post', 'queue-twilight'],
-  ['Vertical video', 'social?format=vertical-videos', Film, '200 video templates', 'workflow-reel-generator'],
+  ['Verticals', 'social?format=vertical-videos', Film, 'Music and video templates', 'workflow-reel-generator'],
   ['Presentation', 'presentation', Presentation, 'Static slides', 'workflow-listing-video'],
   ['Motion deck', 'presentation?motion=1', GalleryHorizontal, 'Animated slides', 'workflow-twilight'],
   ['Property book', 'book', BookOpen, 'Print or digital', 'selected-shoot'],
@@ -98,7 +98,7 @@ function StudioCards({ href }: { href: (route: string) => string }) {
         <b>
           Social Studio <span>↗</span>
         </b>
-        <small>Posts, carousels, stories and vertical videos.</small>
+        <small>Posts, carousels, stories and Verticals.</small>
       </Link>
       <Link to={href('print')}>
         <figure>

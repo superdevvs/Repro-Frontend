@@ -2,9 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { studioWorkspaceService } from '@/services/studioWorkspaceService';
 import { studio } from '../social/studioApi';
 import { samples } from './recipes';
-import { samplePath, sourceKey, type Recipe, type Source } from './reelModel';
+import { demoPhoto, samplePath, sourceKey, type Recipe, type Source } from './reelModel';
 
-const previews = Object.fromEntries(samples.map((_, i) => ['sample:' + i, samplePath(i, 'mp4')]));
+const previews = Object.fromEntries([
+  ...samples.map((_, i) => ['sample:' + i, samplePath(i, 'mp4')]),
+  ...Array.from({ length: 19 }, (_, i) => ['demo-photo:' + (i + 1), demoPhoto(i + 1)]),
+]);
 
 function inspect(blob: Blob) {
   const url = URL.createObjectURL(blob);
@@ -94,13 +97,34 @@ export function useFootage(recipe: Recipe | undefined, check: () => AbortSignal)
     return () => controller.abort();
   }, [sources, check, bind, urls, missing]);
 
-  async function importVideo(name: string, input: File | string): Promise<Source> {
+  async function importVideo(name: string, input: File | string, photo = false, read?: (img: HTMLImageElement) => Promise<void>): Promise<Source> {
     const signal = check();
-    if (typeof input === 'string' && metadata.current.has(input) && owned.current.has('asset:' + input))
+    if (typeof input === 'string' && metadata.current.has(input) && owned.current.has('asset:' + input)) {
+      if (photo && read) {
+        const image = new Image();
+        image.src = owned.current.get('asset:' + input);
+        await image.decode();
+        await read(image);
+      }
       return metadata.current.get(input);
+    }
     const file = typeof input === 'string' ? await studio.asset(input, signal) : input;
     if (file.size > 150 * 1024 * 1024) throw Error('Choose a video up to 150 MB.');
-    const duration = await inspect(file);
+    if (photo) {
+      if (!/^image\/(jpeg|webp|png)$/.test(file.type)) throw Error('Choose a JPG, PNG or WebP photo.');
+      const url = URL.createObjectURL(file);
+      try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        if (read) await read(image);
+      } catch {
+        throw Error('Could not read this photo. Try a JPG or PNG.');
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+    const duration = photo ? 5 : await inspect(file);
     check();
     const id = typeof input === 'string' ? input : (await studio.upload(input, signal)).id;
     const source: Source = { id, name: name.slice(0, 240), kind: 'social', duration };

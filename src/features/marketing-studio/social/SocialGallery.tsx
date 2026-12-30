@@ -1,3 +1,4 @@
+import { duration } from '../reels/reelModel';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useVideoBeta } from '@/features/studio-video/VideoBeta';
 import { useEffect, useMemo, useRef, useState, type Touch, type TouchEvent } from 'react';
@@ -45,7 +46,7 @@ const tabs = [
   ['post', 'Posts'],
   ['carousel', 'Carousels'],
   ['story', 'Stories'],
-  ['vertical-videos', 'Videos'],
+  ['vertical-videos', 'Verticals'],
 ] as const;
 const highlights = ['p18', 'p27', 'p21', 'p08', 'p28', 'p05'].map(
   (id) => ideas.find((idea) => idea.id === id)!,
@@ -290,7 +291,7 @@ function Gallery({ scope, format, blank, listing, recent, desk, likes, readOnly 
       ? allVerticalCards.filter((card) =>
           (!saved || favorites.includes(reelBookmarkId(card.key))) &&
           [card.recipe.name, card.recipe.brief, series[card.group], card.tag, previewTag(card), card.host,
-            'reel vertical video', card.recipe.id === 0 ? classic.label : '']
+            'reel vertical video verticals', card.recipe.id === 0 ? classic.label : '']
             .join(' ').toLowerCase().includes(search.trim().toLowerCase()),
         )
       : [];
@@ -306,14 +307,14 @@ function Gallery({ scope, format, blank, listing, recent, desk, likes, readOnly 
           title: recipe.name,
           label: recipe.id === 0 ? classic.label : previewTag(card),
           detail: clip?.previewSeconds ? clip.previewSeconds + 's preview · 30s Remix · 9:16'
-            : clip?.loop ? '30s loop · ' + recipe.shots.length + ' scenes · 9:16' : recipe.shots.length + ' scenes · 30 sec · 9:16',
+            : clip?.loop ? '30s loop · ' + recipe.shots.length + ' scenes · 9:16' : recipe.shots.length + ' scenes · ' + duration(recipe) + ' sec · 9:16',
           cover,
           href: canRemix
             ? reelRoute(recipe.id, selectedListing, { film: clip?.sha256, generate })
             : path('vertical-videos') + '&preview=' + recipe.id,
           action: canRemix ? (generate ? 'Remix' : 'Open editor') : undefined,
           onPreview: readOnly ? () => watch(card) : undefined,
-          photoOnly: readOnly && !clip,
+          photoOnly: readOnly && !clip && !card.previewSrc,
         };
         return <FeaturedReel key={key} videos={video} bookmark={bookmark} />;
       })}
@@ -391,7 +392,6 @@ function Gallery({ scope, format, blank, listing, recent, desk, likes, readOnly 
                     key={id}
                     to={path(id)}
                     aria-current={id === format ? 'page' : undefined}
-                    aria-label={id === 'vertical-videos' ? 'Vertical Videos' : undefined}
                     onClick={() => {
                       reset();
                       toggle(false);

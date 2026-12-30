@@ -287,7 +287,7 @@ export function FeaturedReel({ videos, bookmark }: Pick<DeskActions, 'videos' | 
       ) : (
         <Link
           to={videos.href}
-          aria-label={videos.action ? label + videos.title : videos.title + ' · Browse vertical videos'}
+          aria-label={videos.action ? label + videos.title : videos.title + ' · Browse Verticals'}
         >
           {cover}
         </Link>

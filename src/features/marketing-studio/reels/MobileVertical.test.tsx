@@ -58,7 +58,42 @@ it('previews video without requiring Web Audio or dropping project audio', async
   fireEvent.click(preview.getByRole('button', { name: 'Pause preview' }));
 });
 
-it('renders all 200 ideas, previews a presenter, preserves listing and filters full tours', () => {
+it('features Beat tour first, opens a full preview and carries the listing to the editor', () => {
+  const { container } = render(
+    <MemoryRouter initialEntries={['/marketing-studio/social?format=vertical-videos&listing=23']}>
+      <VerticalGallery />
+    </MemoryRouter>,
+  );
+  const tile = container.querySelector('.cine-hero .cine-view');
+  expect(tile.getAttribute('aria-label')).toBe('Preview Beat tour');
+  expect(tile.querySelector('img').getAttribute('src')).toBe('/studio-video/beat-tour.jpg');
+  expect(tile.querySelector('small').textContent).toBe('26 sec / 9:16');
+  fireEvent.click(tile);
+  const preview = within(screen.getByRole('dialog'));
+  const video = preview.getByLabelText('Beat tour demo');
+  expect(preview.getByText('Shot list · 19 scenes')).toBeTruthy();
+  expect(video.getAttribute('src')).toBe('/studio-video/beat-tour.mp4');
+  expect(video.hasAttribute('controls')).toBe(true);
+  expect(preview.getByRole('link', { name: 'Open editor' }).getAttribute('href')).toBe(
+    '/marketing-studio/reel?template=9001&listing=23',
+  );
+  expect(preview.queryByRole('link', { name: 'Remix' })).toBeNull();
+});
+
+it('opens Beat tour from a preview link and lets a failed video load be retried', () => {
+  render(
+    <MemoryRouter initialEntries={['/marketing-studio/social?format=vertical-videos&preview=9001']}>
+      <VerticalGallery />
+    </MemoryRouter>,
+  );
+  const preview = within(screen.getByRole('dialog'));
+  fireEvent.error(preview.getByLabelText('Beat tour demo'));
+  expect(preview.getByText(/Showing the 26s template preview/)).toBeTruthy();
+  fireEvent.click(preview.getByRole('button', { name: 'Retry preview' }));
+  expect(preview.getByLabelText('Beat tour demo').getAttribute('src')).toBe('/studio-video/beat-tour.mp4');
+});
+
+it('renders all 201 ideas, previews a presenter, preserves listing and filters full tours', () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2027-01-01T00:00:00-05:00'));
   vi.spyOn(previews, 'approvedShowcase').mockReturnValue(undefined);
@@ -67,17 +102,17 @@ it('renders all 200 ideas, previews a presenter, preserves listing and filters f
       <VerticalGallery />
     </MemoryRouter>,
   );
-  expect(container.querySelectorAll('article')).toHaveLength(200);
+  expect(container.querySelectorAll('article')).toHaveLength(201);
   const featured = container.querySelectorAll('.cine-hero .cine-view');
   expect(featured).toHaveLength(5);
-  [1003, 1015, 1014, 1016, 1047].forEach((id, i) => {
-    expect(featured[i].querySelector('img').getAttribute('src')).toBe(previews.showcasePoster(id));
-    expect(featured[i].querySelector('small').textContent).toBe(
+  [1003, 1015, 1014, 1047].forEach((id, i) => {
+    expect(featured[i + 1].querySelector('img').getAttribute('src')).toBe(previews.showcasePoster(id));
+    expect(featured[i + 1].querySelector('small').textContent).toBe(
       templateClips(id)[0].loop ? '30s loop / 9:16' : id === 1047 ? 'Light tracing / 30 sec' : '30 sec / 9:16',
     );
   });
-  expect(featured[0].getAttribute('aria-description')).toBe('30s full loop');
-  fireEvent.click(featured[0]);
+  expect(featured[1].getAttribute('aria-description')).toBe('30s full loop');
+  fireEvent.click(featured[1]);
   const milo = within(screen.getByRole('dialog'));
   const [captioned, clean] = templateClips(1003);
   expect(milo.getByRole('button', { name: captioned.home }).getAttribute('aria-pressed')).toBe('true');

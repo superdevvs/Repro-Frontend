@@ -1,4 +1,4 @@
-import { allVerticalCards, approvedLoop, verticalById } from './verticals';
+import { allVerticalCards, approvedLoop, beatTour, verticalById } from './verticals';
 import { showcasePoster, storyboardFrame } from './reelShowcaseMedia';
 import { photoRoom } from './takePhotos';
 
@@ -134,6 +134,7 @@ export function reelIdeas(brief: string, names: string[], currentLoop?: number) 
 }
 
 export function asksForMontage(brief: string, choice: ReelIdea) {
+  if (choice.templateId === beatTour.recipe.id) return true;
   // A title such as "A Cut on Every Leaf" is a name, not an editing request.
   const withoutTitle = choice.named ? brief.toLowerCase().replace(choice.name.toLowerCase(), '') : brief;
   return /\b(cuts?|montage|transitions?)\b/i.test(withoutTitle.replace(/\b(?:no|without)\s+(?:cuts?|transitions?)\b/ig, ''));

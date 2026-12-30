@@ -156,7 +156,7 @@ it('reserves mobile controls, the queue and vertical gestures while allowing hor
   swipe(feed, 240, 60);
   expect(main.scrollTop).toBe(0);
   const formats = screen.getByRole('navigation', { name: 'Social formats' });
-  expect(screen.getByRole('link', { name: 'Vertical Videos' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Verticals' })).toHaveAttribute(
     'href',
     '/marketing-studio/social?format=vertical-videos&listing=lane',
   );
@@ -170,11 +170,11 @@ it('reserves mobile controls, the queue and vertical gestures while allowing hor
 
 it('uses one gallery route, retaining the selected listing on all four format tabs', async () => {
   setup();
-  for (const name of ['Carousels', 'Stories', 'Vertical Videos']) {
+  for (const name of ['Carousels', 'Stories', 'Verticals']) {
     const link = screen.getByRole('link', { name });
     expect(link.getAttribute('href')).toContain('listing=lane');
     fireEvent.click(link);
-    if (name !== 'Vertical Videos')
+    if (name !== 'Verticals')
       expect(screen.getByRole('link', { name }).getAttribute('aria-current')).toBe('page');
   }
   expect(await screen.findByText('Video gallery')).toBeTruthy();

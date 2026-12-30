@@ -104,7 +104,7 @@ export function usePlayer(r: Recipe, urls: Record<string, string>, enabled: bool
       if (turn.current === seq) {
         pause();
         fail(
-          e instanceof Error && e.message.startsWith('Shot ')
+          e instanceof Error && /^(Shot |Music )/.test(e.message)
             ? e.message
             : 'This video cannot play. Check its format or try another browser.',
         );

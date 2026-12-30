@@ -3,7 +3,7 @@ import { Bookmark, ChevronLeft, Images, Pause, Play, Smartphone, Timer, UserRoun
 import { Link } from 'react-router-dom';
 import { DialogContent, DialogTitle } from '@/components/ui/dialog';
 import type { VerticalCard } from './verticals';
-import { duration, samplePath, sourceKey, stamp } from './reelModel';
+import { duration, demoPhoto, samplePath, sourceKey, stamp } from './reelModel';
 import { usePlayer } from './usePlayer';
 
 type Props = {
@@ -26,7 +26,7 @@ export function MobileVideoPreview(props: Props) {
 function PreviewContent({ card, saved, bookmark, close, route }: Props) {
   const { recipe, cover } = card;
   const urls = useMemo(
-    () => Object.fromEntries(recipe.shots.map((s) => [sourceKey(s), samplePath(s.clip, 'mp4')])),
+    () => Object.fromEntries(recipe.shots.map((s) => [sourceKey(s), s.demoStill ? demoPhoto(s.demoStill) : samplePath(s.clip, 'mp4')])),
     [recipe],
   );
   // Leave the cover in place until the viewer asks to load the sample clips.

@@ -205,7 +205,7 @@ export const description: Record<string, string> = {
   facebook: 'Page posts, Reels and Stories',
   linkedin: 'Personal profile or company page',
   youtube: 'Videos and Shorts',
-  tiktok: 'Vertical video and photos',
+  tiktok: 'Verticals and photos',
   threads: 'Text, photos and video',
   x: 'Posts, photos and video',
   pinterest: 'Image and video Pins',

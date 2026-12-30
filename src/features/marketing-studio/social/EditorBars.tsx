@@ -334,7 +334,7 @@ export function EditorHeader({
         )}
         <small>
           {d.format === 'reel'
-            ? 'Vertical video'
+            ? 'Verticals'
             : d.format === 'image'
               ? 'Post'
               : d.format[0].toUpperCase() + d.format.slice(1)}

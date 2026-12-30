@@ -90,7 +90,7 @@ it('pauses on seek, restarts at the end, and delegates use and escape', () => {
 });
 
 it('adds only the four reviewed pairs before the existing full previews', () => {
-  expect(allVerticalCards).toHaveLength(200);
+  expect(allVerticalCards).toHaveLength(201);
   const loops = [1003, 1004, 1005, 1009];
   for (const { recipe } of allVerticalCards) {
     const choices = templateClips(recipe.id);

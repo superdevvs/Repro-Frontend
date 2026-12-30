@@ -27,7 +27,9 @@ describe('Cinema catalog', () => {
       expect(formats).toEqual(expect.arrayContaining(['film', 'post', 'story', 'carousel']));
     }
     const heroFilms = featured.filter(tour);
-    expect(heroFilms).toHaveLength(allVerticalCards.filter((c) => templateClips(c.recipe.id).length).length);
+    expect(heroFilms).toHaveLength(allVerticalCards.filter((c) => c.previewSrc || templateClips(c.recipe.id).length).length);
+    const beatTour = heroFilms.find((item) => item.recipe.id === 9001);
+    expect(feedFormat(beatTour!)).toEqual({ kind: 'reel', description: 'Reel, 26s' });
     expect(heroFilms.every(playable)).toBe(true);
     expect(new Set(featured.map(key)).size).toBe(featured.length);
   });

@@ -262,6 +262,13 @@ it('keeps the previous listing when a picker selection spans properties', () => 
   expect(adopt).not.toHaveBeenCalled();
 });
 
+it('recognizes a named Beat tour as a montage', () => {
+  const brief = 'Use Beat tour';
+  const choice = reelIdeas(brief, []).ideas[0];
+  expect(choice.templateId).toBe(9001);
+  expect(asksForMontage(brief, choice)).toBe(true);
+});
+
 it('keeps the original artwork for every named story, including ID zero', () => {
   for (const {recipe, cover} of allVerticalCards) {
     const idea = reelIdeas('Use ' + recipe.name + ' here.', ['living.jpg']).ideas[0];

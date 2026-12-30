@@ -1,6 +1,9 @@
 import { ChevronLeft, ChevronRight, Replace as ReplaceIcon } from 'lucide-react';
+import { BeatPicker } from './BeatPicker';
+import { FeaturePicker } from './FeaturePicker';
+import { isBeat } from './beatMusic';
 import { Framing, Thumb } from './ReelFrame';
-import { clamp, effects, label, scores, shotName, type Recipe, type Shot } from './reelModel';
+import { isPhoto, clamp, effects, label, minimumShot, scores, shotName, sourceKey, type Recipe, type Shot } from './reelModel';
 
 export function ReelControls({
   r,
@@ -12,6 +15,8 @@ export function ReelControls({
   patch,
   patchShot,
   pause,
+  preview,
+  playing,
 }: {
   r: Recipe;
   index: number;
@@ -22,8 +27,11 @@ export function ReelControls({
   patch: (changes: Partial<Recipe>) => void;
   patchShot: (changes: Partial<Shot>) => void;
   pause: () => void;
+  preview?: () => void;
+  playing?: boolean;
 }) {
   const shot = r.shots[index] || r.shots[0];
+  const minLength = minimumShot(r);
   const caption = (
     <label>
       On-screen text
@@ -66,13 +74,23 @@ export function ReelControls({
             <ReplaceIcon />
           </button>
           {caption}
+          {isBeat(r) && isPhoto(shot) && (
+            <FeaturePicker
+              key={index + ':' + sourceKey(shot)}
+              src={urls[sourceKey(shot)]}
+              focus={shot.focus}
+              closing={index === r.shots.length - 1}
+              patchShot={patchShot}
+              pause={pause}
+            />
+          )}
           <div className="rs-two">
             <label>
               Length · {shot.sec}s
               <input
                 aria-label="Shot length"
                 type="range"
-                min="1"
+                min={minLength}
                 max="15"
                 step=".1"
                 value={shot.sec}
@@ -89,7 +107,7 @@ export function ReelControls({
                 ))}
               </select>
             </label>
-            <label>
+            {!isPhoto(shot) && <><label>
               Trim · {(shot.trim || 0).toFixed(1)}s
               <input
                 aria-label="Trim start"
@@ -117,7 +135,7 @@ export function ReelControls({
                   </option>
                 ))}
               </select>
-            </label>
+            </label></>}
           </div>
           {shot.source && <Framing shot={shot} patchShot={patchShot} />}
           <div className="rs-box">
@@ -165,6 +183,7 @@ export function ReelControls({
         </>
       ) : (
         <>
+          {isBeat(r) ? <BeatPicker {...{r, patch, replace, preview, playing}} /> : (
           <label>
             Original score
             <select value={r.sound} onChange={(e) => patch({ sound: e.target.value as Recipe['sound'] })}>
@@ -175,6 +194,8 @@ export function ReelControls({
               ))}
             </select>
           </label>
+          )}
+          {(!isBeat(r) || (r.sound !== 'off' && r.beat && r.beat.kind !== 'manor')) && (
           <label>
             Tempo · {r.bpm} BPM
             <input
@@ -186,6 +207,7 @@ export function ReelControls({
               onChange={(e) => patch({ bpm: Number(e.target.value) })}
             />
           </label>
+          )}
           <label>
             Volume · {Math.round((r.volume ?? 0.72) * 100)}%
             <input
@@ -202,7 +224,7 @@ export function ReelControls({
               patch({
                 shots: r.shots.map((s) => ({
                   ...s,
-                  sec: clamp(Math.round((Math.round((s.sec * r.bpm) / 60) * 60000) / r.bpm) / 1000, 1, 15),
+                  sec: clamp(Math.round((Math.round((s.sec * r.bpm) / 60) * 60000) / r.bpm) / 1000, minLength, 15),
                 })),
               })
             }
@@ -217,7 +239,7 @@ export function ReelControls({
               Cut accent · {shot.cutSound === false ? 'Off' : 'On'}
             </button>
           )}
-          {shot.source && (
+          {shot.source && !shot.photo && (
             <label>
               Clip audio · {Math.round((shot.clipVolume ?? 0) * 100)}%
               <input

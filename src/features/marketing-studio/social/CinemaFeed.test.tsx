@@ -181,6 +181,22 @@ it('keeps the original saved Step inside bookmark and the 30 second classic', ()
   press('Save Step inside');
   expect(favorite).toHaveBeenCalledWith('private-tour');
 });
+it('streams a muted Beat tour directly on hover and opens its viewer', async () => {
+  setup();
+  const card = screen.getByRole('button', { name: 'Preview Beat tour' });
+  expect(card).toHaveAttribute('aria-description', 'Reel, 26s');
+  fireEvent(card, Object.assign(new MouseEvent('pointerover', { bubbles: true }), { pointerType: 'mouse' }));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300);
+  });
+  const video = card.querySelector('video.cf-moving');
+  expect(video).toHaveAttribute('src', '/studio-video/beat-tour.mp4');
+  expect(video).toHaveProperty('muted', true);
+  expect(vi.mocked(studioVideoService.reelPreview).mock.calls.some(([id]) => id === 9001)).toBe(false);
+  fireEvent.click(card);
+  expect(screen.getByRole('dialog')).toHaveTextContent('Beat tour');
+});
+
 it('labels Milo as a loop and downloads only its muted story on hover', async () => {
   setup(true, undefined, ['reel-1003']);
   press('Saved');

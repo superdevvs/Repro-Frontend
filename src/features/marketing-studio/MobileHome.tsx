@@ -21,7 +21,7 @@ import s from './MobileHome.module.css';
 const create = [
   ['Photo', 'listing', 'hero-after'],
   ['Post', 'social?format=post', 'queue-twilight'],
-  ['Vertical video', 'social?format=vertical-videos', 'workflow-reel-generator'],
+  ['Verticals', 'social?format=vertical-videos', 'workflow-reel-generator'],
   ['Flyer', 'print?template=heritage', 'selected-shoot'],
   ['Carousel', 'social?format=carousel', 'workflow-listing-video'],
   ['Story', 'social?format=story', 'workflow-photo-enhancement'],
@@ -32,7 +32,7 @@ const create = [
 ] as const;
 const root = '/marketing-studio';
 const formats: Record<string, string> = {
-  reel: 'Vertical video',
+  reel: 'Verticals',
   print: 'Print',
   book: 'Book',
   presentation: 'Slides',
@@ -74,15 +74,15 @@ function MobileFormats({ all, href }: Pick<Props, 'href'> & { all: boolean }) {
             <img
               src={
                 title === 'Photo' ? '/studio-video/verticals/186.jpg' :
-                title === 'Vertical video' ? '/studio-video/verticals/182.jpg' :
+                title === 'Verticals' ? '/studio-video/verticals/182.jpg' :
                 '/studio-assets/' + asset + '.webp'
               }
               alt=""
             />
-            {title !== 'Photo' && title !== 'Vertical video' && (
+            {title !== 'Photo' && title !== 'Verticals' && (
               <span>{title === 'Story' ? 'Open house' : 'Just listed'}</span>
             )}
-            {title === 'Vertical video' && <i>▶</i>}
+            {title === 'Verticals' && <i>▶</i>}
           </figure>
           {title}
         </Link>

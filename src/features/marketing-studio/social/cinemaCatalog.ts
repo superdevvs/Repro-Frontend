@@ -8,7 +8,7 @@ export const tour = (item: Entry): item is VerticalCard => 'recipe' in item;
 export const key = (item: Entry) => (tour(item) ? reelBookmarkId(item.key) : item.id);
 export const title = (item: Entry) => (tour(item) ? item.recipe.name : item.pages[0].headline);
 export const cover = (item: Entry) => (tour(item) ? item.cover : samplePhoto(item.pages[0].asset)?.url);
-export const playable = (item: Entry) => tour(item) && templateClips(item.recipe.id).length > 0;
+export const playable = (item: Entry) => tour(item) && (!!item.previewSrc || templateClips(item.recipe.id).length > 0);
 
 export type FeedKind = SocialIdea['format'] | 'reel' | 'preview';
 const artworkLabels = { post: 'Post', carousel: 'Carousel', story: 'Story' };
@@ -17,13 +17,14 @@ export function feedFormat(item: Entry): { kind: FeedKind; description: string }
   if (!tour(item)) return { kind: item.format, description: artworkLabels[item.format] };
 
   const clip = templateClips(item.recipe.id)[0];
+  const film = !!(clip || item.previewSrc);
   const seconds = Math.round(clip?.previewSeconds ?? duration(item.recipe));
   if (clip?.previewSeconds && seconds !== duration(item.recipe)) {
     return { kind: 'reel', description: `Reel, ${seconds}s preview, ${duration(item.recipe)}s Remix` };
   }
   return {
-    kind: clip ? 'reel' : 'preview',
-    description: `Reel, ${seconds}s${clip?.loop ? ' loop' : ''}${clip ? '' : ', photo preview'}`,
+    kind: film ? 'reel' : 'preview',
+    description: `Reel, ${seconds}s${clip?.loop ? ' loop' : ''}${film ? '' : ', photo preview'}`,
   };
 }
 
@@ -39,7 +40,7 @@ const opening = picks(
   1035,
   'p22',
   'p01',
-  1016,
+  9001,
   'p03',
   1026,
   'p08',
@@ -53,7 +54,7 @@ const opening = picks(
   'p28',
   0,
 );
-const spotlight = picks(1026, 1035, 'p09', 1025, 'p01', 1016);
+const spotlight = picks(1026, 1035, 'p09', 9001, 1025, 'p01', 1016);
 
 // Keep the opening edit intact. Interleave the remaining formats in proportion
 // to their catalog sizes so smaller collections don't disappear halfway down.

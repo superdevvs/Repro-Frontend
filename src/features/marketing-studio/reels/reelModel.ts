@@ -1,3 +1,4 @@
+import { isBeat, validBeat, type BeatSelection } from './beatMusic';
 import type { StudioPlan } from '../studioProject';
 import { verticalById } from './verticals';
 import type { VideoHost, VideoTimeline } from '@/features/studio-video/types';
@@ -11,11 +12,20 @@ export type Source = { name: string; duration: number } & (
   | { kind: 'social'; id: string }
   | { kind: 'generated'; id: string; workspace: string }
 );
+export type BeatFocus = {
+  x: number; y: number; w: number; h: number; label: string;
+  /** Optional source-specific silhouette, normalized x/y pairs. */
+  outline?: number[];
+};
 export type Shot = {
   clip: number;
+  photo?: boolean;
+  focus?: BeatFocus;
+  demoStill?: number;
   sec: number;
   fx: (typeof effects)[number];
   line: string;
+  autoLine?: string;
   source?: Source;
   motion?: string;
   room?: string;
@@ -32,6 +42,7 @@ export type Recipe = {
   /** Stable catalog selection, never a private playback URL. */
   film?: string;
   loop?: boolean;
+  beat?: BeatSelection;
   floorplan?: ReelMap;
   id: number;
   name: string;
@@ -48,15 +59,19 @@ export type Recipe = {
   volume?: number;
 };
 export const maxShots = 12;
+export const shotLimit = (r: Recipe) => isBeat(r) ? 19 : maxShots;
+export const minimumShot = (r: Recipe) => isBeat(r) ? 0.5 : 1;
+export const isPhoto = (s: Shot) => !!s.photo || (!s.source && !!s.demoStill);
+export const demoPhoto = (n: number) => '/studio-video/beat/' + n + '.jpg';
 export const sourceKey = (s: Shot) =>
   !s.source
-    ? 'sample:' + s.clip
+    ? s.demoStill ? 'demo-photo:' + s.demoStill : 'sample:' + s.clip
     : s.source.kind === 'social'
       ? 'asset:' + s.source.id
       : 'studio:' + s.source.workspace + ':' + s.source.id;
 export const samplePath = (id: number, type = 'jpg') => '/studio-video/effects/' + samples[id] + '.' + type;
 export const label = (text: string) => text.replaceAll('-', ' ').replace(/^./, (c) => c.toUpperCase());
-export const shotName = (s: Shot) => s.source?.name || label(samples[s.clip]);
+export const shotName = (s: Shot) => s.source?.name || (s.demoStill ? s.room || 'Photo ' + s.demoStill : label(samples[s.clip]));
 export const duration = (recipe: Recipe) => startAt(recipe, recipe.shots.length);
 export const startAt = (recipe: Recipe, i: number) =>
   Math.round(recipe.shots.slice(0, i).reduce((t, s) => t + s.sec, 0) * 1000) / 1000;
@@ -82,6 +97,7 @@ export function validRecipe(value: unknown): value is Recipe {
     (r.film === undefined || (typeof r.film === 'string' && /^[a-f0-9]{64}$/.test(r.film))) &&
     (r.loop === undefined || typeof r.loop === 'boolean') &&
     Number.isInteger(r.id) &&
+    (r.beat === undefined || (isBeat(r) && validBeat(r.beat))) &&
     (!!recipes[r.id] || verticalById.has(r.id)) &&
     text(r.name, 120) &&
     text(r.category, 64) &&
@@ -93,15 +109,23 @@ export function validRecipe(value: unknown): value is Recipe {
     (r.volume === undefined || valid(r.volume, 0, 1)) &&
     Array.isArray(r.shots) &&
     r.shots.length > 0 &&
-    r.shots.length <= maxShots &&
+    r.shots.length <= shotLimit(r) &&
     validMap(r) &&
     r.shots.every(
       (s) =>
         s &&
         Number.isInteger(s.clip) &&
+        (s.photo === undefined || (s.photo === true && isBeat(r) && s.source?.kind === 'social' && !s.clipVolume)) &&
         !!samples[s.clip] &&
-        text(s.line, 100) &&
-        valid(s.sec, 1, 15) &&
+        (s.demoStill === undefined || (isBeat(r) && Number.isInteger(s.demoStill) && valid(s.demoStill, 1, 19))) &&
+        text(s.line, 100) && (s.autoLine === undefined || text(s.autoLine, 100)) &&
+        valid(s.sec, minimumShot(r), 15) &&
+        (s.focus === undefined || (isBeat(r) && s.focus && text(s.focus.label, 48) &&
+          valid(s.focus.x, 0, 1) && valid(s.focus.y, 0, 1) &&
+          valid(s.focus.w, 0.01, 1) && valid(s.focus.h, 0.01, 1) &&
+          (s.focus.outline === undefined || (Array.isArray(s.focus.outline) &&
+            s.focus.outline.length >= 6 && s.focus.outline.length <= 512 &&
+            s.focus.outline.length % 2 === 0 && s.focus.outline.every(n => valid(n, 0, 1)))))) &&
         effects.includes(s.fx) &&
         (s.source === undefined || validSource(s.source)) &&
         (s.motion === undefined || text(s.motion, 300)) &&
@@ -123,6 +147,7 @@ export function asTemplate(r: Recipe, name: string): Recipe {
     id: r.id,
     name: name.trim().slice(0, 60),
     category: 'My template',
+    ...(isBeat(r) && r.beat ? { beat: r.beat } : {}),
     filter: 'Saved',
     sound: r.sound,
     accent: r.accent,
@@ -132,7 +157,8 @@ export function asTemplate(r: Recipe, name: string): Recipe {
     font: r.font,
     placement: r.placement,
     brief: 'Replace the samples with your own footage and edit the captions for this listing.',
-    shots: r.shots.map(({ clip, sec, fx, cutSound }, i) => ({
+    shots: r.shots.map(({ clip, sec, fx, cutSound, demoStill }, i) => ({
+      ...(demoStill ? { demoStill } : {}),
       clip,
       sec,
       fx,
@@ -144,11 +170,13 @@ export function asTemplate(r: Recipe, name: string): Recipe {
 
 export function fromPlan(plan: StudioPlan, assets: Shot[], base: Recipe): Recipe {
   if (!plan.shots?.length) throw Error('Ask Robbie for a sequence of moving shots.');
-  const shots: Shot[] = plan.shots.slice(0, maxShots).map((s) => {
+  const shots: Shot[] = plan.shots.slice(0, shotLimit(base)).map((s) => {
     const slot = assets[s.assetIndex];
     if (!slot) throw Error('A proposed video is missing. Revise the plan or choose another listing.');
     return {
       clip: slot.clip,
+      photo: isBeat(base) ? slot.photo : undefined,
+      focus: isBeat(base) ? slot.focus : undefined,
       source: slot.source,
       trim: slot.trim,
       speed: slot.speed,
@@ -243,12 +271,13 @@ export function continuesTake(shots: Shot[], index: number) {
 }
 // Assign non-overlapping intervals when a walkthrough supplies multiple shots.
 // Shorter sources play proportionally slower; never pad an ending with a still frame.
-export function fillSamples(recipe: Recipe, sources: Source[]) {
+export function fillSamples(recipe: Recipe, sources: Source[], photos: ReadonlySet<string> = new Set()) {
   if (!sources.length) throw Error('Choose at least one video.');
   let next = 0;
   const slots = recipe.shots.filter((s) => !s.source);
   const offsets = sources.map(() => 0);
   const rates = sources.map((source, j) => {
+    if (photos.has(source.id) && isBeat(recipe)) return 1;
     const requested = slots.reduce((sum, s, i) => sum + (i % sources.length === j ? s.sec : 0), 0);
     if (!requested) return 1;
     const rate = Math.min(1, (source.duration - 0.05) / requested);
@@ -263,9 +292,12 @@ export function fillSamples(recipe: Recipe, sources: Source[]) {
     shots: recipe.shots.map((s) => {
       if (s.source) return s;
       const j = next++ % sources.length;
+      if (isBeat(recipe) && photos.has(sources[j].id)) {
+        return { ...s, focus: undefined, source: sources[j], photo: true, trim: 0, speed: 1, clipVolume: 0 };
+      }
       const trim = offsets[j];
       offsets[j] += rates[j] * s.sec;
-      return { ...s, source: sources[j], trim, speed: rates[j], clipVolume: 0 };
+      return { ...s, focus: undefined, source: sources[j], trim, speed: rates[j], clipVolume: 0 };
     }),
   };
 }

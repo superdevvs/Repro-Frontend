@@ -136,7 +136,7 @@ it.each(['editing_manager', 'superadmin'])('opens the featured continuous tour f
   expect(card.recipe.loop).toBeFalsy();
   expect(duration(card.recipe)).toBe(30);
   expect(canFilmContinuous(card.recipe)).toBe(true);
-  expect(screen.getByRole('link', { name: 'Vertical Videos' }).getAttribute('href')).toBe(
+  expect(screen.getByRole('link', { name: 'Verticals' }).getAttribute('href')).toBe(
     '/marketing-studio/social?format=vertical-videos&listing=lane+%26+park',
   );
   fireEvent.click(remix);
@@ -173,7 +173,16 @@ it('leaves both the classic and featured tour editable when generation is unavai
   }
 });
 
-it('finds a saved Vertical Videos template in Studio and removes it from both bookmark lists', () => {
+it('keeps the saved Beat tour length, listing and editor link in Social Studio', () => {
+  localStorage.setItem('studio-video-bookmarks:7', JSON.stringify(['9001']));
+  start(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
+  const link = screen.getByRole('link', { name: 'Open editor for Beat tour' }) as HTMLAnchorElement;
+  expect(link.textContent).toContain('19 scenes · 26 sec · 9:16');
+  expect(Object.fromEntries(new URL(link.href).searchParams)).toEqual({ template: '9001', listing: listing.id });
+});
+
+it('finds a saved Verticals template in Studio and removes it from both bookmark lists', () => {
   localStorage.setItem('studio-video-bookmarks:7', JSON.stringify(['1025']));
   start(true);
   fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
@@ -185,7 +194,7 @@ it('finds a saved Vertical Videos template in Studio and removes it from both bo
 });
 
 it.each([['client', true], ['superadmin', false]] as const)(
-  'keeps the Vertical Videos preview editable without generation for %s when locked or unavailable',
+  'keeps the Verticals preview editable without generation for %s when locked or unavailable',
   async (role, canGenerate) => {
     session.user.role = role;
     session.canGenerate = canGenerate;
@@ -278,7 +287,7 @@ it.each([
   session.isImpersonating = isImpersonating;
   start(true);
   expect(screen.queryByRole('link', { name: /Remix/ })).toBeNull();
-  expect(screen.getByRole('link', { name: /Browse vertical videos/ }).getAttribute('href')).toBe(
+  expect(screen.getByRole('link', { name: /Browse Verticals/ }).getAttribute('href')).toBe(
     '/marketing-studio/social?format=vertical-videos&listing=lane+%26+park',
   );
 });

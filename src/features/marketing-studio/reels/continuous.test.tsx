@@ -24,7 +24,7 @@ import { Takes } from './Takes';
 import reviewed from './reviewedFilms.json';
 import aliases from './filmAliases.json';
 import { captionPairStart, presenterMotion, recipeCard } from './verticals';
-import { allVerticalCards, classicCards, defaultHost, editorTemplateId, filmCard, orderTemplateId, previewFilms, templateClips, verticalById, verticalCards } from './verticals';
+import { allVerticalCards, continuousCards, classicCards, defaultHost, editorTemplateId, filmCard, orderTemplateId, previewFilms, templateClips, verticalById, verticalCards } from './verticals';
 
 vi.mock('@/services/api', () => ({ apiClient: {} }));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { role: 'superadmin' } }) }));
@@ -232,7 +232,7 @@ it('makes one native 30s order for every reviewed film and keeps its exact edita
 });
 
 it('keeps caption state in the approved order and restores clean takes from a different project', () => {
-  for (const {recipe} of allVerticalCards.filter(({recipe}) => !recipe.loop)) {
+  for (const {recipe} of continuousCards.filter(({recipe}) => !recipe.loop)) {
     const order = continuousTimeline(
       { ...recipe, showText: false }, media.slice(0, recipe.shots.length),
       recipe.shots.map((s) => s.motion), defaultHost(recipe.id, recipe.film),
@@ -250,12 +250,19 @@ it('keeps caption state in the approved order and restores clean takes from a di
   }
 });
 
+it('keeps Beat tour out of continuous orders even after retiming to a six-scene tour', () => {
+  const recipe = verticalById.get(9001)!.recipe;
+  expect(canFilmContinuous(recipe)).toBe(false);
+  const shots = recipe.shots.slice(0, 6).map((shot) => ({ ...shot, sec: 5 }));
+  expect(canFilmContinuous({ ...recipe, shots })).toBe(false);
+});
+
 it('keeps drafts on their original IDs and recovers all 200 approved masters, even from a different editor', () => {
   expect(classicCards).toHaveLength(12);
-  expect(allVerticalCards.map((c) => orderTemplateId(c.recipe.id)).sort((a,b)=>a-b)).toEqual(
+  expect(continuousCards.map((c) => orderTemplateId(c.recipe.id)).sort((a,b)=>a-b)).toEqual(
     Array.from({length: 200}, (_,i)=>1001+i),
   );
-  for (const {recipe, propertyCheck} of allVerticalCards) {
+  for (const {recipe, propertyCheck} of continuousCards) {
     expect(canFilmContinuous(recipe), recipe.name).toBe(true);
     const id = recipe.id;
     expect(editorTemplateId(orderTemplateId(id))).toBe(id);

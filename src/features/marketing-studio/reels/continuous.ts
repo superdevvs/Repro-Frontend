@@ -1,7 +1,7 @@
 import type { V4Media, V4Workspace } from '@/components/studio/v4/types';
 import type { ContinuousReel, VideoHost, VideoTimeline } from '@/features/studio-video/types';
 import { duration, startAt, takeTimeline, validRecipe, type Recipe, type Source } from './reelModel';
-import { approvedLoop, defaultHost, editorTemplateId, filmCard, orderTemplateId, recipeCard, templateClips, verticalById } from './verticals';
+import { approvedLoop, continuousCards, defaultHost, editorTemplateId, filmCard, orderTemplateId, recipeCard, templateClips, verticalById } from './verticals';
 export { hasMapOption as handFinishedMap, mapNotice } from './reelMap';
 
 const planStories = new Set([1105, 1109, 1110, 1111, 1112, 1114, 1115, 1116, 1117, 1130, 1131, 1133, 1135, 1136, 1139, 1140, 1142, 1145, 1147]);
@@ -26,7 +26,7 @@ function tourDirection(recipe: Recipe, presenter?: VideoHost, propertyCheck?: st
 export function canFilmContinuous(recipe: Recipe) {
   const card = verticalById.get(recipe.id);
   return (
-    !!card &&
+    !!card && continuousCards.includes(card) &&
     (!recipe.loop || (!!approvedLoop(recipe.id) && recipe.shots.length === 8 &&
       recipe.shots[0].sec === 4 && recipe.shots.at(-1)?.sec === 5)) &&
     [6, 8].includes(recipe.shots.length) &&

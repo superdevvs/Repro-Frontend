@@ -1,4 +1,5 @@
 import { continuesTake, duration, hasReelAudio, startAt, sourceKey, sourceWindow, type Recipe } from './reelModel';
+import { beatKey, isBeat, manor, rememberBeat } from './beatMusic';
 // Original score for the Reel Studio. Nothing is fetched or sampled from a record.
 // Write eight bars of stereo PCM once. Seeking starts at the right point in the phrase,
 // including the tails of earlier notes. The audio clock drives both music and cut accents.
@@ -93,6 +94,7 @@ function compose(
   bank: ReturnType<typeof makeInstruments>,
   style: string,
   bpm: number,
+  generated?: { chord: number[]; top: number[] }[],
 ) {
   const beat = 60 / bpm,
     bars = 8,
@@ -202,8 +204,8 @@ function compose(
     for (let bar = 0; bar < bars; bar++) {
       const i = bar % 4,
         at = 4 * bar;
-      const [root, ...chord] = parts[style][i],
-        top = motif[style][i];
+      const [root, ...chord] = generated?.[bar].chord ?? parts[style][i],
+        top = generated?.[bar].top ?? motif[style][i];
       const strike = (s, from, duration, level) =>
         chord.forEach((m, j) => {
           note(s, at + from + j * 0.016, m, duration, level * (1 + 0.06 * rand()), (j - 1.5) * 0.25);
@@ -310,17 +312,40 @@ function transition(ctx: BaseAudioContext, style: string) {
 let bank: ReturnType<typeof makeInstruments>;
 const cache = new Map<string, { loop: AudioBuffer; hit: AudioBuffer }>();
 
+async function prepareBeat(ctx: BaseAudioContext, r: Recipe) {
+  const key = beatKey(r);
+  if (!key || r.sound === 'off' || r.volume === 0) return;
+  let pair = cache.get(key);
+  if (!pair) {
+    let loop: AudioBuffer;
+    if (!r.beat || r.beat.kind === 'manor') {
+      loop = await manor(ctx);
+    } else {
+      const generated = r.beat.kind === 'neural'
+        ? (await import('./neuralScore')).generateBars(r.sound, r.beat.seed)
+        : undefined;
+      bank ||= makeInstruments();
+      loop = compose(ctx, bank, r.sound, r.bpm, generated);
+    }
+    pair = { loop, hit: transition(ctx, r.sound) };
+    if (cache.size >= 3) cache.delete(cache.keys().next().value);
+    cache.set(key, pair);
+  }
+  rememberBeat(r, pair.loop);
+  return pair;
+}
+
 // Offline and preview playback schedule the same score on the same cut points.
-function schedule(ctx: BaseAudioContext, output: AudioNode, r: Recipe, offset: number) {
+function schedule(ctx: BaseAudioContext, output: AudioNode, r: Recipe, offset: number, prepared?: { loop: AudioBuffer; hit: AudioBuffer }) {
   const style = r.sound;
-  if (style === 'off') return;
+  if (style === 'off' || (isBeat(r) && r.volume === 0)) return;
   const key = style + '@' + r.bpm;
-  if (!cache.has(key)) {
+  if (!prepared && !cache.has(key)) {
     bank ||= makeInstruments();
     if (cache.size >= 3) cache.delete(cache.keys().next().value);
     cache.set(key, { loop: compose(ctx, bank, style, r.bpm), hit: transition(ctx, style) });
   }
-  const { loop, hit } = cache.get(key);
+  const { loop, hit } = prepared ?? cache.get(key);
   const length = duration(r) - offset;
   const start = ctx.currentTime;
   const gain = ctx.createGain();
@@ -412,8 +437,8 @@ export async function mix(r: Recipe, urls: Record<string, string>) {
   if (typeof OfflineAudioContext !== 'function')
     throw Error('This browser cannot export audio. Use a browser with Web Audio support or turn off music and clip audio.');
   const context = new OfflineAudioContext(2, Math.ceil(duration(r) * 48000), 48000);
-  const tracks = await decodeSources(context, r, urls);
-  schedule(context, context.destination, r, 0);
+  const [tracks, beat] = await Promise.all([decodeSources(context, r, urls), prepareBeat(context, r)]);
+  schedule(context, context.destination, r, 0, beat);
   scheduleSources(context, context.destination, r, 0, tracks);
   return context.startRendering();
 }
@@ -427,7 +452,8 @@ export function createScore() {
       output.connect(context.destination);
     }
     await context.resume();
-    return decodeSources(context, recipe, urls);
+    const [sources, beat] = await Promise.all([decodeSources(context, recipe, urls), prepareBeat(context, recipe)]);
+    return { sources, beat };
   }
   function stop() {
     stopVoices?.();
@@ -436,11 +462,11 @@ export function createScore() {
   return {
     prepare,
     stop,
-    play(r: Recipe, offset: number, muted: boolean, tracks: Buffers) {
+    play(r: Recipe, offset: number, muted: boolean, tracks: Awaited<ReturnType<typeof prepare>>) {
       stop();
       output.gain.value = muted ? 0 : 1;
-      const stopScore = schedule(context, output, r, offset);
-      const stopClips = scheduleSources(context, output, r, offset, tracks);
+      const stopScore = schedule(context, output, r, offset, tracks.beat);
+      const stopClips = scheduleSources(context, output, r, offset, tracks.sources);
       stopVoices = () => {
         stopScore?.();
         stopClips();

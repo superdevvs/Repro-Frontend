@@ -14,7 +14,7 @@ it('keeps the sea dolly zoom and the clockwise island orbit in the editable came
 it('keeps each property guide distinct, complete and safe for the continuous order prompt', () => {
   const cards = [...allVerticalCards, filmCard(1005, previewFilms(1005)[1].sha256)!];
   const guides = cards.map((card) => card.propertyCheck!);
-  expect(new Set(guides).size).toBe(201);
+  expect(new Set(guides).size).toBe(cards.length);
   for (const card of cards) {
     const guide = card.propertyCheck!;
     expect(guide.length, card.recipe.name).toBeLessThanOrEqual(500);

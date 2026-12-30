@@ -123,7 +123,7 @@ for (const width of [320, 390]) {
       };
       const button = (name: string) => page.getByRole('button', { name, exact: true });
       await page.goto('/marketing-studio/social?format=vertical-videos');
-      await expect(page.locator('.cine-gallery article')).toHaveCount(200, { timeout: 30_000 });
+      await expect(page.locator('.cine-gallery article')).toHaveCount(201, { timeout: 30_000 });
       await expect(page.locator('.cine-hero article')).toHaveCount(5);
       await page.locator('.cine-hero img').evaluateAll((images: HTMLImageElement[]) =>
         Promise.all(images.map((img) => img.decode())));

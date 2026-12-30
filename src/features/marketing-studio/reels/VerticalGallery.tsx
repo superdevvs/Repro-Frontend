@@ -27,8 +27,8 @@ import { series, allVerticalCards, previewTag, templateClips, type VerticalCard 
 import { duration } from './reelModel';
 import './cinematic.css';
 
-const pilots = ['1003', '1015', '1014', '1016', '1047'];
-const labels = ['Pet tour', 'Light', 'Time', 'Pool', 'Tracing'];
+const pilots = ['9001', '1003', '1015', '1014', '1047'];
+const labels = ['120 BPM', 'Pet tour', 'Light', 'Time', 'Tracing'];
 const formats = [
   ['post', 'Posts'],
   ['carousel', 'Carousels'],
@@ -185,7 +185,7 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
       onClick={() => setFilters(!filters)}
     >
       <SlidersHorizontal size={17} />
-      {mobile && (savedOnly ? 'Bookmarks' : group === 'pets' ? 'Pet POV' : series[group] || 'All videos')}
+      {mobile && (savedOnly ? 'Bookmarks' : group === 'pets' ? 'Pet POV' : series[group] || 'Verticals')}
     </button>
   );
   const categories = (
@@ -207,7 +207,7 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
     </div>
   );
   return (
-    <section className="cine-gallery" aria-label="Vertical videos" ref={top}>
+    <section className="cine-gallery" aria-label="Verticals" ref={top}>
       {!mobile && <StudioSwitcher compact listingId={listing} />}
       <div className="cine-page">
         <header className="cine-top">
@@ -249,7 +249,7 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
                 </Link>
               ))}
               <button aria-current="page" onClick={() => browse('')}>
-                Videos <VideoBetaPill />
+                Verticals <VideoBetaPill />
               </button>
             </>
           )}
@@ -285,7 +285,7 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
               ? 'Your bookmarks'
               : group === 'pets'
                 ? 'Pet tours'
-                : series[group] || (query ? 'Search results' : 'Explore all videos')}
+                : series[group] || (query ? 'Search results' : 'Explore Verticals')}
           </h2>
           {merged ? (
             <button onClick={() => browse('')}>
@@ -299,7 +299,7 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
         {!items.length && (
           <div className="cine-empty">
             <h2>{savedOnly ? 'No saved ideas here' : 'No matching ideas'}</h2>
-            <button onClick={() => browse('')}>Browse all videos</button>
+            <button onClick={() => browse('')}>Browse Verticals</button>
           </div>
         )}
         <div className="cine-grid">

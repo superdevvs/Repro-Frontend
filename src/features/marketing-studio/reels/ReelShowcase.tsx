@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { approvedLoop, captionPairStart, filmCard, orderTemplateId, templateClips, type VerticalCard } from './verticals';
 import { studioVideoService } from '@/features/studio-video/studioVideoService';
 import { useVideoBeta, VideoBetaNotice, VideoBetaPill } from '@/features/studio-video/VideoBeta';
-import { duration, indexAt, samplePath, sourceKey, stamp, type Recipe } from './reelModel';
+import { duration, indexAt, demoPhoto, samplePath, sourceKey, stamp, type Recipe } from './reelModel';
 import { approvedShowcase, storyboard, storyboardFrame } from './reelShowcaseMedia';
 import { usePlayer } from './usePlayer';
 import { canFilmContinuous, handFinishedMap, needsFloorplan, mapNotice } from './continuous';
@@ -31,7 +31,7 @@ function playVideo(video: HTMLVideoElement) {
 
 export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved, route: base }: Props) {
   const { locked, tester } = useVideoBeta();
-  const { canGenerate, checking } = useReelAvailability(!locked && !!base);
+  const { canGenerate, checking } = useReelAvailability(!locked && !!base && !initial.previewSrc);
   const video = useRef<HTMLVideoElement>(null);
   const [selected, select] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -51,7 +51,8 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
   const worksWith = clip?.loop ? approvedLoop(recipe.id)?.fit : story?.worksWith;
   const hook = (story || clip?.loop) && recipe.shots[0].line;
   const brief = hook && recipe.brief.startsWith(hook) ? recipe.brief.slice(hook.length).trim() : recipe.brief;
-  const heading = !media ? 'Template preview' : media.loop
+  const localPreview = failed ? undefined : card.previewSrc;
+  const heading = !media && !localPreview ? 'Template preview' : media?.loop
     ? duration(recipe) + (media.clean ? 's clean loop' : 's full loop')
     : 'Full Reel preview';
   function choose(index: number) {
@@ -129,6 +130,7 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
                   key={media?.sha256 ?? card.key + ':fallback:' + selected}
                   card={card}
                   media={media}
+                  localPreview={localPreview}
                   video={video}
                   setFailed={setFailed}
                   restorePlayback={restorePlayback}
@@ -211,7 +213,7 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
                       : 'Choose your photos and review the scenes and price before generating.'}
                   </p>
                 )}
-                {!locked && route && !remix && (
+                {!locked && route && !remix && !card.previewSrc && (
                   <p className="rs-remix-note">
                     {checking ? 'Checking video tools…' : 'Continuous tours are unavailable. You can still edit and save this plan.'}
                   </p>
@@ -227,7 +229,7 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
                       Use this template <ArrowRight size={17} />
                     </button>
                   )}
-                  {route && <Link to={route}>Open editor</Link>}
+                  {route && <Link className={card.previewSrc ? 'rs-use' : undefined} to={route}>Open editor</Link>}
                 </footer>
               </section>
             </div>
@@ -241,14 +243,16 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
 type PreviewProps = {
   card: VerticalCard;
   media?: ReturnType<typeof approvedShowcase>;
+  localPreview?: string;
   video: RefObject<HTMLVideoElement>;
   setFailed: (failed: boolean) => void;
   restorePlayback: (player: HTMLVideoElement) => void;
 };
 
 // Mount only the selected video. The other versions can be large protected files.
-function Preview({ card, media, video, setFailed, restorePlayback }: PreviewProps) {
-  const [src, setSrc] = useState<string>();
+function Preview({ card, media, localPreview, video, setFailed, restorePlayback }: PreviewProps) {
+  const [protectedSrc, setSrc] = useState<string>();
+  const src = localPreview ?? protectedSrc;
   const hash = media?.sha256;
   const replayAt = media?.loop ? Math.max(0, duration(card.recipe) - 7) : undefined;
   useEffect(() => {
@@ -279,13 +283,13 @@ function Preview({ card, media, video, setFailed, restorePlayback }: PreviewProp
             Opening film…
           </span>
         </div>
-      ) : media ? (
+      ) : src ? (
         <video
           ref={video}
-          aria-label={card.recipe.name + (media.loop
+          aria-label={card.recipe.name + (media?.loop
             ? (media.clean ? ' loop without captions' : ' loop with captions')
             : ' demo')}
-          loop={media.loop}
+          loop={media?.loop}
           controls
           playsInline
           preload="metadata"
@@ -381,7 +385,7 @@ function Storyboard({ recipe }: { recipe: Recipe }) {
 function Sample({ card }: { card: VerticalCard }) {
   const { recipe } = card;
   const urls = useMemo(
-    () => Object.fromEntries(recipe.shots.map((s) => [sourceKey(s), samplePath(s.clip, 'mp4')])),
+    () => Object.fromEntries(recipe.shots.map((s) => [sourceKey(s), s.demoStill ? demoPhoto(s.demoStill) : samplePath(s.clip, 'mp4')])),
     [recipe],
   );
   const player = usePlayer(recipe, urls, false);

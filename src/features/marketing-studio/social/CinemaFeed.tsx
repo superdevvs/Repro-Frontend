@@ -68,9 +68,10 @@ function Preview({
   const [playing, setPlaying] = useState(false);
   const id = card.recipe.id;
   const hash = templateClips(id)[0]?.sha256;
+  const { previewSrc } = card;
   useEffect(() => {
     const video = ref.current;
-    if (!video || !hash || !enabled) return;
+    if (!video || (!hash && !previewSrc) || !enabled) return;
     const controller = new AbortController();
     const token = id + ':' + hash;
     let url: string | undefined;
@@ -81,17 +82,21 @@ function Preview({
         if (onEnd) timer = setTimeout(onEnd, 300);
       }
     };
-    async function load(v: HTMLVideoElement, digest: string) {
+    async function load(v: HTMLVideoElement, digest?: string) {
       try {
-        const blob =
-          cache.get(token) ?? (await studioVideoService.reelPreview(orderTemplateId(id), digest, controller.signal));
-        if (controller.signal.aborted) return;
-        if (blob.size <= 24 * 1024 * 1024) {
-          if (cache.size >= 6 && !cache.has(token)) cache.delete(cache.keys().next().value!);
-          cache.set(token, blob);
+        if (previewSrc) {
+          v.src = previewSrc;
+        } else if (digest) {
+          const blob =
+            cache.get(token) ?? (await studioVideoService.reelPreview(orderTemplateId(id), digest, controller.signal));
+          if (controller.signal.aborted) return;
+          if (blob.size <= 24 * 1024 * 1024) {
+            if (cache.size >= 6 && !cache.has(token)) cache.delete(cache.keys().next().value!);
+            cache.set(token, blob);
+          }
+          url = URL.createObjectURL(blob);
+          v.src = url;
         }
-        url = URL.createObjectURL(blob);
-        v.src = url;
         v.muted = true;
         await v.play();
         if (controller.signal.aborted) return;
@@ -110,8 +115,8 @@ function Preview({
       video.removeAttribute('src');
       if (url) URL.revokeObjectURL(url);
     };
-  }, [cache, enabled, feature, hash, id, onEnd]);
-  if (!hash) return null;
+  }, [cache, enabled, feature, hash, id, onEnd, previewSrc]);
+  if (!hash && !previewSrc) return null;
   return (
     <video
       aria-hidden="true"
