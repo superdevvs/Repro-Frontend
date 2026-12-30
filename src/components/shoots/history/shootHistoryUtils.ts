@@ -172,6 +172,10 @@ export const STATUS_FILTERS_BY_TAB: Record<ActiveOperationalTab, string[]> = {
 export const isFeaturedShoot = (shoot: Pick<ShootData, 'isFeatured' | 'is_featured'>) =>
   Boolean(shoot.isFeatured ?? shoot.is_featured)
 
+export const featuredBadgeLabel = (shoot: ShootData, canManage: boolean) =>
+  canManage && (shoot.featured_homepage_images ?? shoot.featuredHomepageImages)?.length === 0
+    ? 'Cover needed' : 'Featured'
+
 /**
  * A shoot in the `ready` state has finished editing/review but has not been
  * finalized yet — finalizing turns it into `delivered` (Req 7.5, 7.6). Staff

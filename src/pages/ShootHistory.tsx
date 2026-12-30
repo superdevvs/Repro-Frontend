@@ -35,7 +35,7 @@ import { useAuth } from '@/components/auth/AuthProvider'
 import { hasSalesRepRole } from '@/utils/shootManagementAccess'
 import { canViewVideoEditorClientContext } from '@/utils/videoEditorClientContext'
 import { useUserPreferences } from '@/contexts/UserPreferencesContext'
-import { API_BASE_URL } from '@/config/env'
+import { featuredShootNotice, saveFeaturedShoot } from '@/components/dashboard/featuredHomepage'
 import { DEFAULT_OPERATIONAL_FILTERS, HISTORY_ALLOWED_ROLES, MapMarker, resolveShootThumbnail } from '@/components/shoots/history/shootHistoryUtils'
 import { ShootData, ShootHistoryRecord } from '@/types/shoots'
 import { toValidMapCoordinates } from '@/components/shoots/history/shootHistoryCoordinates'
@@ -357,31 +357,8 @@ const ShootHistory: React.FC = () => {
 
   const handleApproveFeaturedShoot = React.useCallback(async (shoot: ShootData) => {
     try {
-      const token = localStorage.getItem('authToken') || localStorage.getItem('token')
-      const response = await fetch(`${API_BASE_URL}/api/shoots/${shoot.id}`, {
-        method: 'PATCH',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ is_featured: true }),
-      })
-
-      if (!response.ok) {
-        const errorJson = await response.json().catch(() => null)
-        const message =
-          errorJson?.message ||
-          errorJson?.error ||
-          (errorJson?.errors ? Object.values(errorJson.errors).flat().join(' ') : null) ||
-          `Server ${response.status}`
-        throw new Error(message)
-      }
-
-      toast({
-        title: 'Featured shoot approved',
-        description: 'The shoot is now visible as Featured.',
-      })
+      const { state } = await saveFeaturedShoot(shoot.id, true)
+      toast(featuredShootNotice(state))
       refreshActiveTabData()
     } catch (error) {
       toast({

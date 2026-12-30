@@ -38,6 +38,7 @@ import {
   getEditingNotes,
   formatCurrency,
   isAwaitingFinalizeShoot,
+  featuredBadgeLabel,
   isFeaturedPendingShoot,
   isFeaturedShoot,
   resolveShootThumbnail,
@@ -242,6 +243,7 @@ export const CompletedAlbumCard = ({
   const canShowEditingNotes = Boolean(editingNotes) && (isSuperAdmin || isAdmin || isEditingManager || isEditor || isSalesRepRole(viewerRole))
   const canSendToEditing = Boolean(onSendToEditing) && canSendShootToEditing(shoot, viewerRole)
   const isApprovedFeatured = isFeaturedShoot(shoot)
+  const featuredLabel = featuredBadgeLabel(shoot, isSuperAdmin || isAdmin || isEditingManager || isSalesRepRole(viewerRole))
   const canApproveFeatured = Boolean(onApproveFeatured) && (isSuperAdmin || isAdmin) && isFeaturedPendingShoot(shoot)
   const dateLabel = formatDisplayDateLocal(active ? getShootOperationalDate(shoot) : shoot.completedDate || shoot.scheduledDate, active || !shoot.completedDate)
   const timeLabel = operationalTime && operationalTime !== 'TBD' ? formatTime(operationalTime) : null
@@ -338,7 +340,7 @@ export const CompletedAlbumCard = ({
           indicators={(
             <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
               <ShootActionRequestBadges shoot={shoot} />
-              {isApprovedFeatured && <Badge variant="outline"><Star className="mr-1 h-3 w-3" />Featured</Badge>}
+              {isApprovedFeatured && <Badge variant="outline"><Star className="mr-1 h-3 w-3" />{featuredLabel}</Badge>}
               {canApproveFeatured && <Badge variant="outline">Pending featured</Badge>}
               {hasTour && <Badge variant="outline">Tour</Badge>}
             </div>
@@ -457,7 +459,7 @@ export const CompletedAlbumCard = ({
           {isApprovedFeatured ? (
             <Badge className="bg-amber-500 text-white shadow-sm">
               <Star className="mr-1 h-3.5 w-3.5" />
-              Featured
+              {featuredLabel}
             </Badge>
           ) : canApproveFeatured ? (
             <Badge variant="outline" className="border-amber-300 bg-black/55 text-amber-100 shadow-sm">

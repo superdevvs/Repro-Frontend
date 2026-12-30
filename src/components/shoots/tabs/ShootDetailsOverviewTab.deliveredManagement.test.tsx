@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -55,6 +55,38 @@ beforeEach(() => {
   } }))));
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
+
+describe('Overview homepage approval', () => {
+  it('approves a pending request and keeps the returned cover if a follow-up refresh fails', async () => {
+    auth.user.role = 'admin';
+    const refresh = vi.fn().mockRejectedValue(new Error('Refresh failed'));
+    render(<MemoryRouter><ShootDetailsOverviewTab shoot={{ ...shoot, featuredPending: true }}
+      role="admin" isAdmin isRep={false} isPhotographer={false} isEditor={false} isClient={false}
+      isEditMode={false} onShootUpdate={refresh} /></MemoryRouter>);
+    const toggle = screen.getByRole('switch', { name: 'Featured Shoot' });
+    expect(toggle).not.toBeChecked();
+    expect(screen.getByText('Featured Shoot').parentElement).toHaveTextContent('Pending');
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ data: {
+      is_featured: true, featured_homepage_images: [{ shoot_file_id: 77, sort: 1 }],
+    } })));
+    fireEvent.click(toggle);
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/shoots/42'),
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ is_featured: true }) }));
+    expect(toggle).toBeChecked();
+    expect(screen.getByText('Approved with a saved homepage project cover.')).toBeInTheDocument();
+  });
+
+  it('shows reps how to finish an approved shoot without letting them change approval', () => {
+    auth.user.role = 'salesRep';
+    render(<MemoryRouter><ShootDetailsOverviewTab shoot={{ ...shoot, is_featured: true, featured_homepage_images: [] }}
+      role="salesRep" isAdmin={false} isRep isPhotographer={false} isEditor={false} isClient={false}
+      isEditMode={false} onShootUpdate={vi.fn()} /></MemoryRouter>);
+    expect(screen.getByRole('switch', { name: 'Featured Shoot' })).toBeDisabled();
+    expect(screen.getByText('Cover needed')).toBeInTheDocument();
+    expect(screen.getByText(/Settings → Homepage Project Cover → Set project cover/)).toBeInTheDocument();
+  });
+});
 
 describe('delivered sales rep overview edit scope', () => {
   it.each<{ label: string; status: string; deliveryStatus?: string; floorplanStatus?: string; visible: boolean }>([

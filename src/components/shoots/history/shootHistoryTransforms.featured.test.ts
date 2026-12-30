@@ -11,7 +11,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { mapShootApiToShootData } from './shootHistoryTransforms';
-import { isFeaturedShoot, isFeaturedPendingShoot, isFeaturedTabShoot } from './shootHistoryUtils';
+import { featuredBadgeLabel, isFeaturedShoot, isFeaturedPendingShoot, isFeaturedTabShoot } from './shootHistoryUtils';
 
 describe('mapShootApiToShootData – featured fields', () => {
   it('maps snake_case featured fields from the API payload', () => {
@@ -46,6 +46,17 @@ describe('mapShootApiToShootData – featured fields', () => {
 
     expect(isFeaturedShoot(shoot)).toBe(true);
     expect(isFeaturedTabShoot(shoot)).toBe(true);
+  });
+
+  it('shows a missing-cover badge only for staff and an explicitly empty gallery', () => {
+    const input = { id: 30, is_featured: true };
+    const missing = mapShootApiToShootData({ ...input, featured_homepage_images: [] });
+    const saved = mapShootApiToShootData({ ...input, featuredHomepageImages: [{ shootFileId: 77, sort: 1 }] });
+    expect(featuredBadgeLabel(missing, true)).toBe('Cover needed');
+    expect(featuredBadgeLabel(missing, false)).toBe('Featured');
+    expect(featuredBadgeLabel(saved, true)).toBe('Featured');
+    expect(saved.featured_homepage_images?.[0]?.shoot_file_id).toBe(77);
+    expect(featuredBadgeLabel(mapShootApiToShootData(input), true)).toBe('Featured');
   });
 
   it('a pending shoot is recognised by the Featured tab predicates', () => {

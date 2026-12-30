@@ -27,7 +27,7 @@ import { ShootDownloadPaymentSetting } from '@/components/dashboard/ShootDownloa
 import { finalizeShootWithProgressToast } from "@/components/shoots/finalize/finalizeShootWithProgressToast";
 import { formatPaymentMethod } from '@/utils/paymentUtils';
 import { getImageUrl, normalizeImageUrl } from '@/utils/imageUrl';
-import { normalizeFeaturedHomepageImages, resolveFeaturedHomepageState, withHomepageCover } from './featuredHomepage';
+import { featuredShootDescription, featuredShootNotice, normalizeFeaturedHomepageImages, resolveFeaturedHomepageState, saveFeaturedShoot, withHomepageCover } from './featuredHomepage';
 
 interface ShootSettingsTabProps {
   shoot: ShootData;
@@ -78,6 +78,10 @@ type ShootSettingsUpdate = Partial<ShootData> & ShootSettingsExtension;
 
 type DashboardImageFile = NonNullable<ShootData['files']>[number] & {
   mime_type?: string;
+  is_client_hidden?: boolean;
+  isClientHidden?: boolean;
+  is_extra?: boolean;
+  isExtra?: boolean;
 };
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -134,14 +138,15 @@ const resolveFeaturedField = (shoot: ShootData, snake: string, camel: string): s
 
 const isDashboardImageFile = (file: DashboardImageFile): boolean => {
   const mime = String(file?.mime_type || file?.file_type || file?.fileType || '').toLowerCase();
-  if (mime.startsWith('image/')) return true;
+  if (mime.includes('/') && mime !== 'application/octet-stream') return mime.startsWith('image/');
   const filename = String(file?.filename || file?.stored_filename || file?.path || file?.url || '').toLowerCase();
   return /\.(jpe?g|png|webp)$/i.test(filename);
 };
 
 const isEditedDashboardImageFile = (file: DashboardImageFile): boolean => {
   const stage = String(file?.workflow_stage || file?.workflowStage || '').toLowerCase();
-  return ['completed', 'verified'].includes(stage) && isDashboardImageFile(file);
+  return ['completed', 'verified'].includes(stage) && isDashboardImageFile(file)
+    && !file.is_extra && !file.isExtra && !['raw', 'extra', 'floorplan'].includes(String(file.media_type ?? '').toLowerCase());
 };
 
 const hasDownloadableModeValue = (shootLike: unknown): boolean => {
@@ -716,43 +721,20 @@ export function ShootSettingsTab({
   const updateFeaturedSetting = async (nextValue: boolean) => {
     setSavingToggleKey('is_featured');
     try {
-      const token = (typeof window !== 'undefined')
-        ? (localStorage.getItem('authToken') || localStorage.getItem('token'))
-        : null;
-      const response = await fetch(`${API_BASE_URL}/api/shoots/${shoot.id}`, {
-        method: 'PATCH',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ is_featured: nextValue }),
-      });
-
-      if (!response.ok) {
-        const errorJson = await response.json().catch(() => null);
-        const message =
-          errorJson?.message
-          || errorJson?.error
-          || (errorJson?.errors ? Object.values(errorJson.errors).flat().join(' ') : null)
-          || `Server ${response.status}`;
-        throw new Error(message);
-      }
-
-      const json = await response.json().catch(() => null);
-      const returned = json?.data || json;
-      const persisted = resolveFeaturedHomepageState((returned || shoot) as ShootData);
-
+      const { state: persisted, requestedAt } = await saveFeaturedShoot(shoot.id, nextValue);
       setFeaturedState(persisted);
       onUpdate?.({
         is_featured: persisted.approved,
         isFeatured: persisted.approved,
         featured_pending: persisted.pending,
         featuredPending: persisted.pending,
-        featured_requested_at: returned?.featured_requested_at ?? returned?.featuredRequestedAt ?? null,
-        featuredRequestedAt: returned?.featured_requested_at ?? returned?.featuredRequestedAt ?? null,
-      } as Partial<ShootData>);
-      sonnerToast.success(persisted.approved ? 'Featured Shoot enabled' : persisted.pending ? 'Featured request sent for admin approval' : 'Featured Shoot removed');
+        featured_requested_at: requestedAt,
+        featuredRequestedAt: requestedAt,
+        featured_homepage_images: persisted.images,
+        featuredHomepageImages: persisted.images.map(image => ({ ...image, shootFileId: image.shoot_file_id })),
+      });
+      const { title, description } = featuredShootNotice(persisted);
+      sonnerToast.success(title, { description });
     } catch (error) {
       console.error('Failed to update Featured Shoot', error);
       const message = error instanceof Error ? error.message : 'Failed to update Featured Shoot';
@@ -767,7 +749,8 @@ export function ShootSettingsTab({
   // The cover is chosen from the Media tab (is_cover) and saved as the first
   // featured image so the Lovable site has a stable project card image.
   const coverFile = (Array.isArray(settingsShoot.files) ? settingsShoot.files : [])
-    .find((file) => Boolean(file.is_cover) && !file.is_hidden);
+    .find((file: DashboardImageFile) => Boolean(file.is_cover ?? file.isCover)
+      && !file.is_hidden && !file.is_client_hidden && !file.isClientHidden);
   const coverFileId = coverFile && Number.isFinite(Number(coverFile.id)) ? Number(coverFile.id) : null;
   // Detail files can contain only storage paths. Cover identity must not depend
   // on preview aliases; prefer the signed hero URL supplied by the presenter.
@@ -778,7 +761,7 @@ export function ShootSettingsTab({
   const coverScanStatus = coverFile ? asRecord(coverFile).scan_status : null;
   const coverEligible = Boolean(coverFile && isEditedDashboardImageFile(coverFile)
     && (!coverScanStatus || coverScanStatus === 'clean'));
-  const homepageImages = normalizeFeaturedHomepageImages(shoot);
+  const homepageImages = featuredState.images;
   const heroImageSet =
     coverFileId !== null &&
     homepageImages[0]?.shoot_file_id === coverFileId;
@@ -791,7 +774,7 @@ export function ShootSettingsTab({
 
     setIsSavingFeaturedHero(true);
     try {
-      const images = withHomepageCover(shoot, coverFileId);
+      const images = withHomepageCover({ featured_homepage_images: homepageImages }, coverFileId);
       const token = (typeof window !== 'undefined')
         ? (localStorage.getItem('authToken') || localStorage.getItem('token'))
         : null;
@@ -823,13 +806,16 @@ export function ShootSettingsTab({
       if (persistedImages[0]?.shoot_file_id !== coverFileId) {
         throw new Error('The selected image was not saved as the project cover. Refresh and try again.');
       }
+      setFeaturedState(previous => ({ ...previous, images: persistedImages }));
       onUpdate?.({
         featured_homepage_images: persistedImages,
         featuredHomepageImages: persistedImages,
       } as Partial<ShootData>);
       sonnerToast.success(featuredState.approved
         ? 'Homepage project cover updated.'
-        : 'Project cover saved. Approve Featured Shoot to publish it on the website.');
+        : canApproveFeaturedShoot
+          ? 'Project cover saved. Approve Featured Shoot to publish it on the website.'
+          : 'Project cover saved. An admin must approve Featured Shoot to publish it.');
     } catch (error) {
       console.error('Failed to set homepage project cover', error);
       sonnerToast.error(error instanceof Error ? error.message : 'Failed to set homepage project cover');
@@ -892,7 +878,7 @@ export function ShootSettingsTab({
       {(shoot.autoDelivery ?? shoot.auto_delivery)?.available && (shoot.autoDelivery ?? shoot.auto_delivery)?.can_manage && <ShootAutoDeliverySettings key={`${shoot.id}:${auth.user?.id ?? ''}:${role}`} shoot={shoot} onUpdate={onUpdate} />}
       {canManageFeaturedShoot && (() => {
         const featuredAvailable = ['ready', 'delivered'].includes(normalizedStatus);
-        const featuredDisabled = !featuredAvailable || savingToggleKey === 'is_featured'
+        const featuredDisabled = !featuredAvailable || isSavingFeaturedHero || savingToggleKey === 'is_featured'
           || (featuredState.approved && !canApproveFeaturedShoot);
 
         return (
@@ -901,25 +887,18 @@ export function ShootSettingsTab({
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-medium">Featured Shoot</div>
                 <div className="text-xs text-muted-foreground mt-0.5">
-                  {featuredState.approved
-                    ? homepageImages.length > 0
-                      ? 'Approved with a saved homepage project cover.'
-                      : 'Approved, but not on the website yet. Choose a cover in Media and save Homepage Project Cover below.'
-                    : featuredState.pending
-                      ? 'Awaiting admin approval before it appears on the website.'
-                      : featuredAvailable
-                        ? canApproveFeaturedShoot
-                          ? 'Choose a cover in Media, save Homepage Project Cover below, then enable this switch to publish.'
-                          : 'Choose a cover in Media, save Homepage Project Cover below, then request admin approval here.'
-                        : 'Available once the shoot reaches Ready or Delivered status.'}
+                  {featuredShootDescription(featuredState, {
+                    canApprove: canApproveFeaturedShoot, available: featuredAvailable, isPrivate: isPrivateExclusive,
+                  })}
                 </div>
               </div>
               <Switch
+                aria-label="Featured Shoot"
                 checked={canApproveFeaturedShoot ? featuredState.approved : featuredState.approved || featuredState.pending}
                 onCheckedChange={(checked: boolean) => {
                   if (!featuredAvailable) return;
                   const previousValue = featuredState;
-                  setFeaturedState({ approved: false, pending: checked });
+                  setFeaturedState({ ...previousValue, approved: false, pending: checked });
                   void updateFeaturedSetting(checked).catch(() => {
                     setFeaturedState(previousValue);
                   });
@@ -942,7 +921,7 @@ export function ShootSettingsTab({
                   ? coverEligible
                     ? 'Use this cover in the homepage’s Recent Projects section and featured slideshow. Existing gallery images are preserved.'
                     : 'Choose a completed or verified image cleared for delivery as the Media cover first.'
-                  : 'Set a cover image in the Media tab, then use it for the homepage project.'}
+                  : 'Choose a photo in Media → Set hero image, then return here to set the project cover.'}
               </div>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
@@ -965,7 +944,7 @@ export function ShootSettingsTab({
                 type="button"
                 size="sm"
                 onClick={setHomepageHero}
-                disabled={isSavingFeaturedHero || !coverFileId || !coverEligible}
+                disabled={isSavingFeaturedHero || savingToggleKey === 'is_featured' || !coverFileId || !coverEligible}
                 className="h-8"
               >
                 {isSavingFeaturedHero ? 'Setting…' : heroImageSet ? 'Update project cover' : 'Set project cover'}

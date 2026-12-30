@@ -22,7 +22,7 @@ vi.mock('@/components/dashboard/ShootAutoEditSettings', () => ({ ShootAutoEditSe
 // GET /shoots/127 returns storage paths, while GET /shoots/127/files returns URL
 // aliases. The selected Media HERO must also be selectable from the detail shape.
 // Keep its path/eligibility shape, with the ID string required by ShootFileData.
-type DetailCover = ShootFileData & { mime_type: string | null; scan_status: string };
+type DetailCover = ShootFileData & { mime_type: string | null; scan_status: string; is_extra?: boolean; is_client_hidden?: boolean };
 const detailCover: DetailCover = {
   id: '10757',
   shoot_id: 127,
@@ -58,6 +58,9 @@ const galleryCases: Array<[string, FeaturedHomepageImageDraft[]]> = [
 ];
 const unsafeCoverCases: Array<[string, Partial<DetailCover>]> = [
   ['hidden', { is_hidden: true }],
+  ['client-hidden', { is_client_hidden: true }],
+  ['extra', { is_extra: true }],
+  ['non-image', { mime_type: 'application/pdf' }],
   ['unscanned', { scan_status: 'quarantined' }],
   ['raw', { workflow_stage: 'todo' }],
 ];
@@ -117,6 +120,43 @@ describe('homepage cover from the shoot detail response', () => {
       />);
     });
     expect(screen.getByRole('button', { name: 'Update project cover' })).toBeEnabled();
+  });
+
+  it('shows the server-selected hero immediately after a single approval request', async () => {
+    const shoot = transformShootFromApi({ ...apiDetail, is_featured: false, featured_pending: true });
+    const onUpdate = vi.fn();
+    await act(async () => { render(<ShootSettingsTab shoot={shoot} isAdmin onUpdate={onUpdate} />); });
+    const toggle = screen.getByRole('switch', { name: 'Featured Shoot' });
+    expect(toggle).not.toBeChecked();
+    expect(screen.getByText(/Media hero automatically/)).toBeInTheDocument();
+    mocks.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ data: { ...apiDetail, featured_homepage_images: [{ shoot_file_id: 10757, sort: 1 }] } }),
+    });
+    await act(async () => { fireEvent.click(toggle); });
+    expect(toggle).toBeChecked();
+    expect(screen.getByText('Approved with a saved homepage project cover.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Update project cover' })).toBeEnabled();
+    const requests = mocks.fetch.mock.calls.filter(([, init]) => init?.method === 'PATCH');
+    expect(requests).toHaveLength(1);
+    expect(JSON.parse(requests[0][1].body)).toEqual({ is_featured: true });
+    expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({
+      featured_homepage_images: [expect.objectContaining({ shoot_file_id: 10757 })],
+      featuredHomepageImages: [expect.objectContaining({ shootFileId: 10757 })],
+    }));
+    expect(mocks.success).toHaveBeenCalledWith('Featured shoot approved', { description: 'Homepage project cover saved.' });
+  });
+
+  it('prompts for a cover when approved with no saved images even if a private shoot has a hero', async () => {
+    const shoot = transformShootFromApi({ ...apiDetail, is_featured: false, is_private_listing: true });
+    await act(async () => { render(<ShootSettingsTab shoot={shoot} isAdmin />); });
+    expect(screen.getByText(/Private Exclusives require/)).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByRole('switch', { name: 'Featured Shoot' })); });
+    expect(screen.getByText(/Saving one will publish this Private Exclusive/)).toBeInTheDocument();
+    expect(mocks.success).toHaveBeenCalledWith('Approved • Cover needed', {
+      description: expect.stringContaining('Media → Set hero image, then go to Settings → Homepage Project Cover → Set project cover'),
+    });
+    expect(screen.getByRole('button', { name: 'Set project cover' })).toBeEnabled();
   });
 
   it.each(unsafeCoverCases)('does not enable an unsafe %s cover just because it has paths and a signed preview', async (_label, changes) => {

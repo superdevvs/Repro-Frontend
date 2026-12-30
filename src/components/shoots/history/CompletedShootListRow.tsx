@@ -35,6 +35,7 @@ import {
   formatCurrency,
   getShootStatusBadgeClass,
   isAwaitingFinalizeShoot,
+  featuredBadgeLabel,
   isFeaturedPendingShoot,
   isFeaturedShoot,
   resolveShootThumbnail,
@@ -224,6 +225,7 @@ export const CompletedShootListRow = ({
   const canShowEditingNotes = Boolean(editingNotes) && (isSuperAdmin || isAdmin || isEditingManager || isEditor || isSalesRepRole(viewerRole))
   const canSendToEditing = Boolean(onSendToEditing) && canSendShootToEditing(shoot, viewerRole)
   const isApprovedFeatured = isFeaturedShoot(shoot)
+  const featuredLabel = featuredBadgeLabel(shoot, isSuperAdmin || isAdmin || isEditingManager || isSalesRepRole(viewerRole))
   const canApproveFeatured = Boolean(onApproveFeatured) && (isSuperAdmin || isAdmin) && isFeaturedPendingShoot(shoot)
   // `ready` shoots sit in the delivered/edited buckets but are not delivered
   // until finalized; flag that for staff so it is not mistaken for delivered.
@@ -279,7 +281,7 @@ export const CompletedShootListRow = ({
             {isApprovedFeatured ? (
               <Badge className="absolute bottom-2 left-2 h-5 rounded-full bg-amber-500 px-2 text-[10px] font-semibold text-white shadow-sm">
                 <Star className="mr-1 h-3 w-3" />
-                Featured
+                {featuredLabel}
               </Badge>
             ) : canApproveFeatured ? (
               <Badge variant="outline" className="absolute bottom-2 left-2 h-5 rounded-full border-amber-300 bg-black/60 px-2 text-[10px] font-semibold text-amber-100 shadow-sm">
@@ -415,7 +417,7 @@ export const CompletedShootListRow = ({
                 {isApprovedFeatured ? (
                   <Badge className="h-5 rounded-full bg-amber-500 px-2 text-[10px] font-semibold text-white">
                     <Star className="mr-1 h-3 w-3" />
-                    Featured
+                    {featuredLabel}
                   </Badge>
                 ) : canApproveFeatured ? (
                   <Badge variant="outline" className="h-5 rounded-full border-amber-400/70 px-2 text-[10px] font-semibold text-amber-600 dark:text-amber-300">

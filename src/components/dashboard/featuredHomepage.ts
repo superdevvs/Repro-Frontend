@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '@/config/env';
 import type { ShootData } from '@/types/shoots';
 
 export type FeaturedHomepageImageDraft = {
@@ -41,5 +42,66 @@ export const resolveFeaturedHomepageState = (shoot: Partial<ShootData>) => {
       ?? (shoot.featured_requested_at || shoot.featuredRequestedAt
         || (shoot.featured_status ?? shoot.featuredStatus) === 'pending'),
   );
-  return { approved, pending };
+  return { approved, pending, images: normalizeFeaturedHomepageImages(shoot) };
 };
+
+type FeaturedState = ReturnType<typeof resolveFeaturedHomepageState>;
+
+const coverSteps = 'Choose a photo in Media → Set hero image, then go to Settings → Homepage Project Cover → Set project cover.';
+
+export const featuredShootNotice = ({ approved, pending, images }: FeaturedState) => {
+  if (approved) {
+    return images.length
+      ? { title: 'Featured shoot approved', description: 'Homepage project cover saved.' }
+      : { title: 'Approved • Cover needed', description: coverSteps };
+  }
+  return pending
+    ? { title: 'Featured request sent', description: 'An admin can approve it in Shoot History.' }
+    : { title: 'Featured Shoot removed', description: 'Featured placement was cleared.' };
+};
+
+export function featuredShootDescription(
+  state: FeaturedState,
+  { canApprove, available, isPrivate }: { canApprove: boolean; available: boolean; isPrivate: boolean },
+) {
+  if (state.approved) {
+    if (state.images.length) return 'Approved with a saved homepage project cover.';
+    if (isPrivate) return `A cover is required for the public homepage. Saving one will publish this Private Exclusive. ${coverSteps}`;
+    return `Approved. A cover is required for the public homepage. ${coverSteps}`;
+  }
+  if (!available) return 'Available once the shoot reaches Ready or Delivered status.';
+  const action = canApprove
+    ? 'Approve this shoot for the public homepage.'
+    : state.pending ? 'Awaiting admin approval.' : 'Request admin approval for the public homepage.';
+  if (state.images.length) return `${action} The saved homepage cover will be used.`;
+  if (isPrivate) return `${action} Private Exclusives require a manually selected homepage cover. ${coverSteps}`;
+  return `${action} Approval uses the eligible Media hero automatically. To choose one, use Media → Set hero image.`;
+}
+
+// All three approval controls use the server's saved gallery. A Media hero alone
+// does not establish that the shoot has a homepage cover.
+export async function saveFeaturedShoot(id: ShootData['id'], enabled: boolean) {
+  const token = localStorage.getItem('authToken') || localStorage.getItem('token');
+  const response = await fetch(`${API_BASE_URL}/api/shoots/${id}`, {
+    method: 'PATCH',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ is_featured: enabled }),
+  });
+  const json = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(json?.message || json?.error
+      || (json?.errors && Object.values(json.errors).flat().join(' ')) || `Server ${response.status}`);
+  }
+  const shoot = json?.data ?? json;
+  if (typeof (shoot?.is_featured ?? shoot?.isFeatured) !== 'boolean') {
+    throw new Error('Could not verify the featured status. Refresh the shoot and try again.');
+  }
+  return {
+    state: resolveFeaturedHomepageState(shoot),
+    requestedAt: shoot.featured_requested_at ?? shoot.featuredRequestedAt ?? null,
+  };
+}

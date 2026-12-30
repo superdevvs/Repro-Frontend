@@ -1,3 +1,4 @@
+import { normalizeShootFeaturedHomepage } from '@/context/shootFeaturedNormalization'
 import { parseShootStandingEditorNotes } from '@/utils/standingEditorNotes';
 import { normalizeActiveShootWork } from '@/utils/activeShootWork';
 import { shootAutoDeliveryFields } from '@/utils/shootAutoDelivery';
@@ -692,6 +693,9 @@ export const mapShootApiToShootData = (item: Record<string, unknown>): ShootData
     // identify featured/pending shoots (isFeaturedTabShoot). Without these the
     // featured filter never matches and the tab is always empty even though the
     // backend's tab=featured scope returns the shoots.
+    // A summary that omitted the gallery cannot establish that a cover is missing.
+    featured_homepage_images: Array.isArray(item.featured_homepage_images ?? item.featuredHomepageImages)
+      ? normalizeShootFeaturedHomepage(item).featured_homepage_images : undefined,
     isFeatured: toBooleanValue(item.isFeatured ?? item.is_featured),
     is_featured: toBooleanValue(item.is_featured ?? item.isFeatured),
     featuredPending: toBooleanValue(item.featuredPending ?? item.featured_pending),

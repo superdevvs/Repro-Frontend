@@ -31,7 +31,7 @@ import { ShootData } from '@/types/shoots';
 import { WeatherInfo } from '@/services/weatherService';
 import { useToast } from '@/hooks/use-toast';
 import { useEditorRates } from '@/hooks/useEditorRates';
-import { API_BASE_URL } from '@/config/env';
+import { featuredShootDescription, featuredShootNotice, resolveFeaturedHomepageState, saveFeaturedShoot } from '@/components/dashboard/featuredHomepage';
 import { useAuth } from '@/components/auth';
 import { calculateDistance, getCoordinatesFromAddress } from '@/utils/distanceUtils';
 import { cn } from '@/lib/utils';
@@ -107,53 +107,6 @@ const optionalString = (value: unknown): string | undefined =>
 
 const isWeatherIcon = (value: unknown): value is WeatherInfo['icon'] =>
   value === 'sunny' || value === 'cloudy' || value === 'rainy' || value === 'snowy';
-
-type FeaturedShootState = {
-  approved: boolean;
-  pending: boolean;
-};
-
-const resolveFeaturedShootState = (shoot?: Partial<ShootData> | null): FeaturedShootState => {
-  const snakeCaseValue = shoot?.is_featured;
-  const camelCaseValue = shoot?.isFeatured;
-  const approved = snakeCaseValue !== undefined && snakeCaseValue !== null
-    ? Boolean(snakeCaseValue)
-    : Boolean(camelCaseValue);
-
-  const explicitPending = shoot?.featuredPending ?? shoot?.featured_pending;
-  const pendingValue = explicitPending !== undefined
-    ? Boolean(explicitPending)
-    : String(shoot?.featuredStatus ?? shoot?.featured_status ?? '').toLowerCase() === 'pending';
-  const requestedAt = shoot?.featuredRequestedAt ?? shoot?.featured_requested_at;
-
-  return {
-    approved,
-    pending: !approved && Boolean(pendingValue || requestedAt),
-  };
-};
-
-const isFeaturedShootSwitchOn = (state: FeaturedShootState) => state.approved || state.pending;
-
-const resolveFeaturedShootRequestToast = (state: FeaturedShootState) => {
-  if (state.approved) {
-    return {
-      title: 'Featured Shoot enabled',
-      description: 'This shoot is approved for the public featured feed.',
-    };
-  }
-
-  if (state.pending) {
-    return {
-      title: 'Featured request sent',
-      description: 'An admin can approve it from Shoot History.',
-    };
-  }
-
-  return {
-    title: 'Featured Shoot removed',
-    description: 'Featured placement was cleared.',
-  };
-};
 
 type ServiceOption = AreaPricingFields & {
   id: string;
@@ -383,7 +336,7 @@ function ShootDetailsOverviewTabContent({
   const canUploadDeliveryFiles = shoot.canManageShootActions === true && canManageDeliveryAttachments(role, isClient);
   const shootRecord = asRecord(shoot);
   const { formatTemperature, formatTime: formatTimePreference, formatDate: formatDatePreference } = useUserPreferences();
-  const [featuredShootState, setFeaturedShootState] = useState<FeaturedShootState>(() => resolveFeaturedShootState(shoot));
+  const [featuredShootState, setFeaturedShootState] = useState(() => resolveFeaturedHomepageState(shoot));
   const [isSavingFeaturedShoot, setIsSavingFeaturedShoot] = useState(false);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
   const [deliveringServiceItemId, setDeliveringServiceItemId] = useState<string | null>(null);
@@ -501,7 +454,7 @@ function ShootDetailsOverviewTabContent({
   });
 
   useEffect(() => {
-    setFeaturedShootState(resolveFeaturedShootState(shoot));
+    setFeaturedShootState(resolveFeaturedHomepageState(shoot));
   }, [shoot]);
 
   const isAssignedPhotographer = Boolean(
@@ -512,39 +465,19 @@ function ShootDetailsOverviewTabContent({
 
   const handleFeaturedShootToggle = async (checked: boolean) => {
     const previousValue = featuredShootState;
-    setFeaturedShootState(checked ? { approved: false, pending: true } : { approved: false, pending: false });
+    setFeaturedShootState({ ...previousValue, approved: false, pending: checked });
     setIsSavingFeaturedShoot(true);
 
     try {
-      const token = localStorage.getItem('authToken') || localStorage.getItem('token');
-      const response = await fetch(`${API_BASE_URL}/api/shoots/${shoot.id}`, {
-        method: 'PATCH',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ is_featured: checked }),
-      });
-
-      if (!response.ok) {
-        const errorJson = await response.json().catch(() => null);
-        const message =
-          errorJson?.message
-          || errorJson?.error
-          || (errorJson?.errors ? Object.values(errorJson.errors).flat().join(' ') : null)
-          || `Server ${response.status}`;
-        throw new Error(message);
-      }
-
-      const json = await response.json().catch(() => null);
-      const persisted = resolveFeaturedShootState((json?.data || json || { is_featured: checked }) as Partial<ShootData>);
+      const { state: persisted } = await saveFeaturedShoot(shoot.id, checked);
       setFeaturedShootState(persisted);
-      const refreshedShoot = await Promise.resolve(onShootUpdate());
-      if (refreshedShoot) {
-        setFeaturedShootState(resolveFeaturedShootState(refreshedShoot));
+      toast(featuredShootNotice(persisted));
+      try {
+        await onShootUpdate();
+      } catch {
+        // The PATCH succeeded. Keep its saved gallery if the follow-up GET fails.
+        toast({ title: 'Featured status saved', description: 'Refresh the shoot to reload the other details.' });
       }
-      toast(resolveFeaturedShootRequestToast(persisted));
     } catch (error) {
       console.error('Failed to update Featured Shoot', error);
       setFeaturedShootState(previousValue);
@@ -1013,17 +946,12 @@ function ShootDetailsOverviewTabContent({
         const featuredAvailable = featuredAllowedStatuses.has(normalizedStatus);
         const normalizedRoleForFeatured = String(role ?? '').trim().toLowerCase();
         const canApproveFeaturedShoot = ['admin', 'superadmin', 'super_admin'].includes(normalizedRoleForFeatured);
-        const featuredSwitchChecked = isFeaturedShootSwitchOn(featuredShootState);
+        const featuredSwitchChecked = featuredShootState.approved || (!canApproveFeaturedShoot && featuredShootState.pending);
         const featuredDisabled = isSavingFeaturedShoot || !featuredAvailable || (featuredShootState.approved && !canApproveFeaturedShoot);
-        const featuredDescription = featuredShootState.approved
-          ? 'Approved for the public homepage Projects feed.'
-          : featuredShootState.pending
-            ? 'Pending admin approval in Shoot History.'
-            : featuredAvailable
-              ? canApproveFeaturedShoot
-                ? 'Approve this shoot for the public homepage Projects feed.'
-                : 'Request admin approval for public featured placement.'
-              : 'Available once the shoot reaches Ready or Delivered status.';
+        const featuredDescription = featuredShootDescription(featuredShootState, {
+          canApprove: canApproveFeaturedShoot, available: featuredAvailable,
+          isPrivate: Boolean(shoot.isPrivateListing ?? shootRecord.is_private_listing),
+        });
 
         return (
           <div className="p-2.5 border rounded-lg bg-card">
@@ -1035,7 +963,7 @@ function ShootDetailsOverviewTabContent({
                   {featuredShootState.approved ? (
                     <Badge className="h-5 gap-1 rounded-full bg-amber-500 text-[10px] font-semibold text-white">
                       <Star className="h-3 w-3" />
-                      Featured
+                      {featuredShootState.images.length ? 'Featured' : 'Cover needed'}
                     </Badge>
                   ) : featuredShootState.pending ? (
                     <Badge variant="outline" className="h-5 rounded-full border-amber-400/70 px-2 text-[10px] font-semibold text-amber-600 dark:text-amber-300">
@@ -1052,6 +980,7 @@ function ShootDetailsOverviewTabContent({
                   <Loader2 className="h-4 w-4 text-muted-foreground" />
                 ) : null}
                 <Switch
+                  aria-label="Featured Shoot"
                   checked={featuredSwitchChecked}
                   onCheckedChange={(checked: boolean) => {
                     void handleFeaturedShootToggle(checked);

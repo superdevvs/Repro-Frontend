@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveFeaturedHomepageState, withHomepageCover } from './featuredHomepage';
+import { featuredShootDescription, featuredShootNotice, resolveFeaturedHomepageState, withHomepageCover } from './featuredHomepage';
 
 describe('homepage project cover', () => {
   const images = [
@@ -31,15 +31,26 @@ describe('homepage project cover', () => {
 describe('featured approval state', () => {
   it('keeps staff requests pending rather than reporting removal', () => {
     expect(resolveFeaturedHomepageState({ is_featured: false, featured_requested_at: '2026-09-30T12:00:00Z' }))
-      .toEqual({ approved: false, pending: true });
+      .toEqual({ approved: false, pending: true, images: [] });
     expect(resolveFeaturedHomepageState({ is_featured: false, featured_pending: true }))
-      .toEqual({ approved: false, pending: true });
+      .toEqual({ approved: false, pending: true, images: [] });
   });
 
   it('handles approval and removal without retaining a stale pending request', () => {
     expect(resolveFeaturedHomepageState({ is_featured: true, featured_pending: true }))
-      .toEqual({ approved: true, pending: false });
+      .toEqual({ approved: true, pending: false, images: [] });
     expect(resolveFeaturedHomepageState({ is_featured: false, featured_pending: false, featured_requested_at: null }))
-      .toEqual({ approved: false, pending: false });
+      .toEqual({ approved: false, pending: false, images: [] });
+  });
+
+  it('explains the manual step on private listings and keeps requests separate from approval', () => {
+    const pending = resolveFeaturedHomepageState({ featured_pending: true });
+    const role = { canApprove: false, available: true, isPrivate: true };
+    expect(featuredShootDescription(pending, role)).toContain('Private Exclusives require a manually selected homepage cover');
+    expect(featuredShootDescription(pending, role)).toContain('Awaiting admin approval');
+    expect(featuredShootNotice(pending).title).toBe('Featured request sent');
+    expect(featuredShootDescription(pending, { ...role, canApprove: true, isPrivate: false })).toContain('Approve this shoot');
+    const existing = resolveFeaturedHomepageState({ featuredHomepageImages: [{ shootFileId: 77 }] });
+    expect(featuredShootDescription(existing, role)).toContain('saved homepage cover will be used');
   });
 });
