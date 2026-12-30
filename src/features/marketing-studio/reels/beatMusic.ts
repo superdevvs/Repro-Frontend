@@ -76,7 +76,7 @@ export function beatAt(r: Recipe, t: number) {
 
 let original: Promise<AudioBuffer> | undefined;
 export function manor(ctx: BaseAudioContext) {
-  original ??= fetch('/studio-video/beat/manor.mp3')
+  original ??= fetch('/studio-video/beat/manor.mp3', { signal: AbortSignal.timeout(30000), priority: 'high' })
     .then(async response => {
       if (!response.ok) throw Error();
       return ctx.decodeAudioData(await response.arrayBuffer());

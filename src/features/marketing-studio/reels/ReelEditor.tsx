@@ -593,7 +593,9 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
                   </button>
                 )}
               </div>
-              {footage.loading ? (
+              {isBeat(r) && player.preparing ? (
+                <p className="rs-warning" role="status">Preparing preview…</p>
+              ) : footage.loading ? (
                 <p className="rs-warning" role="status">
                   Opening footage…
                 </p>

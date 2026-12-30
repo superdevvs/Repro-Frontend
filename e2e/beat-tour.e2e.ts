@@ -37,12 +37,31 @@ for (const width of [390, 1366]) {
     await expect.poll(async () => movie.evaluate((v: HTMLVideoElement) => Math.round(v.duration)), {timeout: 45000}).toBe(26);
     await expect.poll(async () => movie.evaluate((v: HTMLVideoElement) => v.currentTime), {timeout: 30000}).toBeGreaterThan(0.3);
     await capture('beat-gallery');
+    const stills = '**/studio-video/beat/*.jpg';
+    if (width === 1366) await page.route(stills, route => route.abort());
     await page.getByRole('link', { name: 'Open editor', exact: true }).click();
     await expect(page).toHaveURL(/reel\?template=9001&listing=42/);
     await expect(page.locator('.rs-stage')).toBeVisible({timeout: 90000});
     if (width === 390) await button('Audio').click();
     await expect(page.getByLabel('Soundtrack')).toHaveValue('manor');
     await capture('beat-music');
+    if (width === 1366) {
+      // Even if all full-resolution stills stall, the real demo must start
+      // and have visible content. Never accept an opaque black canvas.
+      await button('Preview tour').click();
+      await expect.poll(() => page.locator('.rs-film-frame canvas').evaluate((canvas: HTMLCanvasElement) => {
+        const ctx = canvas.getContext('2d');
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let bright = 0;
+        for (let i = 0; i < pixels.length; i += 400) if (pixels[i] > 55) bright++;
+        return bright;
+      }), { timeout: 30000 }).toBeGreaterThan(400);
+      await expect.poll(() => page.getByLabel('Scrub reel').inputValue().then(Number), { timeout: 30000 })
+        .toBeGreaterThan(0.5);
+      await capture('beat-no-network');
+      await button('Pause tour').click();
+      await page.unroute(stills);
+    }
     await page.getByLabel('Soundtrack').selectOption('lofi');
     await button('Generate AI music').click();
     const score = await page.locator('.rs-generate small').innerText();

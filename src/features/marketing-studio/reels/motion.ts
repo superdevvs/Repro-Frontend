@@ -4,6 +4,7 @@ import {diagramKey, drawMap} from './reelMap';
 import { approvedLoop } from './verticals';
 import { beatAt, isBeat } from './beatMusic';
 import { createBeatEffects } from './beatEffects';
+import { beatPoster } from './beatPosters';
 
 let manrope: Promise<void> | undefined;
 function loadManrope() {
@@ -97,6 +98,10 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
   function release(player) {
     const v = player.video;
     if (!player.photo) v.pause();
+    if (player.detail) {
+      player.detail.onload = null;
+      player.detail.removeAttribute('src');
+    }
     v.removeAttribute('src');
     if (!player.photo) v.load();
     players.delete(player.key);
@@ -115,9 +120,31 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     if (player) players.delete(key);
     else if (photo) {
       const image = new Image();
-      image.crossOrigin = 'anonymous';
-      image.src = src;
-      player = { video: image, key, src, photo, ready: image.decode().then(() => true, () => false) };
+      const poster = scale === 1 && beatPoster(clip);
+      if (!poster && /^https?:/.test(src)) image.crossOrigin = 'anonymous';
+      const ready = new Promise<boolean>((resolve) => {
+        const finish = () => {
+          clearTimeout(timer);
+          image.onload = image.onerror = null;
+          resolve(image.complete && image.naturalWidth > 0);
+        };
+        const timer = setTimeout(finish, 30000);
+        image.onload = image.onerror = finish;
+        image.src = poster || src;
+        if (image.complete) finish();
+      });
+      player = { video: image, key, src, photo, ready };
+      if (poster) {
+        // The soundtrack and first paint take priority. Upgrade each visible
+        // still when it arrives without pausing the beat or the next cut.
+        const detail = new Image();
+        detail.fetchPriority = 'low';
+        detail.onload = () => {
+          if (players.get(key) === player && !disposed) player.video = detail;
+        };
+        player.detail = detail;
+        detail.src = src;
+      }
     } else {
       const video = document.createElement('video');
       video.muted = true;

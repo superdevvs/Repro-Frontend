@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { beatPoster } from './beatPosters';
 import { isPhoto, samplePath, sourceKey, sourceWindow, type Shot } from './reelModel';
 
 export function Thumb({ shot, urls }: { shot: Shot; urls: Record<string, string> }) {
@@ -18,7 +19,7 @@ export function Thumb({ shot, urls }: { shot: Shot; urls: Record<string, string>
     else video.addEventListener('loadedmetadata', position);
     return () => video.removeEventListener('loadedmetadata', position);
   }, [frame, url]);
-  if (isPhoto(shot)) return <img src={url} alt="" />;
+  if (isPhoto(shot)) return <img src={beatPoster(sourceKey(shot)) || url} alt="" />;
   return shot.source ? (
     <video ref={ref} muted preload="metadata" playsInline src={url} />
   ) : (
@@ -79,7 +80,7 @@ export function FilmStrip({ shot, urls }: { shot: Shot; urls: Record<string, str
       release();
     };
   }, [url, trim, span]);
-  if (isPhoto(shot)) return <img src={url} alt="" />;
+  if (isPhoto(shot)) return <img src={beatPoster(sourceKey(shot)) || url} alt="" />;
   return shot.source ? <canvas ref={ref} aria-hidden /> : <img src={samplePath(shot.clip)} alt="" />;
 }
 
