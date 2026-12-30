@@ -9,7 +9,7 @@ export const needsFloorplan = (id: number) => planStories.has(id);
 export type ReelFloorplan = { shootId: number; fileId: number; name: string };
 
 function tourDirection(recipe: Recipe, presenter?: VideoHost, propertyCheck?: string) {
-  const original = defaultHost(recipe.id);
+  const original = defaultHost(recipe.id, recipe.film);
   // A remix or replacement presenter has its own action. Never reintroduce the original cast.
   if (recipe.category === 'Robbie remix' || (original && original.mode !== presenter?.mode)) return;
   const guidance = propertyCheck ?? recipeCard(recipe)?.propertyCheck;
@@ -187,15 +187,19 @@ export function importMaster(recipe: Recipe, { source, plan, directions }: Maste
   const editorId = editorTemplateId(plan.templateId);
   const selected = recipe.id === editorId && recipe.shots.length === plan.beats.length &&
     !!recipe.loop === !!plan.loop;
-  // Reopen pre-loop orders on their own route, even when launched from today's default.
-  const prior = !plan.loop && approvedLoop(editorId)
-    ? templateClips(editorId).filter((film) => !film.loop).map((film) => filmCard(editorId, film.sha256)?.recipe)
-    : [];
-  const base = selected ? recipe : prior.find((item) => item?.shots.every((s, i) =>
-    s.motion === directions[i] || s.line === plan.beats[i]?.caption)) ?? prior[0] ?? verticalById.get(editorId)?.recipe;
+  // A saved order may be opened from a different home on the same template.
+  const matches = (item: Recipe) => item.shots.length === plan.beats.length && item.shots.every((s, i) =>
+    s.motion === directions[i] || s.line === plan.beats[i].caption);
+  const variants = templateClips(editorId)
+    .filter((film) => !!film.loop === !!plan.loop)
+    .sort((a, b) => Number(!!b.clean === !!plan.hideCaptions) - Number(!!a.clean === !!plan.hideCaptions))
+    .map((film) => filmCard(editorId, film.sha256).recipe);
+  const fallback = !plan.loop && approvedLoop(editorId) ? variants[0] : verticalById.get(editorId)?.recipe;
+  const base = selected && matches(recipe) ? recipe : variants.find(matches) ?? (selected ? recipe : fallback);
   if (!base) throw Error('The template for this tour has changed.');
   const result: Recipe = {
     ...base,
+    ...(base.film && { film: recipeCard(base)?.recipe.film }),
     floorplan: undefined,
     name: plan.title,
     loop: plan.loop,

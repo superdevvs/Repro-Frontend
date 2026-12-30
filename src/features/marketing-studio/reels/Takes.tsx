@@ -36,7 +36,7 @@ import { TakeOrder } from './TakeOrder';
 import { TakeRouteGuide, TakeScenes } from './TakeScenes';
 import { resolveHost } from './presenterPhoto';
 import { PresenterControls, type Casting, type PresenterStep } from './PresenterControls';
-import { defaultHost, verticalById } from './verticals';
+import { defaultHost, filmCard } from './verticals';
 import './presenter.css';
 import './presenter-mobile.css';
 import './takes.css';
@@ -88,10 +88,10 @@ export function Takes({
   const { locked, tester } = useVideoBeta();
   const [scene, setScene] = useState(startWithPhotos ? 0 : index);
   const [clipIndex, setClipIndex] = useState(index);
-  const card = verticalById.get(recipe.id);
+  const card = filmCard(recipe.id, recipe.film ?? film);
   const mobile = useMediaQuery('(max-width: 767px)');
   const { selection, openMedia, provided, restoring } = useStudioMedia();
-  const original = defaultHost(recipe.id);
+  const original = defaultHost(recipe.id, recipe.film ?? film);
   const [castOpen, setCastOpen] = useState(!startWithPhotos && !!original);
   const presenterPanel = useRef<HTMLDetailsElement>(null);
   const [localCast, setLocalCast] = useState<Casting>(() => ({ host: original }));
@@ -970,7 +970,7 @@ export function Takes({
                 template: recipe.id,
                 listing: targetListing,
                 project,
-                film,
+                film: card?.recipe.film ?? film,
               });
               check();
               setJob(next);

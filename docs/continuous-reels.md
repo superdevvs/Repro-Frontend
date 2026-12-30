@@ -16,6 +16,8 @@ For a Classic, supply its permanent `orderId` and group `Classics`. The importer
 
 List new Story and Clean versions together in that order. Mark the second film with `clean: true`. An extended preview requires a per-film `previewSeconds` matching the MP4 on both versions. Keep template seconds and beat totals at 30. A 44-second example therefore still generates a 30-second tour from the client’s listing. Run `node --test scripts/reviewed-film-import.test.mjs` to check partial imports and timing.
 
+For human-led templates 1001 and 1002, a film can specify `presenter: "female"` or `presenter: "male"` with its own shot plan. Template-only links keep the original presenter. A replacement inherits the earlier film’s plan and presenter unless explicitly updated.
+
 ## Approved loops
 
 Only Milo Gets a Vote, The Tabby Verdict, Pool Rules and Mission Backyard have loop editions. Keep the existing posters and earlier films. The private loop manifest adds a captioned master and a clean master per template. Verify and install these eight private files with the preview installer before releasing the frontend. Keep source media out of the repositories.

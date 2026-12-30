@@ -2,7 +2,7 @@
 import { MediaContext } from '../media/useStudioMedia';
 import type { OpenMediaOptions } from '../media/types';
 import { studio } from '../social/studioApi';
-import { verticalById } from './verticals';
+import { filmCard, previewFilms, verticalById } from './verticals';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { V4Workspace } from '@/components/studio/v4/types';
@@ -44,6 +44,17 @@ function open(enabled = true, jobs: Awaited<ReturnType<typeof work.list>> = []) 
   render(<Takes recipe={recipes[0]} index={0} check={() => signal} close={() => {}} onClips={onClips} />);
   return onClips;
 }
+
+it.each([[0, 'Female'], [1, 'Male'], [-1, 'Male']] as const)(
+  'starts the selected Pocket Tour film %i with the %s presenter', async (index, label) => {
+    const film = previewFilms(1001)[index]?.sha256;
+    const { recipe } = filmCard(1001, film);
+    vi.spyOn(work, 'list').mockResolvedValue([]);
+    vi.spyOn(video, 'catalog').mockResolvedValue({ creation: { enabled: true, continuousReel: true }, effects: [] } as VideoCatalog);
+    render(<Takes recipe={recipe} index={0} check={() => new AbortController().signal} close={vi.fn()} onClips={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: label, pressed: true })).toBeTruthy();
+  },
+);
 
 it('keeps photo selection and scene drafts available but never quotes or submits a locked video', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });

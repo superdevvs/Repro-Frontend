@@ -101,7 +101,7 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
   const paired = pair >= 0;
   const { sources, reload } = useFilms(orderTemplateId(id), user?.id + ':' + !!isImpersonating, film?.sha256);
   const source = film ? sources[film.sha256] : null;
-  const { recipe, cover } = film ? filmCard(id, film.sha256) ?? card : card;
+  const { recipe, cover, tag } = film ? filmCard(id, film.sha256) ?? card : card;
   const continuous = canFilmContinuous(recipe);
   const { canGenerate, checking } = useReelAvailability(!readOnly && !locked && continuous);
   const templateSeconds = duration(recipe);
@@ -294,7 +294,7 @@ export function CinemaViewer({ card, onClose, onStep, listing, saved, onSave, li
                 </div>
               )}
               <div className="cv-info">
-                <span className="cv-tag">{film?.loop ? film.home : paired ? films[pair].home : card.tag}</span>
+                <span className="cv-tag">{film?.loop ? film.home : paired ? films[pair].home : tag}</span>
                 <Dialog.Title data-long={recipe.name.length > 18}>{recipe.name}</Dialog.Title>
                 {total !== templateSeconds && <div className="cv-length">{total}s preview · {templateSeconds}s Remix</div>}
                 <p>{recipe.shots.length} scenes · 9:16{needsFloorplan(id) && ' · Floor plan required'}</p>

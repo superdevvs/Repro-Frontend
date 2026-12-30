@@ -23,7 +23,7 @@ import { showcasePoster, showcaseTitle } from './reelShowcaseMedia';
 import { StudioSwitcher } from '../StudioSwitcher';
 import { ReelDock } from './ReelDock';
 import { designsPath, ReelLibrary, ReelProperty } from './ReelLibrary';
-import { series, allVerticalCards, templateClips, type VerticalCard } from './verticals';
+import { series, allVerticalCards, previewTag, templateClips, type VerticalCard } from './verticals';
 import { duration } from './reelModel';
 import './cinematic.css';
 
@@ -82,7 +82,7 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
         (c) =>
           (!group || (group === 'pets' ? isPet(c) : group === c.group)) &&
           (!savedOnly || saved.includes(c.key)) &&
-          [c.recipe.name, c.recipe.brief, c.tag, series[c.group], c.host, labels[pilots.indexOf(c.key)]]
+            [c.recipe.name, c.recipe.brief, c.tag, previewTag(c), series[c.group], c.host, labels[pilots.indexOf(c.key)]]
             .join(' ')
             .toLowerCase()
             .includes(query.trim().toLowerCase()),
@@ -121,7 +121,7 @@ function Gallery({ scope, listing }: { scope: string; listing?: string }) {
     const id = card.recipe.id;
     const title = showcaseTitle(id) || card.recipe.name;
     const preview = templateClips(id)[0];
-    const label = labels[pilots.indexOf(card.key)] || card.tag;
+    const label = labels[pilots.indexOf(card.key)] || previewTag(card);
     const marked = saved.includes(card.key);
     return (
       <article key={card.key} className="cine-tile">

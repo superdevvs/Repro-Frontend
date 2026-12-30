@@ -20,7 +20,7 @@ import { StudioSwitcher } from '../StudioSwitcher';
 import { reelRoute } from '../reels/reelRoute';
 import { readStudioBookmarks, reelBookmarkId, writeStudioBookmarks } from '../reels/reelBookmarks';
 import { canFilmContinuous } from '../reels/continuous';
-import { allVerticalCards, templateClips, series, verticalById, type VerticalCard } from '../reels/verticals';
+import { allVerticalCards, previewTag, templateClips, series, verticalById, type VerticalCard } from '../reels/verticals';
 import { useReelAvailability } from '../reels/useReelAvailability';
 import { useStudioMedia } from '../media';
 import { describeError, designListing, packDesign, root, studio } from './studioApi';
@@ -287,9 +287,10 @@ function Gallery({ scope, format, blank, listing, recent, desk, likes, readOnly 
     : canRemix ? featuredTour : classic;
   const matchingVideos =
     (home || format === 'vertical-videos') && !category && !overview && !feed
-      ? allVerticalCards.filter(({ recipe, key, group, tag, host }) =>
-          (!saved || favorites.includes(reelBookmarkId(key))) &&
-          [recipe.name, recipe.brief, series[group], tag, host, 'reel vertical video', recipe.id === 0 ? classic.label : '']
+      ? allVerticalCards.filter((card) =>
+          (!saved || favorites.includes(reelBookmarkId(card.key))) &&
+          [card.recipe.name, card.recipe.brief, series[card.group], card.tag, previewTag(card), card.host,
+            'reel vertical video', card.recipe.id === 0 ? classic.label : '']
             .join(' ').toLowerCase().includes(search.trim().toLowerCase()),
         )
       : [];
@@ -297,13 +298,13 @@ function Gallery({ scope, format, blank, listing, recent, desk, likes, readOnly 
   const grid = (
     <div className="sg-grid">
       {matchingVideos.slice(0, limit).map((card) => {
-        const { recipe, key, tag, cover } = card;
+        const { recipe, key, cover } = card;
         const generate = canGenerate && canFilmContinuous(recipe);
         const clip = templateClips(recipe.id)[0];
         const video = {
           id: reelBookmarkId(key),
           title: recipe.name,
-          label: recipe.id === 0 ? classic.label : tag,
+          label: recipe.id === 0 ? classic.label : previewTag(card),
           detail: clip?.previewSeconds ? clip.previewSeconds + 's preview · 30s Remix · 9:16'
             : clip?.loop ? '30s loop · ' + recipe.shots.length + ' scenes · 9:16' : recipe.shots.length + ' scenes · 30 sec · 9:16',
           cover,

@@ -76,6 +76,7 @@ for (const t of read(manifest).templates) {
   const films = [];
   for (const f of t.films) {
     assert(!f.loop, 'Use the approved loop release process for loops');
+    assert(f.presenter === undefined || [1001, 1002].includes(t.id), 'Unexpected human presenter override');
     const path = realpathSync(resolve(root, f.src));
     assert(inside(root, path) && /\.mp4$/i.test(path), 'Use a local approved MP4 from this gallery');
     const { streams } = JSON.parse(
@@ -117,7 +118,7 @@ for (const t of read(manifest).templates) {
     };
     films.push({
       home: checked(f.home, 100), sha256,
-      clean: f.clean, replaces: f.replaces,
+      clean: f.clean, replaces: f.replaces, presenter: f.presenter,
       ...(seconds !== 30 && { previewSeconds: seconds }),
       ...(variant && { plan: variant }),
     });

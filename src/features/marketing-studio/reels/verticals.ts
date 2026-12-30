@@ -72,12 +72,14 @@ export type VerticalCard = {
   tag: string;
   recipe: Recipe;
   host?: string;
+  presenter?: 'male' | 'female';
   propertyCheck?: string;
 };
-export function defaultHost(id: number): VideoHost | undefined {
+export function defaultHost(id: number, film?: string | null): VideoHost | undefined {
   const source = plans.find((o) => o.id + 1000 === id);
   if (!source || !appearances.has(source.group)) return;
-  if (source.id === 1 || source.id === 2) return { mode: source.id === 1 ? 'male' : 'female' };
+  if (source.id === 1 || source.id === 2)
+    return { mode: filmCard(id, film)?.presenter ?? (source.id === 1 ? 'male' : 'female') };
   return { mode: 'character', character: source.id };
 }
 export function presenterMotion(
@@ -86,7 +88,7 @@ export function presenterMotion(
   recipe: Recipe,
   index: number,
 ) {
-  const base = defaultHost(recipe.id);
+  const base = defaultHost(recipe.id, recipe.film);
   if (!base || host?.mode === base.mode) return original;
   if (!host)
     return (
@@ -118,6 +120,7 @@ type Plan = Pick<
 type ReviewedFilm = {
   loop?: true;
   clean?: boolean;
+  presenter?: string;
   previewSeconds?: number;
   home: string;
   sha256: string;
@@ -240,6 +243,8 @@ for (const [key, entry] of Object.entries(loops)) {
   ]);
 }
 export const templateClips = (id: number) => loopPreviews.get(id) ?? previewFilms(id);
+export const previewTag = (card: VerticalCard) =>
+  filmCard(card.recipe.id, templateClips(card.recipe.id)[0]?.sha256)?.tag ?? card.tag;
 
 export const verticalCards: VerticalCard[] = plans
   .map((plan) => {
@@ -292,6 +297,10 @@ const earlierCards = new Map(allVerticalCards.map((card) => {
         recipe: { ...card.recipe, name, brief: description, shots: variant.recipe.shots },
       };
     }
+    if ((id === 1001 || id === 1002) && (film.presenter === 'female' || film.presenter === 'male')) {
+      const tag = film.presenter === 'female' ? 'Female presenter' : 'Male presenter';
+      base = { ...base, presenter: film.presenter, tag, host: tag, recipe: { ...base.recipe, filter: tag } };
+    }
     variants.set(film.sha256, {
       ...base,
       recipe: { ...base.recipe, film: film.sha256, ...(film.clean && { showText: false }) },
@@ -305,7 +314,7 @@ export function recipeCard(recipe: Recipe) {
   const exact = filmCard(recipe.id, recipe.film);
   if (exact?.recipe.film && !!exact.recipe.loop === !!recipe.loop) return exact;
   const candidates = [...(earlierCards.get(recipe.id)?.values() ?? [])]
-    .filter(({ recipe: source }) => !!source.loop === !!recipe.loop);
+    .filter(({ recipe: source, presenter }) => !!source.loop === !!recipe.loop && !presenter);
   const matches = candidates.filter(({ recipe: source }) =>
     source.shots.length === recipe.shots.length &&
     source.shots.every((shot, i) => shot.motion === recipe.shots[i].motion || shot.line === recipe.shots[i].line));

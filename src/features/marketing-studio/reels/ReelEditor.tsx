@@ -148,7 +148,7 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
   const [overlay, open] = useState<Overlay>(() => {
     if (order) return 'notification';
     return (requested || (project && r && !resume)) && params.get('start') === 'generate'
-      ? defaultHost(r?.id ?? requested?.id)
+      ? defaultHost(r?.id ?? requested?.id, r?.film ?? requested?.film)
         ? 'takes'
         : 'photos'
       : !project && !resume && params.get('robbie') === '1'
@@ -544,7 +544,7 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
                 <>
                   <button className="rs-primary" onClick={() => modal('takes')}>
                     <WandSparkles />
-                    {defaultHost(r.id) ? 'Presenter & takes' : videoLocked ? 'Plan scenes' : 'Generate takes'}
+                    {defaultHost(r.id, r.film) ? 'Presenter & takes' : videoLocked ? 'Plan scenes' : 'Generate takes'}
                   </button>
                   <button
                     onClick={() => {

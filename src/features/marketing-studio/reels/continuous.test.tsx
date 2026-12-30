@@ -23,7 +23,7 @@ import { matchPhotos, shootPhoto } from './takePhotos';
 import { Takes } from './Takes';
 import reviewed from './reviewedFilms.json';
 import aliases from './filmAliases.json';
-import { captionPairStart, recipeCard } from './verticals';
+import { captionPairStart, presenterMotion, recipeCard } from './verticals';
 import { allVerticalCards, classicCards, defaultHost, editorTemplateId, filmCard, orderTemplateId, previewFilms, templateClips, verticalById, verticalCards } from './verticals';
 
 vi.mock('@/services/api', () => ({ apiClient: {} }));
@@ -53,6 +53,44 @@ const palm = filmCard(1005, previewFilms(1005)[0].sha256).recipe;
 const citrus = filmCard(1005, previewFilms(1005)[1].sha256).recipe;
 const direction = palm.shots.map((s) => s.motion);
 const floorplan = { shootId: 24, fileId: 99, name: 'Ground floor' };
+
+it('opens the Mica Ridge film and its old hash with Mom, keeping Dad for Citrus Court and ID-only links', () => {
+  const [mica, citrusCourt] = previewFilms(1001);
+  const old = Object.keys(aliases).find(key => aliases[key] === mica.sha256);
+  expect(old).toBeTruthy();
+  for (const film of [mica.sha256, old]) {
+    const selected = filmCard(1001, film);
+    const saved = JSON.parse(JSON.stringify({ ...selected.recipe, film }));
+    const reopened = recipeCard(saved);
+    expect(reopened.recipe.film).toBe(mica.sha256);
+    expect(reopened.tag).toBe('Female presenter');
+    expect(saved.shots[0].line).toContain('Mom');
+    expect(saved.shots.at(-1).line).toContain('waffles');
+    const host = defaultHost(saved.id, saved.film);
+    expect(host).toEqual({ mode: 'female' });
+    const directions = selected.recipe.shots.map((shot, i) => presenterMotion(shot.motion, host, saved, i));
+    expect(directions).toEqual(selected.recipe.shots.map(shot => shot.motion));
+    const timeline = continuousTimeline(saved, media.slice(0, saved.shots.length), directions, host);
+    expect(timeline.continuousReel.direction).toBe(selected.propertyCheck);
+    expect(timeline.variants[0].clips[0].effect).toMatchObject({ presenter: { mode: 'female' } });
+    const master = completedMaster(job(timeline, 'completed'));
+    for (const open of [saved, filmCard(1001).recipe, filmCard(1005).recipe]) {
+      const restored = importMaster(open, master);
+      expect(restored.film).toBe(mica.sha256);
+      expect(defaultHost(restored.id, restored.film)).toEqual(host);
+      expect(recipeCard(restored).propertyCheck).toBe(selected.propertyCheck);
+    }
+    expect(continuousTimeline(saved, media.slice(0, saved.shots.length), directions,
+      {mode: 'male'}).continuousReel.direction).toBeUndefined();
+  }
+  for (const film of [undefined, citrusCourt.sha256]) {
+    const {recipe} = filmCard(1001, film);
+    expect(defaultHost(1001, film)).toEqual({mode: 'male'});
+    expect(recipe.shots[0].line).toContain('Dad');
+    expect(recipe.shots.at(-1).line).toContain('pancakes');
+    expect(recipeCard(recipe).presenter).toBeUndefined();
+  }
+});
 
 it('resolves superseded film hashes only on their own template and keeps Clean paired with its Story', () => {
   const byHash = new Map<string, number>();
@@ -162,7 +200,7 @@ it('makes one native 30s order for every reviewed film and keeps its exact edita
       recipe,
       media.slice(0, recipe.shots.length),
       recipe.shots.map((s) => s.motion),
-      defaultHost(recipe.id),
+      defaultHost(recipe.id, recipe.film),
       needsFloorplan(recipe.id) ? floorplan : undefined,
       propertyCheck,
     );
@@ -197,7 +235,7 @@ it('keeps caption state in the approved order and restores clean takes from a di
   for (const {recipe} of allVerticalCards.filter(({recipe}) => !recipe.loop)) {
     const order = continuousTimeline(
       { ...recipe, showText: false }, media.slice(0, recipe.shots.length),
-      recipe.shots.map((s) => s.motion), defaultHost(recipe.id),
+      recipe.shots.map((s) => s.motion), defaultHost(recipe.id, recipe.film),
       needsFloorplan(recipe.id) ? floorplan : undefined,
     );
     expect(order.continuousReel.hideCaptions).toBe(true);
@@ -251,7 +289,7 @@ for (const [edition, exportPath] of [
         edition === 'clean' ? { ...recipe, showText: false } : recipe,
         selection,
         recipe.shots.map((s) => s.motion),
-        defaultHost(recipe.id),
+        defaultHost(recipe.id, recipe.film),
         needsFloorplan(recipe.id) ? floorplan : undefined,
         propertyCheck,
       );

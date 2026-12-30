@@ -42,7 +42,7 @@ export function ReelShowcase({ card: initial, onClose, onUse, onBookmark, saved,
   const paired = pair >= 0;
   const media = failed ? undefined : approvedShowcase(initial.recipe.id, selected);
   // A loop and its older tours need distinct editor links even when generation is locked.
-  const variant = !locked || initial.recipe.loop || clip?.plan || paired ? clip?.sha256 : undefined;
+  const variant = !locked || initial.recipe.loop || clip?.plan || clip?.presenter || paired ? clip?.sha256 : undefined;
   const card = variant ? (filmCard(initial.recipe.id, variant) ?? initial) : initial;
   const route = base && base + (variant ? '&film=' + variant : '');
   const [opener] = useState(() => document.activeElement);

@@ -22,7 +22,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { LISTING_STUDIO_CLIENT_PATH } from '@/config/listingStudio';
 import { briefKey, useReelBrief } from '../reels/reelBriefDraft';
 import { reelRoute } from '../reels/reelRoute';
-import { orderTemplateId, templateClips, type VerticalCard } from '../reels/verticals';
+import { orderTemplateId, previewTag, templateClips, type VerticalCard } from '../reels/verticals';
 import { useReelAvailability } from '../reels/useReelAvailability';
 import { ideas, type SocialIdea } from './templateArt';
 import { cinemaCatalog, cover, feedFormat, key, title, tour, type Entry } from './cinemaCatalog';
@@ -307,7 +307,7 @@ export function CinemaFeed({
     const reel = tour(item);
     const format = feedFormat(item);
     const hasFilm = format.kind === 'reel';
-    const hint = reel ? item.tag : item.pages[0].kicker;
+    const hint = reel ? previewTag(item) : item.pages[0].kicker;
     return (
       <article
         className={'cf-item ' + (reel ? 'cf-film' : item.id === 'p09' ? 'cf-invite' : 'cf-post')}
@@ -379,7 +379,7 @@ export function CinemaFeed({
         </div>
         <div className="cf-info">
           <div className="cf-name" key={key(current)}>
-            <small>{currentClip?.previewSeconds ? currentFormat.description : isTour ? current.tag : current.group}</small>
+            <small>{currentClip?.previewSeconds ? currentFormat.description : isTour ? previewTag(current) : current.group}</small>
             <h2>{title(current)}</h2>
           </div>
           <div className="cf-actions" data-preview={readOnly || undefined}>

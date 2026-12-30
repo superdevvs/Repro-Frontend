@@ -12,8 +12,10 @@ export function mergeFilms(previous, incoming, prior, aliases) {
   const retained = previous.map((film) => ({ ...film, ...(!film.plan && prior && { plan: prior }) }));
   const additions = [];
   const modified = new Set();
-  for (const { replaces, clean, ...film } of incoming) {
+  for (const { replaces, clean, presenter, ...film } of incoming) {
     assert(clean === undefined || typeof clean === 'boolean', 'Clean must be a boolean');
+    assert(presenter === undefined || ['male', 'female'].includes(presenter), 'Invalid human presenter');
+    if (presenter) film.presenter = presenter;
     const index = previous.findIndex((item) => item.sha256 === (replaces ?? film.sha256));
     assert(replaces === undefined || index >= 0, 'Replacement does not belong to this template');
     assert(!aliases[film.sha256], 'Cannot restore a superseded film as a new variant');
@@ -28,6 +30,7 @@ export function mergeFilms(previous, incoming, prior, aliases) {
     retained[index] = {
       ...film,
       ...(old.clean && { clean: true }),
+      ...(!presenter && old.presenter && { presenter: old.presenter }),
       ...(!film.plan && old.plan && { plan: old.plan }),
     };
     if (old.sha256 !== film.sha256) {
@@ -50,6 +53,8 @@ export function mergeFilms(previous, incoming, prior, aliases) {
     assert(story && !story.clean, 'Clean must follow Story');
     assert.equal(story.previewSeconds ?? 30, film.previewSeconds ?? 30, 'Story and Clean lengths must match');
     if (!film.plan && story.plan) film.plan = story.plan;
+    if (!film.presenter && story.presenter) film.presenter = story.presenter;
+    assert.equal(film.presenter, story.presenter, 'Story and Clean need the same presenter');
     assert.deepEqual(film.plan, story.plan, 'Story and Clean need the same shot plan');
   }
   return result;
