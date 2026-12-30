@@ -1,7 +1,9 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render as renderTab, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { invalidateShootMediaQueries } from '@/components/shoots/tabs/media/mediaMutationResult';
 import { transformShootFromApi, type ApiShoot } from '@/context/shootNormalization';
 import type { ShootFileData } from '@/types/shoots';
 import type { FeaturedHomepageImageDraft } from './featuredHomepage';
@@ -14,6 +16,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/components/auth', () => ({ useAuth: () => ({ user: { id: '1', role: 'admin' } }) }));
+vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ session: { accessToken: 'fixture' }, user: { id: '1', role: 'admin' } }) }));
+vi.mock('@/services/api', () => ({ getImpersonatedUserId: () => null }));
 vi.mock('@/config/env', () => ({ API_BASE_URL: 'https://reprodashboard.com' }));
 vi.mock('@/lib/sonner-toast', () => ({ toast: { success: mocks.success, error: mocks.error } }));
 vi.mock('@/components/invoices/PaymentDialog', () => ({ PaymentDialog: () => null }));
@@ -66,19 +70,27 @@ const unsafeCoverCases: Array<[string, Partial<DetailCover>]> = [
 ];
 
 describe('homepage cover from the shoot detail response', () => {
+  let client: QueryClient;
+  const render = (ui: React.ReactElement) => renderTab(ui, {
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+  let files: unknown[];
   beforeEach(() => {
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    files = [];
     vi.clearAllMocks();
     vi.stubGlobal('fetch', mocks.fetch);
     mocks.fetch.mockImplementation(async (_url: string, init?: RequestInit) => ({
       ok: true,
       json: async () => init?.method === 'PATCH'
         ? { data: { ...apiDetail, ...JSON.parse(String(init.body)) } }
-        : { data: [] },
+        : { data: _url.endsWith('/files?type=edited') ? files : [] },
     }));
   });
 
   afterEach(() => {
     cleanup();
+    client.clear();
     vi.unstubAllGlobals();
   });
 
@@ -92,6 +104,7 @@ describe('homepage cover from the shoot detail response', () => {
     const button = screen.getByRole('button', { name: 'Set project cover' });
 
     expect(button).toBeEnabled();
+    expect(mocks.fetch.mock.calls.some(([url]) => url.includes('/files?'))).toBe(false);
     // Prefer the presenter's signed URL; constructing one from a storage path
     // drops the signature and produces a broken preview on the protected route.
     expect(screen.getByRole('img', { name: 'Cover' })).toHaveAttribute('src', signedHero);
@@ -120,6 +133,39 @@ describe('homepage cover from the shoot detail response', () => {
       />);
     });
     expect(screen.getByRole('button', { name: 'Update project cover' })).toBeEnabled();
+  });
+
+  it('uses the current edited hero when details omit files and follows a Media hero change without publishing it', async () => {
+    const shoot = transformShootFromApi({ ...apiDetail, files: undefined, featured_homepage_images: gallery });
+    const second = { ...detailCover, id: 10758, grid_url: 'https://reprodashboard.com/current.jpg' };
+    const first = { ...detailCover, id: 10757, grid_url: 'https://reprodashboard.com/new.jpg' };
+    files = [{ ...first, is_cover: false }, second];
+    render(<ShootSettingsTab shoot={shoot} isAdmin />);
+    expect(await screen.findByRole('button', { name: 'Update project cover' })).toBeEnabled();
+    expect(screen.getByRole('img', { name: 'Cover' })).toHaveAttribute('src', second.grid_url);
+    expect(mocks.fetch.mock.calls.filter(([url]) => url.includes('/files?')).map(([url]) => url))
+      .toEqual(['https://reprodashboard.com/api/shoots/127/files?type=edited']);
+
+    files = [first, { ...second, is_cover: false }];
+    await act(async () => { await invalidateShootMediaQueries(client, shoot.id); });
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Cover' })).toHaveAttribute('src', first.grid_url));
+    const patches = () => mocks.fetch.mock.calls.filter(([, init]) => init?.method === 'PATCH');
+    expect(patches()).toHaveLength(0);
+    const button = screen.getByRole('button', { name: 'Set project cover' });
+    expect(button).toBeEnabled();
+    await act(async () => { fireEvent.click(button); });
+    expect(patches()).toHaveLength(1);
+    expect(JSON.parse(patches()[0][1].body).featured_homepage_images.map((image: FeaturedHomepageImageDraft) => image.shoot_file_id))
+      .toEqual([10757, 10758, 10759]);
+  });
+
+  it('does not infer a hero from a signed URL or a saved homepage image when the Media hero is hidden', async () => {
+    files = [{ ...detailCover, is_client_hidden: true }];
+    const shoot = transformShootFromApi({ ...apiDetail, files: [], featured_homepage_images: gallery });
+    render(<ShootSettingsTab shoot={shoot} isAdmin />);
+    expect(await screen.findByText(/Choose a photo in Media/)).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Cover' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Set project cover' })).toBeDisabled();
   });
 
   it('shows the server-selected hero immediately after a single approval request', async () => {

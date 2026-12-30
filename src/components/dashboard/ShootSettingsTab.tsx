@@ -25,6 +25,8 @@ import { ShootAutoEditSettings } from '@/components/dashboard/ShootAutoEditSetti
 import { ShootAutoDeliverySettings } from '@/components/dashboard/ShootAutoDeliverySettings';
 import { ShootDownloadPaymentSetting } from '@/components/dashboard/ShootDownloadPaymentSetting';
 import { finalizeShootWithProgressToast } from "@/components/shoots/finalize/finalizeShootWithProgressToast";
+import { useShootFiles, type MediaFile } from '@/hooks/useShootFiles';
+import { getShootFilesCacheKey } from '@/utils/shootFilesCacheKey';
 import { formatPaymentMethod } from '@/utils/paymentUtils';
 import { getImageUrl, normalizeImageUrl } from '@/utils/imageUrl';
 import { featuredShootDescription, featuredShootNotice, normalizeFeaturedHomepageImages, resolveFeaturedHomepageState, saveFeaturedShoot, withHomepageCover } from './featuredHomepage';
@@ -76,7 +78,10 @@ type ShootSettingsExtension = {
 type ShootSettingsData = ShootData & ShootSettingsExtension;
 type ShootSettingsUpdate = Partial<ShootData> & ShootSettingsExtension;
 
-type DashboardImageFile = NonNullable<ShootData['files']>[number] & {
+type DashboardImageFile = (NonNullable<ShootData['files']>[number] | MediaFile) & {
+  file_type?: string;
+  workflow_stage?: string;
+  isCover?: boolean;
   mime_type?: string;
   is_client_hidden?: boolean;
   isClientHidden?: boolean;
@@ -745,19 +750,25 @@ export function ShootSettingsTab({
     }
   };
 
-  // The public homepage Projects feed uses this shoot's ordered featured images.
-  // The cover is chosen from the Media tab (is_cover) and saved as the first
-  // featured image so the Lovable site has a stable project card image.
-  const coverFile = (Array.isArray(settingsShoot.files) ? settingsShoot.files : [])
-    .find((file: DashboardImageFile) => Boolean(file.is_cover ?? file.isCover)
-      && !file.is_hidden && !file.is_client_hidden && !file.isClientHidden);
+  // Split shoot details omit files. Share Overview's visible edited files query,
+  // which Media invalidates whenever the hero changes.
+  const detailFiles = Array.isArray(settingsShoot.files) ? settingsShoot.files : [];
+  const needsMedia = canManageFeaturedShoot && !detailFiles.length;
+  const edited = useShootFiles(shoot.id, 'edited', {
+    enabled: needsMedia,
+    cacheKey: getShootFilesCacheKey(shoot),
+  });
+  const checkingCover = needsMedia && (edited.isPending || edited.isFetching);
+  const coverLoadFailed = needsMedia && edited.isError;
+  const coverFiles: DashboardImageFile[] = needsMedia ? edited.data ?? [] : detailFiles;
+  const coverFile = checkingCover || coverLoadFailed ? undefined : coverFiles.find(file =>
+    Boolean(file.is_cover ?? file.isCover) && !file.is_hidden && !file.is_client_hidden && !file.isClientHidden);
   const coverFileId = coverFile && Number.isFinite(Number(coverFile.id)) ? Number(coverFile.id) : null;
-  // Detail files can contain only storage paths. Cover identity must not depend
-  // on preview aliases; prefer the signed hero URL supplied by the presenter.
-  const coverPreview = coverFile
-    ? normalizeImageUrl(shoot.heroImage || resolveFeaturedField(shoot, 'hero_image', 'heroImage'))
-      || getImageUrl(coverFile, 'grid')
-    : '';
+  // Prefer the current Media rendition over an older shoot preview. Path-only
+  // detail files still need the presenter's signed hero URL.
+  const filePreview = coverFile ? getImageUrl(coverFile, 'grid') : '';
+  const heroPreview = coverFile ? normalizeImageUrl(shoot.heroImage || resolveFeaturedField(shoot, 'hero_image', 'heroImage')) : '';
+  const coverPreview = needsMedia ? filePreview || heroPreview : heroPreview || filePreview;
   const coverScanStatus = coverFile ? asRecord(coverFile).scan_status : null;
   const coverEligible = Boolean(coverFile && isEditedDashboardImageFile(coverFile)
     && (!coverScanStatus || coverScanStatus === 'clean'));
@@ -917,7 +928,9 @@ export function ShootSettingsTab({
             <div className="min-w-0 flex-1">
               <div className="text-sm font-medium">Homepage Project Cover</div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                {coverFileId
+                {checkingCover ? 'Checking the Media hero image…'
+                  : coverLoadFailed ? 'Could not load the Media hero image. Refresh to try again.'
+                  : coverFileId
                   ? coverEligible
                     ? 'Use this cover in the homepage’s Recent Projects section and featured slideshow. Existing gallery images are preserved.'
                     : 'Choose a completed or verified image cleared for delivery as the Media cover first.'

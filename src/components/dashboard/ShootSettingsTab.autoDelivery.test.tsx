@@ -7,6 +7,7 @@ import { ShootSettingsTab } from './ShootSettingsTab';
 
 const mocks = vi.hoisted(() => ({ role: 'admin' }));
 vi.mock('@/components/auth', () => ({ useAuth: () => ({ user: { id: '984', role: mocks.role } }) }));
+vi.mock('@/hooks/useShootFiles', () => ({ useShootFiles: () => ({ data: [] }) }));
 vi.mock('@/hooks/useShootMutationRefresh', () => ({ useShootMutationRefresh: () => vi.fn() }));
 vi.mock('@/components/invoices/PaymentDialog', () => ({ PaymentDialog: () => null }));
 vi.mock('@/components/dashboard/ShootAutoEditSettings', () => ({ ShootAutoEditSettings: () => null }));
