@@ -29,14 +29,14 @@
       {
         "asset": "dining",
         "motion": "Track",
-        "caption": "Then a spot for everybody.",
+        "caption": "And a place at the table.",
         "shot": "Travel along the table or the edge of the dining area. Keep its connection to the kitchen visible.",
         "sec": 5
       },
       {
         "asset": "kitchen",
         "motion": "Pan left",
-        "caption": "Someone has to put the kettle on.",
+        "caption": "Who wants coffee?",
         "shot": "Circle the worktop at waist height and turn to face back toward the living space.",
         "sec": 6
       },
@@ -243,7 +243,7 @@
       {
         "asset": "foyer",
         "motion": "Ease back",
-        "caption": "A or B? Call your seat.",
+        "caption": "Sofa or table?",
         "shot": "Return to the original junction and hold the two spaces together. Leave the center clear for the vote caption.",
         "sec": 6
       }
@@ -253,7 +253,7 @@
     "id": 5,
     "orderId": 1094,
     "description": "Take a sound-led walk through a quiet home. A few small sounds lead the way to a favorite window.",
-    "check": "Use connected rooms and a window looking outside. Keep a quiet bed of natural room tone, soft footsteps and spatially consistent outdoor sound. No added dialogue. Let the sound of the exterior arrive before the window comes into focus.",
+    "check": "Use connected rooms and a window seat looking toward pines. Keep a quiet bed of natural room tone, soft footsteps and spatially consistent outdoor sound. No added dialogue. Let the sound of the exterior arrive before the window comes into focus.",
     "beats": [
       {
         "asset": "foyer",
@@ -265,29 +265,29 @@
       {
         "asset": "living",
         "motion": "Track",
-        "caption": "Hear the room open up?",
-        "shot": "Ease into the wider living area, letting the footsteps take on the softer sound of the actual floor.",
+        "caption": "Just us and the kettle.",
+        "shot": "Ease into the living space as a kettle sounds from the adjoining kitchen.",
         "sec": 5
       },
       {
         "asset": "dining",
         "motion": "Slide",
-        "caption": "Follow the quiet.",
-        "shot": "Pass along the edge of the dining surface while the outdoor sound grows a little clearer.",
+        "caption": "Leave the coffee here.",
+        "shot": "Slide along the dining surface past a coffee cup. Keep the seat by the window in sight.",
         "sec": 5
       },
       {
         "asset": "kitchen",
         "motion": "Drift closer",
-        "caption": "A pause by the counter.",
-        "shot": "Skim the near edge of the worktop. Slow the footsteps to a stop and listen to the low room tone.",
+        "caption": "I call the window seat.",
+        "shot": "Drift from the edge of the counter toward the window seat and let the footsteps slow.",
         "sec": 5
       },
       {
         "asset": "window",
         "motion": "Tilt up",
-        "caption": "There it is.",
-        "shot": "Tilt up from the sill to the view. Bring a distant bird call gently into focus with the garden beyond.",
+        "caption": "Listen to those pines.",
+        "shot": "Tilt up to the pines beyond the window as a breeze stirs the branches.",
         "sec": 5
       },
       {
@@ -302,99 +302,100 @@
   {
     "id": 6,
     "orderId": 1095,
-    "description": "An architectural sketch fills in one line at a time before the finished facade takes its place.",
-    "check": "Illustrative build concept only. Match a single real facade from one camera axis. Use temporary fine linework over the photograph, never reconstruct unseen floors or change the building. Keep the fine graphite stroke on existing corners and remove its last trace before the finish.",
+    "description": "Draw along the timber frame, then leave the last pencil stroke to the viewer.",
+    "check": "Treat this as an illustration. Use an actual timber frame or a documented drawing of the structure. Preserve its openings, posts and silhouette. Let fine pencil marks follow real edges. Return to the same unfinished frame at the end.",
     "beats": [
       {
+        "shot": "Show the full frame against the sky",
+        "caption": "How do you draw a house?",
         "asset": "facade",
         "motion": "Ease forward",
-        "caption": "Imagine the first pencil line.",
-        "shot": "Start with the house in view and a subtle pencil illustration tracing its base on the same perspective plane.",
-        "sec": 4
+        "sec": 5
       },
       {
+        "shot": "Find the first vertical timber and follow the pencil line up it",
+        "caption": "Start with its frame.",
         "asset": "facade",
         "motion": "Tilt up",
-        "caption": "Find the outline.",
-        "shot": "Rise toward the roof edge as a thin line follows the existing roof profile. Keep all drawn marks attached to real edges.",
         "sec": 5
       },
       {
+        "shot": "Carry the line across the existing crosspieces",
+        "caption": "Trace each timber.",
         "asset": "facade",
-        "motion": "Trace",
-        "caption": "Now give it windows.",
-        "shot": "A single tracing line travels along the true window frames. Keep their dimensions unchanged underneath.",
+        "motion": "Track right",
         "sec": 5
       },
       {
+        "shot": "Trace the window opening and leave light visible inside",
+        "caption": "Leave room for the morning light.",
+        "asset": "window",
+        "motion": "Tilt down",
+        "sec": 5
+      },
+      {
+        "shot": "Follow the drawing down to the front door",
+        "caption": "Find the front door.",
         "asset": "frontPorch",
-        "motion": "Push in",
-        "caption": "Give it a front door.",
-        "shot": "Travel toward the entrance as the pencil line finds the edge of the real door and follows its surround.",
+        "motion": "Slide right",
         "sec": 5
       },
       {
-        "asset": "frontPorch",
-        "motion": "Glide back",
-        "caption": "One last stroke.",
-        "shot": "Retreat along the same axis. Let the sketch marks lift away gradually, leaving the actual textures untouched.",
-        "sec": 5
-      },
-      {
+        "shot": "Show the original structure with the timber sketch still visible",
+        "caption": "What would you draw next?",
         "asset": "facade",
-        "motion": "Settle",
-        "caption": "From a line to a home.",
-        "shot": "Reach a full view with just the finished house visible, matching the initial framing precisely.",
-        "sec": 6
+        "motion": "Pull back",
+        "sec": 5
       }
-    ]
+    ],
+    "title": "Sketch the Frame"
   },
   {
     "id": 7,
     "orderId": 1096,
-    "description": "Three visual clues invite a price guess before the viewer checks the active listing.",
-    "check": "Use verified listing photos of one home. Keep numbers and valuations out of the image. The editor can add an approved current asking price to the closing caption. Keep the best view just outside the frame until the dining turn. Leave pricing to the verified listing.",
+    "description": "Guess the asking price from three clues, starting with the water in sight from the entry.",
+    "check": "Use an actual water view visible through the entry. Reveal it immediately, then show the dining area and matching woodwork on a single route. Keep all price information in the listing.",
     "beats": [
       {
-        "asset": "facade",
-        "motion": "Approach",
+        "shot": "Set up the whole facade and walk toward the entrance",
         "caption": "Guess the asking price.",
-        "shot": "Frame the entire frontage, then head along the actual approach toward the open door.",
+        "asset": "facade",
+        "motion": "Glide forward",
         "sec": 4
       },
       {
+        "shot": "Look straight through the door to the water beyond the sofa",
+        "caption": "First clue. See the water?",
         "asset": "foyer",
-        "motion": "Glide",
-        "caption": "Three clues before you guess.",
-        "shot": "Move inside without breaking stride and turn to show the width of the main room.",
+        "motion": "Push in",
         "sec": 4
       },
       {
-        "asset": "living",
+        "shot": "Reveal the dining table beside the same windows",
+        "caption": "Second. Room for dinner, too.",
+        "asset": "dining",
         "motion": "Pan right",
-        "caption": "Clue one. The living space.",
-        "shot": "Follow the longest visible wall to the next opening and show the seating area at a realistic scale.",
+        "sec": 5
+      },
+      {
+        "shot": "Follow the grain on the kitchen cabinets toward the counter",
+        "caption": "Third. Follow the wood grain.",
+        "asset": "kitchen",
+        "motion": "Track forward",
         "sec": 6
       },
       {
-        "asset": "kitchen",
-        "motion": "Track",
-        "caption": "Clue two. The finishes.",
-        "shot": "Take the opening into the kitchen and lower the lens toward the edge of the worktop to show its actual finish.",
-        "sec": 5
-      },
-      {
+        "shot": "Circle the table and bring the original view back into sight",
+        "caption": "Did you price in the view?",
         "asset": "dining",
-        "motion": "Tilt up",
-        "caption": "Clue three. The outlook.",
-        "shot": "Trace the dining area to the nearest window and lift to the actual view beyond.",
+        "motion": "Arc left",
         "sec": 5
       },
       {
+        "shot": "Settle beside the glass and leave the question open for the listing",
+        "caption": "Check your guess on the listing.",
         "asset": "window",
-        "motion": "Ease back",
-        "caption": "Lock it in. Check the listing.",
-        "shot": "Back away enough to frame the window with the room. Keep the shot still for the closing caption.",
+        "motion": "Ease forward",
         "sec": 6
       }
     ]
@@ -503,48 +504,48 @@
     "id": 10,
     "orderId": 1199,
     "description": "A rhythm challenge filmed in one movement. Real steps and a run of repeating edges provide the beat.",
-    "check": "Use repeating physical lines in one connected space. Each visual accent comes from a foreground edge passing the lens. Use natural footsteps and room sound only. Let a clear footfall restart the move. Curve around the counter and pass the chairs from the opposite side.",
+    "check": "Use an open kitchen and dining space with a real window and a clear garden doorway facing trees. Keep the plate and cup fixed. Mark the counter, chairs and window with three passing edges, pause for coffee and move forward again. Use only natural footsteps and room sound.",
     "beats": [
       {
         "asset": "foyer",
         "motion": "Track",
         "caption": "Count the beats with me.",
-        "shot": "Catch two measured footfalls as we pass the entrance, with a door edge moving across the side of frame.",
+        "shot": "Track from the entrance toward the kitchen in time with the first measured steps.",
         "sec": 4
       },
       {
-        "asset": "living",
+        "asset": "kitchen",
         "motion": "Slide",
-        "caption": "One. The doorway.",
-        "shot": "Travel sideways through the opening into the living space and keep the same pace.",
+        "caption": "One. The counter.",
+        "shot": "Slide along the counter. Let its near edge pass the lens on the first count.",
         "sec": 5
       },
       {
         "asset": "dining",
         "motion": "Track",
         "caption": "Two. The chairs.",
-        "shot": "Glide alongside the row of dining chairs. Let the backs pass one by one without covering the whole frame.",
+        "shot": "Track along the dining chairs on the second count. Leave the plate fixed to the same spot on the tabletop until it slips from view.",
         "sec": 5
       },
       {
         "asset": "kitchen",
         "motion": "Curve",
-        "caption": "Three. The counter.",
-        "shot": "Bend along the worktop as the rhythm of cabinet lines picks up the motion.",
+        "caption": "Three. The window.",
+        "shot": "Curve from the table to the sink and catch the vertical window frame on the third count.",
         "sec": 5
       },
       {
         "asset": "kitchen",
         "motion": "Slow down",
-        "caption": "Hold that beat.",
-        "shot": "Come to a smooth pause at the end of the counter. Let the last footstep decay.",
+        "caption": "Pause for coffee.",
+        "shot": "Slow beside a coffee cup on the counter. Let the last footstep fade.",
         "sec": 5
       },
       {
-        "asset": "dining",
+        "asset": "patio",
         "motion": "Arc forward",
-        "caption": "And back on your feet.",
-        "shot": "On one clear footfall, turn around the end of the counter. Follow the opposite side of the dining chairs to frame the doorway.",
+        "caption": "And out into the trees.",
+        "shot": "Arc forward on a fresh footfall toward the trees. Stop at the open doorway with the deck framed ahead.",
         "sec": 6
       }
     ]
@@ -565,15 +566,15 @@
       {
         "asset": "frontPorch",
         "motion": "Glide",
-        "caption": "Here’s how to find us.",
+        "caption": "This way to the good seats.",
         "shot": "Follow the path to the open door, matching the trim and materials as the lens gets closer.",
         "sec": 5
       },
       {
         "asset": "foyer",
         "motion": "Cross threshold",
-        "caption": "Come on in.",
-        "shot": "Carry the motion across the sill. Hold on the view down the entrance hall for one step.",
+        "caption": "Just past the stairs.",
+        "shot": "Cross the sill and follow the hall past the foot of the stairs. Keep a glimpse of the seating beyond.",
         "sec": 5
       },
       {
@@ -586,8 +587,8 @@
       {
         "asset": "dining",
         "motion": "Arc right",
-        "caption": "And someone whose opinion you trust.",
-        "shot": "Arc around the near side of the table, facing back toward the entrance.",
+        "caption": "And a friend you trust.",
+        "shot": "Arc left past the near chair so the dining table is clear during the invitation. Turn back toward the entrance.",
         "sec": 5
       },
       {

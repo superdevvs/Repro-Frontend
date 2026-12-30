@@ -2,43 +2,140 @@
   "1001": [
     {
       "home": "Mica Ridge",
-      "sha256": "880f1a0cc66c397bde1f28e320cf257091df3671a5987e39e504fdcb677f1777"
+      "sha256": "060d6c17b12fceaac71c45c2ad7d6aa1c73bd6f179c2cd9f4c00f423eefd22b1",
+      "plan": {
+        "check": "One woman waits beside the pool. Keep her dark jacket buttoned with one pair of goggles and one set of keys clipped to it. Travel from the entry through the hall and out to dry paving before revealing her expression.",
+        "description": "Mom wagers breakfast that four pockets are all she needs for the pool.",
+        "beats": [
+          {
+            "shot": "Begin on the home and move up the path toward the open entry",
+            "caption": "Mom said a pool day fits in four pockets.",
+            "asset": "facade",
+            "motion": "Push in",
+            "sec": 5
+          },
+          {
+            "shot": "Slip through the entry and look down the connecting hall",
+            "caption": "I bet her breakfast. Coffee for the road.",
+            "asset": "foyer",
+            "motion": "Glide forward",
+            "sec": 5
+          },
+          {
+            "shot": "Follow the bright end of the hall toward the pool exit",
+            "caption": "No tote. No backpack. Just those pockets.",
+            "asset": "foyer",
+            "motion": "Slide right",
+            "sec": 5
+          },
+          {
+            "shot": "Round the corner and show the still water before the host",
+            "caption": "I was ready to pay up.",
+            "asset": "patio",
+            "motion": "Bank left",
+            "sec": 5
+          },
+          {
+            "shot": "Find the keys and goggles on the front of the woman’s dark jacket",
+            "caption": "Keys. Goggles.",
+            "asset": "pool",
+            "motion": "Pan right",
+            "sec": 5
+          },
+          {
+            "shot": "Reach her wry smile while she stands fully dressed beside the water",
+            "caption": "No swimsuit. I’ll have the waffles.",
+            "asset": "pool",
+            "motion": "Tilt up",
+            "sec": 5
+          }
+        ]
+      },
+      "presenter": "female"
     },
     {
       "home": "Citrus Court",
-      "sha256": "e44b55ef427f703dd6a0e7f8658cdaba2ee52e9cf0a85308068af1278fe9f57b"
+      "sha256": "eb987010e95e665490091f442512fd57260b8cb4762f29419209214e27728104"
     }
   ],
   "1002": [
     {
       "home": "Salt Loft",
-      "sha256": "03b518d9122e17d101f8154e2a583c1743e2f3c6e5d183551ace76946f515197"
+      "sha256": "38afcc81606e174d900795c6bc2f971ec378ee746fdec1d4c6ada023fcb0e65b"
     },
     {
       "home": "Blueplate House",
-      "sha256": "effe54870712b02db39057b4d7536bd00384a5f6ecf8f53df1e851edf6c69e49"
+      "sha256": "cd3d273cfbe6ad4da0149c10f088bc2c2f3241fc0c7a10b20c9c100b239bae79",
+      "plan": {
+        "check": "Confirm a clear aisle from the sink to the end chair. Keep her sleeve, glass and ring on the same side. Move with the glass at elbow height, then let the empty seat come into focus beyond it.",
+        "description": "A sister saves her biggest news for the far end of the dinner table. Watch her left hand.",
+        "beats": [
+          {
+            "shot": "Rise from two plates in the sink toward the table under the pendant",
+            "caption": "My sister had big news. I was on dish duty.",
+            "asset": "kitchen",
+            "motion": "Tilt up",
+            "sec": 5
+          },
+          {
+            "shot": "Enter the open aisle to her right with the same pendant overhead",
+            "caption": "She made me guess from way back here.",
+            "asset": "dining",
+            "motion": "Push in",
+            "sec": 5
+          },
+          {
+            "shot": "Advance beside the table toward the seated sister in a plum sweater",
+            "caption": "New job? A puppy?",
+            "asset": "dining",
+            "motion": "Push in",
+            "sec": 5
+          },
+          {
+            "shot": "Stay on her smile as her left forearm rests beside her water glass",
+            "caption": "She just smiled.",
+            "asset": "dining",
+            "motion": "None",
+            "sec": 5
+          },
+          {
+            "shot": "Follow the plum sleeve down to the plain gold ring on her left ring finger",
+            "caption": "Then I saw her left hand. I nearly dropped a plate.",
+            "asset": "dining",
+            "motion": "Tilt down",
+            "sec": 5
+          },
+          {
+            "shot": "Lift back to her face and hold her knowing grin",
+            "caption": "I get a brother.",
+            "asset": "dining",
+            "motion": "Tilt up",
+            "sec": 5
+          }
+        ]
+      }
     }
   ],
   "1003": [
     {
       "home": "Willow",
-      "sha256": "9891c25ba87d3a057a47dff49bdfffabecf6b996a71bea1a002967a8febe7449"
+      "sha256": "8bf1eaf1512076edf5bf3f7389f7bb8deefc81f38bebf70414dd80db64ef8d80"
     }
   ],
   "1004": [
     {
       "home": "Fig Window",
-      "sha256": "518fa6b15ec046c257ccecc765cf4371a1bce7e50d4f730ca0e54e5e78ce0e03"
+      "sha256": "1c62bcf9578491575e6fc3d43c507c0a01c5b91123b86472ef783aaeb3df0464"
     },
     {
       "home": "Fern Sill",
-      "sha256": "76232d388eb016c8a998fd792aa463fb83e4fe0fa5cf218bd13cb969dfde89da"
+      "sha256": "abd7f86c980a4b2c472525845ad3941e0619aa02f669dc0b5ee527dda847a5bd"
     }
   ],
   "1005": [
     {
       "home": "Palm House",
-      "sha256": "83a293808360fffbf54052df725269008d3712de59e7ae0060c09091cd28130d"
+      "sha256": "4fa8413a5763b6321d5e4e67545a457b51b26b8cbfa87fe8ab5470c5d65e2d64"
     },
     {
       "home": "Citrus Villa",
@@ -96,67 +193,259 @@
   "1006": [
     {
       "home": "Juniper Stove",
-      "sha256": "93445a5a40ab34fd32004d0ca35c1438cc9143fa4722963f82190f9b2cd18307"
+      "sha256": "2889f30f2bc8ae4f8eb96f7767f1ac941429469175e85d5cf34df35f1de7533d"
     }
   ],
   "1007": [
     {
       "home": "Twilight Lawn",
-      "sha256": "ce105538cf7bd29289c05c74c833d60ae096fad2a3269e9e145de35aa227305f"
+      "sha256": "9cdafb22a37ddb810ac0b7ba1f5e80b735da2b5b4ff9ad8d60ab990fa0f3a964"
     },
     {
       "home": "Linden Arcade",
-      "sha256": "86b29e3493ddcaa0c3049be40a3f0eb00a29495fd620f353d545c0cf46d04af6"
+      "sha256": "f3a5a17c5e8af6d08fbc65d8e86c9d62f79cfdb575b838794ddd29ffd93945d3",
+      "plan": {
+        "check": "Keep the sky at dusk. The existing exterior lamps brighten together and then settle to an intimate amber glow. One silver-haired Zeus and one adult date wait beside a table for two. Maintain the same clothes, poses and place settings. Reveal the couple only after the lighting settles.",
+        "description": "A dinner guest asks Zeus for a little mood lighting. The whole courtyard gets the message.",
+        "beats": [
+          {
+            "shot": "Enter the courtyard between the open gates at blue hour",
+            "caption": "Date night with Zeus. He asked what I wanted.",
+            "asset": "facade",
+            "motion": "Glide forward",
+            "sec": 4
+          },
+          {
+            "shot": "Follow the entry lights as they begin to turn warm",
+            "caption": "“A little mood lighting.”",
+            "asset": "frontPorch",
+            "motion": "Push in",
+            "sec": 3
+          },
+          {
+            "shot": "Let the existing fixtures brighten in sequence along the wall",
+            "caption": "I should’ve defined “little.”",
+            "asset": "frontPorch",
+            "motion": "Tilt up",
+            "sec": 3
+          },
+          {
+            "shot": "Catch a brief exaggerated wash of warm light across the paving without clipping the sky",
+            "caption": "The neighbors started making breakfast.",
+            "asset": "patio",
+            "motion": "Ease forward",
+            "sec": 5
+          },
+          {
+            "shot": "As the lights dim to amber, turn toward the table set for two",
+            "caption": "Easy, Zeus. It’s dinner.",
+            "asset": "patio",
+            "motion": "Bank right",
+            "sec": 7
+          },
+          {
+            "shot": "Meet Zeus and his date standing by their table as they exchange a smile",
+            "caption": "That’s better. Now I can see you blush.",
+            "asset": "dining",
+            "motion": "Glide forward",
+            "sec": 8
+          }
+        ]
+      }
     },
     {
       "home": "Indigo Mews",
-      "sha256": "371de9016cf8588d2e95e42dee7d2f3ba4bbfe177574d4c95db84f3daac9ca9d"
+      "sha256": "79cf159c29016d1d9ab695ed42e2544f4d8bdf5bd8324e17dd17cb042556122e",
+      "plan": {
+        "check": "Keep the sky at dusk. The existing exterior lamps brighten together and then settle to an intimate amber glow. One silver-haired Zeus and one adult date wait beside a table for two. Maintain the same clothes, poses and place settings. Reveal the couple only after the lighting settles.",
+        "description": "A dinner guest asks Zeus for a little mood lighting. The whole courtyard gets the message.",
+        "beats": [
+          {
+            "shot": "Enter the courtyard between the open gates at blue hour",
+            "caption": "Dinner at Zeus’s. He did the lighting.",
+            "asset": "facade",
+            "motion": "Glide forward",
+            "sec": 4
+          },
+          {
+            "shot": "Follow the entry lights as they begin to turn warm",
+            "caption": "He asked how bright.",
+            "asset": "frontPorch",
+            "motion": "Push in",
+            "sec": 3
+          },
+          {
+            "shot": "Let the existing fixtures brighten in sequence along the wall",
+            "caption": "I said, “Surprise me.”",
+            "asset": "frontPorch",
+            "motion": "Tilt up",
+            "sec": 3
+          },
+          {
+            "shot": "Catch a brief exaggerated wash of warm light across the paving without clipping the sky",
+            "caption": "Somewhere, a pilot just lowered the wheels.",
+            "asset": "patio",
+            "motion": "Ease forward",
+            "sec": 5
+          },
+          {
+            "shot": "As the lights dim to amber, turn toward the table set for two",
+            "caption": "A little dimmer, Zeus.",
+            "asset": "patio",
+            "motion": "Bank right",
+            "sec": 7
+          },
+          {
+            "shot": "Arc around the table toward the two seated guests as Zeus smiles back",
+            "caption": "There you are. I like your smile.",
+            "asset": "dining",
+            "motion": "Glide forward",
+            "sec": 8
+          }
+        ]
+      }
     }
   ],
   "1008": [
     {
       "home": "Granite Bell",
-      "sha256": "ed968d3e36bdd5e7a6e1746cbd3d1f366d5a424872972d24df25df271b87c74b"
+      "sha256": "c11d468fd76615238986b9177c636295471024080af132d589b99231b9fba1f6"
     },
     {
       "home": "Mulberry Works",
-      "sha256": "6a504ddf3b881ee67d57f949b55279d302cdca74cb526b06295a1dd94efd7120"
+      "sha256": "5967812272f804d18c2949fb5bd3a4b87ba88bdc89ef32605d9820899a703bfb",
+      "plan": {
+        "check": "Confirm a long worktop and a second surface within sight. Keep the rolling pin and both pasta portions still. Keep the pin in contact with dough and follow the uneven edge to the second surface.",
+        "description": "Nonna measures a kitchen by the number of people it can feed. A spare roll of dough settles it.",
+        "beats": [
+          {
+            "shot": "Open just above a golden sheet of pasta on the island",
+            "caption": "Nonna measures kitchens in people.",
+            "asset": "kitchen",
+            "motion": "Push in",
+            "sec": 5
+          },
+          {
+            "shot": "Track along the near edge toward the rolling pin at the far end",
+            "caption": "One sheet of pasta.",
+            "asset": "kitchen",
+            "motion": "Pan right",
+            "sec": 5
+          },
+          {
+            "shot": "Rise to show the entire sheet and a strip of clear countertop beyond it",
+            "caption": "That feeds Dad’s side.",
+            "asset": "kitchen",
+            "motion": "Tilt up",
+            "sec": 5
+          },
+          {
+            "shot": "Widen along the same side, keeping the pin and the pantry opening in frame",
+            "caption": "For once, she’s got counter to spare.",
+            "asset": "kitchen",
+            "motion": "Pull back",
+            "sec": 5
+          },
+          {
+            "shot": "Look into the pantry and discover a spare roll resting on a board",
+            "caption": "A second roll?",
+            "asset": "kitchen",
+            "motion": "Pan right",
+            "sec": 5
+          },
+          {
+            "shot": "Find Nonna in blue beside her adult grandson, empty hands below frame, sharing a smile",
+            "caption": "She just smiled. “Call both sides.”",
+            "asset": "kitchen",
+            "motion": "Tilt up",
+            "sec": 5
+          }
+        ]
+      }
     }
   ],
   "1009": [
     {
       "home": "Moonstone Landing",
-      "sha256": "da8d8c8fa8fed310b7e53479910f8206e923d32bf9861a884147fa413f01aa89"
+      "sha256": "1372c278c7a99c8d2f8b325d4f91b69388de8eeee75b64d41cf8481daf32dff0"
     },
     {
       "home": "Orbit Courtyard",
-      "sha256": "87ac9439f3f96cbd7ea97d018ee23feadcf2f9bc1e10fe204a5edbde2ef7017e"
+      "sha256": "a5f38021d54a42a5fc16e7338c280dd9ec69ee2802bc712ce337a5cff9a29f09"
     }
   ],
   "1010": [
     {
       "home": "Honey Spur",
-      "sha256": "4bdbfd428b9194bb38ce7c5c16b565ba10928febdf2fcfa7b1b07839a12dce26"
+      "sha256": "776d36188a1406d73d8bb7463efe5de742cd69d01f92179263fcf3c629b05b08"
     },
     {
       "home": "Red Bluff Cabin",
-      "sha256": "31b5fbceb8a999b82465392cf97376cd6ebbd728a4fdd4810ff4fd0a9320ee11"
+      "sha256": "d7350a2fabfce4f43db2650e1bf3eec70a60dbba647376241c40851188911024",
+      "plan": {
+        "check": "One empty pair of boots stays beside the rocker. Keep the cowboy’s stocking feet outside the frame and his hat on. Let the vacant boots fill the lower corner while the brim comes to rest.",
+        "description": "Dad measures every porch in size twelves. The sunset makes him change units.",
+        "beats": [
+          {
+            "shot": "Start low on empty leather boots beside a wooden rocker",
+            "caption": "Dad measures porches without a tape.",
+            "asset": "frontPorch",
+            "motion": "Push in",
+            "sec": 5
+          },
+          {
+            "shot": "Pan right along the boards. Leave the boots at the frame edge, keeping the rocker close to the first porch post.",
+            "caption": "Size twelve.",
+            "asset": "frontPorch",
+            "motion": "Pan right",
+            "sec": 5
+          },
+          {
+            "shot": "Pass the bases of the posts in order with the porch rail visible",
+            "caption": "One foot. Two feet. Three…",
+            "asset": "frontPorch",
+            "motion": "Push in",
+            "sec": 5
+          },
+          {
+            "shot": "Rise along one post to the warm field and low sun beyond",
+            "caption": "Then the sun hit the meadow.",
+            "asset": "frontPorch",
+            "motion": "Tilt up",
+            "sec": 5
+          },
+          {
+            "shot": "Turn at seated eye level toward the arm of the same rocker",
+            "caption": "He switched units.",
+            "asset": "frontPorch",
+            "motion": "Pan left",
+            "sec": 5
+          },
+          {
+            "shot": "Find the sleeping cowboy framed above the chest, his hat tipped low",
+            "caption": "This porch is exactly forty winks across.",
+            "asset": "frontPorch",
+            "motion": "Push in",
+            "sec": 5
+          }
+        ]
+      }
     }
   ],
   "1011": [
     {
       "home": "Kiln House",
-      "sha256": "c670b3357b11c1f45111277acb242ff9cd7f6dba9610eb9d9303d08dd85462ba"
+      "sha256": "8254f81c7edb07414d08885d26c3da108e0bf4c322f98512154265edc3b2a315"
     },
     {
       "home": "Paper Lantern House",
-      "sha256": "0bb9eb7adb6bd858c3bad84e34025c705c86b50476c77d82c3a382c0cfb12338"
+      "sha256": "dba26273827ff64a0e6a5c4cb0a57ba850940b4cca76b8397f3df524adaa9020"
     }
   ],
   "1012": [
     {
       "home": "Brick Arcade",
-      "sha256": "0d9f2f871c418af10e764360a28690ffb5b73c9a8eeb1daa15c952ababe0163c"
+      "sha256": "826f6719c7edef22af1a1abe67baa8651feae01f741839754dfcb6437af559bf"
     }
   ],
   "1013": [
@@ -168,31 +457,31 @@
   "1014": [
     {
       "home": "Birch Lake",
-      "sha256": "9e2cee448540b63a82928631d02ba08359becf32f1cc44619658635959d881f9"
+      "sha256": "b364efadaea89c05644fb8fe1a7ab6d92c467a7c558355c03c222b8d0214873d"
     }
   ],
   "1015": [
     {
       "home": "Cypress Point",
-      "sha256": "7fcc5e72b0e70df01034e6a6aa46f2a04d088b2b979ab5985f6e6798822670bc"
+      "sha256": "1b5625482ff33b0462a77e4fdb2956c6bce7284d3dbcca76f3414babb49896a2"
     }
   ],
   "1016": [
     {
       "home": "Coral Court",
-      "sha256": "c364ece8f240964ada070e9f08acbed29e9e6bc7d9ee974333b9e591c8907188"
+      "sha256": "47c795cfe92f220345f0787e17b35ad8ae487d5e3dfd386fdc0f9f89b5661fc0"
     }
   ],
   "1017": [
     {
       "home": "Pine Court",
-      "sha256": "52994cc505494fa44596fd147d482d57c2154859098817301c60e4325fe5948d"
+      "sha256": "8d98de5346451d84e738364624c4afd6448b7b17c4e84387b24def52db6d91cf"
     }
   ],
   "1018": [
     {
       "home": "Sea Glass House",
-      "sha256": "c2d625fab29932fbf1112d5ed4aebbe7b157689c9dac0f204620ec354931177c"
+      "sha256": "e9d969252b6af9cce0ac424803d5b758aaaa1b702ad709f58b3193816bc22134"
     }
   ],
   "1019": [
@@ -203,20 +492,27 @@
   ],
   "1020": [
     {
-      "home": "Palm Pavilion",
-      "sha256": "d03709a7193d213ee4647640dcbf8c1ad5e262d7bcb9d96dc9f8fee0844a874a"
+      "home": "Brett Manor Court",
+      "sha256": "8b6d431b1b7291cb268aa5824a00d7911f99d0bba7707ae474754cf5a6828c51",
+      "previewSeconds": 44
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "previewSeconds": 44,
+      "sha256": "3b2cde71d90ddc233809a4abab004a645a940dd4af360bc72647bd80b80446f4"
     }
   ],
   "1021": [
     {
       "home": "High Meadow",
-      "sha256": "03d4b837466f7f7e18ada3bbf4765e93bc40ea119bbc0fb411fc91a96e4f1522"
+      "sha256": "a2575dec1f561e244efaab016b65ce6a8a42281b30806d73240155bb5f281077"
     }
   ],
   "1022": [
     {
       "home": "Red Door Bungalow",
-      "sha256": "05ce87f941a0a52f5bf3559b51817041bd57368463069c593aed846c28bfbbbf"
+      "sha256": "aee88bcf5d5cef91f4ebbd0603a4e4d4a65a20f3d661da85fe30b85ffc6e52df"
     }
   ],
   "1023": [
@@ -234,7 +530,7 @@
   "1025": [
     {
       "home": "Casa Oliva",
-      "sha256": "a91062faa0656c2e1dfaf1cb863f25c07ef1745292596d333d64d8059cddc145"
+      "sha256": "85ffd6325329a90aeb105bf354e9b182d618872180bc2efa86a71dd4fa3b15a1"
     }
   ],
   "1026": [
@@ -246,13 +542,13 @@
   "1027": [
     {
       "home": "Olive Court",
-      "sha256": "3b2723254a56a358bfef7201ff6c29299a7eb0c607da89cf461c8775e3288ae4"
+      "sha256": "f42f04019527ca27f78a8c682c03beb7fe80f7212b8a6d2c2139cb7386c51122"
     }
   ],
   "1028": [
     {
       "home": "Palm Reading Room",
-      "sha256": "7157c70d9732063db3c4f018e2c0af254661e00e9b0afdf2c0081ef13736ab1a"
+      "sha256": "c5579a6ed114b0f27c8417f5065708c951f56cd8877ee0358a656b81b2b8cba1"
     }
   ],
   "1029": [
@@ -264,7 +560,7 @@
   "1030": [
     {
       "home": "Timber Kitchen",
-      "sha256": "9deb2424714a3df658322b103264ee9e366102854dfd697425d9e61886cc2a05"
+      "sha256": "727f137846e8f86819a193fe112f0cf844ab6bd92375fdecbcc92f5c4c12bad9"
     }
   ],
   "1031": [
@@ -276,7 +572,7 @@
   "1032": [
     {
       "home": "Blue Door Cottage",
-      "sha256": "aed4ade96f13c94ae6beefb35f55bd508a9464a82fbdca22886e50a583d69acc"
+      "sha256": "612d2133f857784ef5c250b0e935692930dcca13934611a77653f2164d74b9b4"
     }
   ],
   "1033": [
@@ -294,13 +590,13 @@
   "1035": [
     {
       "home": "Cedar Coast",
-      "sha256": "0157548884973f4517d0048ab5730e4b5204fa70bcb6ec04c5529b082c2f6d6b"
+      "sha256": "271638cd97321178c2bc27cf7efd747e7f82d7c9a8766172283f80980abf2a93"
     }
   ],
   "1036": [
     {
       "home": "Ridge Terrace",
-      "sha256": "2bf19d462f0a50d6578d09154043889206e1406b94495acccc15d067efaeb0e8"
+      "sha256": "7d7dbbbc1a44a322f057878a167f8785ff047a420bbcfa61d5a94164e1e0688b"
     }
   ],
   "1037": [
@@ -312,7 +608,7 @@
   "1038": [
     {
       "home": "Tide House",
-      "sha256": "f074a111dbea75baaa4ca21bba02141c356ec38759d5b7c187a70dfa514b5f81"
+      "sha256": "64b90a8b60c8adb3b817abadf2a6fd2804b834d5f68922a0dcbf34593bd4d347"
     }
   ],
   "1039": [
@@ -342,7 +638,7 @@
   "1043": [
     {
       "home": "Brick Lookout",
-      "sha256": "dd81abd742eeb039adc2cd4daad60a9ed8a2a2e641c9c422118befb413f95891"
+      "sha256": "8a640c3c22264beb0f747fc3ee2b6922dbec25ad690816319c318dfc4186020d"
     }
   ],
   "1044": [
@@ -354,7 +650,7 @@
   "1045": [
     {
       "home": "The Paper Parlor",
-      "sha256": "05d5e7ca1ba5905f752bdf52876f62290a68353f356e7c1d646a9982aec5cc52"
+      "sha256": "5986206e1555a363a942ce79393e505e03c13fe27e654d3c29232548586eb99a"
     }
   ],
   "1046": [
@@ -366,13 +662,13 @@
   "1047": [
     {
       "home": "Orchard House",
-      "sha256": "47d6d33f224f10b3a325a1692ce1fa098f1bdebea2d11c8c153582c7c1f3ee51"
+      "sha256": "a1d6fc2d40561a550a1bf36aa25a0d92b5a740091364527f2be7ea8fd273b06a"
     }
   ],
   "1048": [
     {
       "home": "Cornflower Kitchen",
-      "sha256": "273aebbfd5ce765cc2e6cdd5046b38168fb4ea378326aaa7c8388d2517afd52c"
+      "sha256": "fbe57ec0a5f98a151252d4f298a4bb51d37ebc6540032f881f2f6a341f491311"
     }
   ],
   "1049": [
@@ -396,7 +692,7 @@
   "1052": [
     {
       "home": "Sage House",
-      "sha256": "1c4db2195fd82e654b5e2f214ffe94762bfc67996b4b7ec138fc49bbabb4e130"
+      "sha256": "7c94c115fdd32841270d535776349c7cf5056b9afe64d5ec39cde6f170923977"
     }
   ],
   "1053": [
@@ -408,7 +704,7 @@
   "1054": [
     {
       "home": "Rose Cottage",
-      "sha256": "359cbaa5d005f8fa9157d4129132e375a1da7c4d67bb1ffdcae5a56dfbcb8a8c"
+      "sha256": "960e3c05b3f36c85fd0809d2a40afbffe8c80bf5f9600b465f7a5a1db90bd800"
     }
   ],
   "1055": [
@@ -426,19 +722,19 @@
   "1057": [
     {
       "home": "Cedar Pool Deck",
-      "sha256": "2769063f593e75b5b3eec69682038ceb4b5685a876c1c6adde52c18f9d086cee"
+      "sha256": "35d298017f828f13c69d3943b0dc2771e78ca2ce96527746ca3094474f4e137a"
     }
   ],
   "1058": [
     {
       "home": "Palm View Lounge",
-      "sha256": "ea73d96ccadc0549b1f7de221ae7b7e1e282916a3c88273013f443a9ac9b3bad"
+      "sha256": "9085e774726a320f30301719ffc9c164f2ae0428931fcfdc6fa0a29b2feac422"
     }
   ],
   "1059": [
     {
       "home": "Pine Court Plunge",
-      "sha256": "2be0b63c863bd7619dbe22703c2d0426000a17ea577c5062879aba81618424a2"
+      "sha256": "ce4cf306aae2a1edf728886837c0aed8e2cb1fb7c72d664173b15cb79ced9805"
     }
   ],
   "1060": [
@@ -450,49 +746,49 @@
   "1061": [
     {
       "home": "Sun Tile Cottage",
-      "sha256": "c7c22812e0e92b22d05d01a07df2f63bc52b9608b595e8890f0b25356a1b8a34"
+      "sha256": "9f2c1c1995d074724570107524d5a087cb2a458c2bf36f734691203356c8e6a0"
     }
   ],
   "1062": [
     {
       "home": "Citrus Courtyard",
-      "sha256": "1231f6695e4161e18bb7f8a63d1c641f79be10d188dc10ac66e4e21d482003f3"
+      "sha256": "5fb3d98d68a2aed073f137b6db188d0d193cbc85fa3b90a139c2146cc04ae285"
     }
   ],
   "1063": [
     {
       "home": "Orchard House",
-      "sha256": "50b3249185b4e41cf9bb8b0a26f2b22dbfd499b6cf5fdfe232a5aa2781da6f45"
+      "sha256": "7a4657ee02e37e67c47dd7f4ce989ed140f68ff409c216b62e212c38a24d9f43"
     }
   ],
   "1064": [
     {
       "home": "Salt Air",
-      "sha256": "bbef85db7df92c6731a781af8c4f39a9c35210fd54cabd46e4db284f0d1d1380"
+      "sha256": "dfff442c28ed5333d21bec38219164afe5d771adc902f5c71908538c4fef4bb6"
     }
   ],
   "1065": [
     {
       "home": "The Orange Garden",
-      "sha256": "7110c0122badd18b92e01c0b9b0bcb2f552af070d2deda85abb7716b752312c9"
+      "sha256": "558255c0ec576afa8048faf5ba59a4bb8bec1f306a9fca69cfeba874bdf6ef0c"
     }
   ],
   "1066": [
     {
       "home": "The Tall House",
-      "sha256": "12c21b99d5f03f5358879c929c829681c441a035c8fbbc47d2de5a78d7a8d958"
+      "sha256": "9b1691d1bf0353a4a8da16f6e20f5b6b5b4c05141736de8db35b4ca145abc656"
     }
   ],
   "1067": [
     {
       "home": "High Street Roof Garden",
-      "sha256": "72c8fe692ea962edc47565afc596ab31dcd683ddc0e5431a38e734bba36931a4"
+      "sha256": "7ae6a1ffa0f2d1c8b24dc53a51c161e0b7b91ddfeac4bf8ddadea857827b0b16"
     }
   ],
   "1068": [
     {
       "home": "Pine Court",
-      "sha256": "c3ac2aae9b3834bdde91fe5bfaf90499ca962e6cad0a755d11819e07d6b64dcd"
+      "sha256": "1fae5e8347ba5a8a8490163dee15ae3d4cbb02d96130adbee71144267ff3d99d"
     }
   ],
   "1069": [
@@ -504,7 +800,7 @@
   "1070": [
     {
       "home": "Palazzo Azul",
-      "sha256": "ffd7f0fdf2b8a6fc7d208f316396e38c54f9a32938b945763afcf3cfafcebe8e"
+      "sha256": "18a9ada60841c62115b3121c34c31f6697b84f8661226d956c8c6ac196bdca0c"
     }
   ],
   "1071": [
@@ -516,43 +812,43 @@
   "1072": [
     {
       "home": "Canyon House",
-      "sha256": "4b3748f642f6e9445642302921931f707682d38bd22865401d3e9cbfef78db0f"
+      "sha256": "c1059f83048d26f75630d2bc68142fa21fcef4057d8dde360c711afd8f59299c"
     }
   ],
   "1073": [
     {
       "home": "Mill Loft",
-      "sha256": "08c8efbd35eff370889250dfe3591c41f14aadd45f1bce2ee3d056fcb761d8ed"
+      "sha256": "f4142546daac722a8c8caf20386d8dc5104c80131f2e6a44387fd7b1e62411aa"
     }
   ],
   "1074": [
     {
       "home": "The Landing",
-      "sha256": "c06f68bf635bfe887b2de8b94719fb29054c3c48323f2db7f09f3b63ae03c372"
+      "sha256": "73fa3ae9519c243798b69f486e1d65f8468826351dd291a955c96b694429e450"
     }
   ],
   "1075": [
     {
       "home": "Coral Court",
-      "sha256": "ae06db7c4d8449913f1a98c9bf2fad8dd3dfe5cf35165e9c7dc27e39d5381cd1"
+      "sha256": "f34451ffbdfafa67cb9fc84d817c1a02e75b92464e14790ced13bece94134d4d"
     }
   ],
   "1076": [
     {
       "home": "Blue Door Kitchen",
-      "sha256": "43ee47be66bc8f66e16e80d3d32f75dc76d2f881a7ade080fbc01051a5577570"
+      "sha256": "f67a4a3a8c4b7cb9a0d0f41935c26ee23d6ec25776b187cd0bec0ccb69bae48c"
     }
   ],
   "1077": [
     {
       "home": "Tangerine Court",
-      "sha256": "a1450de4e44445b3649f7eeba081504b6972eeeb6a2632952a2f04151a6c3a27"
+      "sha256": "346cb01baca53c8de41599ab69d86abc4b1373570c9381852cbbb395354b67e6"
     }
   ],
   "1078": [
     {
       "home": "Lantern House",
-      "sha256": "78a777738a898676c30f965e4029bcb312e400e8decb3b7688b98bd25743e38e"
+      "sha256": "e6064b4341038cc640933d2786bd64d16cbfde80d8aafde42e20631cfa8d46e9"
     }
   ],
   "1079": [
@@ -576,37 +872,37 @@
   "1082": [
     {
       "home": "Blue Hour Court",
-      "sha256": "830f894b3ace33ff70489dabb8999f9e8df69b310f2cfe3ab9cd9d6584f4f1fa"
+      "sha256": "812cb8d6761ee2b8522531e432f331ac5827c6677b7fa8e9851a9dbb056dfc67"
     }
   ],
   "1083": [
     {
       "home": "Saffron Lane",
-      "sha256": "ef5735deca359279de825fffa120787648d8e5574d4281d8cef2e39759766d6d"
+      "sha256": "c9478c3f021642b6ef16e05a0b24501296cf078920694346a55dfbcdf00ef6c1"
     }
   ],
   "1084": [
     {
       "home": "The Laundry Landing",
-      "sha256": "894b40ca0fd055648da3e6499f60322d1f53e102e441744e242d3962fd73ee05"
+      "sha256": "c61e25afd0ee65d623df25ac9ff9ecead418823dc87f395d9760b82e419ca2ff"
     }
   ],
   "1085": [
     {
       "home": "The Other Side",
-      "sha256": "4e6c99a2960141d21ec93f84fecc1702d3d45a85e5dfbf337f939c4b3c3af1c9"
+      "sha256": "f431db5e575c0e0bda90ae04b6b57b1ef57d8aea8d94779010bd8a4769f0dbca"
     }
   ],
   "1086": [
     {
       "home": "Pine Hollow",
-      "sha256": "75ae2c5ee7101f4b4cc81ba3cb155bd6d399bcc495341a1fde5c888495c637d3"
+      "sha256": "4004b5bbe880385c17dca01bffa8236ffe4121a9a6647b141524c4f71a070ba8"
     }
   ],
   "1087": [
     {
       "home": "Camp Juniper",
-      "sha256": "3eb21d93c9f48b6ee64c3963cba2a6714d65cbe5ad1e97eba8d3b71cef8ac5f9"
+      "sha256": "b9661809e774678aed473e25033816d59c8cf42949d8f89cc79b20f85a8abbfd"
     }
   ],
   "1088": [
@@ -618,11 +914,11 @@
   "1089": [
     {
       "home": "Lumen Court",
-      "sha256": "488b0af5dd703a92f07452e969210e76e375418bac25c24bbc6cb7d83656ff9e"
+      "sha256": "1e24effa0c57b9e044338e60427fcad41a1ac862e703e4627e7a7d39627f3666"
     },
     {
       "home": "Clean tour",
-      "sha256": "0db0bb55a566dbe346870a219198e0588be9b7390626a45ec01b10913b7120c5",
+      "sha256": "31f358cdb445fb89bd2af9393d55e37755794c812abac72b603e7c6afdf56231",
       "clean": true
     }
   ],
@@ -662,40 +958,40 @@
   "1093": [
     {
       "home": "Pear Tree House",
-      "sha256": "8d75a32ee622d6eb10a2a9fd1d5bf4aa5601ade5b2e7faccb4ad9f78744c14ed"
+      "sha256": "6f7b0d4c298056182f16938748a8c6ba52479ab56117dff32ca7e9bc626c4c2f"
     },
     {
       "home": "Clean tour",
-      "sha256": "85e2130a5c59432de6ab779c500fd0db5886af8e923204cdeb877a45a08d4fbb",
+      "sha256": "386526faaf453993b226f2c456296128020e9c4eeed8da416534a9fa39fd90e4",
       "clean": true
     }
   ],
   "1094": [
     {
       "home": "Pine Sound",
-      "sha256": "82fb4ea47b7f2487251642956d14feee8d2a705392ab7d0b2be81c107332fa11"
+      "sha256": "0a650812f1b210678115fd89438d1dee4966bc3c6519cf6ccfc53ee6626ab95c"
     },
     {
       "home": "Clean tour",
-      "sha256": "1d22ec99e57d24ab92e6fd903d08f657a8365e100b984fe27cb880ff06d07bae",
+      "sha256": "2fb8861a36a049d1d8677ecbe4fcee97bbc167cfb74bf91e523515efca16724e",
       "clean": true
     }
   ],
   "1095": [
     {
       "home": "Illustrated exterior",
-      "sha256": "56667dc893f548c6d4798e29fc041ed5bd8bf5b61b9163baca79b16a5647b035"
+      "sha256": "2b6c73c61de36557d479a58f8c924c5f8db01c50a5327aebf50f2e9e0c076c68"
     },
     {
       "home": "Clean tour",
-      "sha256": "4d8a782db8443866a85ae8e0097ce31d881aeb11cbf95cc9944be31ea3d8f2da",
+      "sha256": "25e71f2dc7006a4d4e7751f6da7f8e5b856e57d7d22789ecd44d4136ad14aa77",
       "clean": true
     }
   ],
   "1096": [
     {
       "home": "Sunset Bluffs",
-      "sha256": "4316f5bfcd90f82c9b3b7041bfc2c0342a7d23333af57f7722379be3795dbcf2"
+      "sha256": "fb06202fe54242cba23e56e6876ac31afe6224643ce6b25b06b81e9d6e565de8"
     },
     {
       "home": "Clean tour",
@@ -706,11 +1002,11 @@
   "1097": [
     {
       "home": "Scout’s First Day",
-      "sha256": "3c491a98460bbe7b971ec0a7071360f880cf4c05c01c05120e8b9cb66048802e"
+      "sha256": "8e365c4e2de526cf39400b35d81ae13643bf0819fcef8e552557c224bb56b551"
     },
     {
       "home": "Clean tour",
-      "sha256": "2b24c9dd9928c575261c76b0b469ebcd2ecff87dddb7484f977cab3cf8d61e0b",
+      "sha256": "5a01c03c32df752157645ced4a0418adc893ed3a74725f3d910a68fbd369d5c4",
       "clean": true
     }
   ],
@@ -728,31 +1024,51 @@
   "1099": [
     {
       "home": "Red Door Bungalow",
-      "sha256": "67aca58040813141ef0c206a57dbde48f38e32602b30fb1ab93b30b7b16e1bf4"
+      "sha256": "589e36128142138e2cdf96f9d617918d522ff12ea0faf9c1086dddb5a00a7230"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "a3978065c149457b3648ee0e96a8f91f1cf586d01a3d96acec74f74ae2d6fd00"
     }
   ],
   "1100": [
     {
       "home": "Pine Cabin",
-      "sha256": "8845dc32cab3dd3b2a9ea3efcbedfdf7ef4d75aa3f5f2e7a049fda52487d85bd"
+      "sha256": "d5769dc57b40448c1187d017155028de4be6407f41acb01fec9ae1485ba933da"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "f7341abe278a9ca203a3279f3e00614c4e9bcf620996e690ebe6cdd768d28af6"
     }
   ],
   "1101": [
     {
       "home": "Citrus Court",
-      "sha256": "71b8eafc01e882a8e8a58ec7807ba7193cff56c5db6c58217fdc6d901b36e2ed"
+      "sha256": "82c574a4af6c5724146ff60e7752e80d7d70ae598af0d615efe54232f574eb9c"
     }
   ],
   "1102": [
     {
       "home": "Forest Halt",
-      "sha256": "f3e4ac56430e6588a2dea6457ab79f370e3139baac7a01e2f57c3fd553a37744"
+      "sha256": "cdf307eb8f5916238eb61965380ca14e314f154e8bb3b58354a92807efb37bcf"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "3600b11990d16fdb342f504d0d911f34ef116ded0b3bc51eeb6a005e1a5b3742"
     }
   ],
   "1103": [
     {
       "home": "Birthday Kitchen",
-      "sha256": "e64ae4d26c14b7ec1cfdaae1ec83aff5abec979bceef42f9bc6b9410af7ab62b"
+      "sha256": "75b8e0fa0a0945a099c1a8eefd673f0a193a2e9dd56a56f5c8ec75dfcb851582"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "72b5a40f81e13b5ce535724421aab43dfb87c78c53e61af5b9368ffb8a650fcf"
     }
   ],
   "1104": [
@@ -764,43 +1080,73 @@
   "1105": [
     {
       "home": "Orchard House",
-      "sha256": "4325581d717c121913076fd2e3e6b92dc0fcf33b7a12cec48624f3cd40f4fe2f"
+      "sha256": "39a3dc648c89144f70b10abcc9b379959902e26c72d46197da9da07ff9b07b40"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "58482f11a8d79eac314c611f90e0254f9634ecbffb635f3b6022609a7811b321"
     }
   ],
   "1106": [
     {
       "home": "Maple Cottage",
-      "sha256": "307921f74b2ebfea6870f9209d97ce9a1301d36b30ad9f1afc45148ac81e57fe"
+      "sha256": "c67eb62bb9d45b322f834594d244e88ba8de070be0497033dd2be6e900f08a97"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "3e67dcdeae38a7dc8d39d0b0ee8572394b4bde750263a8e28aeb941c171e968d"
     }
   ],
   "1107": [
     {
       "home": "Palm Villa",
-      "sha256": "32fcc74419bb256a46e61c48d90b12f5a87f441a958d07fdf2fbcaf7946b9b92"
+      "sha256": "01c717c3039683a260922124ad715f40f0b9635a5f26dabdcb921bc62734530b"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "9cc1b3ad5a79ca99586374485dc3e2a9a043154ee5e9ea0dd1fcac44a2a3e3c9"
     }
   ],
   "1108": [
     {
       "home": "Orchard Rise",
-      "sha256": "02715b5655dfe1159c50a3b5492ef48986948fb25d3048285adae58b74e1d1ba"
+      "sha256": "398c90a2d8dc2edb065feca0869723317799239aa3a1fdf2449c9ed0bb8aafa6"
     }
   ],
   "1109": [
     {
       "home": "Coral Court",
-      "sha256": "d948824072ae7da7e3208b43b9d1731201d9d2a6093510630073a38e2e4b440d"
+      "sha256": "6f48b0dbe27f86a6391aedfd5c7cbb2a4283ac116bf21d3dcecebbea1f81392e"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "82e09b1ecaa673b6a36c5fb694968aea47f9f10caa6278d02396d89933340384"
     }
   ],
   "1110": [
     {
       "home": "Cedar Coast",
-      "sha256": "bdd831e7773c7486029d782957dd27544679e411577f1dc55114887c0b9732e3"
+      "sha256": "72aafedbfcf48fbf280cd5cf559bc229f9814daf909966360c19b00708e33ab1"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "c132a1e53c05d0ac317b90ce4d2a593b4b088eb2456ae6e5176c35c23be99183"
     }
   ],
   "1111": [
     {
       "home": "Cedar Coast",
-      "sha256": "86dfee1ae366b292d677d368b5880ecc122a403d307a02b1511bfc65c02d6ccf"
+      "sha256": "e5641df951876bf5641b4e2cece31c7a71944ae7231df135461cd0fbd9466893"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "5d88603279a7ce06e0497dcb90e918ba89dc49c2ba79d9d549afa90209581093"
     }
   ],
   "1112": [
@@ -818,19 +1164,34 @@
   "1114": [
     {
       "home": "Coral Court",
-      "sha256": "6a1b3258a70585420fae7003b100c497986d5852d3de5cd5f9fffd573eca0734"
+      "sha256": "a75c100704d521d05a9a00a576801984eaac8542a6f84ff05b3974b10af8acfe"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "209a37ef6b46b5a4c68faceb795eff53d42c34b13adcc2b644a9b297e49a97b6"
     }
   ],
   "1115": [
     {
       "home": "Orchard House",
-      "sha256": "93d9e1711d81570eb2b80b6ea0c020238dbbf7b7e9cbce5794c5ec3bbe233533"
+      "sha256": "2f266502dfaa5ea50d1ef21ef7266ad1a9dbc71b36e7f8ab1f0e609b5143899b"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "780e380d31f1e7433c63db3682a79c000556372e626a6a957bc6b907887ccbb4"
     }
   ],
   "1116": [
     {
       "home": "Cedar Coast",
-      "sha256": "b6627f28c23a5a7e1b3eba7626a3daa63b099cfb3fa3311737db159f5a7643e9"
+      "sha256": "f821b00e2771d57f2131221e7793d960c142dad08800663b9fb4b70d75354ebf"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "6dfac12d35bd5ec1c0b3d0426f39fcdb68f11707bf1430c3a3f91bc374b99a69"
     }
   ],
   "1117": [
@@ -842,7 +1203,12 @@
   "1118": [
     {
       "home": "Lakeside Cottage",
-      "sha256": "832c055beea556c4fb99268bf703b8737a8a1f8398bf15b17e007e28d21cab04"
+      "sha256": "80adedad9228d1bf7425602ed2fb1907b265ca7b396a966fd06144e37ae17a7e"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "7fd29a5ec2f97e41814a1a61958ab6b831b5381b53ecce18cc4a42097879d0dd"
     }
   ],
   "1119": [
@@ -854,7 +1220,12 @@
   "1120": [
     {
       "home": "Cedar Coast",
-      "sha256": "5fe075bb5a6e947bdc18b2e292b2d73692552803f3c38c593fe59879b42117d8"
+      "sha256": "ca09c02dfd505441fa4750cbfaa6ce05e3992d788c1b677efac0dffe9f57e2ab"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "f1f63e1bc5156dafbfb61f53e3cd2c07afb6ee6118856be1fa7a40ae8acf8c3c"
     }
   ],
   "1121": [
@@ -872,29 +1243,44 @@
   "1123": [
     {
       "home": "Orange Grove",
-      "sha256": "b08b6d6b79811a3aa559d71a30635298ef20f8afab8c24bc3b0c68dadab43d48"
+      "sha256": "d2023af6c30b56318ff91306b8dc75de85e8d9aedeb827a9537470d11f8132ed"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "b8aba78bd2113b145fdbd3eeec93deaba989a4103cb5806993aec69f76ce9c87"
     }
   ],
   "1124": [
     {
       "home": "Red Door Bungalow",
-      "sha256": "b77ed92e55a5753f44eff39525019cbe43c4a439587359d2265317181a5396ac"
+      "sha256": "5343b0a30a9d5cea84de96b85bbfa1a8455030f6f689b04015dcb8f15eea8420"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "70b89931a03941da56a80eddd3d4ebb21ab806a9c7324917778ff1eb1a83c77d"
     }
   ],
   "1125": [
     {
       "home": "Palm Garden",
-      "sha256": "88494c579e243b378b0929b05348a7f953056d0ec4f2d75fcdc1be70a0a6f499"
+      "sha256": "ff14455870186fe71a9141529f19bee2a9883daad6d40a13b0d435eea942d829"
+    },
+    {
+      "home": "Clean tour",
+      "clean": true,
+      "sha256": "314a7a44d7dde4eb8487d3f2e856853e14d825442cf7276169cddf341e636a47"
     }
   ],
   "1126": [
     {
       "home": "A Line Through Home",
-      "sha256": "24093990903b717c0a653660f2af18c5da421907e4f6d8cbcc5b0d719e7f8146"
+      "sha256": "e50604c47c8f99e9c6f23e3ca667a35d8ca8d3b340877e7cdbb19e03797344b1"
     },
     {
       "home": "Clean tour",
-      "sha256": "5715303b363298b8cc7282c7a1f702639815714e67eaef000acc6672011160e7",
+      "sha256": "25c43dfb55173924c31d524945bf57af705c357d80ac50254db7a1f355344080",
       "clean": true
     }
   ],
@@ -934,7 +1320,7 @@
   "1130": [
     {
       "home": "The Hidden Storey",
-      "sha256": "f8cd00993d3092169ad5e8bd7cc1c7c06e3bc72ab0beaee944f6844ce963d5d2"
+      "sha256": "7215dd0abfe278b70f8420b33a70b2180fe7f59eb291fe67889edb0f7aa44e7b"
     },
     {
       "home": "Clean tour",
@@ -978,7 +1364,7 @@
   "1134": [
     {
       "home": "The Lake Approach",
-      "sha256": "3602ece21f7cf7ce8426a9179ce7a5b75eca3c18cb94addc3c30719f3693958a"
+      "sha256": "f973e7ff4c4023fc9b1734ff633dec9319a28768042304143ae1304593decbd7"
     },
     {
       "home": "Clean tour",
@@ -1011,7 +1397,7 @@
   "1137": [
     {
       "home": "The Other Front Door",
-      "sha256": "c646b1c39d35f00ba5da81db958cd13efa5755ec10275602fc592381d45a067d"
+      "sha256": "e5ea24845a6797603c4a790a4757993bfb25196cd65a458dbcea39e94381b27e"
     },
     {
       "home": "Clean tour",
@@ -1033,22 +1419,22 @@
   "1139": [
     {
       "home": "Your Best Guess",
-      "sha256": "dc69018074a0e7b0f06cf9aaa4ac3ec1f8283d3db7bdc571b3e03cba3db15993"
+      "sha256": "f7d2d56c3cb22345feacfa124eda833f10c7b8776ee4c6adf3d82b8575f01d6d"
     },
     {
       "home": "Clean tour",
-      "sha256": "9bc9f010ce317205df00cc244d78c4f87d556ac09abf36b33eef89a4ae6ab202",
+      "sha256": "b7466bc61f647cd95acdc5661cfa0c5ed166cf144b2cb818a141697f7dfd589a",
       "clean": true
     }
   ],
   "1140": [
     {
       "home": "Three Doors Down",
-      "sha256": "6012d50d437a5160b3ac300569ef45f9e3884e05e87d3101e1eeb5827334618e"
+      "sha256": "afe173788e570dd66fc4b71c3c8a5cb058ad0c4b4a43b4523b82600b165889f7"
     },
     {
       "home": "Clean tour",
-      "sha256": "4e660aab60ca4d8ea032652134e05527103dd0999a3d7745ef205127b3a4a411",
+      "sha256": "5589b0aa0583354366a7b0ac25af35cb3f694639c9a6d593d70d305970251c33",
       "clean": true
     }
   ],
@@ -1066,18 +1452,18 @@
   "1142": [
     {
       "home": "Room at the Table",
-      "sha256": "b1ff5766b71a98f2918dddda6eaef71fc1d47863569e8612cdf23715216ad3b2"
+      "sha256": "e9fee477a5f990bd53b56f1c91b7594dab75e84561989e22a28424737f064263"
     },
     {
       "home": "Clean tour",
-      "sha256": "15a0f90d61fc828f9dd50373d9794717b34bcd0ab081c6525e6e1f5e84cd2b89",
+      "sha256": "b36cc6e572bede4e00391630f7f3cc52904f39dd9f4385dfa443fd0f0fd834e0",
       "clean": true
     }
   ],
   "1143": [
     {
       "home": "The Garden Bend",
-      "sha256": "968e233d83ba622eea1d1ad380cd7b247a8e0d11f4c654c43176d4f47a07e0d3"
+      "sha256": "9bafc818dc82957823725b8b69b63e563be1c437158f2ddb46c65a019b2d6e10"
     },
     {
       "home": "Clean tour",
@@ -1099,18 +1485,18 @@
   "1145": [
     {
       "home": "Ground Floor Breakfast",
-      "sha256": "ec6c87af06ce2bef9a11b322d421661c09aa81097312819fd86f3ae81f3f9b37"
+      "sha256": "49244cbdc9032ce1496ec7870b4d2e19b507fd73ede4d4a8cb20b58ef06a61e6"
     },
     {
       "home": "Clean tour",
-      "sha256": "1a941924c5631441edb8965e2e84bfea0d73aea62706a12e5044733262abaf0f",
+      "sha256": "aa12e7fd0a8174ca16fe6282c778d8fd674e149e5b4a905292e38ff37a719fcd",
       "clean": true
     }
   ],
   "1146": [
     {
       "home": "Pantry Lane",
-      "sha256": "30517a2de66ba7381ff903aa865fd1420abd330295607094461c8cea8dea6718"
+      "sha256": "51daf2dcc6f438760677dbd942faf59222c349f48a21052af9b1752d872e4aa2"
     },
     {
       "home": "Clean tour",
@@ -1154,22 +1540,22 @@
   "1150": [
     {
       "home": "Spring Under Glass",
-      "sha256": "11433ca11a8559df49ce6db286be11e68d58fa3813fa3d5f83c14f66ccfd3880"
+      "sha256": "7e10c11459d3e81d7046e8e736c3b6f4d65c7e49bd8d64eee63fa8a2f58ad53d"
     },
     {
       "home": "Clean tour",
-      "sha256": "67e258697d7e763337ebc7007b217328c6b8f07660570c92140a9cfd0ef8dd29",
+      "sha256": "85820827fb3958a054b8ab0e78e66f22b57c7210f52fbf5c14d6f18ea38eb787",
       "clean": true
     }
   ],
   "1151": [
     {
       "home": "Dinner on the Lawn",
-      "sha256": "1aeca553245aae3c037d5f1134365c1f4d8a2ff2c17b85378a35d34728239793"
+      "sha256": "82f4c07788fc16e25b06ad2d36e0cdf3ed86dea9c353814b6eb83631f917088c"
     },
     {
       "home": "Clean tour",
-      "sha256": "fc559c887ebf5b29c7aacf10c6adcd18d1caffc73145206c70bd347e2b4cba1f",
+      "sha256": "91fe348b0048eeea0431c30c4fd3e295465a75afa36e81bcd684da92a6469f15",
       "clean": true
     }
   ],
@@ -1198,7 +1584,7 @@
   "1154": [
     {
       "home": "Behind the Green Door",
-      "sha256": "bcd8586fd0f626769c955dfa6802cb148655858a8d1bf88a6e865b4dbe59a153"
+      "sha256": "650b0cabd9cca32a60c6a28eeba1e59756435fb214075ce9530786ead14ec06d"
     },
     {
       "home": "Clean tour",
@@ -1209,7 +1595,7 @@
   "1155": [
     {
       "home": "Follow the Lanterns",
-      "sha256": "f596dc1bb1958ec1dbfe57eb13f7ee6d6ce886984553b69159e9b27585cfab56"
+      "sha256": "2b1c997868a6c6da21ede7a090590a622402a10d0b4aeb96ff346e0503784363"
     },
     {
       "home": "Clean tour",
@@ -1231,22 +1617,22 @@
   "1157": [
     {
       "home": "Weather study",
-      "sha256": "288416e2071fa8689ec20398e43b853e0bc5a7a2ef6b89a324b721541a8688da"
+      "sha256": "a94fd62f0b19fbe7c4fc6e3f789e2b470091c6be5e8f8ace9d627032567ca2e1"
     },
     {
       "home": "Clean tour",
-      "sha256": "430731cdbe423117cb17064ce9bb8633eafe3faaaa6ee03a0f90006eda7d0861",
+      "sha256": "b9e729c74e422bab1463695801c2904aa584a8a4ed33b2568b2b945d43e1c71c",
       "clean": true
     }
   ],
   "1158": [
     {
       "home": "A Table for Six",
-      "sha256": "9eb86a73ce65226cb201cde4ab359acb5e3476821c2b94829deeb685f299c2b0"
+      "sha256": "f4883dab909a77d775ba235c503c295ab575bf8e76dce7fa694ecabff3ac12f7"
     },
     {
       "home": "Clean tour",
-      "sha256": "d986fdeaa2c54570885c1f64d7bf1fc670f79c9affd1faf194101f6f6d96813f",
+      "sha256": "b8e27144bb8a4be588440eb45fc998dda19ed45962eab9455bf2ba8a48d80fd4",
       "clean": true
     }
   ],
@@ -1264,29 +1650,29 @@
   "1160": [
     {
       "home": "Above the Lavender",
-      "sha256": "f5241b9a881cab9fe83869bde229ff0e305535da885e993e22d629ac152e4859"
+      "sha256": "56ee0e758b6a5d8d9b014c2e3b3f7713e05aa68292a565885ef9d106ec5e62cc"
     },
     {
       "home": "Clean tour",
-      "sha256": "8ad0c3ebb1afa1fd8f984dd21b7b33b35a9bdd77ca6b47e174ed5056396b453a",
+      "sha256": "8fb01f4defeb9babb632cb926b2fb2204876f81ed1ad04771c92d4d61d8d2fb5",
       "clean": true
     }
   ],
   "1161": [
     {
       "home": "The Library Turn",
-      "sha256": "94447c16a52403f9be5c63ba5aea9ca137cc5237bbfde1460e7ad2b9b3a17b67"
+      "sha256": "9680776e63939f1a083400cfa763077fc0725f3ae625afb627f66c85bece4d4c"
     },
     {
       "home": "Clean tour",
-      "sha256": "16208540f5d8765a882205de6cab6b70bffe1211433fcd50ba298ec95cc81223",
+      "sha256": "41aeaf780c2d402e1a9517a3f380e47412a6ad6144888ae6fb548e6cd8994f92",
       "clean": true
     }
   ],
   "1162": [
     {
       "home": "The Lit Window",
-      "sha256": "571c710298ff18ed70af6bff58a396acc722181134e286f230e893df123532ff"
+      "sha256": "bffa802091cd21851e2900ea39ac0a526668cde9a3b77ca31f5982b49db2ad4f"
     },
     {
       "home": "Clean tour",
@@ -1308,11 +1694,11 @@
   "1164": [
     {
       "home": "White Porch Circuit",
-      "sha256": "476c573d83638fce1af887bf842332d23d2576eea046e3e2dbf98a8a19b115a2"
+      "sha256": "0a82a88eff0bf3a6a3b7fa4b5d9b2ba6a7abbe3abb03f1cb95ae2216c5ec170e"
     },
     {
       "home": "Clean tour",
-      "sha256": "7a03f5586dc1015d50c44faec352b2f01396e373635d8c1317e998caf23c44f2",
+      "sha256": "6000858eed6b4a95ee2dd65c55167bc1e6bc50703f72eab317908ff3a199164c",
       "clean": true
     }
   ],
@@ -1341,7 +1727,7 @@
   "1167": [
     {
       "home": "Round the Corner",
-      "sha256": "816aabd4eb28037c2afa20358b365c9e20446f867970ce1c549354bda6010afa"
+      "sha256": "fff8584d0d0ad50a79de2236cf9a16355157c80e66ce8625fc250368342031eb"
     },
     {
       "home": "Clean tour",
@@ -1363,11 +1749,11 @@
   "1169": [
     {
       "home": "The Lemon Tree",
-      "sha256": "b542c3f93280f3ea408633f1506f409181c9dab95aa0563349a81014d6de984c"
+      "sha256": "a099bf3c8296d76b0b524ca416e15f2c32793978f1d3f8a7f744ae6bafab2d76"
     },
     {
       "home": "Clean tour",
-      "sha256": "573bff3b2f98bbb14e1a0630d7370e9872566ae6eaa0a2ef9b495d65cd5c9a01",
+      "sha256": "acf7f5887e0984729382fdfea546cf434f9d6f9d6dd9887aa927dee82ca27d15",
       "clean": true
     }
   ],
@@ -1396,22 +1782,22 @@
   "1172": [
     {
       "home": "Just One Chapter",
-      "sha256": "d28bf257c5200c1cad5ad679484a0563194e5ab79b6f6cbd59ddd98a0fbb4158"
+      "sha256": "88ad1d009aeb02151071408b9b03137705ca30d8f9f4b9b3fcbba99c4e00caa2"
     },
     {
       "home": "Clean tour",
-      "sha256": "b3aec33dae74ae0bbe249ff4a8ab9c59ccd2e18524df665f87cdfcedd1eee23c",
+      "sha256": "536d723976b8c477a0f54ba924004c5e56322d772684a362fd4d886000bbfaaf",
       "clean": true
     }
   ],
   "1173": [
     {
       "home": "Still Warm",
-      "sha256": "e38a8e565de8b13f20489829f35e52f5587f758aa95232d59b96cba7d256ac5b"
+      "sha256": "63c766ce12a8b07152640c4038cfee7bc8f1855973b0b099e472b7227fbe7ce1"
     },
     {
       "home": "Clean tour",
-      "sha256": "f8277c0111009da78bd1795164503ff00cb4cd43d352aefa3869d996bc91de3b",
+      "sha256": "e4eadca93602031d1bcab78ffc0337b3b114975886c93b359c5f90ace010c622",
       "clean": true
     }
   ],
@@ -1429,44 +1815,44 @@
   "1175": [
     {
       "home": "Oak Above Us",
-      "sha256": "81bef7dd840afca0c3435b21d765169bf420027eeedde1018043a6fac5d9f650"
+      "sha256": "7c1dab1a5dcdcbd08fc4ab27cdcb0efa05586188e44b7329260b0f4b64cb27d8"
     },
     {
       "home": "Clean tour",
-      "sha256": "9b640308cefb59a6c4d44b80af70445d5dab70098d39fcaef746e49c22dce091",
+      "sha256": "36882b9b1e6fc5f9bd9acc51a96803d3b68f2d21b693de2ff47600c443876419",
       "clean": true
     }
   ],
   "1176": [
     {
       "home": "Afternoon Brass",
-      "sha256": "eee672f8a44bce0fd214a826e5b34086dc2ce6d634622856bf3aea6cdd75fb96"
+      "sha256": "4e53ba1fa917993360295bcdd81b4ae05985192e6d6ffced25e2375dcf9b8d06"
     },
     {
       "home": "Clean tour",
-      "sha256": "5c43c66518289af8969291ac08484732489ba7f1af1bfd2d5ded7f9bd2389102",
+      "sha256": "02026d5ff49d3934e830f295b48215508b401acb3ae713e702c6889cb75dd345",
       "clean": true
     }
   ],
   "1177": [
     {
       "home": "The Cushion Clue",
-      "sha256": "2f93aa5c92f715d409c133ac4671aa08398b87bc81ddc546058a7e43f39e11da"
+      "sha256": "ea330767376acf0b2d782853da67214f1d87ee72f63a6bde36292b8fedf62395"
     },
     {
       "home": "Clean tour",
-      "sha256": "44d9f79f0d2eff341851e796bbeaef3c42484a8b650ef08c2d8747373c581eae",
+      "sha256": "598fe096431a798e5d91deb6b1336ac09ff8a4d47eb2af4552c4d20f1c386377",
       "clean": true
     }
   ],
   "1178": [
     {
       "home": "Juniper Porch",
-      "sha256": "f492b87712e3a68aa3d7a2ecf310a9f18c9b4cac376cfdb7d211b93c3475669e"
+      "sha256": "f1e2072780d09a257b0c34c80ff9d60b878c591d151958f69ce5c61ba7759aa2"
     },
     {
       "home": "Clean tour",
-      "sha256": "3174d26f5673ea62e040acabb36c1f891478c9f95506ff01ba9303d1d0fb6124",
+      "sha256": "098085c329e4c9cb7e38b0d67ddc1c5bad0df81e42b0683bd071dc551242f2d1",
       "clean": true
     }
   ],
@@ -1484,11 +1870,11 @@
   "1180": [
     {
       "home": "The Spare Key",
-      "sha256": "c2fbcf141e76079cbc5e849fc675078c864984029088e12b648e4cf2fa879efc"
+      "sha256": "b1257f486f1721a82c394c453ddda90efb857a8f928bb77582a9149f4bf02318"
     },
     {
       "home": "Clean tour",
-      "sha256": "1e162a47bbfd3b27177ffbae77ba9d98d43e6db1e81aaeff3649e8429ae7f755",
+      "sha256": "8d2ec9e22d513b593a182569420b1272ab6fe8019e76cc71dd6a1d1c7a1080b8",
       "clean": true
     }
   ],
@@ -1506,22 +1892,22 @@
   "1182": [
     {
       "home": "Softer Corners",
-      "sha256": "eaa9ab6940b4c4aaefa81edc7365ffbf6aac3b86cd76698a8a66ef6a82f12a2c"
+      "sha256": "0efa3efc5b02b73b7a1e493c08169640a0ff7ada625a468deb940a235744f239"
     },
     {
       "home": "Clean tour",
-      "sha256": "164682a1ebf151e78347a3a1224c35b86b02ccc961b024153909133513366a34",
+      "sha256": "fa269e2d7d366b8852d6040179bff650eecbf00f527f3f15168acd5ffd6fb722",
       "clean": true
     }
   ],
   "1183": [
     {
       "home": "Hearth Court",
-      "sha256": "b34d15572fe2194164e0d0d2176ebc7d7e94989df10e45015a3ca4cf86226343"
+      "sha256": "af42365d8d27795088da95a9a332cb14f6be25572f16029515ea70499c18f2fe"
     },
     {
       "home": "Clean tour",
-      "sha256": "fab534bc95fcd3e29db64042fe99b2059b0dd81ed21c6c10eaddc4176766cb2c",
+      "sha256": "76c301e1108b17b4a44749ae2609e07d6c7877c57795e860baa3ddd7a04c67fe",
       "clean": true
     }
   ],
@@ -1550,11 +1936,11 @@
   "1186": [
     {
       "home": "The Courtyard Walk",
-      "sha256": "94603e6538d1706b79758e6f007fa12937e9dc046f5f7d00fcf399d391ae6d7e"
+      "sha256": "678304521a2e214cabd9b78818d7e9be54394d14b5dd59847ec4f32fe53b1c0c"
     },
     {
       "home": "Clean tour",
-      "sha256": "3a24e7b3d7bf339293092c7120e1b666a9526607345f1839cad7f97865324d16",
+      "sha256": "f124467040c8e6996a82e0a14eeccc4abc4bec7fd008a0671b2d9ff4b4be2c17",
       "clean": true
     }
   ],
@@ -1572,44 +1958,44 @@
   "1188": [
     {
       "home": "The Newel Post",
-      "sha256": "b5c74b015469153c3f136ad2a2e567a9d542016b9a1bcabb475d57c78520a2ef"
+      "sha256": "b025c0dca40cbbaba48ec33221229b47b59102989c4bef6206ebd1dba8128d64"
     },
     {
       "home": "Clean tour",
-      "sha256": "3adfa23b855cdfe8e33e99c385c7fa49f7ccb74d00bf695f8bffd331c9f5dca3",
+      "sha256": "85a37b4475515cff8a7e51464a652166efba65148ac7fc82ab68f4deaa5dab15",
       "clean": true
     }
   ],
   "1189": [
     {
       "home": "Early Riser",
-      "sha256": "5891e7a039905dc1423f7594c3c6a81f2e9eb3adc7784d209818aa56ef843d97"
+      "sha256": "39ccc0879b7cb270680fcb9de3dc1a8a21e4db8fce3fde957ef93e4e8ef414a7"
     },
     {
       "home": "Clean tour",
-      "sha256": "4cc7a8220828da9d9f71ad3ee6b8a294bb8470b1a7ba2dfb172e8077bd3059b7",
+      "sha256": "dc72a1931b81d251ba8faab10619628465c8a829bfe28af8127ad614d2ae8253",
       "clean": true
     }
   ],
   "1190": [
     {
       "home": "Five O’Clock",
-      "sha256": "9bbfb3f0e5fd67321473bb0646d1b26e6efc65b37cdf86d856ec88267725794d"
+      "sha256": "1d06bf4500bddccbc00025205cb2cae78b0513b7da844d20f7ec18932018d440"
     },
     {
       "home": "Clean tour",
-      "sha256": "7524ece25d3068d7d22a9eab4bcbe489a4b040d701eb4f48268520757bbc9ea7",
+      "sha256": "4b26e5a62e2a0130ecb9b57c68a3ce8a57b139ad4d662cd05b7c1836c062af99",
       "clean": true
     }
   ],
   "1191": [
     {
       "home": "Clear Through",
-      "sha256": "153d4cfbf10b50efad886cb4354127d085881967abbdeb40f77deeb9652c5cac"
+      "sha256": "7031fb4b3e0cf0892186b779f43ddf0c357ec4cf4d23471ea922f4c7dcde7beb"
     },
     {
       "home": "Clean tour",
-      "sha256": "be47ed52c48b26e7b6c9a1fbae6145e450711241d22b0363bc0cd152700a027d",
+      "sha256": "113c7e97f4f75a8d4687e90a663c94d2c9cc5834b9400bc3a153e53ca568ab82",
       "clean": true
     }
   ],
@@ -1649,11 +2035,11 @@
   "1195": [
     {
       "home": "The Oak From Above",
-      "sha256": "2ca902ca7b37b1fc568d2eaa4514f5713cbd42c2af8eb7423a1eb2383a7261c8"
+      "sha256": "da74e274d98b8ccec80f3e525a04eb25712cd5226a02bae380696f42323bfa0f"
     },
     {
       "home": "Clean tour",
-      "sha256": "fcbb1508a61fa9427ed02db68ca34433159bf45040e296487edd3fc6467a20dc",
+      "sha256": "5b9130c2d2f54fd1994dce365562febeab2b74f59e86caab72409ce7b981d8fc",
       "clean": true
     }
   ],
@@ -1671,44 +2057,44 @@
   "1197": [
     {
       "home": "The Blue Door",
-      "sha256": "16c8027454b2857f00d874db696f655258278d3acae10e56dfe30de88021fa3b"
+      "sha256": "fb72a8e1be901da870fba14a8563bf78591f95a7506e240619ee514adc3f9f75"
     },
     {
       "home": "Clean tour",
-      "sha256": "a0e87da4bf7523e0586e6497b386bde1677c2ce16120e5b0c339094d4292fd7b",
+      "sha256": "80d13e459baa628a8651fe6b73f1010f33af5a495791d3cc606faf3114d05a59",
       "clean": true
     }
   ],
   "1198": [
     {
       "home": "The Right Edge",
-      "sha256": "7a08ce36041f899606600cc8db4d6f01c11477cec3eb2ba1526231838e109827"
+      "sha256": "4fd46d72aee84ad5f77e4f131fc14b84e08498f6bb1d1f871e89170d9157516e"
     },
     {
       "home": "Clean tour",
-      "sha256": "45cf38d645f4e3e338851124049d7c1817336d2e06268ca7d83d1873f540ea1d",
+      "sha256": "16e01fba11f95fc42f9735d4a5e20007ffa94727400b00de101a0a0e3058122b",
       "clean": true
     }
   ],
   "1199": [
     {
       "home": "In Step",
-      "sha256": "3d3df15e27d471109938ba9724d883878be17f6e8479d82be2712636bbd946f6"
+      "sha256": "a1601b9b91e8ebc1b9986e4eedf4164bdb92bbe64e1e61ee70299ba53567e5ee"
     },
     {
       "home": "Clean tour",
-      "sha256": "8a3ab831ecd71a807753416434ba3b8f56157744afa43d8962ab264b6c11db35",
+      "sha256": "61df3e9ceba38502b6aeddc38644a7aa8bda3fa541e4b022d4f6f9d2c44ff5d8",
       "clean": true
     }
   ],
   "1200": [
     {
       "home": "Open Sunday",
-      "sha256": "f16ff2d64dcff1e22345d561c8047ac35636c0f522d71c06cce34f795505a13a"
+      "sha256": "b3638f55cf973290f29ae383d2fcd639e706ada7c0ecb947f7cd1fe216e97321"
     },
     {
       "home": "Clean tour",
-      "sha256": "cf3fe89d71273d472d4504c4f188ab7a247ad6ec5f797cbdcdf6c58627a3ba5c",
+      "sha256": "f9ded694786d0fecb62b62451e728eeb53080688684b185de387973edc0ec50d",
       "clean": true
     }
   ]

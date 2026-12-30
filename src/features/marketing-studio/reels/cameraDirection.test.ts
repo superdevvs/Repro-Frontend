@@ -4,7 +4,7 @@ import { allVerticalCards, filmCard, orderTemplateId, previewFilms } from './ver
 it('keeps the sea dolly zoom and the clockwise island orbit in the editable camera cues', () => {
   const sea = filmCard(1035)!.recipe.shots;
   expect(sea[2].motion).toMatch(/backward.*optically zooming in/i);
-  expect(sea[3].motion).toMatch(/sea grows large behind the steady chair/i);
+  expect(sea[3].motion).toMatch(/sea grows large behind the steady pillow/i);
   const brass = filmCard(1176)!.recipe.shots;
   expect(brass.every((shot) => shot.room === 'kitchen')).toBe(true);
   expect(brass.at(-2)?.motion).toMatch(/clockwise/i);
