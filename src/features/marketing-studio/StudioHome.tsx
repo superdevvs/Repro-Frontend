@@ -125,7 +125,7 @@ export function StudioHomePreview() {
       <section className={css.home}>
         <div className={css.row}><h1>Home</h1></div>
         <div className={css.hero}>
-          <div className={css.photo}><img alt="" src="/studio-assets/workflow-twilight.webp" /></div>
+          <div className={css.photo}><img alt="" src="/studio-assets/hero-after.webp" /></div>
           <div className={css.copy}>
             <span>Marketing Studio</span>
             <h2>Explore design ideas</h2>

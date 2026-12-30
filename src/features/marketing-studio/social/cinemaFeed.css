@@ -153,6 +153,10 @@
 .cf-queue {
   pointer-events: auto;
 }
+.cf-feed .cf-name small,
+.cf-feed .cf-item:not(.cf-invite) .cf-print small {
+  color: white;
+}
 .cf-name small,
 .cf-print small {
   display: block;

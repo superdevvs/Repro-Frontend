@@ -108,7 +108,9 @@ export function StudioSwitcher({
           )}
           {(compact || preview) && (
             <Link to={staff || rep ? listingStudioManageHref() : LISTING_STUDIO_CLIENT_PATH + '?tab=billing'}
-              title="Credits and plans" aria-label="Credits and plans"><CreditCard size={17} /></Link>
+              title="Credits and plans" aria-label="Credits and plans">
+              <CreditCard size={17} />{!compact && <span>Credits and plans</span>}
+            </Link>
           )}
           {staff && (
             <Link to={root + '/insights'} aria-label="Insights" title="Insights" aria-current={section === 'insights' ? 'page' : undefined}>

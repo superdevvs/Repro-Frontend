@@ -414,6 +414,9 @@
   box-shadow: inset 0 0 0 3px #0965db;
 }
 @media (max-width: 360px) {
+  .hero .row.previewLinks svg {
+    display: none;
+  }
   .page {
     padding-inline: 13px;
   }

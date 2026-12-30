@@ -111,7 +111,7 @@ export function MobileHomePreview({ children }: { children: ReactNode }) {
         </header>
         <div className={s.hero}>
           <h2>Explore design ideas</h2>
-          <div className={s.row}>
+          <div className={s.row + ' ' + s.previewLinks}>
             <Link to={root + '/social?view=home'}>Social feed <ArrowUpRight size={16} /></Link>
             <Link to={root + '/print'}>Print templates <ArrowUpRight size={16} /></Link>
           </div>
