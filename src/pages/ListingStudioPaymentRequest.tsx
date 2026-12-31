@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { PageLoader } from '@/components/layout/PageLoader';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { studioDate, studioMoney } from '@/components/listing-studio/client/studioPresentation';
@@ -16,7 +17,7 @@ const staleReview = new Set(['review_stale', 'billing_request_expired', 'subscri
 
 export default function ListingStudioPaymentRequest() {
   const { user, isAuthenticated, isLoading, isImpersonating } = useAuth(); const { requestId } = useParams();
-  if (isLoading) return <p role="status" className="p-6">Loading your account…</p>;
+  if (isLoading) return <PageLoader label="Loading your account" />;
   if (!isAuthenticated || !user || user.role !== 'client' || isImpersonating || user.isActive === false) return <div className="space-y-3 p-6"><h1 className="text-2xl font-semibold">Review payment request</h1><p>Sign in to the client account this request was created for. Staff accounts cannot approve payment for a client.</p></div>;
   if (!isStudioPaymentRequestId(requestId)) return <p role="alert" className="p-6">This payment request could not be found.</p>;
   return <PaymentRequestReview key={user.id + ':' + requestId} accountId={String(user.id)} requestId={requestId} />;
@@ -57,7 +58,7 @@ function PaymentRequestReview({ accountId, requestId }: { accountId: string; req
     try { const saved = await listingStudioPaymentRequests.cancel(requestId, studioActionKey(accountId, 'request-cancel:' + requestId)); client.setQueryData(queryKey, { request: saved, review: null }); if (terminal.has(saved.status)) { forgetStudioRequestConfirmation(accountId, requestId); setPending(null); } setCancelOpen(false); await client.invalidateQueries({ queryKey: ['studio-client', accountId] }); }
     catch (failure) { setError(normalizeApiError(failure).message); } finally { lock.current = false; setBusy(false); }
   };
-  if (query.isPending) return <p role="status" className="p-6">Loading your payment request…</p>;
+  if (query.isPending) return <PageLoader label="Loading your payment request" />;
   if (!request || request.client.id !== accountId) return <div role="alert" className="space-y-3 p-6"><h1 className="text-xl font-semibold">Payment request unavailable</h1><p className="text-sm text-muted-foreground">This request could not be loaded for your account. Sign in with the client account it was sent to.</p><Button variant="outline" onClick={refresh}>Try again</Button></div>;
   return <div className="mx-auto max-w-2xl space-y-6 p-4 sm:p-6">
     <header className="space-y-2"><h1 className="text-2xl font-semibold">Review payment request</h1><p className="text-sm text-muted-foreground">Created by {request.actor.name} for {request.client.name} · {request.client.email}</p></header>

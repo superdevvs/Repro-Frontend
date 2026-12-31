@@ -1,6 +1,7 @@
 import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, LogOut } from 'lucide-react';
+import { AppPreloader } from '@/app/AppPreloader';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { EmailVerificationNotice } from '@/components/auth/EmailVerificationNotice';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -30,7 +31,7 @@ export default function MarketingMediaLayout() {
   useLayoutEffect(() => {
     if (main.current) main.current.scrollTop = 0;
   }, [pathname, search]);
-  if (isLoading && isImpersonating) return <p role="status">Opening Studio…</p>;
+  if (isLoading && isImpersonating) return <AppPreloader />;
   if (isImpersonating && !preview) return <Navigate to="/dashboard" replace />;
   return (
     <StudioMediaProvider>
@@ -48,13 +49,7 @@ export default function MarketingMediaLayout() {
         </div>
       )}
       <main ref={main} className={styles.studio} data-preview={preview || undefined} aria-label="Marketing Studio">
-        <Suspense
-          fallback={
-            <p className="p-6 text-sm" role="status">
-              Opening Studio…
-            </p>
-          }
-        >
+        <Suspense fallback={<AppPreloader />}>
           <ErrorBoundary key={preview ? user?.id + ':' + pathname : pathname}>
             <EmailVerificationNotice>
               <StudioRailContext.Provider value={rail}>
@@ -62,7 +57,9 @@ export default function MarketingMediaLayout() {
               </StudioRailContext.Provider>
             </EmailVerificationNotice>
           </ErrorBoundary>
-          {dialog && (
+        </Suspense>
+        {dialog && (
+          <Suspense fallback={null}>
             <ListingDialog
               key={user?.id + search}
               initialTab={tab === 'requests' || tab === 'subscriptions' ? tab : undefined}
@@ -73,8 +70,8 @@ export default function MarketingMediaLayout() {
                 setParams(next, { replace: true });
               }}
             />
-          )}
-        </Suspense>
+          </Suspense>
+        )}
       </main>
     </StudioMediaProvider>
   );

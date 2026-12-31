@@ -4,6 +4,7 @@ import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { preparePublicTourManifest } from '@/components/tourLinks/publicTourManifest';
 import { isPublicTourEntry } from './publicTourEntry';
+import { AppPreloader } from './AppPreloader';
 
 preparePublicTourManifest(window.location.pathname, window.location.search);
 
@@ -18,7 +19,14 @@ const ShootArchiveRedirect = lazy(() => import('@/pages/ShootArchiveRedirect'));
 const NotFound = lazy(() => import('@/pages/NotFound'));
 const DashboardApp = lazy(() => import('../App'));
 
-const Loading = () => <div role="status" className="min-h-screen grid place-items-center text-sm text-muted-foreground">Loading property…</div>;
+function Loading() {
+  // MLS and generic tours keep their neutral presentation during navigation.
+  const path = window.location.pathname;
+  if (/^\/tours?\/(?:video\/|3d\/)?(?:mls|g-mls|generic)(?:\/|$)/i.test(path)) {
+    return <div role="status" className="min-h-screen grid place-items-center text-sm text-muted-foreground">Loading property…</div>;
+  }
+  return <AppPreloader />;
+}
 
 function PublicRoutes({ onExit }: { onExit: () => void }) {
   const location = useLocation();
@@ -53,7 +61,7 @@ export default function PublicTourApp() {
   const [leftPublicRoutes, setLeftPublicRoutes] = useState(false);
   return <Suspense fallback={<Loading />}>
     {leftPublicRoutes ? <DashboardApp /> : <div className="app-root"><div className="app-shell">
-      <TooltipProvider><ErrorBoundary><BrowserRouter>
+      <TooltipProvider><ErrorBoundary><BrowserRouter useTransitions={false}>
         <PublicRoutes onExit={() => setLeftPublicRoutes(true)} />
       </BrowserRouter></ErrorBoundary></TooltipProvider>
     </div></div>}

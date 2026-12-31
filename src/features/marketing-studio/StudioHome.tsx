@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PageLoader } from '@/components/layout/PageLoader';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -544,14 +545,12 @@ export function StudioHome({ scope }: { scope: string }) {
             })}
           </div>
         )}
-        {!visible.length && (
-          <p className="text-sm text-muted-foreground">
-            {projects.isLoading || social.isLoading
-              ? 'Loading your designs…'
-              : search
-                ? 'No matches on this page.'
-                : 'Your saved designs and drafts will appear here.'}
-          </p>
+        {!visible.length && !failed.length && (
+          projects.isLoading || social.isLoading || prints.isLoading
+            ? <PageLoader label="Loading your designs" />
+            : <p className="text-sm text-muted-foreground">
+                {search ? 'No matches on this page.' : 'Your saved designs and drafts will appear here.'}
+              </p>
         )}
         {(page > 1 || hasOlder) && (
           <div className={css.buttons}>

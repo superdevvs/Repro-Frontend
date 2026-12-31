@@ -5,6 +5,7 @@ import { API_BASE_URL } from '@/config/env';
 import { getStoredAuthToken } from '@/utils/authToken';
 import { Play } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
+import { PageLoader } from '@/components/layout/PageLoader';
 import { restrictedVideoProps } from './videoControlRestrictions';
 
 type VideoVariant = 'branded' | 'mls' | 'generic';
@@ -240,6 +241,7 @@ export function PublicVideoPage({ variant }: PublicVideoPageProps) {
   const isIframeEmbed = isEmbeddedPlayerUrl(embedUrl);
 
   if (loading) {
+    if (variant === 'branded') return <PageLoader className="fixed inset-0 bg-background" label="Loading video..." />;
     return (
       <div className="fixed inset-0 flex items-center justify-center bg-background text-foreground">
         <div className="flex flex-col items-center gap-3">

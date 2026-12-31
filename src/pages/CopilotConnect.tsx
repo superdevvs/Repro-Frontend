@@ -1,3 +1,4 @@
+import { PageLoader } from '@/components/layout/PageLoader';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/components/auth';
@@ -50,7 +51,7 @@ export default function CopilotConnect() {
       <CardContent className="space-y-5">
         {isImpersonating && <p role="alert" className="text-destructive">Exit impersonation before connecting your account.</p>}
         {error && <p role="alert" className="text-destructive">{error}</p>}
-        {!consent && !error && <p role="status">Loading connection request…</p>}
+        {!consent && !error && <PageLoader label="Loading connection request" className="min-h-32" />}
         {consent && <><div><p className="font-medium">{consent.account.name}</p><p className="text-sm text-muted-foreground">{consent.account.email}</p></div>
           <div><p className="text-sm font-medium mb-2">Requested by {consent.client_name}</p><ul className="space-y-3">{consent.scopes.map(scope => <li key={scope} className="text-sm">{scopes[scope] || scope}</li>)}</ul></div>
           {!!consent.omitted_scopes?.length && <p className="text-sm text-muted-foreground">Accounting access is unavailable for this account and will be excluded from the connection.</p>}

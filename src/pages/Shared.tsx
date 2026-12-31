@@ -1,3 +1,4 @@
+import { PageLoader } from '@/components/layout/PageLoader';
 import { EmptyState } from '@/components/ui/empty-state';
 import { usePageLoading } from '@/hooks/use-page-loading';
 import { InlineSpinner } from '@/components/ui/inline-spinner';
@@ -71,25 +72,7 @@ const formatRelative = (value?: string | null) => {
 
 const SharedLoadingState = () => (
   <DashboardLayout>
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="space-y-2">
-          <Skeleton className="h-7 w-28 rounded-full" />
-          <Skeleton className="h-10 w-72" />
-          <Skeleton className="h-4 w-[28rem] max-w-full" />
-        </div>
-        <Skeleton className="h-11 w-48 rounded-2xl" />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <Skeleton key={index} className="h-28 rounded-3xl" />
-        ))}
-      </div>
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_360px]">
-        <Skeleton className="h-[420px] rounded-3xl" />
-        <Skeleton className="h-[420px] rounded-3xl" />
-      </div>
-    </div>
+    <PageLoader label="Loading shared accounts" />
   </DashboardLayout>
 );
 

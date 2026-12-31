@@ -1,4 +1,6 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { AppPreloader } from '@/app/AppPreloader';
+import { PageLoader } from '@/components/layout/PageLoader';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useQuery } from '@tanstack/react-query';
 import { PrintGallery } from './PrintGallery';
@@ -116,7 +118,7 @@ export function PrintStudio({
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [paused, storage]);
-  const [status, setStatus] = useState('Loading projects…');
+  const [status, setStatus] = useState('');
   const requested = params.get('tab') || 'Overview';
   const tab =
     requested === 'Brand kit' || printTabs.includes(requested) ? requested : 'Overview';
@@ -150,7 +152,7 @@ export function PrintStudio({
     setEntry({ params, selection, listing: listing.data });
   }, [entry, restoring, recovery, listingId, listing.data, params, selection]);
   const mediaState = restoring ? (
-    <p role="status">Opening selected photos…</p>
+    <PageLoader label="Opening selected photos" />
   ) : recovery ? (
     <div className="ps-recover" role="alert">
       <strong>{recovery.message}</strong>
@@ -170,7 +172,7 @@ export function PrintStudio({
         setParams(route, { replace: true });
       }}>Continue without listing</button>
     </div>
-  ) : listingId && !listing.data ? <p role="status">Loading listing…</p> : null;
+  ) : listingId && !listing.data ? <PageLoader label="Loading listing" /> : null;
   const id = params.get('edit') || project?.project_id || '';
   const setId = (edit: string, currentListing?: string) => {
     const route = new URLSearchParams(params);
@@ -318,7 +320,7 @@ export function PrintStudio({
       <>
         <StudioSwitcher />
         <section className="ps-root">
-          {(!entry && mediaState) || <p role="status">{status}</p>}
+          {(!entry && mediaState) || (status ? <p role="alert">{status}</p> : <AppPreloader />)}
         </section>
       </>
     );

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { PageLoader } from '@/components/layout/PageLoader';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowUpRight,
@@ -311,14 +312,13 @@ export function MobileHome({
                     </Link>
                   ))}
                 </div>
-                {!results.length && !retry && (
+                {!results.length && !retry && loading && <PageLoader label="Loading your projects" />}
+                {!results.length && !retry && !loading && (
                   <div className={s.muted} role="status">
-                    {loading
-                      ? 'Loading your projects…'
-                      : projects && (search.trim() || filter !== 'All' || page > 1)
+                    {projects && (search.trim() || filter !== 'All' || page > 1)
                         ? 'No matching projects on this page.'
                         : 'Your saved designs and drafts will appear here.'}
-                    {!loading && projects && (search.trim() || filter !== 'All' || page > 1) && (
+                    {projects && (search.trim() || filter !== 'All' || page > 1) && (
                       <button
                         className={s.clear}
                         onClick={() => {

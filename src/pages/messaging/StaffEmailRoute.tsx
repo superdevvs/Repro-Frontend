@@ -1,3 +1,4 @@
+import { PageLoader } from '@/components/layout/PageLoader';
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -26,8 +27,8 @@ export function StaffEmailRoute({ children, compose = false }: { children: React
     enabled: !isLoading && Boolean(user?.id) && Number.isInteger(legacyId) && legacyId > 0,
     retry: false, staleTime: 30000, refetchOnWindowFocus: false, refetchOnReconnect: false,
   });
-  if (isLoading) return null;
-  if (lookup.isLoading) return <p role="status" className="p-4 text-sm">Opening support request…</p>;
+  if (isLoading) return <PageLoader label="Loading your account" />;
+  if (lookup.isLoading) return <PageLoader label="Opening support request" />;
   if (lookup.isError) return <div role="alert" className="p-4 text-sm">Could not open this request.<Button variant="outline" className="ml-2" onClick={() => void lookup.refetch()}>Retry</Button></div>;
   if (lookup.data?.support_ticket_id) {
     params.set('ticket', String(lookup.data.support_ticket_id)); params.delete('message'); params.delete('new');

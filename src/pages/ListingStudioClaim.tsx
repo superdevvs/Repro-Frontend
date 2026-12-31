@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PageLoader } from '@/components/layout/PageLoader';
 import { ArrowLeft, CheckCircle2, Download, ImageIcon, Loader2, RefreshCw, Sparkles } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/button';
@@ -102,7 +103,9 @@ function ClaimWorkspace() {
   };
 
   return <div className="space-y-5">
-    {loading && <p role="status" className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />{token && !claimed.current ? 'Saving your photos…' : 'Loading your photos…'}</p>}
+    {loading && (token && !claimed.current
+      ? <p role="status" className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />Saving your photos…</p>
+      : <PageLoader label="Loading your photos…" />)}
     {error && <section role="alert" className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
       <p className="text-sm">{claimMessages[error.code] || error.message}</p>
       {!terminalClaimErrors.has(error.code) && <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>Try again</Button>}

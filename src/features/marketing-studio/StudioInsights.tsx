@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PageLoader } from '@/components/layout/PageLoader';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -228,7 +229,7 @@ export default function StudioInsights({ scope }: { scope: string }) {
           </Button>
         </div>
       </div>
-      {query.isPending && <p role="status" className="my-4">Loading insights…</p>}
+      {query.isPending && <PageLoader label="Loading insights" />}
       {query.isError && <p role="alert" className="my-4 text-sm">Could not refresh insights. <button className="underline" onClick={() => void query.refetch()}>Try again</button></p>}
       <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {metrics.map(({ label, count, hint, Icon }) => (

@@ -16,7 +16,9 @@ describe('Copilot account connection', () => {
       account: { name: 'Client Owner', email: 'owner@example.com' }, scopes: ['repro.read', 'repro.write'], expires_at: '2026-10-09T12:00:00Z' }), { status: 200 }));
     vi.stubGlobal('fetch', fetch);
     render(<MemoryRouter initialEntries={[`/copilot/connect?request_id=${requestId}`]}><CopilotConnect /></MemoryRouter>);
+    expect(screen.getByRole('status', { name: 'Loading connection request' }).querySelector('.page-loading-logo')).toBeInTheDocument();
     expect(await screen.findByText('owner@example.com')).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Loading connection request' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Allow connection' })).toBeEnabled();
     expect(screen.getByText(/confirmed actions may send configured notifications/i)).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -46,6 +48,7 @@ describe('Copilot account connection', () => {
     ] }))).mockResolvedValueOnce(new Response(JSON.stringify({ disconnected: true })));
     vi.stubGlobal('fetch', fetch);
     render(<MemoryRouter><CopilotConnections /></MemoryRouter>);
+    expect(screen.getByRole('status', { name: 'Loading connections' }).querySelector('.page-loading-logo')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Revoke access' }));
     expect(await screen.findByText(/No active connections/)).toBeInTheDocument();
     expect(fetch.mock.calls[1][0]).toContain(requestId);

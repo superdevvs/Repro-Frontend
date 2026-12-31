@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { AppPreloader } from '@/app/AppPreloader';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { canOpenMarketing, isMarketingStaff } from '@/utils/listingStudio';
 import { PrintStudio, PrintStudioPreview } from './PrintStudio';
@@ -26,7 +27,7 @@ export default function MarketingStudio() {
     return <Navigate to="/dashboard" replace />;
   if (pathname.replace(/\/$/, '') === '/marketing-studio/insights') {
     return isMarketingStaff(user.role ?? role) ? (
-      <Suspense fallback={<p role="status">Loading insights…</p>}>
+      <Suspense fallback={<AppPreloader />}>
         <Insights key={user.id} scope={String(user.id)} />
       </Suspense>
     ) : (
@@ -91,15 +92,10 @@ function StudioRoute({ scope, agent }: { scope: string; agent: string }) {
         <Link to="/marketing-studio">Marketing Studio</Link>
       </div>
     );
-  const loading = (
-    <p role="status" className="p-6">
-      Opening editor…
-    </p>
-  );
-  if (projectId && (isLoading || !project)) return loading;
+  if (projectId && (isLoading || !project)) return <AppPreloader />;
   if (format === 'reel' || format === 'book' || format === 'presentation')
     return (
-      <Suspense fallback={loading}>
+      <Suspense fallback={<AppPreloader />}>
         {format === 'reel' ? (
           <Reel {...{ project, onExit }} />
         ) : (

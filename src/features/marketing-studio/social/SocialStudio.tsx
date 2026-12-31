@@ -1,4 +1,6 @@
 import { useIsMobile } from '@/hooks/use-mobile';
+import { AppPreloader } from '@/app/AppPreloader';
+import { PageLoader } from '@/components/layout/PageLoader';
 import { MobileSocialBack } from './SocialMobile';
 import { canOpenMarketing } from '@/utils/listingStudio';
 import { lazy, Suspense, useState } from 'react';
@@ -74,7 +76,7 @@ export function StudioShell({ scope }: { scope: string }) {
   if (params.get('format') === 'vertical-videos' && pathname.replace(/\/$/, '') === root)
     return (
       <div className="sg-video-page">
-        <Suspense fallback={<p role="status">Loading Reels…</p>}>
+        <Suspense fallback={<AppPreloader />}>
           <Videos />
         </Suspense>
       </div>
@@ -114,7 +116,7 @@ function SocialPages({ scope }: { scope: string }) {
         <Route
           path="designs/:id/*"
           element={
-            <Suspense fallback={<p role="status">Opening design…</p>}>
+            <Suspense fallback={<AppPreloader />}>
               <Workspace scope={scope} />
             </Suspense>
           }
@@ -472,7 +474,7 @@ function Home({
             </Link>
           </div>
           {drafts.isLoading ? (
-            <p>Loading designs…</p>
+            <PageLoader label="Loading designs" />
           ) : drafts.error ? (
             <button className="ss-btn" onClick={() => drafts.refetch()}>
               Retry loading designs

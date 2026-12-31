@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { Loader2, History, Images, House, Wallet } from 'lucide-react';
+import { History, Images, House, Wallet } from 'lucide-react';
+import { AppPreloader } from '@/app/AppPreloader';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -28,7 +29,7 @@ const orderIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 export default function ListingStudioClient() {
   const auth = useAuth();
   const scope = studioClientScope(auth);
-  if (auth.isLoading) return <p role="status" className="p-6 text-sm">Loading your account…</p>;
+  if (auth.isLoading) return <AppPreloader />;
   if (!auth.isAuthenticated || !scope) return <div className="space-y-3 p-6"><h1 className="text-2xl font-semibold">Listing Studio</h1><p className="text-sm text-muted-foreground">Use your own client account to manage paid photo edits and billing.</p></div>;
   return <ClientWorkspace key={scope} accountId={scope} readOnly={auth.isImpersonating} />;
 }
@@ -142,7 +143,11 @@ function ClientWorkspace({ accountId, readOnly }: { accountId: string; readOnly:
 
   return <div ref={pageRef} className={canvas ? 'studio-client-page flex h-full min-h-0 flex-1 flex-col' : [studioStyles.page, landing ? '' : studioStyles.inset, 'studio-client-page flex min-w-0 flex-auto flex-col'].join(' ')}>
     {!canvas && <StudioSwitcher compact={landing && !!account.data && !!catalog.data} />}
-    {(account.isPending || catalog.isPending) && <p role="status" className="flex items-center gap-2 py-12 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />Loading your studio…</p>}
+    {!account.isError && !catalog.isError && (account.isPending || catalog.isPending) && (
+      account.isPaused || catalog.isPaused
+        ? <p role="status" className="py-12 text-sm text-muted-foreground">Waiting for your connection…</p>
+        : <AppPreloader />
+    )}
     {(account.isError || catalog.isError) && <div role="alert" className="space-y-3 rounded-2xl border border-destructive/30 p-5"><p className="text-sm">Your studio could not be loaded. Your photos and credit are saved.</p><Button variant="outline" onClick={refresh}>Try again</Button></div>}
     {account.data && catalog.data && <>
       {returnedFromOffer && !account.data.subscription && <p role="status" className="rounded-xl bg-muted/50 p-4 text-sm">Checking your subscription. Your editing credit will appear when Stripe confirms payment.</p>}

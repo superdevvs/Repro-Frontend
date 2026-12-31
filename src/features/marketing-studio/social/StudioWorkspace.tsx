@@ -1,4 +1,5 @@
 import { useStudioProject } from '../studioProject';
+import { AppPreloader } from '@/app/AppPreloader';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -350,13 +351,15 @@ function OpenDesign({ id, scope }: { id: string; scope: string }) {
       </section>
     );
   }
-  if (!saved || !design)
+  if (!saved || !design) {
+    if (!error) return <AppPreloader />;
     return (
       <div className="ss-page">
         <Link to={root}>← All designs</Link>
-        <p role="status">{error || 'Opening private design…'}</p>
+        <p role="alert">{error}</p>
       </div>
     );
+  }
   return (
     <>
       {robbie.dialog}

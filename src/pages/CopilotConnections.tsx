@@ -1,3 +1,4 @@
+import { PageLoader } from '@/components/layout/PageLoader';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { API_BASE_URL } from '@/config/env';
@@ -31,7 +32,7 @@ export default function CopilotConnections() {
     <Card><CardHeader><CardTitle>Connected apps</CardTitle></CardHeader><CardContent className="space-y-4">
       <p className="text-sm text-muted-foreground">Manage ChatGPT connections to your Repro account. Revoking access immediately blocks its plugin tokens.</p>
       {error && <p role="alert" className="text-destructive">{error}</p>}
-      {loading ? <p role="status">Loading…</p> : connections.length === 0 ? <p>No active connections. Add Repro in ChatGPT to connect your account.</p> : connections.map(connection => <div key={connection.id} className="border-b pb-4 flex flex-wrap justify-between gap-3">
+      {loading ? <PageLoader label="Loading connections" className="min-h-32" /> : connections.length === 0 ? <p>No active connections. Add Repro in ChatGPT to connect your account.</p> : connections.map(connection => <div key={connection.id} className="border-b pb-4 flex flex-wrap justify-between gap-3">
         <div><p className="font-medium">{connection.name}</p><p className="text-sm text-muted-foreground">Connected {new Date(connection.created_at).toLocaleDateString()}</p><p className="text-sm">{connection.scopes.split(' ').map(scope => scope.replace('repro.', '')).join(' · ')}</p></div>
         <Button variant="outline" disabled={pending === connection.id} onClick={() => void disconnect(connection.id)}>{pending === connection.id ? 'Revoking…' : 'Revoke access'}</Button>
       </div>)}

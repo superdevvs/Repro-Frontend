@@ -1,5 +1,5 @@
 import { usePageLoading } from '@/hooks/use-page-loading';
-import { InlineSpinner } from '@/components/ui/inline-spinner';
+import { PageLoader } from '@/components/layout/PageLoader';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -147,14 +147,7 @@ const PhotographerAvailability = () => {
   if (loading) {
     return (
       <DashboardLayout>
-        <div className="container py-6 px-4">
-          <div className="flex items-center justify-center h-[60vh]">
-            <div className="text-center">
-              <InlineSpinner className="h-8 w-8 inline-block mb-4" />
-              <p>Loading your availability settings...</p>
-            </div>
-          </div>
-        </div>
+        <PageLoader label="Loading your availability settings" />
       </DashboardLayout>
     );
   }

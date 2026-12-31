@@ -37,14 +37,57 @@ test('preloads the requested Accounts route while waiting for permissions', asyn
     await response.finished();
     expect(directory.requested()).toBe(false);
     expect(otherRouteChunks).toEqual([]);
+    const loading = page.getByRole('status', { name: 'Loading page' });
+    await expect(loading.locator('.page-loading-logo')).toBeVisible();
+    await expect(loading.locator('image[href="/brand/re/options/15/loop.svg"]')).toBeVisible();
 
     permissions.release();
     await expect.poll(directory.requested).toBe(true);
     directory.release();
     await expect(page.getByRole('heading', { name: 'Accounts', exact: true })).toBeVisible();
+    await expect(loading).toBeHidden();
   } finally {
     permissions.release();
     directory.release();
+  }
+});
+
+test('keeps the dashboard logo through Studio entry and releases navigation before projects finish', async ({ page, baseURL }) => {
+  await installDashboardMobileFixtures(page, baseURL, 'admin', true);
+  await page.route('**/api/marketing-studio/robbie/projects*', route => route.fulfill({ json: { projects: [], has_more: false } }));
+  await page.route('**/api/social-studio/designs*', route => route.fulfill({ json: { data: [] } }));
+  await page.route('**/api/social-studio/listings*', route => route.fulfill({ json: { data: { listings: [], hasMore: false } } }));
+  const module = await holdRequest(page, /\/(?:assets\/MarketingStudio-[^/?]+\.js|src\/features\/marketing-studio\/MarketingStudio\.tsx)(?:\?|$)/);
+  const projects = await holdRequest(page, /\/api\/marketing-studio\/robbie\/projects(?:\?|$)/);
+  const social = await holdRequest(page, /\/(?:assets\/SocialStudio-[^/?]+\.js|src\/features\/marketing-studio\/social\/SocialStudio\.tsx)(?:\?|$)/);
+  const boot = page.getByRole('status', { name: 'Loading R/E Pro Photos' });
+  try {
+    await page.goto('/marketing-studio', { waitUntil: 'commit' });
+    await expect.poll(module.requested, { timeout: 30_000 }).toBe(true);
+    await expect(boot).toBeVisible();
+    await expect(boot.locator('img')).toHaveAttribute('src', '/brand/re/options/15/loop.svg');
+    await expect(page.getByText(/Opening (Marketing )?Studio/)).toHaveCount(0);
+    module.release();
+    await expect.poll(projects.requested).toBe(true);
+    await expect(boot).toBeHidden();
+    await expect(page.getByRole('link', { name: 'Social Media Studio', exact: true })).toBeVisible();
+    const projectLoader = page.getByRole('status', { name: /Loading your (designs|projects)/ });
+    await expect(projectLoader.locator('.page-loading-logo')).toBeVisible();
+    projects.release();
+    await expect(projectLoader).toBeHidden();
+
+    await page.getByRole('link', { name: 'Social Media Studio', exact: true }).click();
+    await expect.poll(social.requested).toBe(true);
+    await expect(boot).toBeVisible();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect.poll(() => boot.locator('img').evaluate((img: HTMLImageElement) => img.currentSrc)).toContain('/brand/re/options/15/static.svg');
+    social.release();
+    await expect(boot).toBeHidden();
+    await expect(page).toHaveURL(/\/marketing-studio\/social/);
+  } finally {
+    module.release();
+    projects.release();
+    social.release();
   }
 });
 

@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { lazy } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -26,13 +27,13 @@ vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => state.mobile }));
 vi.mock('@/services/api', () => ({ apiClient: { get: state.privateAccess, post: state.privateAccess } }));
 vi.mock('./printStore', () => ({ loadLibrary: state.privateAccess }));
 
-function open(path = '/marketing-studio') {
+function open(path = '/marketing-studio', element = <MarketingStudio />) {
   vi.spyOn(Storage.prototype, 'setItem');
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<MarketingMediaLayout />}>
-          <Route path="/marketing-studio/:format?/:projectId?" element={<MarketingStudio />} />
+          <Route path="/marketing-studio/:format?/:projectId?" element={element} />
         </Route>
         <Route path="/accounts" element={<p>Accounts</p>} />
         <Route path="/dashboard" element={<p>Dashboard</p>} />
@@ -48,6 +49,14 @@ afterEach(() => {
   state.mobile = false;
   vi.restoreAllMocks();
   vi.clearAllMocks();
+});
+
+it('uses the dashboard loader until the Marketing Studio page module is ready', async () => {
+  const Page = lazy(async () => ({ default: () => <h1>Studio ready</h1> }));
+  open('/marketing-studio', <Page />);
+  expect(document.querySelector('[data-app-preloader]')).toBeInTheDocument();
+  expect(await screen.findByText('Studio ready')).toBeVisible();
+  expect(document.querySelector('[data-app-preloader]')).toBeNull();
 });
 
 it.each([true, false])('opens a browse-only home and exits to Accounts (mobile %s)', mobile => {

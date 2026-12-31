@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import fixtures from '@/components/listing-studio/client/studioFixtures.test-data.json';
 import { LISTING_STUDIO_CLIENT_PATH } from '@/config/listingStudio';
@@ -53,10 +53,33 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); client.clear(); vi.restoreAllMocks(); });
 
+it('keeps the connection status visible while initial requests are paused offline', () => {
+  onlineManager.setOnline(false);
+  try {
+    const { container, unmount } = open();
+    expect(screen.getByText(/Waiting for your connection/)).toBeVisible();
+    expect(container.querySelector('[data-app-preloader]')).toBeNull();
+    unmount();
+  } finally {
+    onlineManager.setOnline(true);
+  }
+});
+
+it('exposes a retry immediately when either initial request fails', async () => {
+  session.account.mockImplementationOnce(() => new Promise(() => {}));
+  session.catalog.mockRejectedValueOnce(new Error('offline'));
+  const { container } = open();
+  expect(container.querySelector('[data-app-preloader]')).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
+  expect(container.querySelector('[data-app-preloader]')).toBeNull();
+});
+
 it('shows the compact mobile gallery with comparisons and no editing actions in client preview', async () => {
   session.mobile = true;
-  open();
+  const { container } = open();
+  expect(container.querySelector('[data-app-preloader]')).toBeInTheDocument();
   expect(await screen.findByRole('heading', { name: 'Listing Studio' })).toBeVisible();
+  expect(container.querySelector('[data-app-preloader]')).toBeNull();
   expect(screen.getByRole('navigation', { name: 'Compact switcher' })).toBeVisible();
   expect(screen.getByText('37 generation credits')).toBeVisible();
   expect(screen.getAllByRole('slider')).toHaveLength(12);

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, Loader2, Sparkles } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { PageLoader } from '@/components/layout/PageLoader';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -103,7 +104,7 @@ function FreeEditsWorkspace({ userId }: { userId: string }) {
     <Button asChild className="w-full sm:w-auto"><Link to={freeEditsSupportPath(claim)}>View request and photos</Link></Button>
     <p className="text-xs text-muted-foreground">Your introductory offer has been used. This request remains available in Support.</p>
   </section>;
-  if (eligibility.isPending) return <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Checking your offer…</p>;
+  if (eligibility.isPending) return <PageLoader label="Checking your offer" />;
   if (needsVerification) return <section className="space-y-3 rounded-xl border bg-card p-5" aria-label="Verify email for free edits">
     <h2 className="font-semibold">Verify your email to submit your photos</h2>
     <p className="text-sm leading-6 text-muted-foreground">Open the verification link sent to your current email address. Then return here to claim your three free edits.</p>

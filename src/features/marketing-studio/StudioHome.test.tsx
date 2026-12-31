@@ -61,20 +61,32 @@ beforeEach(() => {
     ],
     hasMore: false,
   });
-  render(
+});
+function openHome() {
+  return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/marketing-studio']}>
         <StudioHome scope="test" />
       </MemoryRouter>
     </QueryClientProvider>,
   );
-});
+}
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   vi.restoreAllMocks();
 });
+it('keeps Home usable while loading the designs region', async () => {
+  const { container } = openHome();
+  const loader = screen.getByRole('status', { name: 'Loading your designs' });
+  expect(loader.querySelector('.page-loading-logo')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Search designs' })).toBeVisible();
+  expect(container.querySelector('[data-app-preloader]')).toBeNull();
+  await screen.findByRole('link', { name: /My saved Reel/ });
+  expect(loader).not.toBeInTheDocument();
+});
 it('uses the current listing and released previews, with direct gallery links', async () => {
+  openHome();
   await screen.findByRole('heading', { name: one.address });
   expect(screen.getByRole('button', { name: one.address })).toBeVisible();
   expect(screen.getByRole('link', { name: 'Reels' })).toHaveAttribute(
@@ -101,6 +113,7 @@ it('uses the current listing and released previews, with direct gallery links', 
   );
 });
 it('preserves all formats, project search and the path back to Home', async () => {
+  openHome();
   const saved = await screen.findByRole('link', { name: /My saved Reel/ });
   expect(saved).toHaveAttribute('href', '/marketing-studio/reel/tour');
   fireEvent.click(screen.getByRole('button', { name: 'Search designs' }));

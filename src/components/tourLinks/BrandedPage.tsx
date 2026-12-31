@@ -5,7 +5,7 @@ import { PublicPhotoDisclosure } from './shared/PublicPhotoDisclosure';
 import { legacyTourQuery, parseLegacyTourPath } from './legacyTourPath';
 import { withTourUnit } from '@/features/shoot-units/unitTourData';
 import { EmptyState } from '@/components/ui/empty-state';
-import { InlineSpinner } from '@/components/ui/inline-spinner';
+import { PageLoader } from '@/components/layout/PageLoader';
 import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { API_BASE_URL } from "@/config/env";
 import { Badge } from "@/components/ui/badge";
@@ -305,14 +305,7 @@ export function BrandedPage({ legacyPath = false }: { legacyPath?: boolean } = {
   };
 
   if (loading) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center bg-background">
-        <div className="text-center">
-          <InlineSpinner className="w-12 h-12 mx-auto mb-4" />
-          <p className="text-muted-foreground">Loading property tour...</p>
-        </div>
-      </div>
-    );
+    return <PageLoader className="fixed inset-0 bg-background" label="Loading property tour..." />;
   }
 
   if (lockedMessage) {
@@ -335,7 +328,7 @@ export function BrandedPage({ legacyPath = false }: { legacyPath?: boolean } = {
   if (rawPayload && (resolvedStyle === 'homeify' || isLandorTourStyle(resolvedStyle))) {
     const TourLayout = isLandorTourStyle(resolvedStyle) ? LandorThemeRouter : HomeifyTour;
     return (
-      <Suspense fallback={<div className="fixed inset-0 flex items-center justify-center bg-background" role="status">Loading property tour...</div>}>
+      <Suspense fallback={<PageLoader className="fixed inset-0 bg-background" label="Loading property tour..." />}>
         <TourLayout data={{ ...normalizePublicTourData(rawPayload, 'branded'), tourStyle: resolvedStyle }} />
       </Suspense>
     );

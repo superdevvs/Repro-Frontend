@@ -1,6 +1,7 @@
 import { NavLink, Navigate, Link, useParams, useSearchParams } from 'react-router-dom';
 import { FileCheck2, Images, ReceiptText } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { AppPreloader } from '@/app/AppPreloader';
 import { LISTING_STUDIO_CLIENT_PATH, listingStudioManageHref } from '@/config/listingStudio';
 import { usePermission } from '@/hooks/usePermission';
 import { canViewStudioPricing, studioClientScope } from '@/lib/studioBillingAccess';
@@ -18,7 +19,7 @@ export default function MarketingListing({ manage = false }: { manage?: boolean 
   const { clientId } = useParams();
   const [params] = useSearchParams();
   const permission = usePermission();
-  if (isLoading) return <p role="status">Loading Marketing Studio…</p>;
+  if (isLoading) return <AppPreloader />;
   if (!user?.id || user.isActive === false) return <Navigate replace to="/dashboard" />;
   if (!manage && studioClientScope(auth)) return <ListingStudioClient />;
   if (isImpersonating || !canViewStudioPricing(user.role)) return <Navigate replace to="/dashboard" />;

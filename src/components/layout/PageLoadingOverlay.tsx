@@ -4,19 +4,20 @@ import { cn } from '@/lib/utils';
 interface PageLoadingOverlayProps {
   className?: string;
   bottomInset?: number;
+  decorative?: boolean;
 }
 
-export function PageLoadingOverlay({ className, bottomInset = 0 }: PageLoadingOverlayProps) {
+export function PageLoadingOverlay({ className, bottomInset = 0, decorative = false }: PageLoadingOverlayProps) {
   return (
     <div
       className={cn('absolute inset-0 z-40 grid place-items-center overflow-hidden bg-background/45 backdrop-blur-md', className)}
       style={{ paddingBottom: bottomInset }}
-      role="status"
-      aria-label="Loading page"
-      aria-live="polite"
+      aria-hidden={decorative || undefined}
+      role={decorative ? undefined : 'status'}
+      aria-label={decorative ? undefined : 'Loading page'}
     >
       <BrandLoader className="page-loading-logo" aria-hidden="true" />
-      <span className="sr-only">Loading page</span>
+      {!decorative && <span className="sr-only">Loading page</span>}
     </div>
   );
 }

@@ -16,7 +16,7 @@ const session = vi.hoisted(() => ({
 }));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => session }));
 vi.mock('@/services/api', () => ({ apiClient: {} }));
-vi.mock('./printStore', () => ({ loadLibrary: vi.fn() }));
+vi.mock('./printStore', () => ({ loadLibrary: vi.fn(), PrintConflict: class extends Error {} }));
 vi.mock('./PrintPreview', () => ({ PrintPreview: () => null }));
 
 beforeEach(() => {
@@ -55,6 +55,14 @@ async function checkSocialLanding() {
   expect(await screen.findByRole('heading', { name: 'Create a post' })).toBeInTheDocument();
 }
 
+it('releases the dashboard loader on a Print Studio storage failure', async () => {
+  vi.mocked(loadLibrary).mockRejectedValueOnce(new Error('unavailable'));
+  openStudio('/marketing-studio/print');
+  expect(document.querySelector('[data-app-preloader]')).toBeInTheDocument();
+  expect(await screen.findByText(/Enable site storage/)).toBeVisible();
+  expect(document.querySelector('[data-app-preloader]')).toBeNull();
+});
+
 it('switches between the existing social calendar and local print projects', async () => {
   openStudio('/marketing-studio/social/calendar');
   const link = (name: string) =>
@@ -63,6 +71,7 @@ it('switches between the existing social calendar and local print projects', asy
   expect(loadLibrary).not.toHaveBeenCalled();
   fireEvent.click(link('Print Studio'));
   expect(await screen.findByText(/Saved on this device/)).toBeInTheDocument();
+  expect(document.querySelector('[data-app-preloader]')).toBeNull();
   expect(loadLibrary).toHaveBeenCalledWith('7');
   expect(link('Print Studio')).toHaveAttribute('aria-current', 'page');
   fireEvent.click(link('Social Media Studio'));

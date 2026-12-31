@@ -6,7 +6,6 @@ import {
 import type { AvailableTab } from '@/components/shoots/history/shootHistoryUtils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { usePageLoading } from '@/hooks/use-page-loading';
 import { useShootHistoryGridColumns } from '@/hooks/useShootHistoryGridColumns';
 import { PageLoadingOverlay } from './PageLoadingOverlay';
 
@@ -559,11 +558,14 @@ const RouteSkeletonContent = ({ pathname, search }: DashboardRouteSkeletonProps)
 };
 
 export const DashboardRouteSkeleton = (props: DashboardRouteSkeletonProps) => {
-  const hasBoundary = usePageLoading(true);
+  const announcesLoading = props.pathname === '/shoot-history' || props.pathname === '/portal';
   return (
-    <div className="relative min-h-full">
-      <RouteSkeletonContent {...props} />
-      {!hasBoundary && props.pathname !== '/shoot-history' && props.pathname !== '/dashboard' && <PageLoadingOverlay />}
+    <div className="relative min-h-36 flex-1 overflow-hidden">
+      {/* Long tables should not push the logo below the visible workspace. */}
+      <div className="absolute inset-0 overflow-hidden">
+        <RouteSkeletonContent {...props} />
+      </div>
+      <PageLoadingOverlay decorative={announcesLoading} />
     </div>
   );
 };

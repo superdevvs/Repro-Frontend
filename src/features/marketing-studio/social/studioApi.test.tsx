@@ -206,7 +206,11 @@ it('opens the selected network in an isolated tab, refreshes and disconnects onl
     .mockResolvedValueOnce({ data: { data: linkedin } })
     .mockResolvedValueOnce({ data: { data: { ...linkedin, accounts: [linkedin.accounts[0]] } } });
   open(<Accounts scope="7" />);
+  const loading = screen.getByRole('status', { name: 'Loading connected accounts' });
+  expect(loading.querySelector('.page-loading-logo')).toBeTruthy();
+  expect(screen.queryByText('Finish in app')).toBeNull();
   fireEvent.click(await screen.findByRole('button', { name: /LinkedIn .*Connect$/ }));
+  expect(loading.isConnected).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: /Connect LinkedIn/ }));
   await screen.findByText(/Finish linking/);
   expect(post).toHaveBeenCalledWith(

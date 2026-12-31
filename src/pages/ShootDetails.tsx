@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { apiClient, getApiHeaders } from '@/services/api';
 import { ArrowLeft, Building, Calendar, Camera, CheckCircle, ChevronRight, Clock, Cloud, Copy, DollarSign, Download, ExternalLink, Image as ImageIcon, Layers, Mail, MapPin, MoreVertical, PauseCircle, Phone, Send, Share2, Upload, User } from 'lucide-react';
-import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
+import { PageLoader } from '@/components/layout/PageLoader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -603,9 +603,7 @@ const ShootDetails: React.FC = () => {
   if (loading) {
     return (
       <DashboardLayout>
-        <div className="flex h-[70vh] items-center justify-center">
-          <Loader2 className="h-12 w-12" />
-        </div>
+        <PageLoader label="Loading shoot details" />
       </DashboardLayout>
     );
   }

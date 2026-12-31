@@ -32,7 +32,9 @@ it.each(['admin', 'superadmin', 'editing_manager', 'Editing Manager', 'editing-m
   expect(canUseEmailWorkspace(role)).toBe(true); expect(canSendExternalEmail(role)).toBe(true);
 });
 it('does not redirect or mount email while authentication is loading', () => {
-  auth.isLoading = true; view('/messaging/overview'); expect(email).not.toHaveBeenCalled(); expect(screen.queryByTestId('url')).not.toBeInTheDocument();
+  auth.isLoading = true; view('/messaging/overview');
+  expect(screen.getByRole('status', { name: 'Loading your account' }).querySelector('.page-loading-logo')).toBeInTheDocument();
+  expect(email).not.toHaveBeenCalled(); expect(screen.queryByTestId('url')).not.toBeInTheDocument();
 });
 it('preserves the account compose draft and attachment reminders without putting text into the URL', async () => {
   localStorage.setItem('email-compose-draft:12:compose:new', JSON.stringify({ version: 1, form: { subject: 'My upload issue', body_text: 'These are the details I already wrote.' }, attachments: [{ name: 'screenshot.png' }] }));
@@ -45,7 +47,9 @@ it('preserves the account compose draft and attachment reminders without putting
 });
 it.each(['client', 'admin'])('resolves imported message links for %s without mounting the ordinary email workspace', async role => {
   auth.role = role; lookup.mockResolvedValue({ support_ticket_id: 61 }); view('/messaging/overview?message=25');
+  expect(screen.getByRole('status', { name: 'Opening support request' }).querySelector('.page-loading-logo')).toBeInTheDocument();
   expect(await screen.findByTestId('url')).toHaveTextContent('/messaging/email/inbox?ticket=61&tab=support');
+  expect(screen.queryByRole('status', { name: 'Opening support request' })).not.toBeInTheDocument();
   expect(lookup).toHaveBeenCalledWith(25, expect.any(AbortSignal)); expect(email).not.toHaveBeenCalled();
 });
 it('preserves a mapped reply draft in the original support conversation, without sending it', async () => {
@@ -63,5 +67,6 @@ it('keeps ordinary staff email links when no support mapping exists', async () =
 it('shows a retry on lookup failure rather than losing the request link', async () => {
   lookup.mockRejectedValue({ response: { status: 503 } }); view('/messaging/overview?message=25');
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not open this request'));
+  expect(screen.queryByRole('status', { name: 'Opening support request' })).not.toBeInTheDocument();
   expect(email).not.toHaveBeenCalled(); expect(screen.queryByTestId('url')).not.toBeInTheDocument();
 });

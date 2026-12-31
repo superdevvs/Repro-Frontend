@@ -1,11 +1,10 @@
 import { DashboardReturn } from './DashboardReturn';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { usePageLoading } from '@/hooks/use-page-loading';
+import { AppPreloader } from '@/app/AppPreloader';
 import { canViewStudioPricing } from '@/lib/studioBillingAccess';
 import { usePermission } from '@/hooks/usePermission';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react';
-import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -129,8 +128,8 @@ function MediaEditingWorkflow({ mode, active: isActive, videoOnly }: { mode: Edi
   const pickerDraft = useRef<V4Config | null>(null);
   const pendingVideo = useRef<{ style?: string; effect?: string; prompt: string } | null>(null);
   const [pickerShoot, setPickerShoot] = useState<(StudioShootRef & { selectedFileIds?: number[] }) | null>(null);
-  const [entryLoading, setEntryLoading] = useState(false);
-  const [workspaceLoading, setWorkspaceLoading] = useState(false);
+  const [entryLoading, setEntryLoading] = useState(() => !videoOnly && !workspaceId && !!readShootStudioEntry(params));
+  const [workspaceLoading, setWorkspaceLoading] = useState(!!workspaceId);
   const loading = workspaceId ? workspaceLoading : entryLoading;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -139,7 +138,6 @@ function MediaEditingWorkflow({ mode, active: isActive, videoOnly }: { mode: Edi
   const [capabilitiesError, setCapabilitiesError] = useState(false);
   const activeTab = useRef(isActive);
   activeTab.current = isActive;
-  usePageLoading(isActive && (loading || (!capabilities && !capabilitiesError)));
   const refreshCapabilities = useCallback(async () => { try { setCapabilities(await studioProviderService.capabilities()); setCapabilitiesError(false); } catch { setCapabilitiesError(true); } }, []);
   useEffect(() => {
     if (!isActive) return;
@@ -374,7 +372,7 @@ function MediaEditingWorkflow({ mode, active: isActive, videoOnly }: { mode: Edi
         {history.filter(project => project.shootId === workspace.shootId).sort((a, b) => Number(Boolean(a.parentWorkspaceId)) - Number(Boolean(b.parentWorkspaceId))).map(project => <Button key={project.id} size="sm" variant={project.id === workspace.id ? 'secondary' : 'ghost'} onClick={() => openWorkspace(project.id)}>{project.parentWorkspaceId ? 'Subproject: ' : ''}{findPreset(project.presetId).name} - {project.status}</Button>)}
         <span className="text-muted-foreground">{workspace.presetId === 'full-shoot' && workspace.requiresReview !== false ? 'Full-shoot photos require review and approval.' : "Finished AI photos are saved in the shoot's Edited tab."}</span>
       </nav>}
-      {loading ? <div className="flex min-h-64 flex-1 items-center justify-center gap-3 text-muted-foreground" role="status"><Loader2 size={22} className="" />Opening your workspace…</div> : props ? props.preset.id === 'video-editor' ? <Suspense fallback={<div className="flex min-h-64 flex-1 items-center justify-center gap-3 text-muted-foreground" role="status"><Loader2 size={22} />Loading the video editor…</div>}><StudioVideoEditor key={props.workspace.id} {...props}
+      {loading ? <AppPreloader /> : props ? props.preset.id === 'video-editor' ? <Suspense fallback={<AppPreloader />}><StudioVideoEditor key={props.workspace.id} {...props}
         initialStyleSlug={params.get('videoStyle')} initialEffectSlug={params.get('videoEffect')} onIntentHandled={clearVideoIntent} /></Suspense> : props.preset.kind === 'video' ? <VideoWorkspace {...props} /> : <PhotoWorkspace {...props} /> : <>
         {(error || historyError) && <div role="alert" className="mx-auto mb-3 flex max-w-[1132px] items-center gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm"><AlertCircle size={17} className="shrink-0 text-destructive" /><span className="flex-1">{error || historyError}</span><Button variant="ghost" size="sm" onClick={() => workspaceId ? void refreshWorkspace(workspaceId) : void refreshHistory()}><RefreshCw size={14} className="mr-1" />Retry</Button>{workspaceId && <Button variant="outline" size="sm" onClick={back}>Back</Button>}</div>}
         {!workspaceId && videoOnly && <RepVideoHome history={history} loading={historySearching} busy={busy}

@@ -3,7 +3,6 @@ import '@/services/api'; // Register auth/impersonation interceptors before dash
 import { initializeDashboardInstall } from '@/hooks/useDashboardInstall';
 import { AppMediaDialogHosts } from '@/app/AppMediaDialogHosts';
 import { AppPreloader } from '@/app/AppPreloader';
-import { usePageLoading } from '@/hooks/use-page-loading';
 
 import { EDITOR_DASHBOARD_QUEUE_QUERY_KEY, editorDashboardAccessScope, registerEditorDashboardQueueRefresh } from '@/features/dashboard/editorDashboardQueueCache';
 import { registerShootHistoryRefresh, registerShootListRefresh, registerInvoicesRefresh } from '@/realtime/realtimeRefreshBus';
@@ -154,13 +153,7 @@ const queryClient = new QueryClient({
 });
 
 const DashboardRouteFallback = () => {
-  usePageLoading(true);
   const location = useLocation();
-
-  if (location.pathname === '/chat-with-reproai') {
-    return null;
-  }
-
   return <DashboardRouteSkeleton pathname={location.pathname} search={location.search} />;
 };
 
@@ -882,7 +875,8 @@ function App() {
             <TooltipProvider>
               <Toaster />
               <Sonner position="top-right" closeButton richColors />
-              <BrowserRouter>
+              {/* Show the route loader while a lazy page opens instead of keeping the old page interactive. */}
+              <BrowserRouter useTransitions={false}>
                 <RobbieRouteTracker />
                 <AuthProvider>
                   <PerformanceCacheScope />

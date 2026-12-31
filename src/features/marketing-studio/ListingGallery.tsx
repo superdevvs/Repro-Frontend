@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Images } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { PageLoader } from '@/components/layout/PageLoader';
 import { Button } from '@/components/ui/button';
 import { useShootFiles } from '@/hooks/useShootFiles';
 import { getMediaImageUrl } from '@/components/shoots/tabs/media/mediaPreviewUtils';
@@ -73,7 +74,7 @@ export function ListingGallery({ scope, client }: { scope: string; client?: Clie
         </div>
         <Button variant="outline" onClick={() => launch(true)}><Images size={16} />Change photo</Button>
       </div>
-      {selected.isPending && <p role="status">Loading listing…</p>}
+      {selected.isPending && <PageLoader label="Loading listing" />}
       {selected.isError && <div role="alert">This listing is unavailable. <Button variant="outline" onClick={() => void selected.refetch()}>Retry</Button></div>}
       {!selected.isError && selected.data && <ListingPhotos key={id + params.get('file') + preset} listing={selected.data}
         initialFile={params.get('file') || undefined} preset={preset} />}
@@ -88,7 +89,7 @@ function ListingPhotos({ listing, initialFile, preset }: {
   const [activeId, setActive] = useState<string | undefined>(initialFile);
   const files = useShootFiles(listing.shootId, 'edited');
   if (!listing.shootId || files.isError) return <p role="alert">Could not load these photos. <Button variant="outline" onClick={() => void files.refetch()}>Retry</Button></p>;
-  if (!files.data) return <p role="status">Loading photos…</p>;
+  if (!files.data) return <PageLoader label="Loading photos" />;
   // Intersect the released listing with current file permissions. Never mix hidden or watermarked files into the editor.
   const approved = new Set(listing.assets.filter(a => a.fileId && a.mime.startsWith('image/')).map(a => String(a.fileId)));
   const photos = files.data.filter(file => approved.has(String(file.id)) && !file.is_hidden && !file.is_client_hidden &&
@@ -106,7 +107,7 @@ function ListingPhotos({ listing, initialFile, preset }: {
         <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/75 to-transparent px-3 pb-2 pt-6 text-left text-xs text-white">{file.filename}</span>
       </button>)}
     </div>
-    {index >= 0 && <Suspense fallback={<p role="status">Opening photo…</p>}>
+    {index >= 0 && <Suspense fallback={<PageLoader label="Opening photo" />}>
       <Viewer isOpen openAiEdits={preset || true} sourceTab="edited" files={photos} currentIndex={index} isClient={role === 'client'}
         onClose={() => {
           setActive(undefined);

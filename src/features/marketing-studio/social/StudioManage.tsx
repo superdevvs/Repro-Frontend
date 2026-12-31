@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { PageLoader } from '@/components/layout/PageLoader';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import {
   studio,
@@ -152,7 +153,7 @@ function AccountManager({ scope }: { scope: string }) {
           sharing reminders.
         </p>
       )}
-      <div className="ss-grid">
+      {query.isLoading ? <PageLoader label="Loading connected accounts" /> : <div className="ss-grid">
         {Object.entries(names).map(([code, name]) => {
           const profiles = state?.accounts.filter((x) => x.channel === code) ?? [],
             canLink = canConnect(state, code);
@@ -184,7 +185,7 @@ function AccountManager({ scope }: { scope: string }) {
             </button>
           );
         })}
-      </div>
+      </div>}
       <div className="ss-hint ss-between">
         <span className="ss-flex">
           <Icon name="Download" />
@@ -576,7 +577,7 @@ export function Automations({ scope }: { scope: string }) {
       {query.error ? (
         <button onClick={() => query.refetch()}>Retry loading rule</button>
       ) : query.isLoading ? (
-        <p>Loading…</p>
+        <PageLoader label="Loading automations" />
       ) : (
         <div className="ss-split">
           <div className="ss-card ss-pad ss-stack">

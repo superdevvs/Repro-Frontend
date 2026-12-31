@@ -6,7 +6,7 @@ import { CheckCircle, AlertCircle } from 'lucide-react';
 import { API_BASE_URL } from '@/config/env';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { HorizontalLoader } from '@/components/ui/horizontal-loader';
+import { PageLoader } from '@/components/layout/PageLoader';
 import { triggerDashboardOverviewRefresh, triggerInvoicesRefresh, triggerShootDetailRefresh, triggerShootHistoryRefresh } from '@/realtime/realtimeRefreshBus';
 import { canUseSafeHistoryFallback, sanitizeRelativeReturnTo } from '@/utils/paymentReturn';
 import { confirmPaymentReturnWithRetry } from '@/utils/paymentConfirmationRetry';
@@ -127,7 +127,7 @@ export default function AuthenticatedPaymentReturnPage() {
   }, [canReturn, handleReturn, state.kind]);
 
   if (state.kind === 'confirming') {
-    return <div className="min-h-screen bg-[#060a0e] flex items-center justify-center"><div className="w-full max-w-md"><HorizontalLoader message="Confirming payment..." /></div></div>;
+    return <PageLoader className="min-h-screen bg-[#060a0e]" label="Confirming payment..." showLabel />;
   }
   if (state.kind !== 'confirmed') {
     const pending = state.kind === 'pending';

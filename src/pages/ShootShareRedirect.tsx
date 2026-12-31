@@ -1,6 +1,6 @@
 import React from 'react';
 import { useParams } from 'react-router-dom';
-import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
+import { BrandLoader } from '@/components/ui/brand-loader';
 import { API_BASE_URL } from '@/config/env';
 import NotFound from './NotFound';
 
@@ -67,7 +67,7 @@ export default function ShootShareRedirect() {
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-sm">
         <div className="space-y-3 text-center">
           <div className="flex justify-center">
-            <Loader2 className="h-8 w-8 text-primary" />
+            <BrandLoader className="page-loading-logo" />
           </div>
           <h1 className="text-xl font-semibold">Opening Shared Files</h1>
           <p className="text-sm text-muted-foreground">

@@ -1,3 +1,4 @@
+import { PageLoader } from '@/components/layout/PageLoader';
 import { MultiUnitBookingContext } from '@/features/shoot-units/useMultiUnitBooking';
 import { BookingUnitManager } from '@/features/shoot-units/BookingUnitControls';
 import React from 'react';
@@ -45,7 +46,7 @@ export function BookShootView({ controller }: { controller: BookShootController 
     exitCompDialogOpen, setExitCompDialogOpen, openCompReshootSource,
     confirmExitCompReshoot, convertToAdditionalWork,
   } = controller;
-  if (isEditMode && editShootLoading) return <main className="p-6" role="status">Loading shoot for editing…</main>;
+  if (isEditMode && editShootLoading) return <PageLoader label="Loading shoot for editing" />;
   const wizard = getBookingWizardConfig(isCompReshootMode);
   const finalStep = wizard.finalStep;
   const bookingContent = (

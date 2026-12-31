@@ -1,4 +1,4 @@
-import { InlineSpinner } from '@/components/ui/inline-spinner';
+import { PageLoader } from '@/components/layout/PageLoader';
 
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/components/auth';
@@ -18,11 +18,7 @@ const Profile = () => {
   if (isLoading) {
     return (
       <DashboardLayout>
-        <div className="px-0 pt-1.5 pb-3 sm:p-6">
-          <div className="flex justify-center items-center h-64">
-            <InlineSpinner className="h-12 w-12" />
-          </div>
-        </div>
+        <PageLoader label="Loading profile" />
       </DashboardLayout>
     );
   }

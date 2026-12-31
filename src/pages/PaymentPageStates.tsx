@@ -1,7 +1,7 @@
 import { AlertCircle, CheckCircle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { HorizontalLoader } from '@/components/ui/horizontal-loader';
+import { PageLoader } from '@/components/layout/PageLoader';
 
 type PaymentLoadingStateProps = {
   confirmingPayment: boolean;
@@ -11,7 +11,7 @@ export function PaymentLoadingState({ confirmingPayment }: PaymentLoadingStatePr
   return (
     <div className="min-h-screen bg-[#060a0e] flex items-center justify-center">
       <div className="w-full max-w-md">
-        <HorizontalLoader message={confirmingPayment ? "Confirming payment..." : "Loading payment details..."} />
+        <PageLoader label={confirmingPayment ? "Confirming payment..." : "Loading payment details..."} showLabel={confirmingPayment} />
       </div>
     </div>
   );

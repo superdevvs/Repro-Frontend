@@ -1,5 +1,6 @@
 import { withTourUnit } from '@/features/shoot-units/unitTourData';
 import { InlineSpinner } from '@/components/ui/inline-spinner';
+import { BrandLoader } from '@/components/ui/brand-loader';
 import { useEffect, useMemo, useState } from 'react';
 import { API_BASE_URL } from '@/config/env';
 import { Public3dTourViewer } from './Public3dTourViewer';
@@ -39,7 +40,7 @@ export const Public3dRedirect = ({ variant }: Public3dRedirectProps) => {
     requestedProvider === 'matterport' || requestedProvider === 'iguide' || requestedProvider === 'zillow'
       ? requestedProvider
       : null;
-  const [message, setMessage] = useState('Opening the 3D walkthrough…');
+  const [message, setMessage] = useState<string>();
   const [missing, setMissing] = useState(false);
   const [inlineIguide, setInlineIguide] = useState<PublicIguideSources | null>(null);
   const [inlineZillow, setInlineZillow] = useState('');
@@ -156,11 +157,13 @@ export const Public3dRedirect = ({ variant }: Public3dRedirectProps) => {
             brokerage and photographer identity is not allowed, and this page is
             the terminal state when no compliant destination resolves. Matches
             OgCardRenderer::drawWordmark. */}
-        {variant === 'branded' && (
+        {variant === 'branded' && message && (
           <img src="/REPRO-HQ.png" alt="R/E Pro Photos" className="mx-auto mb-8 w-64 max-w-full" />
         )}
-        <InlineSpinner className="mx-auto mb-5 h-10 w-10" />
-        <p className="text-base text-white/75">{message}</p>
+        {message === undefined && (variant === 'branded'
+          ? <BrandLoader className="page-loading-logo mx-auto mb-5" />
+          : <InlineSpinner className="mx-auto mb-5 h-10 w-10" />)}
+        <p className="text-base text-white/75">{message ?? 'Opening the 3D walkthrough…'}</p>
         <a className="mt-5 inline-block text-sm text-[#75bfff] underline" href={fallbackUrl}>
           View the property tour instead
         </a>
