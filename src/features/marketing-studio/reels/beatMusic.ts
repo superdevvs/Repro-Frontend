@@ -1,6 +1,13 @@
-import type { Recipe } from './reelModel';
+import type { Recipe, Shot } from './reelModel';
 
 export const isBeat = (recipe?: Pick<Recipe, 'id'>) => recipe?.id === 9001;
+// The pre-rendered break belongs to one sample photo. Changing a room,
+// tracing a new subject or bringing in any client footage retires it.
+export const hasBrettBreak = (recipe: Recipe, shot?: Shot) =>
+  !!(isBeat(recipe) && shot?.demoStill === 9 && shot === recipe.shots[8] && shot.fx !== 'split' &&
+    shot.focus?.brettBreak &&
+    recipe.shots.every(s => !s.source && !!s.demoStill));
+
 export type BeatSelection =
   | { kind: 'manor' | 'studio' }
   | { kind: 'neural'; seed: number };

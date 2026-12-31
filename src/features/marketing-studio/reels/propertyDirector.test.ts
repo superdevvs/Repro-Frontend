@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { directShot, directTour, retarget, type FrameNote } from './propertyDirector';
 import { beatTour } from './verticals';
-import { duration, validRecipe, type Source } from './reelModel';
+import { hasBrettBreak } from './beatMusic';
+import { asTemplate, duration, validRecipe, type Source } from './reelModel';
 
 const base = beatTour.recipe;
 const photos: Source[] = Array.from({length: 19}, (_, i) => ({
@@ -13,6 +14,22 @@ const note: FrameNote = {
 };
 
 describe('property-specific Beat tour direction', () => {
+  it('limits the original break to Brett Manor and retires it on replacement or retargeting', () => {
+    const enabled = (r: typeof base) => r.shots.filter(s => hasBrettBreak(r, s));
+    const original = base.shots[8];
+    expect(validRecipe(base)).toBe(true);
+    expect(enabled(base)).toEqual([original]);
+    expect(enabled({ ...base, id: 42 })).toHaveLength(0);
+    expect(enabled(asTemplate(base, 'New listing'))).toHaveLength(0);
+    expect(enabled({ ...base, shots: [{ ...base.shots[0], source: photos[0] }, ...base.shots.slice(1)] })).toHaveLength(0);
+    expect(enabled(directTour(base, photos, ids, new Map([['4', note]])))).toHaveLength(0);
+    const traced = retarget(original, { focus: { ...original.focus, label: 'Chair' } }, false);
+    expect(traced.focus.brettBreak).toBeUndefined();
+    const generated = base.shots.map(s => ({ ...s, source: photos[0] }));
+    expect(enabled({ ...base, shots: generated })).toHaveLength(0);
+    const mixed = base.shots.map((s, i) => i === 8 ? { ...s, source: photos[0], demoStill: undefined } : s);
+    expect(validRecipe({ ...base, shots: mixed })).toBe(false);
+  });
   it('keeps the cut timings and highlights the strongest real subject without copying demo props', () => {
     const tour = directTour(base, photos, ids, new Map([['4', note]]));
     expect(validRecipe(tour)).toBe(true);

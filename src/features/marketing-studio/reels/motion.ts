@@ -2,7 +2,7 @@ import { isPhoto, cameras, continuesTake, sourceWindow, sourceKey, type Recipe, 
 import { reelDisclosure } from './reelDisclosure';
 import {diagramKey, drawMap} from './reelMap';
 import { approvedLoop } from './verticals';
-import { beatAt, isBeat } from './beatMusic';
+import { beatAt, hasBrettBreak, isBeat } from './beatMusic';
 import { createBeatEffects } from './beatEffects';
 import { beatPoster } from './beatPosters';
 
@@ -107,8 +107,12 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     players.delete(player.key);
   }
 
-  function acquire(index, clip, role = 0, photo = false) {
-    const src = videos[clip];
+  // The silent, pre-rendered insert has a separate decoder. Keep the
+  // original photo available for immediate preview on slow connections.
+  const breakUrl = scale === 1 ? '/studio-video/beat/brett-break-preview.mp4' : '/studio-video/beat/brett-break.mp4';
+  const breakPlayer = () => acquire(-1, 'brett', 0, false, breakUrl);
+
+  function acquire(index, clip, role = 0, photo = false, src = videos[clip]) {
     if (!src || disposed) return null;
     // Consecutive shots can use the same source at different playheads.
     const key = index + ':' + role;
@@ -175,9 +179,15 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
 
   // Integrate a velocity curve over the shot. The middle of a reveal gets
   // more screen time while the total still runs from the first frame to the last.
-  function timing(video: HTMLVideoElement, p: number, shot: Shot) {
+  function timing(player, p: number, shot: Shot) {
+    const video: HTMLVideoElement = player.video;
     const length = span(shot);
     const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : length;
+    if (player.src === breakUrl) {
+      // Seek just inside the frame. Subtracting the shot start can turn
+      // 12.2s into 0.199999s and select the preceding frame on export.
+      return { time: Math.min(duration - 1 / 60, p * duration + 0.001), rate: duration / length };
+    }
     const { trim, span: end, ramp: amount } = sourceWindow(shot, duration);
     const speed = Math.min(8, end / length);
     return {
@@ -191,7 +201,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     const v = player.video;
     if (player.photo) return v.complete && v.naturalWidth ? v : null;
     if (v.error || v.readyState < 1) return null;
-    const { time, rate } = timing(v, p, shot);
+    const { time, rate } = timing(player, p, shot);
     const drift = time - v.currentTime;
     if (playing && p < 1) {
       active.add(player);
@@ -251,7 +261,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     for (let attempt = 0; attempt < 2; attempt++) {
       if (await waitFor(v, () => v.readyState >= 1 && !v.seeking)) {
         if (!current()) return false;
-        const { time } = timing(v, p, shot);
+        const { time } = timing(player, p, shot);
         if (Math.abs(v.currentTime - time) > 0.012) v.currentTime = time;
         if (await waitFor(v, loaded)) return current();
       }
@@ -280,6 +290,9 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     const s = locate(recipe, time);
     if (disposed || !s) return false;
     const waiting = sources(s.shots, s.index).map((x) => warm(x.player, x.camera, s.p));
+    if (hasBrettBreak(recipe, s.shot)) {
+      waiting.push(warm(breakPlayer(), s.shot, s.p).then(ok => ok || scale === 1));
+    }
     if (isBeat(recipe) && s.index === 0 && s.shot.fx !== 'split') {
       for (const { player } of openingPhotos(s.shots)) waiting.push(player.ready.then(() => true));
     }
@@ -335,6 +348,13 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
   let beatEffects: ReturnType<typeof createBeatEffects> | undefined;
   function footage(shots, index, p, playing, jump, recipe, beat?: ReturnType<typeof beatAt>, impulse = 0) {
     const shot = shots[index];
+    if (hasBrettBreak(recipe, shot)) {
+      const frame = at(breakPlayer(), shot, p, playing, jump);
+      if (frame) {
+        cover(frame, 0, H, 1, shot);
+        return;
+      }
+    }
     const views = sources(shots, index);
     const media = views.map(({ player, camera }) => at(player, camera, p, playing, jump));
     if (media.length === 2) {
@@ -638,6 +658,8 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
       };
       impulse = 0.15 * pulse(0.034) + 0.38 * pulse(0) + 0.3 * pulse(-0.038) + 0.17 * pulse(-0.083);
     }
+    // Preload before the rapid cuts and keep this player in the bounded cache.
+    if (beat && s.index !== lastIndex && s.index < 8 && hasBrettBreak(recipe, s.shots[8])) breakPlayer();
     picture(recipe, s, playing, jump, beat, impulse);
     title(recipe, s, timeSeconds, beat);
     const disclosure = recipe.showText !== false && reelDisclosure(recipe, s.shot);

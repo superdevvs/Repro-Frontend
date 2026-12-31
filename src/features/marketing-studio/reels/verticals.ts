@@ -279,7 +279,7 @@ export const beatTour: VerticalCard = {
   key: '9001',
   group: 'Music',
   cover: '/studio-video/beat-tour.jpg',
-  previewSrc: '/studio-video/beat-tour.mp4',
+  previewSrc: '/studio-video/beat-tour.mp4?v=brett2',
   tag: '120 BPM',
   propertyCheck: 'Choose a room with character for the opening. Give your standout feature the four-second hold at 12 seconds and finish with a wide exterior.',
   recipe: {
@@ -309,8 +309,8 @@ export const beatTour: VerticalCard = {
       { clip: 9, sec: 0.5, fx: 'cut', demoStill: 8, focus: { x: 0.707, y: 0.595, w: 0.281, h: 0.126, label: 'Chair' }, room: 'Conservatory', line: 'Sunlit', motion: 'Pull back slightly to reveal the room.' },
       {
         clip: 16, sec: 4, fx: 'cut', demoStill: 9, room: 'Billiards room', line: 'Game on',
-        motion: 'Lift the pool table on the bass, then push into the next detail.',
-        focus: { x: 0.5, y: 0.646, w: 1, h: 0.196, label: 'Pool table', outline: [
+        motion: 'Follow the billiard balls out of the break and into the chandelier cut.',
+        focus: { x: 0.5, y: 0.646, w: 1, h: 0.196, label: 'Pool table', brettBreak: true, outline: [
           0, 0.56719, 0.13241, 0.54948, 0.84815, 0.54792, 1, 0.56719, 1, 0.62396,
           0.98704, 0.62448, 0.9787, 0.64687, 0.94444, 0.64375, 0.94259, 0.64896, 0.9713, 0.65312,
           0.94074, 0.65052, 0.94259, 0.64375, 0.88241, 0.63854, 0.85648, 0.62969, 0.84722, 0.71094,

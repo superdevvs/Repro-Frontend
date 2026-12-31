@@ -72,7 +72,7 @@ it('features Beat tour first, opens a full preview and carries the listing to th
   const preview = within(screen.getByRole('dialog'));
   const video = preview.getByLabelText('Beat tour demo');
   expect(preview.getByText('Shot list · 19 scenes')).toBeTruthy();
-  expect(video.getAttribute('src')).toBe('/studio-video/beat-tour.mp4');
+  expect(video.getAttribute('src')).toBe('/studio-video/beat-tour.mp4?v=brett2');
   expect(video.hasAttribute('controls')).toBe(true);
   expect(preview.getByRole('link', { name: 'Open editor' }).getAttribute('href')).toBe(
     '/marketing-studio/reel?template=9001&listing=23',
@@ -90,7 +90,7 @@ it('opens Beat tour from a preview link and lets a failed video load be retried'
   fireEvent.error(preview.getByLabelText('Beat tour demo'));
   expect(preview.getByText(/Showing the 26s template preview/)).toBeTruthy();
   fireEvent.click(preview.getByRole('button', { name: 'Retry preview' }));
-  expect(preview.getByLabelText('Beat tour demo').getAttribute('src')).toBe('/studio-video/beat-tour.mp4');
+  expect(preview.getByLabelText('Beat tour demo').getAttribute('src')).toBe('/studio-video/beat-tour.mp4?v=brett2');
 });
 
 it('renders all 201 ideas, previews a presenter, preserves listing and filters full tours', () => {

@@ -76,7 +76,7 @@ export function directShot(shot: Shot, note?: FrameNote, closing = false): Shot 
 }
 
 export function retarget(shot: Shot, changes: Partial<Shot>, closing: boolean): Shot {
-  const focus = changes.focus;
+  const focus = changes.focus ? { ...changes.focus, brettBreak: undefined } : undefined;
   const old = shot.focus && title(shot.focus.label);
   const room = !shot.room || shot.room === old || shot.room === 'Property view'
     ? focus ? title(focus.label) : 'Property view' : shot.room;
@@ -84,7 +84,7 @@ export function retarget(shot: Shot, changes: Partial<Shot>, closing: boolean): 
   const motion = closing ? 'Ease back and settle on the last beat.'
     : focus ? 'Follow the ' + focus.label.toLowerCase() + ' on the beat, keeping the background steady.'
       : 'Glide across the frame with the music.';
-  return { ...shot, ...changes, room, motion, autoLine, line: shot.line === shot.autoLine ? autoLine : shot.line };
+  return { ...shot, ...changes, focus, room, motion, autoLine, line: shot.line === shot.autoLine ? autoLine : shot.line };
 }
 
 export function directTour(recipe: Recipe, sources: Source[], photos?: Set<string>,

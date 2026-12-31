@@ -32,7 +32,7 @@ for (const width of [390, 1366]) {
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     await page.goto('/marketing-studio/social?format=vertical-videos&preview=9001&listing=42');
     const movie = page.getByLabel('Beat tour demo');
-    await expect(movie).toHaveAttribute('src', '/studio-video/beat-tour.mp4', { timeout: 45000 });
+    await expect(movie).toHaveAttribute('src', '/studio-video/beat-tour.mp4?v=brett2', { timeout: 45000 });
     await movie.evaluate((v: HTMLVideoElement) => { v.muted = true; return v.play(); });
     await expect.poll(async () => movie.evaluate((v: HTMLVideoElement) => Math.round(v.duration)), {timeout: 45000}).toBe(26);
     await expect.poll(async () => movie.evaluate((v: HTMLVideoElement) => v.currentTime), {timeout: 30000}).toBeGreaterThan(0.3);
@@ -62,6 +62,42 @@ for (const width of [390, 1366]) {
       await button('Pause tour').click();
       await page.unroute(stills);
     }
+    const scrub = async (time: number) => {
+      const slider = page.getByLabel(width === 390 ? 'Scrub video' : 'Scrub reel');
+      await slider.evaluate((el: HTMLInputElement, t) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(t));
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }, time);
+      await expect(slider).toHaveValue(String(time));
+    };
+    await scrub(15);
+    // Match the pixels on the stage to the original 8-ball close-up.
+    const stage = page.locator('.rs-film-frame canvas');
+    const reference = await page.evaluate(async () => {
+      const clip = document.createElement('video');
+      clip.muted = true;
+      clip.src = '/studio-video/beat/brett-break-preview.mp4';
+      await new Promise<void>((resolve, reject) => {
+        clip.onerror = () => reject(new Error('Brett break missing'));
+        clip.onloadedmetadata = () => { clip.currentTime = 3.001; };
+        clip.onseeked = () => resolve();
+      });
+      const ref = document.createElement('canvas');
+      ref.width = clip.videoWidth;
+      ref.height = clip.videoHeight;
+      const ctx = ref.getContext('2d', { alpha: false });
+      ctx.drawImage(clip, 0, 0);
+      const data = ctx.getImageData(0, 0, ref.width, ref.height).data;
+      return Array.from({ length: 1024 }, (_, i) => data[i * 2021]);
+    });
+    const difference = () => stage.evaluate((canvas: HTMLCanvasElement, pixels) => {
+      const ctx = canvas.getContext('2d');
+      const actual = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      return pixels.reduce((sum, v, i) => sum + Math.abs(v - actual[i * 2021]), 0) / pixels.length;
+    }, reference);
+    await expect.poll(difference).toBeLessThan(6);
+    await capture('brett-balls');
+    await scrub(0);
     await page.getByLabel('Soundtrack').selectOption('lofi');
     await button('Generate AI music').click();
     const score = await page.locator('.rs-generate small').innerText();
@@ -90,6 +126,10 @@ for (const width of [390, 1366]) {
     await expect(page.locator('.rs-generate small')).toHaveText(score, {timeout: 30000});
     await expect(page.getByLabel('AI style')).toHaveValue('lofi');
     await capture('beat-generated');
+    await scrub(15);
+    await expect.poll(difference).toBeGreaterThan(15);
+    await capture('replacement-no-balls');
+    await scrub(0);
     await button('Preview tour').click();
     if (width === 390) {
       const clock = page.getByRole('slider', {name: 'Scrub video'});

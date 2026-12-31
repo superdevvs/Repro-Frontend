@@ -13,6 +13,8 @@ export type Source = { name: string; duration: number } & (
   | { kind: 'generated'; id: string; workspace: string }
 );
 export type BeatFocus = {
+  /** Present only on the original Brett Manor sample mask. */
+  brettBreak?: true;
   x: number; y: number; w: number; h: number; label: string;
   /** Optional source-specific silhouette, normalized x/y pairs. */
   outline?: number[];
@@ -121,6 +123,7 @@ export function validRecipe(value: unknown): value is Recipe {
         text(s.line, 100) && (s.autoLine === undefined || text(s.autoLine, 100)) &&
         valid(s.sec, minimumShot(r), 15) &&
         (s.focus === undefined || (isBeat(r) && s.focus && text(s.focus.label, 48) &&
+          (s.focus.brettBreak === undefined || (s.focus.brettBreak === true && s.demoStill === 9)) &&
           valid(s.focus.x, 0, 1) && valid(s.focus.y, 0, 1) &&
           valid(s.focus.w, 0.01, 1) && valid(s.focus.h, 0.01, 1) &&
           (s.focus.outline === undefined || (Array.isArray(s.focus.outline) &&
