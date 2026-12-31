@@ -1,4 +1,5 @@
 import type {
+  EmailComposeRecipient,
   Message,
   MessagingJsonObject,
   MessagingJsonValue,
@@ -162,3 +163,31 @@ export const getComposeErrorMessage = (error: unknown, fallback: string) => {
   }
   return fallback;
 };
+
+export const groupComposeRecipients = (matches: EmailComposeRecipient[]) => [
+  { heading: 'Recent recipients', people: matches.filter(({ kind }) => kind === 'recent').slice(0, 8) },
+  { heading: 'Contacts', people: matches.filter(({ kind }) => kind === 'contact') },
+  { heading: 'Clients', people: matches.filter(({ kind }) => kind === 'client') },
+  { heading: 'Users', people: matches.filter(({ kind }) => kind === 'user') },
+].filter(({ people }) => people.length > 0);
+
+export function getComposeOutcome(
+  result: { sent?: number; scheduled?: number; failed?: number; failures?: { to: string; message: string }[] },
+  action: 'sent' | 'scheduled',
+) {
+  const count = result?.[action] ?? 1;
+  const failures = (result?.failures ?? []).map(({ to, message }) => `${to} — ${message}`);
+  const skipped = result?.failed ?? failures.length;
+  const verb = action === 'sent' ? 'sent to' : 'scheduled for';
+  if (skipped > 0) {
+    return {
+      title: `Email ${verb} ${count} ${count === 1 ? 'recipient' : 'recipients'}. ${skipped} skipped.`,
+      failures: failures.length ? failures : [`Email was not ${verb} ${skipped} ${skipped === 1 ? 'recipient' : 'recipients'}.`],
+    };
+  }
+
+  return {
+    title: count > 1 ? `Email ${verb} ${count} people.` : `Email ${action} successfully.`,
+    failures,
+  };
+}

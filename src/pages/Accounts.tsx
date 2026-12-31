@@ -3,7 +3,7 @@ import type { UserData } from '@/types/auth';
 import { PageSearch } from '@/components/search/PageSearch';
 import { pageSearchResults } from '@/components/search/pageSearchResults';
 import { useContextualSearch } from '@/components/search/searchContext';
-import { accountMatchesSearch } from '@/components/search/accountMatchesSearch';
+import { directoryRole, filterDirectoryAccounts, isActiveAccount } from '@/components/accounts/accountDirectoryFilters';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, getApiHeaders } from '@/services/api';
 import { INSIGHT_ROLE_OPTIONS, INSIGHT_ROLE_VALUES, type InsightRole } from '@/components/accounts/accountInsightRoles';
@@ -92,8 +92,11 @@ const NO_ACCOUNTS: UserType[] = [];
 const AccountForm = React.lazy(() => import('@/components/accounts/AccountForm').then(module => ({ default: module.AccountForm })));
 
 export default function Accounts() {
-  const [filterRole, setFilterRole] = useState<Role | "all">("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filterRole = directoryRole(searchParams.get('role'));
+  const activeOnly = searchParams.get('status') === 'active';
+  const searchParam = searchParams.get('search') ?? '';
+  const [searchQuery, setSearchQuery] = useState(searchParam);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>(() =>
     typeof window !== 'undefined' && window.innerWidth < 768 ? 'grid' : 'list'
   );
@@ -152,7 +155,23 @@ export default function Accounts() {
 
   const { shoots, isInitialLoading: shootsLoading, ensureShootsHydrated } = useShoots();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const updateFilters = (role: Role | 'all', onlyActive: boolean, clearSearch = false) => {
+    const next = new URLSearchParams(searchParams);
+    if (role === 'all') next.delete('role');
+    else next.set('role', role);
+    if (onlyActive) next.set('status', 'active');
+    else next.delete('status');
+    if (clearSearch) next.delete('search');
+    setCurrentPage(1);
+    setSearchParams(next, { replace: true });
+  };
+  const setFilterRole = (role: Role | 'all') => updateFilters(role, activeOnly);
+  const hasFilters = activeOnly || searchQuery || filterRole !== 'all' || repFilter !== 'all';
+  const clearFilters = () => {
+    setSearchQuery('');
+    setRepFilter('all');
+    updateFilters('all', false, true);
+  };
   const contextualSearch = useContextualSearch();
   const queryClient = useQueryClient();
   const identity = contextualSearch?.identity
@@ -183,9 +202,9 @@ export default function Accounts() {
   const [debouncedAccountQuery, setDebouncedAccountQuery] = useState(searchQuery.trim());
   useEffect(() => { const timer = setTimeout(() => setDebouncedAccountQuery(searchQuery.trim()), 250); return () => clearTimeout(timer); }, [searchQuery]);
   const accountSearch = useQuery({
-    queryKey: ['account-directory-search', identity, debouncedAccountQuery, filterRole, repFilter, accountSort, currentPage, itemsPerPage],
+    queryKey: ['account-directory-search', identity, debouncedAccountQuery, filterRole, repFilter, activeOnly, accountSort, currentPage, itemsPerPage],
     queryFn: async ({ signal }) => (await apiClient.get<DirectoryPage>('/admin/users/search', {
-      params: { search: debouncedAccountQuery, role: filterRole, rep: repFilter, page: currentPage, per_page: itemsPerPage, sort: accountSort?.key ?? 'default', direction: accountSort?.direction, include_directory_meta: true }, signal,
+      params: { search: debouncedAccountQuery, role: filterRole, rep: repFilter, status: activeOnly ? 'active' : undefined, page: currentPage, per_page: itemsPerPage, sort: accountSort?.key ?? 'default', direction: accountSort?.direction, include_directory_meta: true }, signal,
     })).data,
     enabled: !!currentUser?.id && useServerSearch && debouncedAccountQuery === searchQuery.trim(),
     staleTime: 30_000, retry: false,
@@ -216,30 +235,13 @@ export default function Accounts() {
     sessionExpiredRef.current = false;
   }, [currentUser?.id]);
 
+  useEffect(() => setSearchQuery(searchParam), [searchParam]);
+  const tabParam = searchParams.get('tab');
   useEffect(() => {
-    const roleParam = searchParams.get('role');
-    const searchParam = searchParams.get('search');
-    const allowedRoles: Role[] = ['admin', 'superadmin', 'salesRep', 'photographer', 'editor', 'client'];
-
-    if (roleParam) {
-      if (roleParam === 'all') {
-        setFilterRole('all');
-      } else if (allowedRoles.includes(roleParam as Role)) {
-        setFilterRole(roleParam as Role);
-      }
-    }
-
-    if (searchParam !== null) {
-      setSearchQuery(searchParam);
-    } else {
-      setSearchQuery('');
-    }
-
-    const tabParam = searchParams.get('tab');
     if (tabParam && ['accounts', 'permissions', 'linking', 'inactive'].includes(tabParam)) {
       setActiveTab(tabParam);
     }
-  }, [searchParams]);
+  }, [tabParam]);
 
   const handleSessionExpired = useCallback(
     (description?: string) => {
@@ -264,7 +266,7 @@ export default function Accounts() {
     setClientsData([]);
   }, [identity]);
 
-  const getAccountRepInfo = useCallback((user: UserType) => {
+  const getAccountRepInfo = useCallback((user: UserType, directory = users) => {
     if (user.directory_rep_name !== undefined) {
       return user.directory_rep_name ? { name: user.directory_rep_name } : undefined;
     }
@@ -272,15 +274,15 @@ export default function Accounts() {
     const explicitRepId = metadata.accountRepId || metadata.account_rep_id || metadata.repId || metadata.rep_id || user.account_rep_id || user.rep_id;
     const createdById = user.created_by_id;
     const rawRepId = explicitRepId || createdById;
-    const repUser = rawRepId ? users.find((candidate) => String(candidate.id) === String(rawRepId)) : undefined;
+    const repUser = rawRepId ? directory.find((candidate) => String(candidate.id) === String(rawRepId)) : undefined;
     const hasExplicitRepAssignment = Boolean(explicitRepId);
     
     // Check if the potential rep is a superadmin - if so, don't show them as rep
     const isRepUserSuperAdmin = repUser && repUser.role === 'superadmin';
     
     // Get potential rep names from various sources - check by ID first, then by name
-    const createdByUserById = createdById ? users.find(u => String(u.id) === String(createdById)) : undefined;
-    const createdByUserByName = user.created_by_name ? users.find(u => u.name === user.created_by_name) : undefined;
+    const createdByUserById = createdById ? directory.find(u => String(u.id) === String(createdById)) : undefined;
+    const createdByUserByName = user.created_by_name ? directory.find(u => u.name === user.created_by_name) : undefined;
     const createdByUser = createdByUserById || createdByUserByName;
     const isCreatedBySuperAdmin = createdByUser && createdByUser.role === 'superadmin';
     
@@ -342,7 +344,7 @@ export default function Accounts() {
   // Calculate role stats for AccountsStatsCards
   const roleStats = React.useMemo(() => {
     const stats = {
-      total: users.length,
+      total: 0,
       superadmin: 0,
       admin: 0,
       editing_manager: 0,
@@ -360,30 +362,20 @@ export default function Accounts() {
       return stats;
     }
     users.forEach((user) => {
+      if (activeOnly && !isActiveAccount(user)) return;
+      stats.total++;
       const role = user.role as keyof typeof stats;
       if (role in stats && role !== 'total') {
         stats[role]++;
       }
     });
     return stats;
-  }, [users, useServerSearch, accountSearch.data]);
+  }, [users, useServerSearch, accountSearch.data, activeOnly]);
 
-  const filteredUsers = React.useMemo(() => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
-    return users.filter((user) => {
-      const roleMatch = filterRole === "all" || user.role === filterRole;
-      const searchMatch = accountMatchesSearch(user, normalizedQuery);
-      const repInfo = getAccountRepInfo(user);
-      const repKey = repInfo?.name ? repInfo.name.trim().toLowerCase() : undefined;
-      const repMatch =
-        repFilter === 'all'
-          ? true
-          : repFilter === 'unassigned'
-            ? !repInfo
-            : repKey === repFilter;
-      return roleMatch && searchMatch && repMatch;
-    });
-  }, [filterRole, searchQuery, repFilter, users, getAccountRepInfo]);
+  const filterDirectory = useCallback((directory: UserType[]) => filterDirectoryAccounts(
+    directory, { role: filterRole, search: searchQuery, rep: repFilter, activeOnly }, getAccountRepInfo,
+  ), [filterRole, searchQuery, repFilter, activeOnly, getAccountRepInfo]);
+  const filteredUsers = React.useMemo(() => filterDirectory(users), [filterDirectory, users]);
 
   // Sort the complete filtered collection before slicing it into pages.
   const accountTotal = useServerSearch ? accountSearch.data?.meta.total ?? 0 : filteredUsers.length;
@@ -402,7 +394,7 @@ export default function Accounts() {
   // Reset to page 1 when filters change
   React.useEffect(() => {
     setCurrentPage(1);
-  }, [filterRole, searchQuery, repFilter]);
+  }, [filterRole, searchQuery, repFilter, activeOnly]);
 
   const normalize = (value?: string | null) => value ? value.trim().toLowerCase() : "";
 
@@ -647,7 +639,7 @@ export default function Accounts() {
       const { data } = await apiClient.get<{ users: UserType[] }>('/admin/users', {
         params: { light: true, include_shoot_activity: true },
       });
-      exportUsers = data.users;
+      exportUsers = activeOnly ? filterDirectory(data.users) : data.users;
     } catch {
       printWindow?.close();
       toast({ title: 'Export failed', description: 'Could not load accounts for export.', variant: 'destructive' });
@@ -657,7 +649,7 @@ export default function Accounts() {
       printWindow?.close();
       toast({
         title: "No users to export",
-        description: "Please add users before exporting.",
+        description: activeOnly ? "No active accounts match your filters." : "Please add users before exporting.",
       });
       return;
     }
@@ -686,7 +678,7 @@ export default function Accounts() {
         String(user.totalShoots ?? 0),
         user.role,
         user.lastLogin || "",
-        user.active ? "Yes" : "No",
+        isActiveAccount(user) ? "Yes" : "No",
       ];
     });
 
@@ -825,13 +817,13 @@ export default function Accounts() {
     setUsers((prev) =>
       prev.map((u) =>
         u.id === userId
-          ? { ...u, account_status: status, isActive: status === 'active' }
+          ? { ...u, account_status: status, isActive: status === 'active', locked_at: status === 'active' ? null : u.locked_at }
           : u
       )
     );
     setSelectedUser((current) =>
       current?.id === userId
-        ? { ...current, account_status: status, isActive: status === 'active' }
+        ? { ...current, account_status: status, isActive: status === 'active', locked_at: status === 'active' ? null : current.locked_at }
         : current
     );
   };
@@ -1242,7 +1234,7 @@ export default function Accounts() {
               {/* Search input in header */}
               <div data-page-search-container className="relative min-w-0 flex-1 sm:flex-none">
                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                <PageSearch scope="accounts" scopeLabel="Accounts" onResultOpen={result => { const account = accountListUsers.find(row => String(row.id) === result.id) ?? users.find(row => String(row.id) === result.id); if (account) { setSelectedUser(account); setUserProfileDialogOpen(true); } }} searchId="accounts"  active={activeTab === 'accounts'} priority={10} filters={{ role: filterRole, rep: repFilter }} searchLoading={useServerSearch && (accountSearch.isFetching || debouncedAccountQuery !== searchQuery.trim())} searchError={useServerSearch && accountSearch.isError} searchResults={pageSearchResults(useServerSearch ? accountListUsers : sortedUsers, 'accounts', '/accounts?account={id}')}
+                <PageSearch scope="accounts" scopeLabel="Accounts" onResultOpen={result => { const account = accountListUsers.find(row => String(row.id) === result.id) ?? users.find(row => String(row.id) === result.id); if (account) { setSelectedUser(account); setUserProfileDialogOpen(true); } }} searchId="accounts"  active={activeTab === 'accounts'} priority={10} filters={{ role: filterRole, rep: repFilter, status: activeOnly ? 'active' : undefined }} searchLoading={useServerSearch && (accountSearch.isFetching || debouncedAccountQuery !== searchQuery.trim())} searchError={useServerSearch && accountSearch.isError} searchResults={pageSearchResults(useServerSearch ? accountListUsers : sortedUsers, 'accounts', '/accounts?account={id}')}
                   placeholder="Search..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -1296,7 +1288,9 @@ export default function Accounts() {
               <AccountsStatsCards
                 stats={roleStats}
                 selectedRole={filterRole === 'all' ? null : filterRole}
-                onRoleSelect={(role) => setFilterRole(role as Role | 'all' ?? 'all')}
+                onRoleSelect={(role) => setFilterRole(directoryRole(role))}
+                activeOnly={activeOnly}
+                onActiveOnlyChange={checked => updateFilters(filterRole, checked)}
               />
             )}
             </div>
@@ -1337,7 +1331,9 @@ export default function Accounts() {
               <AccountsStatsCards
                 stats={roleStats}
                 selectedRole={filterRole === 'all' ? null : filterRole}
-                onRoleSelect={(role) => setFilterRole(role as Role | 'all' ?? 'all')}
+                onRoleSelect={(role) => setFilterRole(directoryRole(role))}
+                activeOnly={activeOnly}
+                onActiveOnlyChange={checked => updateFilters(filterRole, checked)}
                 className="mobile-sticky-tabs"
               />
             )}
@@ -1345,7 +1341,7 @@ export default function Accounts() {
             {loading || (useServerSearch && (accountSearch.isLoading || debouncedAccountQuery !== searchQuery.trim())) ? (
               <HorizontalLoader message="Loading accounts..." />
             ) : (useServerSearch ? accountSearch.isError : legacyDirectory.isError) ? (<div role="alert">Accounts could not load. <Button variant="outline" onClick={() => void (useServerSearch ? accountSearch.refetch() : legacyDirectory.refetch())}>Retry</Button></div>) : accountTotal === 0 ? (
-              <EmptyState icon={searchQuery || filterRole !== 'all' || repFilter !== 'all' ? 'search' : 'accounts'} title={searchQuery || filterRole !== 'all' || repFilter !== 'all' ? 'No matching accounts' : 'No accounts yet'} description="Accounts will appear here when they are added and match your filters." className="rounded-lg bg-muted/30" action={searchQuery || filterRole !== 'all' || repFilter !== 'all' ? <Button variant="outline" onClick={() => { setSearchQuery(''); setFilterRole('all'); setRepFilter('all'); }}>Clear Filters</Button> : can('accounts', 'create') ? <Button onClick={handleAddAccount}>Add Account</Button> : undefined} />
+              <EmptyState icon={hasFilters ? 'search' : 'accounts'} title={hasFilters ? 'No matching accounts' : 'No accounts yet'} description="Accounts will appear here when they are added and match your filters." className="rounded-lg bg-muted/30" action={hasFilters ? <Button variant="outline" onClick={clearFilters}>Clear Filters</Button> : can('accounts', 'create') ? <Button onClick={handleAddAccount}>Add Account</Button> : undefined} />
             ) : viewMode === 'grid' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6">
                 {accountListUsers.map((user) => (

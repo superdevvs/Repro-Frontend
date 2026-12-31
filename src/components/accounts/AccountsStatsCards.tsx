@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
+import { Switch } from '@/components/ui/switch';
 import { 
   Users, 
   Shield, 
@@ -27,6 +28,8 @@ interface AccountsStatsCardsProps {
   stats: RoleStats;
   selectedRole: string | null;
   onRoleSelect: (role: string | null) => void;
+  activeOnly: boolean;
+  onActiveOnlyChange: (checked: boolean) => void;
   className?: string;
 }
 
@@ -45,11 +48,23 @@ export const AccountsStatsCards: React.FC<AccountsStatsCardsProps> = ({
   stats,
   selectedRole,
   onRoleSelect,
+  activeOnly,
+  onActiveOnlyChange,
   className,
 }) => {
   const { role: viewerRole } = useAuth();
   const isSuperAdmin = viewerRole === 'superadmin';
   const isSalesRep = viewerRole === 'salesRep';
+  const selectedButton = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    const button = selectedButton.current;
+    const rail = button?.parentElement;
+    if (!button || !rail || rail.scrollWidth <= rail.clientWidth) return;
+    const offset = button.getBoundingClientRect().left - rail.getBoundingClientRect().left;
+    if (offset < 0 || offset + button.offsetWidth > rail.clientWidth) {
+      rail.scrollLeft += offset - (rail.clientWidth - button.offsetWidth) / 2;
+    }
+  }, [selectedRole, stats.total]);
 
   // Sales reps only manage clients and photographers, so scope their pills to
   // the relevant roles (plus the Total/all filter). Admin/superadmin see all.
@@ -64,8 +79,8 @@ export const AccountsStatsCards: React.FC<AccountsStatsCardsProps> = ({
   });
 
   return (
-    <div className={`overflow-x-auto pt-1 pb-1 -mx-1 px-1 touch-manipulation scrollbar-hide [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]${className ? ` ${className}` : ''}`}>
-      <div className="flex gap-1.5 sm:gap-2 min-w-max">
+    <div className={cn('flex min-w-0 items-center gap-2 sm:gap-3', className)}>
+      <div className="flex min-w-0 gap-1.5 overflow-x-auto p-1 -mx-1 touch-manipulation scrollbar-hide sm:gap-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         {visibleRoles.map((role) => {
           const Icon = role.icon;
           const count = stats[role.key as keyof RoleStats] || 0;
@@ -75,9 +90,12 @@ export const AccountsStatsCards: React.FC<AccountsStatsCardsProps> = ({
           return (
             <button
               key={role.key}
+              ref={isSelected ? selectedButton : undefined}
+              type="button"
+              aria-pressed={isSelected}
               onClick={() => onRoleSelect(role.key === 'total' ? null : role.key)}
               className={cn(
-                'flex items-center gap-2 h-10 px-4 rounded-full transition-all touch-manipulation',
+                'flex shrink-0 items-center gap-2 h-10 px-4 rounded-full transition-all touch-manipulation',
                 'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
                 isSelected
                   ? `${role.activeBg} ${role.activeText}`
@@ -101,6 +119,10 @@ export const AccountsStatsCards: React.FC<AccountsStatsCardsProps> = ({
           );
         })}
       </div>
+      <label className="ml-auto flex h-10 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap border-l pl-2 text-xs font-medium sm:pl-3 sm:text-sm">
+        <Switch checked={activeOnly} onCheckedChange={onActiveOnlyChange} />
+        Active only
+      </label>
     </div>
   );
 };

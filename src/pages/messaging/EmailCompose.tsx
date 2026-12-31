@@ -13,7 +13,6 @@ import { apiClient } from '@/services/api';
 import {
   composeEmail,
   getEmailComposeRecipients,
-  getEmailMessages,
   getEmailSettings,
   getTemplates,
   previewTemplate,
@@ -22,7 +21,6 @@ import {
 import { canSendExternalEmail } from '@/utils/messagingRoles';
 import type {
   ComposeEmailPayload,
-  EmailComposeRecipient,
   MessagingJsonObject,
   MessagingJsonValue,
 } from '@/types/messaging';
@@ -37,6 +35,8 @@ import {
   EMPTY_INPUTS,
   EMPTY_RECIPIENTS,
   getComposeErrorMessage,
+  getComposeOutcome,
+  groupComposeRecipients,
   isMessagingJsonObject,
   normalizeEmail,
   splitRecipientCandidates,
@@ -298,14 +298,9 @@ export default function EmailCompose() {
     enabled: canSendExternal,
   });
 
-  const { data: recentMessagesData, isLoading: recentMessagesLoading } = useQuery({
-    queryKey: ['email-compose-recent-messages', canSendExternal],
-    queryFn: () => getEmailMessages({ per_page: 50 }),
-    enabled: canSendExternal,
-  });
-
   const { data: directoryMatches = [] } = useQuery({
-    queryKey: ['email-compose-recipients', debouncedDirectorySearch],
+    queryKey: ['email-compose-recipients', user?.id, role, debouncedDirectorySearch],
+    staleTime: 0,
     queryFn: () => getEmailComposeRecipients({
       search: debouncedDirectorySearch || undefined,
       limit: 20,
@@ -357,7 +352,7 @@ export default function EmailCompose() {
     enabled: canSendExternal && Boolean(form.template_id) && !variableJsonError,
   });
 
-  usePageLoading(!draftHydrated || settingsLoading || templatesLoading || recentMessagesLoading || isLoadingContactShoots || templatePreviewLoading);
+  usePageLoading(!draftHydrated || settingsLoading || templatesLoading || isLoadingContactShoots || templatePreviewLoading);
 
   const channels = useMemo(() => settingsData?.channels ?? [], [settingsData?.channels]);
 
@@ -377,42 +372,8 @@ export default function EmailCompose() {
     [form.template_id, templates],
   );
 
-  const recentRecipients = useMemo(() => {
-    const recentList = recentMessagesData?.data ?? [];
-    const uniqueRecipients = new Map<string, EmailComposeRecipient>();
-
-    recentList
-      .filter((message) => message.direction === 'OUTBOUND' && message.to_address)
-      .forEach((message) => {
-        const email = normalizeEmail(message.to_address);
-        if (uniqueRecipients.has(email)) {
-          return;
-        }
-
-        uniqueRecipients.set(email, {
-          id: `local-recent-${message.id}`,
-          email,
-          name: message.thread?.contact?.name || message.to_address,
-          kind: 'recent',
-          subtitle: 'Recent recipient',
-          related_user_id: message.thread?.contact?.id ? Number(message.thread?.contact?.id) : null,
-          related_account_id: null,
-        });
-      });
-
-    return Array.from(uniqueRecipients.values()).slice(0, 8);
-  }, [recentMessagesData]);
-
-  const filteredDirectoryMatches = useMemo(
-    () => directoryMatches.filter((recipient) => recipient.kind !== 'recent'),
-    [directoryMatches],
-  );
-
-  const groupedDirectoryMatches = useMemo(() => ({
-    contacts: filteredDirectoryMatches.filter((recipient) => recipient.kind === 'contact'),
-    clients: filteredDirectoryMatches.filter((recipient) => recipient.kind === 'client'),
-    users: filteredDirectoryMatches.filter((recipient) => recipient.kind === 'user'),
-  }), [filteredDirectoryMatches]);
+  // The directory applies account restrictions even to recent recipients.
+  const directoryGroups = useMemo(() => groupComposeRecipients(directoryMatches), [directoryMatches]);
 
   const templateSuggestions = useMemo(() => {
     const templateVars = (selectedTemplate?.variables_json ?? []).map((name) => ({
@@ -455,28 +416,27 @@ export default function EmailCompose() {
   const isMissingRequiredShootContext = !canSendExternal && !isInternalReply
     && (!form.related_shoot_context_type || !form.related_shoot_id);
 
+  const onComposeSuccess = (result: Awaited<ReturnType<typeof composeEmail>>, action: 'sent' | 'scheduled') => {
+    window.localStorage.removeItem(draftKey);
+    const { title, failures } = getComposeOutcome(result, action);
+    if (failures.length) {
+      toast.warning(title, {
+        duration: 12000,
+        description: (
+          <ul className="max-h-48 space-y-1 overflow-y-auto break-words">
+            {failures.map((failure) => <li key={failure}>{failure}</li>)}
+          </ul>
+        ),
+      });
+    } else {
+      toast.success(canSendExternal ? title : 'Message sent successfully.');
+    }
+    navigate('/messaging/email/inbox');
+  };
+
   const sendMutation = useMutation({
     mutationFn: composeEmail,
-    onSuccess: (result) => {
-      window.localStorage.removeItem(draftKey);
-      const sent = result && typeof result === 'object' && 'sent' in result && typeof result.sent === 'number'
-        ? result.sent
-        : 1;
-      const failed = result && typeof result === 'object' && 'failed' in result && typeof result.failed === 'number'
-        ? result.failed
-        : 0;
-      toast.success(
-        !canSendExternal
-          ? 'Message sent successfully.'
-          : sent > 1
-            ? `Email sent to ${sent} people.`
-            : 'Email sent successfully.',
-      );
-      if (failed > 0) {
-        toast.warning(`${failed} ${failed === 1 ? 'recipient was' : 'recipients were'} not sent.`);
-      }
-      navigate('/messaging/email/inbox');
-    },
+    onSuccess: (result) => onComposeSuccess(result, 'sent'),
     onError: (error) => {
       toast.error(getComposeErrorMessage(error, 'Failed to send email.'));
     },
@@ -484,14 +444,7 @@ export default function EmailCompose() {
 
   const scheduleMutation = useMutation({
     mutationFn: scheduleEmail,
-    onSuccess: (result) => {
-      window.localStorage.removeItem(draftKey);
-      const scheduled = result && typeof result === 'object' && 'scheduled' in result && typeof result.scheduled === 'number'
-        ? result.scheduled
-        : 1;
-      toast.success(scheduled > 1 ? `Email scheduled for ${scheduled} people.` : 'Email scheduled successfully.');
-      navigate('/messaging/email/inbox');
-    },
+    onSuccess: (result) => onComposeSuccess(result, 'scheduled'),
     onError: (error) => {
       toast.error(getComposeErrorMessage(error, 'Failed to schedule email.'));
     },
@@ -714,13 +667,6 @@ export default function EmailCompose() {
 
   const renderDirectoryContent = (field: RecipientField) => {
     const selectedEmails = new Set([...recipients.to, ...recipients.cc, ...recipients.bcc]);
-    const groups = [
-      recentRecipients.length ? { heading: 'Recent recipients', people: recentRecipients } : null,
-      groupedDirectoryMatches.contacts.length ? { heading: 'Contacts', people: groupedDirectoryMatches.contacts } : null,
-      groupedDirectoryMatches.clients.length ? { heading: 'Clients', people: groupedDirectoryMatches.clients } : null,
-      groupedDirectoryMatches.users.length ? { heading: 'Users', people: groupedDirectoryMatches.users } : null,
-    ].filter((group): group is { heading: string; people: typeof recentRecipients } => Boolean(group));
-
     return (
       <ComposeDirectoryButton
         field={field}
@@ -730,7 +676,7 @@ export default function EmailCompose() {
         search={directorySearch}
         onSearch={setDirectorySearch}
         onOpenChange={(open) => (open ? openDirectory(field) : closeDirectory())}
-        groups={groups}
+        groups={directoryGroups}
         selectedEmails={selectedEmails}
         onPick={(email) => {
           const normalized = normalizeEmail(email);
