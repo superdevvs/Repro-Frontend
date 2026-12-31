@@ -34,7 +34,7 @@ test('legacy packaging tools use patched glob and retain archive and cleanup beh
   for (const ownerPath of [require.resolve('@electron/asar'), fromTemp.resolve('rimraf')]) {
     const globPath = createRequire(ownerPath).resolve('glob');
     assert.match(globPath, /packaging-glob-compat/);
-    assert.equal(createRequire(globPath)('glob/package.json').version, '14.0.6');
+    assert.equal(createRequire(globPath)('glob/package.json').version, '15.0.20');
   }
 
   const directory = await mkdtemp(join(tmpdir(), 'repro-packaging-'));
