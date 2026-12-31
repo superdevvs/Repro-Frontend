@@ -135,13 +135,9 @@ export function StudioSwitcher({ label, children, listingId, compact: ownDock = 
   return (
     <>
       <aside className={styles.rail} data-compact={compact || undefined} aria-label="Studio sidebar">
-        <div className={s.mast}>
+        <div className={s.mast} data-section={section}>
           <DashboardReturn />
           {!compact && <span>Marketing Studio</span>}
-          <button type="button" className={s.toggle} onClick={toggle} aria-expanded={!compact}
-            aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'} title={compact ? 'Expand sidebar' : 'Collapse sidebar'}>
-            {compact ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-          </button>
         </div>
         <nav className={s.nav} aria-label="Marketing Studio">
           {destinations.map(item => <Group key={item.id} item={item} active={item.id === active} compact={compact} />)}
@@ -164,6 +160,10 @@ export function StudioSwitcher({ label, children, listingId, compact: ownDock = 
             title={'Switch to ' + targetTheme + ' mode'} onClick={() => theme.setTheme(targetTheme)}>
             {targetTheme === 'light' ? <Sun size={16} /> : <Moon size={16} />}
           </button>}
+          <button type="button" onClick={toggle} aria-expanded={!compact}
+            aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'} title={compact ? 'Expand sidebar' : 'Collapse sidebar'}>
+            {compact ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
         </div>
       </aside>
       {children && <nav className={styles.tabs} aria-label={label}>{children}</nav>}

@@ -4,21 +4,11 @@
   --hover: color-mix(in srgb, var(--desk-ink) 7%, transparent);
 }
 .mast, .foot { display:flex; align-items:center; gap:7px; flex:none }
-.mast { min-height:clamp(54px,8vh,68px); font-size:15px; font-weight:650; letter-spacing:-.05em; white-space:nowrap }
-.mast .toggle {
-  position:absolute;
-  display:grid;
-  place-items:center;
-  right:-13px;
-  top:clamp(14px,2.3vh,21px);
-  width:26px;
-  height:28px;
-  border-radius:9px;
-  color:var(--desk-muted);
-  background:var(--desk-panel);
-  border:1px solid var(--desk-line);
+.mast { min-height:71px; font-size:15px; font-weight:650; letter-spacing:-.05em; white-space:nowrap }
+.mast[data-section="home"] { min-height:64px }
+@media(max-height:690px) {
+  .mast[data-section="home"] { min-height:54px }
 }
-.mast .toggle:hover { color:var(--desk-accent); background:var(--desk-tint) }
 .nav { display:flex; flex-direction:column; gap:clamp(1px,.33vh,4px); flex:1; min-height:0; scrollbar-width:thin }
 aside:not([data-compact]) > .nav { overflow:auto }
 .row, .group { position:relative }
@@ -60,8 +50,12 @@ aside:not([data-compact]) > .nav { overflow:auto }
 .foot { min-height:clamp(42px,6.3vh,58px); border-top:1px solid var(--desk-line); padding:4px; font-weight:560 }
 .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .avatar { display:grid; place-items:center; flex-shrink:0; width:28px; height:28px; color:var(--desk-accent); background:var(--desk-tint); border-radius:50%; font-size:11px }
-.foot button { padding:0; justify-content:center; margin-left:auto; width:32px; min-height:32px; color:var(--desk-muted); flex-shrink:0 }
-[data-compact] > .mast { justify-content:center; padding-right:7px }
+.foot button { padding:0; justify-content:center; width:32px; min-height:32px; color:var(--desk-muted); flex-shrink:0 }
+.foot button:first-of-type { margin-left:auto }
+aside:not([data-compact]) > .foot button + button { margin-left:-5px }
+[data-compact] > .mast { justify-content:center }
+[data-compact] .mast a { position:relative; width:100% }
+[data-compact] .mast a svg { position:absolute; right:calc(50% + 14px) }
 [data-compact] .nav { gap:2px }
 [data-compact] .primary { flex-direction:column; gap:4px; justify-content:center; min-height:clamp(42px,7vh,56px); border-radius:15px; color:var(--desk-muted); font-size:10.5px; padding:0 }
 [data-compact] .shortcuts {
@@ -92,7 +86,7 @@ aside:not([data-compact]) > .nav { overflow:auto }
 [data-compact] .library button span { display:none }
 [data-compact] .utilities > section a { padding:7px 2px; font-variant-numeric:tabular-nums }
 [data-compact] .foot { flex-direction:column-reverse; gap:4px; padding-block:7px }
-[data-compact] .foot button { margin:0 }
+[data-compact] .foot button:first-of-type { margin:0 }
 @media(max-height:720px){
   .shortcuts { margin-block:1px }
   .utilities { padding-block:3px 4px }
@@ -109,7 +103,7 @@ aside:not([data-compact]) > .nav { overflow:auto }
   .library button { padding-inline:8px; gap:7px }
   [data-compact] .primary { min-height:38px; gap:2px }
 }
-@media(max-height:490px){
+@media(max-height:545px){
   [data-compact] .nav { overflow-y:auto }
   [data-compact] .shortcuts { display:none }
 }
