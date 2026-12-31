@@ -1,10 +1,11 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { BedDouble, ChevronDown, MapPinIcon, Ruler, ShowerHead } from 'lucide-react';
+import { BedDouble, MapPinIcon, Ruler, ShowerHead } from 'lucide-react';
 import AddressLookupField from '@/components/AddressLookupField';
 import { Input } from '@/components/ui/input';
 import { ShootData } from '@/types/shoots';
 import type { AddressDetailsForLookup } from './shootOverviewEditorSupport';
-import { getOverviewPropertyType, overviewPropertyTypes } from './overviewPropertyType';
+import { PropertyTypeSelect } from '../PropertyTypeSelect';
+import { getOverviewPropertyType } from './overviewPropertyType';
 import './OverviewPropertyLocationSection.css';
 
 type PropertyMetricsEdit = {
@@ -137,20 +138,12 @@ export function OverviewPropertyLocationSection({
             </div>
             <div className="flex min-w-0 flex-col gap-1">
               <label htmlFor="overview-property-type" className="text-[11px] uppercase text-muted-foreground font-semibold">Property type</label>
-              <div className="relative min-w-0">
-                <select
-                  id="overview-property-type"
-                  value={propertyTypeEdit}
-                  onChange={(event) => setPropertyTypeEdit(event.target.value)}
-                  className="h-8 w-full min-w-0 cursor-pointer appearance-none rounded-md border border-input bg-background pl-2 pr-8 text-xs"
-                >
-                  {!initialType && <option value="">Not set</option>}
-                  {[...new Set([...overviewPropertyTypes, initialType, propertyTypeEdit])].filter(Boolean).map(value => (
-                    <option key={value} value={value}>{value}</option>
-                  ))}
-                </select>
-                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              </div>
+              <PropertyTypeSelect
+                id="overview-property-type"
+                initialType={initialType}
+                value={propertyTypeEdit}
+                onChange={setPropertyTypeEdit}
+              />
             </div>
           </div>
         ) : (

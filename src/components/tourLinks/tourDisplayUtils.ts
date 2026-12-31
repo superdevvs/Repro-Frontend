@@ -1,3 +1,6 @@
+import { resolveTourPropertyType } from '@/utils/shootPropertyType';
+export { resolveTourPropertyType };
+
 /** Display North American numbers consistently without truncating other formats. */
 export const formatTourPhoneNumber = (value?: string | null): string => {
   const raw = value?.trim() || '';
@@ -29,3 +32,9 @@ export const normalizeTourDescription = (description: unknown): string => {
   if (description === null || description === undefined) return '';
   return String(description).trim();
 };
+
+type TourTypeFields = { property_type?: unknown; propertyType?: unknown };
+
+export function formatTourPropertyType(details?: TourTypeFields | null): string {
+  return (resolveTourPropertyType(details) ?? '').replace(/_/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+}

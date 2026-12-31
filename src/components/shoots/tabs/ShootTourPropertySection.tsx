@@ -1,4 +1,5 @@
 import React from 'react';
+import { PropertyTypeSelect } from './PropertyTypeSelect';
 import { ChevronDown, Home, Save } from 'lucide-react';
 import { InlineSpinner as Loader2 } from '@/components/ui/inline-spinner';
 import { ReproAiIcon } from '@/components/icons/ReproAiIcon';
@@ -21,6 +22,10 @@ type ShootTourPropertySectionProps = {
   propertyStatus: string;
   setPropertyStatus: (value: string) => void;
   canEditPropertyInfo: boolean;
+  canEditPropertyType: boolean;
+  savedPropertyType: string;
+  propertyType: string;
+  setPropertyType: (value: string) => void;
   isSavingPropertyStatus: boolean;
   setIsSavingPropertyStatus: (value: boolean) => void;
   propertyBedrooms: string;
@@ -58,6 +63,10 @@ export function ShootTourPropertySection({
   propertyStatus,
   setPropertyStatus,
   canEditPropertyInfo,
+  canEditPropertyType,
+  savedPropertyType,
+  propertyType,
+  setPropertyType,
   isSavingPropertyStatus,
   setIsSavingPropertyStatus,
   propertyBedrooms,
@@ -97,6 +106,7 @@ export function ShootTourPropertySection({
     ?? 'Not set';
   const bathroomDisplay = getBathroomMetricDisplay(propertyBathrooms);
   const propertySummary = [
+    !open && savedPropertyType,
     propertyBedrooms ? `${formatPropertyMetricValue(propertyBedrooms)} bd` : '',
     propertyBathrooms ? `${bathroomDisplay?.value ?? formatPropertyMetricValue(propertyBathrooms)} ba` : '',
     propertySqft ? `${formatPropertyMetricValue(propertySqft)} sqft` : '',
@@ -127,7 +137,7 @@ export function ShootTourPropertySection({
                   {selectedStatusLabel}
                 </span>
               </span>
-              <span className="block truncate text-[11px] text-muted-foreground">{propertySummary}</span>
+              <span className="block break-words text-[11px] text-muted-foreground">{propertySummary}</span>
             </span>
             {(isSavingPropertyStatus || isSavingPropertyDetails || isSavingDescription) && (
               <Loader2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Saving property information" />
@@ -138,6 +148,25 @@ export function ShootTourPropertySection({
 
         <CollapsibleContent id="property-information-panel">
           <div className="space-y-3 border-t bg-muted/10 p-3">
+            <div className="grid min-w-0 gap-1 sm:grid-cols-[108px_minmax(0,1fr)] sm:items-center sm:gap-2">
+              {canEditPropertyType ? (
+                <>
+                  <Label htmlFor="tour-property-type" className="text-[11px] font-medium">Property type</Label>
+                  <PropertyTypeSelect
+                    id="tour-property-type"
+                    initialType={savedPropertyType}
+                    value={propertyType}
+                    onChange={setPropertyType}
+                    disabled={isSavingPropertyDetails}
+                  />
+                </>
+              ) : (
+                <>
+                  <span className="text-[11px] font-medium">Property type</span>
+                  <span className="break-words text-xs">{savedPropertyType || 'Not set'}</span>
+                </>
+              )}
+            </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <div className="flex min-w-[108px] items-center justify-between gap-2 sm:block">
                 <Label className="text-[11px] font-medium">Listing status</Label>
@@ -226,12 +255,12 @@ export function ShootTourPropertySection({
               </div>
             </div>
 
-            {canEditPropertyInfo && (
+            {(canEditPropertyInfo || canEditPropertyType) && (
               <div className="flex justify-end">
                 <Button
                   size="sm"
                   onClick={() => void savePropertyDetails()}
-                  disabled={isSavingPropertyDetails}
+                  disabled={isSavingPropertyDetails || (!canEditPropertyInfo && propertyType === savedPropertyType)}
                   className="h-8 px-3 text-xs"
                 >
                   {isSavingPropertyDetails ? (

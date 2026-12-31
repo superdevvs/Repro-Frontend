@@ -13,7 +13,7 @@ import { NeoTour } from "./NeoTour";
 import { trackPageView, trackMediaView } from '@/lib/tourTracking';
 import { restrictedVideoProps, sanitizeTourEmbedHtml } from './videoControlRestrictions';
 import { filterVirtualTourEmbeds, getTourMediaEmbedUrl } from './tourMediaEmbedUrl';
-import { formatTourPrice, normalizeTourDescription } from './tourDisplayUtils';
+import { formatTourPrice, formatTourPropertyType, normalizeTourDescription } from './tourDisplayUtils';
 import { FloorplanSection } from './FloorplanSection';
 import { resolvePublicZillowSources } from './publicZillowTour';
 import { TourStatsGrid } from './TourStatsGrid';
@@ -42,6 +42,8 @@ interface PropertyDetails {
   mls_id?: string | number;
   mlsId?: string | number;
   description?: string;
+  property_type?: string;
+  propertyType?: string;
   listing_type?: string;
   listingType?: string;
   property_status?: string;
@@ -381,6 +383,7 @@ export function GenericMLS() {
 
       <TourAboutSection
         description={description}
+        propertyType={formatTourPropertyType(propertyDetails)}
         listingType={listingType}
         propertyStatus={propertyStatus}
       />

@@ -1,3 +1,4 @@
+import { resolveTourPropertyType } from './shootPropertyType';
 import type { ShootData } from '@/types/shoots';
 
 type LooseRecord = Record<string, unknown>;
@@ -159,7 +160,7 @@ export const normalizePropertyDetails = (shoot?: ShootLike | null): NormalizedPr
     price: pickStringOrNumber(rawDetails.price, rawDetails.listPrice, rawDetails.listingPrice),
     lot_size: pickStringOrNumber(rawDetails.lot_size, rawDetails.lotSize, rawDetails.lotSizeSqft),
     year_built: pickStringOrNumber(rawDetails.year_built, rawDetails.yearBuilt),
-    property_type: pickStringOrNumber(rawDetails.property_type, rawDetails.propertyType),
+    property_type: resolveTourPropertyType(rawDetails),
   };
 };
 

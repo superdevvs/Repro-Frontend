@@ -10,6 +10,7 @@ import {
 } from './publicIguideModel';
 import { filterVirtualTourEmbeds, uniqueTourMediaUrls } from './tourMediaEmbedUrl';
 import { resolvePublicZillowSources } from './publicZillowTour';
+import { resolveTourPropertyType } from './tourDisplayUtils';
 export { buildPublicTourEndpoint } from './publicTourManifest';
 
 type RecordValue = Record<string, unknown>;
@@ -294,7 +295,7 @@ export function normalizePublicTourData(payload: unknown, variant: PublicTourVar
       lot_size: propertyValue(details.lot_size, details.lotSize),
       mls_id: propertyValue(details.mls_id, details.mlsId, details.mlsNumber),
       year_built: propertyValue(details.year_built, details.yearBuilt),
-      property_type: propertyValue(details.property_type, details.propertyType),
+      property_type: resolveTourPropertyType(details),
       listing_type: text(details.listing_type, details.listingType),
       property_status: text(details.property_status, details.propertyStatus, details.status),
       description: text(details.description),

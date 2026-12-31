@@ -13,6 +13,17 @@ describe('unit tour isolation', () => {
     expect(result.cubicasa_order_id).toBe('unit-order');
     expect(result.propertyDetails).toMatchObject({ bedrooms: 0, sqft: 600 });
   });
+  it.each([
+    [{ propertyType: 'residential' }, 'Multi-Family Residential'],
+    [{ propertyType: 'Condominium' }, 'Condominium'],
+    [{ property_type: 'Apartment', propertyType: 'commercial' }, 'Apartment'],
+  ] as const)('prefers the unit type and inherits only the building classification for %j', (details, expected) => {
+    const shoot = { id: 7, propertyDetails: { property_type: 'Multi-Family Residential', price: 700000, beds: 12 } } as unknown as ShootData;
+    const unit = { id: 2, label: 'Studio', beds: 0, property_details: details } as unknown as ShootUnit;
+    const result = projectUnitTour(shoot, unit);
+    expect(result.propertyDetails).toMatchObject({ property_type: expected, beds: 0 });
+    expect(result.propertyDetails).not.toHaveProperty('price');
+  });
   it.each(['branded', 'mls', 'generic-mls'] as const)('keeps a direct unit through the %s API endpoint', variant => {
     expect(buildPublicTourEndpoint('?shootId=7&unitId=42', variant)).toContain('unitId=42');
     expect(buildPublicTourEndpoint('?shootId=7&unitId=42', variant)).toContain('/7/');

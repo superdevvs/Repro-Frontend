@@ -3,6 +3,7 @@ import { normalizeTourDescription } from './tourDisplayUtils';
 
 type TourAboutSectionProps = {
   description?: unknown;
+  propertyType?: string;
   listingType?: unknown;
   propertyStatus?: unknown;
 };
@@ -17,6 +18,7 @@ const formatLabel = (value: string): string =>
 
 export function TourAboutSection({
   description,
+  propertyType,
   listingType,
   propertyStatus,
 }: TourAboutSectionProps) {
@@ -27,14 +29,20 @@ export function TourAboutSection({
     ? ''
     : normalizedPropertyStatus;
 
-  if (!normalizedDescription && !normalizedListingType && !visiblePropertyStatus) {
+  if (!normalizedDescription && !propertyType && !normalizedListingType && !visiblePropertyStatus) {
     return null;
   }
 
   return (
     <section id="about" className="max-w-6xl mx-auto px-6 mt-10">
-      {(normalizedListingType || visiblePropertyStatus) && (
-        <div className={`flex flex-wrap gap-2${normalizedDescription ? ' mb-4' : ''}`}>
+      {(propertyType || normalizedListingType || visiblePropertyStatus) && (
+        <div className={`flex flex-wrap items-center gap-2${normalizedDescription ? ' mb-4' : ''}`}>
+          {propertyType && (
+            <dl className="mr-2 min-w-0">
+              <dt className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Property type</dt>
+              <dd className="break-words text-base font-bold text-foreground">{propertyType}</dd>
+            </dl>
+          )}
           {normalizedListingType && (
             <Badge variant="secondary">{formatLabel(normalizedListingType)}</Badge>
           )}

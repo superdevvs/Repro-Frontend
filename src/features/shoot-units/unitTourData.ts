@@ -1,3 +1,4 @@
+import { resolveTourPropertyType } from '@/utils/shootPropertyType';
 import type { ShootData, ShootUnit } from '@/types/shoots';
 import { projectShootForUnit, getUnitKey } from './shootUnitData';
 
@@ -23,7 +24,9 @@ export function projectUnitTour(shoot: ShootData, unit: ShootUnit, lineIds: { ig
     const data = record(record(record(unitData.provider_data).lines)[lineId]);
     for (const [key, value] of Object.entries(data)) if (key.startsWith(`${prefix}_`)) provider[key] = value;
   }
-  const details = { ...record(unitData.property_details), beds: unit.beds, bedrooms: unit.beds, baths: unit.baths, bathrooms: unit.baths, sqft: unit.sqft, apt_suite: unit.label };
+  const unitDetails = record(unitData.property_details);
+  const type = resolveTourPropertyType(unitDetails) ?? resolveTourPropertyType(record(original.propertyDetails ?? original.property_details));
+  const details = { ...unitDetails, property_type: type, beds: unit.beds, bedrooms: unit.beds, baths: unit.baths, bathrooms: unit.baths, sqft: unit.sqft, apt_suite: unit.label };
   return { ...projected, ...provider, tourLinks: links, tour_links: links, propertyDetails: details, property_details: details,
     bedrooms: unit.beds, bathrooms: unit.baths, sqft: unit.sqft, mlsId: links.property_mls ?? null, mls_id: links.property_mls ?? null,
     propertyStatus: unitData.property_status ?? 'available', property_status: unitData.property_status ?? 'available',

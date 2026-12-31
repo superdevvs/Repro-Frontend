@@ -20,6 +20,10 @@ describe('compact Tours sections', () => {
         propertyStatus="available"
         setPropertyStatus={setPropertyStatus}
         canEditPropertyInfo
+        canEditPropertyType
+        propertyType="Multi-Family Residential"
+        savedPropertyType="Multi-Family Residential"
+        setPropertyType={vi.fn()}
         isSavingPropertyStatus={false}
         setIsSavingPropertyStatus={vi.fn()}
         propertyBedrooms="3"
@@ -55,6 +59,7 @@ describe('compact Tours sections', () => {
     expect(section).toHaveClass('overflow-hidden', 'rounded-lg');
     expect(header).toHaveClass('min-h-[58px]');
     expect(screen.getByText('3 bd · 2 and half ba · 1,850 sqft')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Property type' })).toHaveValue('Multi-Family Residential');
     expect(screen.getAllByText('Beds')).toHaveLength(1);
     expect(screen.getByLabelText('Beds')).toHaveClass('h-8');
     expect(screen.getByLabelText('MLS number')).toHaveClass('h-8');
@@ -68,6 +73,11 @@ describe('compact Tours sections', () => {
     rerender(React.cloneElement(propertyEditor, { propertyStatus: 'pending' }));
     expect(statuses.getByRole('button', { name: 'Pending', pressed: true })).toBeEnabled();
     expect(statuses.getByRole('button', { name: 'Current', pressed: false })).toBeEnabled();
+    rerender(React.cloneElement(propertyEditor, { open: false }));
+    expect(header).toHaveTextContent('Multi-Family Residential');
+    rerender(React.cloneElement(propertyEditor, { canEditPropertyType: false }));
+    expect(screen.queryByRole('combobox', { name: 'Property type' })).not.toBeInTheDocument();
+    expect(screen.getByText('Multi-Family Residential')).toBeVisible();
   });
 
   it('keeps advanced embed controls collapsed inside compact tour settings', () => {

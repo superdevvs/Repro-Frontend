@@ -182,46 +182,18 @@ export function ShootDetailsTourContent({
     () => getNormalizedIguideSync(shootTourData),
     [shootTourData],
   );
-  const {
-    isClientView,
-    canEditPropertyInfo,
-    propertyDescription,
-    setPropertyDescription,
-    isSavingDescription,
-    isGeneratingDescription,
-    propertyMls,
-    setPropertyMls,
-    propertyPrice,
-    setPropertyPrice,
-    propertyLotSize,
-    setPropertyLotSize,
-    propertyBedrooms,
-    setPropertyBedrooms,
-    propertyBathrooms,
-    setPropertyBathrooms,
-    propertySqft,
-    setPropertySqft,
-    listingType,
-    propertyStatus,
-    setPropertyStatus,
-    isSavingPropertyStatus,
-    setIsSavingPropertyStatus,
-    isSavingPropertyDetails,
-    savePropertyField,
-    savePropertyDetails,
-    saveShootField,
-    handleGenerateDescription,
-    handleSaveDescription,
-  } = useShootTourPropertyEditor({
+  const propertyEditor = useShootTourPropertyEditor({
     shoot,
     unitId,
     isAdmin,
+    isRep,
     isClient,
     onShootUpdate,
     sourceTourLinks,
     sourcePropertyDetails,
     normalizedPropertyDetails,
   });
+  const { isClientView } = propertyEditor;
   useEffect(() => {
     if (isClientView) {
       setOpenSections((prev) => ({
@@ -391,7 +363,7 @@ export function ShootDetailsTourContent({
   const canManageRealtor = isAdmin || isRep || isClient;
   const showTourSettings = !videoOnly && (!isClientView || canManageRealtor);
   const tourSettingsRealtorOnly = isClientView;
-  const showPropertyInfo = !videoOnly && Boolean(isAdmin || isClientView);
+  const showPropertyInfo = !videoOnly && (isAdmin || isClientView || (isRep && shoot.canManageBooking === true));
   const show3dTours = !isClientView || hasMatterportLinks || hasIguideLinks || hasZillow3dLink || (shoot.can_manage_tour_visibility ?? shoot.can_manage_zillow_visibility) === true;
   const matterportKeys = ['matterport_branded', 'matterport_mls'] as const;
   const iguideKeys = ['iguide_branded', 'iguide_mls'] as const;
@@ -1386,35 +1358,8 @@ export function ShootDetailsTourContent({
           showPropertyInfo={showPropertyInfo}
           open={openSections.property}
           onOpenChange={() => toggleSection('property')}
-          listingType={listingType}
-          propertyStatus={propertyStatus}
-          setPropertyStatus={setPropertyStatus}
-          canEditPropertyInfo={canEditPropertyInfo}
-          isSavingPropertyStatus={isSavingPropertyStatus}
-          setIsSavingPropertyStatus={setIsSavingPropertyStatus}
-          propertyBedrooms={propertyBedrooms}
-          setPropertyBedrooms={setPropertyBedrooms}
-          propertyBathrooms={propertyBathrooms}
-          setPropertyBathrooms={setPropertyBathrooms}
-          propertySqft={propertySqft}
-          setPropertySqft={setPropertySqft}
-          isSavingPropertyDetails={isSavingPropertyDetails}
-          propertyDescription={propertyDescription}
-          setPropertyDescription={setPropertyDescription}
-          isGeneratingDescription={isGeneratingDescription}
-          isSavingDescription={isSavingDescription}
-          propertyMls={propertyMls}
-          setPropertyMls={setPropertyMls}
-          propertyPrice={propertyPrice}
-          setPropertyPrice={setPropertyPrice}
-          propertyLotSize={propertyLotSize}
-          setPropertyLotSize={setPropertyLotSize}
+          {...propertyEditor}
           sourcePropertyDescription={sourceTourLinks.property_description || ''}
-          saveShootField={saveShootField}
-          savePropertyDetails={savePropertyDetails}
-          savePropertyField={savePropertyField}
-          handleGenerateDescription={handleGenerateDescription}
-          handleSaveDescription={handleSaveDescription}
         />
       }
       visibleMatterportKeys={visibleMatterportKeys}

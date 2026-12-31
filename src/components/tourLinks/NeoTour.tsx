@@ -14,6 +14,7 @@ import { MapPin, BedDouble, Bath, Maximize, ChevronDown, ChevronLeft, ChevronRig
 import { sanitizeTourEmbedHtml } from './videoControlRestrictions';
 import { filterVirtualTourEmbeds, getTourMediaEmbedUrl } from './tourMediaEmbedUrl';
 import { PropertyInfoSummary } from './PropertyInfoSummary';
+import { formatTourPropertyType } from './tourDisplayUtils';
 import { Public3dTourViewer } from './Public3dTourViewer';
 import { FloorplanSection } from './FloorplanSection';
 import { resolvePublicZillowSources } from './publicZillowTour';
@@ -55,6 +56,8 @@ interface PropertyDetails {
   mls_id?: string | number;
   mlsId?: string | number;
   description?: string;
+  property_type?: string;
+  propertyType?: string;
   listing_type?: string;
   listingType?: string;
   property_status?: string;
@@ -208,6 +211,7 @@ export function NeoTour({ initialData }: { initialData?: unknown } = {}) {
     fetchData();
   }, [publicTourVariant, initialData]);
 
+  const propertyType = formatTourPropertyType(propertyDetails);
   const getBeds = () => propertyDetails?.beds || propertyDetails?.bedrooms || propertyDetails?.building?.[0]?.bedrooms || null;
   const getBaths = () => propertyDetails?.baths || propertyDetails?.bathrooms || propertyDetails?.building?.[0]?.baths || null;
   const getSqft = () => {
@@ -683,6 +687,12 @@ export function NeoTour({ initialData }: { initialData?: unknown } = {}) {
               Property Details
             </h2>
             <div className="w-24 h-1 bg-blue-500 mx-auto" />
+            {propertyType && (
+              <dl className="mt-6">
+                <dt className="text-xs font-medium uppercase tracking-widest text-blue-300">Property type</dt>
+                <dd className="mt-1 break-words text-lg font-semibold text-white md:text-xl">{propertyType}</dd>
+              </dl>
+            )}
           </motion.div>
 
           <motion.div
