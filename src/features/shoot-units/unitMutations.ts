@@ -65,7 +65,14 @@ export function buildUnitScopedUpdate(shoot: ShootData, activeUnitId: string, in
     }
   }
   const details = record(input.propertyDetails ?? input.property_details);
-  if (Object.keys(details).length) {
+  // A building classification applies to the whole shoot. Do not rewrite the
+  // selected unit or expand this patch with stale property or access fields.
+  if (Object.hasOwn(details, 'property_type') &&
+      Object.keys(details).every(key => ['property_type', 'year_built', 'yearBuilt'].includes(key))) {
+    updates.propertyDetails = details;
+    delete updates.property_details;
+    if (!updates.service_lines && !updates.units) delete updates.expected_units_revision;
+  } else if (Object.keys(details).length) {
     updates.units = unitMetadataPayload(units.map(item => getUnitKey(item) === activeUnitId ? { ...item,
       sqft: unitMetric(details.sqft, item.sqft),
       beds: unitMetric(details.beds !== undefined ? details.beds : details.bedrooms, item.beds),

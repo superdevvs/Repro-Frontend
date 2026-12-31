@@ -10,6 +10,7 @@ import { getShootSchedule } from '@/utils/shootSchedule';
 import { buildOverviewEditDraft } from './overviewEditDraft';
 import { getOverviewEditableAddress, syncOverviewAddressDetails } from './overviewAddress';
 import { buildOverviewPropertyDetails, getOverviewYearBuilt, hasOverviewBookingEdits } from './overviewYearBuilt';
+import { getOverviewPropertyType } from './overviewPropertyType';
 import { comparePhotographerDistance } from '@/utils/photographerDistanceSort';
 import { resolveServicePrice } from './shootOverviewServicePricing';
 import { withServiceDurationSnapshot } from './shootOverviewDurations';
@@ -134,6 +135,7 @@ export function useShootOverviewEditor({
   const [accessContactPhone, setAccessContactPhone] = useState('');
   const [propertyMetricsEdit, setPropertyMetricsEdit] = useState({ beds: '', baths: '', sqft: '' });
   const [propertyYearBuiltEdit, setPropertyYearBuiltEdit] = useState('');
+  const [propertyTypeEdit, setPropertyTypeEdit] = useState('');
   const [addressInput, setAddressInput] = useState('');
   const [assignPhotographerOpen, setAssignPhotographerOpen] = useState(false);
   const [selectedPhotographerId, setSelectedPhotographerId] = useState('');
@@ -195,6 +197,7 @@ export function useShootOverviewEditor({
     const legacyShoot = shoot as ShootWithLegacyOverviewFields;
     const propertyDetails = (shoot.propertyDetails ?? legacyShoot.property_details ?? {}) as Record<string, unknown>;
     setPropertyYearBuiltEdit(getOverviewYearBuilt(propertyDetails));
+    setPropertyTypeEdit(getOverviewPropertyType(propertyDetails));
     setPropertyMetricsEdit({
       beds: formatEditableValue(propertyDetails.beds ?? propertyDetails.bedrooms ?? propertyDetails.bed ?? legacyShoot.beds ?? legacyShoot.bedrooms ?? ''),
       baths: formatEditableValue(propertyDetails.baths ?? propertyDetails.bathrooms ?? propertyDetails.bath ?? legacyShoot.baths ?? legacyShoot.bathrooms ?? ''),
@@ -228,6 +231,7 @@ export function useShootOverviewEditor({
     updateField('propertyDetails', {});
     setPropertyMetricsEdit({ beds: '', baths: '', sqft: '' });
     setPropertyYearBuiltEdit('');
+    setPropertyTypeEdit('');
   }, [updateField]);
   const handleAddressSelect = useCallback((details: AddressDetailsForLookup) => {
     const mergedAddress = details.address || details.formatted_address || '';
@@ -239,8 +243,10 @@ export function useShootOverviewEditor({
     updateField('location.zip', details.zip || '');
     updateField('location.latitude', details.latitude);
     updateField('location.longitude', details.longitude);
-    updateField('propertyDetails', extractLookupPropertyDetails(details));
-    setPropertyYearBuiltEdit(getOverviewYearBuilt(extractLookupPropertyDetails(details)));
+    const lookupDetails = extractLookupPropertyDetails(details);
+    updateField('propertyDetails', lookupDetails);
+    setPropertyYearBuiltEdit(getOverviewYearBuilt(lookupDetails));
+    setPropertyTypeEdit(getOverviewPropertyType(lookupDetails));
 
     const derivedMetrics = deriveMetricsFromAddress(details);
     setPropertyMetricsEdit({
@@ -433,21 +439,20 @@ export function useShootOverviewEditor({
     let propertyUpdate: ReturnType<typeof buildOverviewPropertyDetails>;
     try {
       propertyUpdate = buildOverviewPropertyDetails({ shoot: editBase.current, incoming: incomingPropertyDetails,
-        metrics: propertyMetricsEdit, year: propertyYearBuiltEdit, presenceOption,
+        metrics: propertyMetricsEdit, year: propertyYearBuiltEdit, propertyType: propertyTypeEdit, presenceOption,
         lockboxCode, lockboxLocation, accessContactName, accessContactPhone });
     } catch (error) {
       toast({ title: 'Check year built', description: error instanceof Error ? error.message : 'Enter a valid year.', variant: 'destructive' });
       return;
     }
-    updates.propertyDetails = syncOverviewAddressDetails(shoot, updates.location?.address, propertyUpdate.details);
-    if (propertyUpdate.yearOnly && !servicePlanTouchedRef.current && !serviceSelectionTouchedRef.current
+    if (propertyUpdate.metadataOnly && !servicePlanTouchedRef.current && !serviceSelectionTouchedRef.current
       && !hasComplimentaryServices && Object.keys(serviceEditors.serviceEditorChanges).length === 0
-      && !hasOverviewBookingEdits(updates as unknown as Partial<ShootData>, shoot)) {
-      // Avoid submitting unchanged booking/pricing context for this metadata edit.
-      for (const key of ['scheduledDate', 'time', 'location', 'client', 'photographer', 'payment'] as const) delete updates[key];
-      onSave(updates as unknown as Partial<ShootData>, travel.acceptServerError);
+      && !hasOverviewBookingEdits(editedShoot, original)) {
+      const defaults = 'property_type' in propertyUpdate.details ? { notify_client: false, notify_photographer: false } : {};
+      onSave({ editVersion: original.editVersion, propertyDetails: propertyUpdate.details, ...defaults }, travel.acceptServerError);
       return;
     }
+    updates.propertyDetails = syncOverviewAddressDetails(original, updates.location?.address, propertyUpdate.details);
     if (canEditAppointments && (withWarning ? !travel.canForceSave : travel.blocked)) { toast(travel.bookingError ? { title: 'Review booking details', description: travel.error, variant: 'destructive' } : { title: 'Review travel before saving', description: 'Resolve the travel warning or approve an authorized exception.', variant: 'destructive' }); return; }
     if (canEditAppointments && !validateCompServicesBeforeSave()) return;
 
@@ -533,6 +538,7 @@ export function useShootOverviewEditor({
     presenceOption,
     propertyMetricsEdit,
     propertyYearBuiltEdit,
+    propertyTypeEdit,
     isAdmin,
     hasComplimentaryServices,
     selectedServiceIds,
@@ -598,13 +604,14 @@ export function useShootOverviewEditor({
 
   const handleCancel = useCallback(() => {
     setEditedShoot({});
+    initializeMetricsFromShoot();
     setClientSearchOpen(false);
     setPhotographerSearchOpen(false);
     setServiceModalSearch('');
     setSearchQuery('');
     resetCompServiceMode();
     if (onCancel) onCancel();
-  }, [onCancel, resetCompServiceMode]);
+  }, [initializeMetricsFromShoot, onCancel, resetCompServiceMode]);
 
   useOverviewEditActionRegistration({ save: handleSave, cancel: handleCancel }, isEditMode, onRegisterEditActions);
 
@@ -1001,6 +1008,7 @@ export function useShootOverviewEditor({
       warningChanges: buildForceSaveChanges(shoot, travel.payload, servicesList, editPhotographers) },
     state: {
       propertyYearBuiltEdit,
+      propertyTypeEdit,
       serviceEditorProps: { ...serviceEditors, canAssignServiceEditors },
       ...serviceEditors,
       canAssignServiceEditors,
@@ -1053,6 +1061,7 @@ export function useShootOverviewEditor({
     },
     actions: {
       setPropertyYearBuiltEdit,
+      setPropertyTypeEdit,
       updateServiceEditor: serviceEditors.updateServiceEditor,
       setSelectedClientId,
       setClientSearchOpen,

@@ -376,6 +376,7 @@ function ShootDetailsOverviewTabContent({
       accessContactPhone,
       propertyMetricsEdit,
       propertyYearBuiltEdit,
+      propertyTypeEdit,
       addressInput,
       assignPhotographerOpen,
       selectedPhotographerId,
@@ -410,6 +411,7 @@ function ShootDetailsOverviewTabContent({
       setAccessContactPhone,
       setPropertyMetricsEdit,
       setPropertyYearBuiltEdit,
+      setPropertyTypeEdit,
       setAddressInput,
       setAssignPhotographerOpen,
       setSelectedPhotographerId,
@@ -806,6 +808,8 @@ function ShootDetailsOverviewTabContent({
         setPropertyMetricsEdit={setPropertyMetricsEdit}
         propertyYearBuiltEdit={propertyYearBuiltEdit}
         setPropertyYearBuiltEdit={setPropertyYearBuiltEdit}
+        propertyTypeEdit={propertyTypeEdit}
+        setPropertyTypeEdit={setPropertyTypeEdit}
         addressInput={addressInput}
         setAddressInput={setAddressInput}
         editedShoot={editedShoot}

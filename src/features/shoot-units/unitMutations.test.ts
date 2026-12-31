@@ -5,6 +5,14 @@ import type { ShootData, ShootServiceObject } from '@/types/shoots';
 const line = (unit: number, service = 7): ShootServiceObject => ({ id: String(service), service_id: String(service), shoot_service_id: String(unit * 10 + service), client_key: `line-${unit}-${service}`, shoot_unit_id: unit, name: 'Photos', quantity: 1, price: 100 + unit, scheduled_at: `2026-10-01T${unit === 1 ? '09' : '11'}:00:00Z`, photographer_id: '9' });
 const shoot = { id: 'unit-mutations', units_revision: 4, units: [1, 2].map(id => ({ id, client_key: `unit-${id}`, label: `Unit ${id}`, kind: 'unit', sqft: 1000 * id, beds: 2, baths: 1 })), service_lines: [line(1), line(2)], propertyDetails: { sqft: 10000, lockboxCode: 'shared-entry' } } as ShootData;
 describe('single unit changes preserve the complete booking', () => {
+  it('keeps a shared property type correction independent of all unit data', () => {
+    const input = { editVersion: 'v1', propertyDetails: { property_type: 'Multi-Family Residential' } };
+    expect(buildUnitScopedUpdate(shoot, '1', input, { servicePlanOnly: true })).toEqual(input);
+    const combined = buildUnitScopedUpdate(shoot, '1', { ...input, service_items: [{ service_id: 7, quantity: 2 }] });
+    expect(combined).toMatchObject({ ...input, expected_units_revision: 4, service_lines: expect.any(Array) });
+    expect(combined).not.toHaveProperty('units');
+  });
+
   it('preserves unknown unit metrics during a delivered service correction', () => {
     const unknownMetrics = { ...shoot, units: shoot.units!.map(unit => ({ ...unit, sqft: null, beds: null, baths: null })) };
     const result = buildUnitScopedUpdate(unknownMetrics, '1', {

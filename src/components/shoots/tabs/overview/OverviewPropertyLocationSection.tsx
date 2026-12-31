@@ -1,9 +1,10 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { BedDouble, MapPinIcon, Ruler, ShowerHead } from 'lucide-react';
+import { BedDouble, ChevronDown, MapPinIcon, Ruler, ShowerHead } from 'lucide-react';
 import AddressLookupField from '@/components/AddressLookupField';
 import { Input } from '@/components/ui/input';
 import { ShootData } from '@/types/shoots';
 import type { AddressDetailsForLookup } from './shootOverviewEditorSupport';
+import { getOverviewPropertyType, overviewPropertyTypes } from './overviewPropertyType';
 import './OverviewPropertyLocationSection.css';
 
 type PropertyMetricsEdit = {
@@ -25,6 +26,8 @@ type OverviewPropertyLocationSectionProps = {
   setPropertyMetricsEdit: Dispatch<SetStateAction<PropertyMetricsEdit>>;
   propertyYearBuiltEdit: string;
   setPropertyYearBuiltEdit: (value: string) => void;
+  propertyTypeEdit: string;
+  setPropertyTypeEdit: (value: string) => void;
   addressInput: string;
   setAddressInput: (value: string) => void;
   editedShoot: Partial<ShootData>;
@@ -69,6 +72,8 @@ export function OverviewPropertyLocationSection({
   setPropertyMetricsEdit,
   propertyYearBuiltEdit,
   setPropertyYearBuiltEdit,
+  propertyTypeEdit,
+  setPropertyTypeEdit,
   addressInput,
   setAddressInput,
   editedShoot,
@@ -87,6 +92,8 @@ export function OverviewPropertyLocationSection({
   bottomSlot,
   unitSelector,
 }: OverviewPropertyLocationSectionProps) {
+  const savedType = getOverviewPropertyType(shoot.propertyDetails ?? shoot.property_details ?? {});
+  const initialType = editedShoot.propertyDetails ? getOverviewPropertyType(editedShoot.propertyDetails) : savedType;
   const propertyMetricsGridClassName = propertyMetrics.length > 3
     ? 'grid grid-cols-2 gap-2 sm:grid-cols-4'
     : 'grid grid-cols-3 gap-2';
@@ -128,6 +135,23 @@ export function OverviewPropertyLocationSection({
                 className="h-8 w-24 text-xs"
               />
             </div>
+            <div className="flex min-w-0 flex-col gap-1">
+              <label htmlFor="overview-property-type" className="text-[11px] uppercase text-muted-foreground font-semibold">Property type</label>
+              <div className="relative min-w-0">
+                <select
+                  id="overview-property-type"
+                  value={propertyTypeEdit}
+                  onChange={(event) => setPropertyTypeEdit(event.target.value)}
+                  className="h-8 w-full min-w-0 cursor-pointer appearance-none rounded-md border border-input bg-background pl-2 pr-8 text-xs"
+                >
+                  {!initialType && <option value="">Not set</option>}
+                  {[...new Set([...overviewPropertyTypes, initialType, propertyTypeEdit])].filter(Boolean).map(value => (
+                    <option key={value} value={value}>{value}</option>
+                  ))}
+                </select>
+                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              </div>
+            </div>
           </div>
         ) : (
           <div className={propertyMetricsGridClassName}>
@@ -142,6 +166,12 @@ export function OverviewPropertyLocationSection({
                 </div>
               </div>
             ))}
+            {savedType && (
+              <div className="col-span-full flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t pt-2">
+                <span className="text-[11px] uppercase text-muted-foreground font-semibold">Property type</span>
+                <span className="min-w-0 break-words text-xs font-medium">{savedType}</span>
+              </div>
+            )}
           </div>
         )}
       </div>

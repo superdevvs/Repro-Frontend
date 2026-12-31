@@ -1,4 +1,5 @@
 import { getOverviewEditableAddress } from './overviewAddress';
+import { getOverviewPropertyType } from './overviewPropertyType';
 import type { ShootData } from '@/types/shoots';
 import { formatDateForInput, formatEditableValue, toNumberOrUndefined } from './shootOverviewEditorSupport';
 import type { ShootWithLegacyOverviewFields } from './shootOverviewUpdateTypes';
@@ -22,6 +23,7 @@ type PropertyDraft = {
   incoming: Record<string, unknown> | null;
   metrics: { beds: string; baths: string; sqft: string };
   year: string;
+  propertyType: string;
   presenceOption: string;
   lockboxCode: string;
   lockboxLocation: string;
@@ -34,6 +36,7 @@ export const buildOverviewPropertyDetails = (draft: PropertyDraft) => {
   const legacy = shoot as ShootWithLegacyOverviewFields;
   const original = { ...(shoot.propertyDetails ?? legacy.property_details ?? {}) } as Record<string, unknown>;
   const details = { ...original };
+  const typeChanged = draft.propertyType !== getOverviewPropertyType(original);
   const yearChanged = year.trim() !== getOverviewYearBuilt(original).trim();
   const yearValue = yearChanged || incoming ? parseOverviewYearBuilt(year) : null;
   if (incoming) {
@@ -57,6 +60,10 @@ export const buildOverviewPropertyDetails = (draft: PropertyDraft) => {
     details.year_built = yearValue;
     details.yearBuilt = yearValue;
   }
+  // propertyType can hold the broader booking category. Only write the tour field.
+  delete details.propertyType;
+  delete details.property_type;
+  if ((typeChanged || incoming) && draft.propertyType) details.property_type = draft.propertyType;
   const text = (key: string) => typeof original[key] === 'string' ? original[key] : '';
   const metricsUnchanged = metrics.beds === formatEditableValue(original.beds ?? original.bedrooms ?? original.bed ?? legacy.beds ?? legacy.bedrooms ?? '')
     && metrics.baths === formatEditableValue(original.baths ?? original.bathrooms ?? original.bath ?? legacy.baths ?? legacy.bathrooms ?? '')
@@ -65,15 +72,18 @@ export const buildOverviewPropertyDetails = (draft: PropertyDraft) => {
   const accessUnchanged = presenceOption === (savedPresence === 'lockbox' || savedPresence === 'other' || savedPresence === 'self' ? savedPresence : '')
     && lockboxCode === text('lockboxCode') && lockboxLocation === text('lockboxLocation')
     && accessContactName === text('accessContactName') && accessContactPhone === text('accessContactPhone');
-  if (yearChanged && !incoming && metricsUnchanged && accessUnchanged) {
-    return { details: { year_built: yearValue, yearBuilt: yearValue } as Record<string, unknown>, yearOnly: true, unchanged: false };
+  if ((yearChanged || typeChanged) && !incoming && metricsUnchanged && accessUnchanged) {
+    const patch: Record<string, unknown> = {};
+    if (yearChanged) Object.assign(patch, { year_built: yearValue, yearBuilt: yearValue });
+    if (typeChanged) patch.property_type = draft.propertyType;
+    return { details: patch, metadataOnly: true, unchanged: false };
   }
   return { details: { ...details, ...(presenceOption ? { presenceOption } : {}),
     lockboxCode: presenceOption === 'lockbox' ? lockboxCode || null : null,
     lockboxLocation: presenceOption === 'lockbox' ? lockboxLocation || null : null,
     accessContactName: presenceOption === 'other' ? accessContactName || null : null,
     accessContactPhone: presenceOption === 'other' ? accessContactPhone || null : null,
-  }, yearOnly: false, unchanged: !incoming && !yearChanged && metricsUnchanged && accessUnchanged };
+  }, metadataOnly: false, unchanged: !incoming && !yearChanged && !typeChanged && metricsUnchanged && accessUnchanged };
 };
 export const hasOverviewBookingEdits = (updates: Partial<ShootData>, shoot: ShootData): boolean => {
   if (updates.scheduledDate !== (shoot.scheduledDate ? formatDateForInput(shoot.scheduledDate) : '')

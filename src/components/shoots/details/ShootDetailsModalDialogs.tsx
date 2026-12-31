@@ -36,6 +36,17 @@ const LazyInvoiceViewDialog = lazy(() =>
   })),
 );
 
+function propertyTypeConfirmation(updates: Partial<ShootData> | null) {
+  const details = updates?.propertyDetails;
+  if (!details || typeof details.property_type !== 'string' || !details.property_type.trim()) return null;
+  if (Object.keys(updates).some(key => !['editVersion', 'propertyDetails', 'notify_client', 'notify_photographer'].includes(key))
+    || Object.keys(details).some(key => !['property_type', 'year_built', 'yearBuilt'].includes(key))) return null;
+  return {
+    type: details.property_type,
+    year: 'year_built' in details || 'yearBuilt' in details ? String(details.year_built ?? details.yearBuilt ?? 'Unknown') : null,
+  };
+}
+
 interface ShootDetailsModalDialogsProps {
   shoot: ShootData | null;
   shouldHideClientDetails: boolean;
@@ -210,12 +221,13 @@ export function ShootDetailsModalDialogs({
   formatTime,
 }: ShootDetailsModalDialogsProps) {
   const shootIdNum = shoot?.id != null ? Number(shoot.id) : NaN;
+  const typeUpdate = serviceDetachConfirmation ? null : propertyTypeConfirmation(pendingUpdates);
   // Admin-only recipients roster. Other roles preview effective service assignees;
   // skipping avoids a background 403 that can surface as "I don't have permission."
   const recipientsQuery = useQuery({
     queryKey: ['shoot-notification-recipients', shootIdNum],
     queryFn: () => getNotificationRecipients(shootIdNum),
-    enabled: isSaveConfirmOpen && Number.isFinite(shootIdNum) && shootIdNum > 0,
+    enabled: isSaveConfirmOpen && !typeUpdate && Number.isFinite(shootIdNum) && shootIdNum > 0,
     refetchOnWindowFocus: false,
     retry: false,
   });
@@ -298,9 +310,24 @@ export function ShootDetailsModalDialogs({
             <DialogDescription>
               {serviceDetachConfirmation
                 ? 'Review what will be detached and repriced before saving.'
-                : 'Choose who should receive update notifications for this shoot.'}
+                : typeUpdate ? 'No notifications will be sent for this property update.'
+                  : 'Choose who should receive update notifications for this shoot.'}
             </DialogDescription>
           </DialogHeader>
+          {typeUpdate ? (
+            <dl className="space-y-2 rounded-lg border bg-muted/30 p-3 text-sm">
+              <div>
+                <dt className="text-xs text-muted-foreground">Property type</dt>
+                <dd className="break-words font-medium">{typeUpdate.type}</dd>
+              </div>
+              {typeUpdate.year && (
+                <div>
+                  <dt className="text-xs text-muted-foreground">Year built</dt>
+                  <dd className="font-medium">{typeUpdate.year}</dd>
+                </div>
+              )}
+            </dl>
+          ) : (
           <div className="space-y-3 py-4">
             {serviceDetachConfirmation && (
               <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/40">
@@ -428,6 +455,7 @@ export function ShootDetailsModalDialogs({
               />
             </div>
           </div>
+          )}
           <div className="flex justify-end gap-2">
             <Button
               variant="outline"

@@ -12,6 +12,7 @@ describe('OverviewPropertyLocationSection layout', () => {
       propertyMetrics: [{ label: 'Year built', icon: (() => null) as never, value: '2026' }],
       propertyMetricsEdit: { beds: '', baths: '', sqft: '' }, setPropertyMetricsEdit: vi.fn(),
       propertyYearBuiltEdit: '', setPropertyYearBuiltEdit: setYear, addressInput: '', setAddressInput: vi.fn(),
+      propertyTypeEdit: '', setPropertyTypeEdit: vi.fn(),
       editedShoot: {}, shoot: {} as ShootData, updateField: vi.fn(), clearAddressDerivedState: vi.fn(),
       handleAddressSelect: vi.fn(), getLocationAddress: () => '', locationDetails: {}, hasWeatherDetails: false,
       formattedTemperature: null, weatherDescription: null, weatherIcon: null,
@@ -19,12 +20,44 @@ describe('OverviewPropertyLocationSection layout', () => {
     const view = render(<OverviewPropertyLocationSection {...props} isEditMode={false} />);
     expect(screen.getByText('2026')).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Year built' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Property type')).not.toBeInTheDocument();
     view.rerender(<OverviewPropertyLocationSection {...props} isEditMode />);
     const input = screen.getByRole('textbox', { name: 'Year built' });
     expect(input).toHaveValue('');
     expect(input).toHaveAttribute('placeholder', 'Unknown');
     fireEvent.change(input, { target: { value: '2026' } });
     expect(setYear).toHaveBeenCalledWith('2026');
+    expect(screen.getByRole('combobox', { name: 'Property type' })).toHaveDisplayValue('Not set');
+  });
+
+  it('keeps the current provider value available alongside residential types in edit mode only', () => {
+    const setType = vi.fn();
+    const record: Partial<ShootData> = { id: '1', propertyDetails: { propertyType: 'Single-Family Residential' } };
+    const props = {
+      propertyMetrics: [], propertyMetricsEdit: { beds: '', baths: '', sqft: '' }, setPropertyMetricsEdit: vi.fn(),
+      propertyYearBuiltEdit: '', setPropertyYearBuiltEdit: vi.fn(), addressInput: '', setAddressInput: vi.fn(),
+      propertyTypeEdit: 'Single-Family Residential', setPropertyTypeEdit: setType,
+      editedShoot: {}, shoot: record as ShootData,
+      updateField: vi.fn(), clearAddressDerivedState: vi.fn(), handleAddressSelect: vi.fn(),
+      getLocationAddress: () => '', locationDetails: {}, hasWeatherDetails: false,
+      formattedTemperature: null, weatherDescription: null, weatherIcon: null,
+    };
+    const view = render(<OverviewPropertyLocationSection {...props} isEditMode={false} />);
+    expect(screen.queryByRole('combobox', { name: 'Property type' })).not.toBeInTheDocument();
+    expect(screen.getByText('Single-Family Residential')).toBeInTheDocument();
+    view.rerender(<OverviewPropertyLocationSection {...props} isEditMode />);
+    const select = screen.getByRole('combobox', { name: 'Property type' });
+    expect(select).toHaveDisplayValue('Single-Family Residential');
+    expect(screen.getByRole('option', { name: 'Single Family Residential' })).toBeInTheDocument();
+    fireEvent.change(select, { target: { value: 'Multi-Family Residential' } });
+    expect(setType).toHaveBeenCalledWith('Multi-Family Residential');
+    view.rerender(<OverviewPropertyLocationSection {...props} propertyTypeEdit="Multi-Family Residential" isEditMode />);
+    expect(select).toHaveDisplayValue('Multi-Family Residential');
+    expect(screen.getByRole('option', { name: 'Single-Family Residential' })).toBeInTheDocument();
+    view.rerender(<OverviewPropertyLocationSection {...props} isEditMode={false}
+      shoot={{ ...props.shoot, propertyDetails: { property_type: 'Multi-Family Residential', propertyType: 'residential' } }} />);
+    expect(screen.getByText('Multi-Family Residential')).toBeInTheDocument();
+    expect(screen.queryByText('Single-Family Residential')).not.toBeInTheDocument();
   });
 
   it('groups details, access and instructions above the separate location and unit selector', () => {
@@ -36,6 +69,8 @@ describe('OverviewPropertyLocationSection layout', () => {
         setPropertyMetricsEdit={vi.fn()}
         propertyYearBuiltEdit=""
         setPropertyYearBuiltEdit={vi.fn()}
+        propertyTypeEdit=""
+        setPropertyTypeEdit={vi.fn()}
         addressInput=""
         setAddressInput={vi.fn()}
         editedShoot={{}}

@@ -64,6 +64,90 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
+describe('Overview property type save', () => {
+  const record = {
+    ...shoot,
+    propertyDetails: { ...shoot.propertyDetails, property_type: 'Single Family Residential', propertyType: 'residential' },
+  };
+
+  it.each([false, true])('confirms only a versioned tour type correction and reopens the updated record (admin=%s)', async isAdmin => {
+    const view = mount(record, isAdmin);
+    await waitFor(() => expect(view.result.current.editor.state.propertyTypeEdit).toBe('Single Family Residential'));
+    act(() => view.result.current.editor.actions.setPropertyTypeEdit('Multi-Family Residential'));
+    await act(async () => { await view.result.current.editor.actions.handleSave(); });
+    expect(submitShootServiceMutation).not.toHaveBeenCalled();
+    expect(view.result.current.save.notifyClientOnSave).toBe(false);
+    expect(view.result.current.save.notifyPhotographerOnSave).toBe(false);
+    await act(async () => { await view.result.current.save.handleConfirmSave(); });
+    expect(submitShootServiceMutation).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      url: expect.stringMatching(/\/api\/shoots\/2405$/),
+      payload: { property_details: { property_type: 'Multi-Family Residential' },
+        notify_client: false, notify_photographer: false, expected_edit_version: 'version-1' },
+    }));
+    expect(record.propertyDetails.propertyType).toBe('residential');
+    view.unmount();
+    const reopened = mount({ ...record, propertyDetails: { ...record.propertyDetails, property_type: 'Multi-Family Residential' } }, isAdmin);
+    await waitFor(() => expect(reopened.result.current.editor.state.propertyTypeEdit).toBe('Multi-Family Residential'));
+  });
+
+  it('hydrates legacy and lookup values and discards an unsaved selection on cancel', async () => {
+    const { result } = mount({ ...shoot, propertyDetails: undefined, property_details: { propertyType: 'Duplex' } });
+    await waitFor(() => expect(result.current.editor.state.propertyTypeEdit).toBe('Duplex'));
+    act(() => result.current.editor.actions.clearAddressDerivedState());
+    expect(result.current.editor.state.propertyTypeEdit).toBe('');
+    act(() => result.current.editor.actions.handleAddressSelect({ property_details: { propertyType: 'Detached' } }));
+    expect(result.current.editor.state.propertyTypeEdit).toBe('Detached');
+    act(() => result.current.editor.actions.setPropertyTypeEdit('Multi-Family Residential'));
+    act(() => result.current.editor.actions.handleCancel());
+    expect(result.current.editor.state.propertyTypeEdit).toBe('Duplex');
+    expect(submitShootServiceMutation).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('combines year and type edits while omitting reverted selections (changed=%s)', async changed => {
+    const { result } = mount(record);
+    await waitFor(() => expect(result.current.editor.state.propertyTypeEdit).toBe('Single Family Residential'));
+    act(() => {
+      result.current.editor.actions.setPropertyYearBuiltEdit('2025');
+      result.current.editor.actions.setPropertyTypeEdit('Multi-Family Residential');
+      if (!changed) result.current.editor.actions.setPropertyTypeEdit('Single Family Residential');
+    });
+    await act(async () => { await result.current.editor.actions.handleSave(); });
+    await act(async () => { await result.current.save.handleConfirmSave(); });
+    expect(vi.mocked(submitShootServiceMutation).mock.calls[0][0].payload.property_details).toEqual({
+      year_built: 2025, yearBuilt: 2025, ...(changed ? { property_type: 'Multi-Family Residential' } : {}),
+    });
+  });
+
+  it('keeps intentional metric edits without sending the booking category', async () => {
+    const { result } = mount(record);
+    await waitFor(() => expect(result.current.editor.state.propertyTypeEdit).toBe('Single Family Residential'));
+    act(() => {
+      result.current.editor.actions.setPropertyMetricsEdit({ beds: '8', baths: '7', sqft: '4500' });
+      result.current.editor.actions.setPropertyTypeEdit('Multi-Family Residential');
+    });
+    await act(async () => { await result.current.editor.actions.handleSave(); });
+    await act(async () => { await result.current.save.handleConfirmSave(); });
+    const { payload } = vi.mocked(submitShootServiceMutation).mock.calls[0][0];
+    expect(payload).toMatchObject({ bedrooms: 8, property_details: { property_type: 'Multi-Family Residential', beds: 8 } });
+    expect(payload.property_details).not.toHaveProperty('propertyType');
+  });
+
+  it('uses a manual choice over the new address lookup without copying its category alias', async () => {
+    const { result } = mount(record);
+    await waitFor(() => expect(result.current.editor.state.propertyTypeEdit).toBe('Single Family Residential'));
+    act(() => result.current.editor.actions.handleAddressSelect({
+      ...record.location, address: '65 Inness Road', property_details: { property_type: 'Duplex' },
+    }));
+    expect(result.current.editor.state.propertyTypeEdit).toBe('Duplex');
+    act(() => result.current.editor.actions.setPropertyTypeEdit('Multi-Family Residential'));
+    await act(async () => { await result.current.editor.actions.handleSave(); });
+    await act(async () => { await result.current.save.handleConfirmSave(); });
+    const { payload } = vi.mocked(submitShootServiceMutation).mock.calls[0][0];
+    expect(payload).toMatchObject({ address: '65 Inness Road', property_details: { property_type: 'Multi-Family Residential' } });
+    expect(payload.property_details).not.toHaveProperty('propertyType');
+  });
+});
+
 describe('Overview year built save', () => {
   it.each([false, true])('saves a unit correction in the street and property metadata (admin=%s)', async isAdmin => {
     const record = { ...shoot, address: '4016 47th St NW',
