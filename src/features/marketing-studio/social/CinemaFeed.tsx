@@ -68,7 +68,8 @@ function Preview({
   const [playing, setPlaying] = useState(false);
   const id = card.recipe.id;
   const hash = templateClips(id)[0]?.sha256;
-  const { previewSrc } = card;
+  // Hover only plays the first 2.7s. Keep the full movie for the feature and viewer.
+  const previewSrc = feature ? card.previewSrc : card.hoverSrc ?? card.previewSrc;
   useEffect(() => {
     const video = ref.current;
     if (!video || (!hash && !previewSrc) || !enabled) return;

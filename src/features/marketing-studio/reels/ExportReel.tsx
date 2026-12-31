@@ -7,6 +7,7 @@ import { studio, packDesign, describeError, root } from '../social/studioApi';
 import { rememberTransferredVideo } from '../social/transferredVideo';
 import { reelDisclosure } from './reelDisclosure';
 import { exportReel } from './renderReel';
+import { isBeat } from './beatMusic';
 import { deliveryBitrate, duration, hasReelAudio, stamp, type Recipe } from './reelModel';
 import { ReelDialog } from './ReelDialog';
 
@@ -34,8 +35,10 @@ export function ExportReel({ scope, recipe, urls, time, check, close, replace, s
   const mixed = count > 0 && count < recipe.shots.length;
   const busy = progress !== undefined;
   const audio = hasReelAudio(recipe);
-  const socialRate = count ? 8_000_000 : deliveryBitrate(duration(recipe));
-  const [support, setSupport] = useState<{ movie: boolean; social: boolean } | 'error'>();
+  const preferredRate = isBeat(recipe) ? 16_000_000 : 8_000_000;
+  const socialRate = deliveryBitrate(duration(recipe));
+  const [support, setSupport] = useState<{ movie: boolean; social: boolean; rate: number } | 'error'>();
+  const movieRate = support && support !== 'error' ? support.rate : preferredRate;
   const [attempt, retry] = useState(0);
   useEffect(() => {
     if (mixed || locked) return;
@@ -43,9 +46,15 @@ export function ExportReel({ scope, recipe, urls, time, check, close, replace, s
     setSupport(undefined);
     void import('../social/reelEncode')
       .then(async ({ canExportReel }) => {
-        const movie = await canExportReel(audio);
-        const social = socialRate === 8_000_000 ? movie : await canExportReel(audio, socialRate);
-        if (active) setSupport({ movie, social });
+        let rate = preferredRate;
+        let movie = await canExportReel(audio, rate);
+        // Keep downloads available on devices with a lower encoder limit.
+        if (!movie && rate > 8_000_000) {
+          rate = 8_000_000;
+          movie = await canExportReel(audio, rate);
+        }
+        const social = count || socialRate === rate ? movie : await canExportReel(audio, socialRate);
+        if (active) setSupport({ movie, social, rate });
       })
       .catch(() => {
         if (active) setSupport('error');
@@ -53,7 +62,7 @@ export function ExportReel({ scope, recipe, urls, time, check, close, replace, s
     return () => {
       active = false;
     };
-  }, [audio, socialRate, mixed, attempt, locked]);
+  }, [audio, count, preferredRate, socialRate, mixed, attempt, locked]);
   const canDownload = !locked && !!support && support !== 'error' && support.movie;
   const canShare = !locked && !!support && support !== 'error' && support.social;
   const unsupported = support && support !== 'error' && (!canDownload || (!count && !canShare));
@@ -67,8 +76,8 @@ export function ExportReel({ scope, recipe, urls, time, check, close, replace, s
       const signal = AbortSignal.any([check(), cancel.signal]);
       const cover = target === 'cover';
       const social = target === 'social';
-      const rate = social ? deliveryBitrate(duration(recipe)) : 8_000_000;
-      const cached = social && rate < 8_000_000 ? smallCopy : output;
+      const rate = social ? socialRate : movieRate;
+      const cached = social && rate < movieRate ? smallCopy : output;
       const blob =
         (!cover && cached.current) ||
         (await exportReel(recipe, urls, signal, update, cover ? time : undefined, rate));
@@ -222,7 +231,7 @@ export function ExportReel({ scope, recipe, urls, time, check, close, replace, s
                   {canShare && (
                     <p>
                       Choose TikTok or another destination during review. Creating a draft doesn’t publish it.
-                      {deliveryBitrate(duration(recipe)) < 8_000_000
+                      {socialRate < movieRate
                         ? ' A smaller copy will be prepared for Social. The MP4 download keeps its full quality.'
                         : ''}
                     </p>

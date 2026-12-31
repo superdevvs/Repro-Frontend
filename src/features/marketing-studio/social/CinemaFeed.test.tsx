@@ -190,7 +190,7 @@ it('streams a muted Beat tour directly on hover and opens its viewer', async () 
     await vi.advanceTimersByTimeAsync(300);
   });
   const video = card.querySelector('video.cf-moving');
-  expect(video).toHaveAttribute('src', '/studio-video/beat-tour.mp4?v=brett2');
+  expect(video).toHaveAttribute('src', '/studio-video/beat/intro.mp4');
   expect(video).toHaveProperty('muted', true);
   expect(vi.mocked(studioVideoService.reelPreview).mock.calls.some(([id]) => id === 9001)).toBe(false);
   fireEvent.click(card);

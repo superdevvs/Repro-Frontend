@@ -21,7 +21,8 @@ for (const width of [390, 1366]) {
     const listing = {id: '42', shootId: 42, address: '42 Test Lane', assets: photos, assetCount: 3, coverId: photos[0].id};
     await page.route('**/api/social-studio/**', route => {
       const path = new URL(route.request().url()).pathname;
-      if (path.includes('/assets/')) return route.fulfill({path: resolve('public/studio-video/beat/4.jpg'), contentType: 'image/jpeg'});
+      // The two forward-facing chairs are recognizable to the on-device detector.
+      if (path.includes('/assets/')) return route.fulfill({path: resolve('public/studio-video/beat/8.jpg'), contentType: 'image/jpeg'});
       return route.fulfill({json: {data: path.endsWith('/listings/42') ? listing : []}});
     });
     const capture = async (name: string) => {
@@ -32,12 +33,20 @@ for (const width of [390, 1366]) {
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     await page.goto('/marketing-studio/social?format=vertical-videos&preview=9001&listing=42');
     const movie = page.getByLabel('Beat tour demo');
-    await expect(movie).toHaveAttribute('src', '/studio-video/beat-tour.mp4?v=brett2', { timeout: 45000 });
+    await expect(movie).toHaveAttribute('src', '/studio-video/beat-tour.mp4?v=hd3', { timeout: 45000 });
     await movie.evaluate((v: HTMLVideoElement) => { v.muted = true; return v.play(); });
     await expect.poll(async () => movie.evaluate((v: HTMLVideoElement) => Math.round(v.duration)), {timeout: 45000}).toBe(26);
     await expect.poll(async () => movie.evaluate((v: HTMLVideoElement) => v.currentTime), {timeout: 30000}).toBeGreaterThan(0.3);
+    expect(await movie.evaluate((v: HTMLVideoElement) => [v.videoWidth, v.videoHeight])).toEqual([1080, 1920]);
+    const cover = await movie.evaluate(async (v: HTMLVideoElement) => {
+      const poster = new Image();
+      poster.src = v.poster;
+      await poster.decode();
+      return [poster.naturalWidth, poster.naturalHeight];
+    });
+    expect(cover).toEqual([1080, 1920]);
     await capture('beat-gallery');
-    const stills = '**/studio-video/beat/*.jpg';
+    const stills = /\/studio-video\/beat\/\d+\.jpg(?:\?.*)?$/;
     if (width === 1366) await page.route(stills, route => route.abort());
     await page.getByRole('link', { name: 'Open editor', exact: true }).click();
     await expect(page).toHaveURL(/reel\?template=9001&listing=42/);
@@ -73,10 +82,11 @@ for (const width of [390, 1366]) {
     await scrub(15);
     // Match the pixels on the stage to the original 8-ball close-up.
     const stage = page.locator('.rs-film-frame canvas');
+    expect(await stage.evaluate((c: HTMLCanvasElement) => [c.width, c.height])).toEqual([1080, 1920]);
     const reference = await page.evaluate(async () => {
       const clip = document.createElement('video');
       clip.muted = true;
-      clip.src = '/studio-video/beat/brett-break-preview.mp4';
+      clip.src = '/studio-video/beat/brett-break.mp4?v=hd3';
       await new Promise<void>((resolve, reject) => {
         clip.onerror = () => reject(new Error('Brett break missing'));
         clip.onloadedmetadata = () => { clip.currentTime = 3.001; };
@@ -88,12 +98,12 @@ for (const width of [390, 1366]) {
       const ctx = ref.getContext('2d', { alpha: false });
       ctx.drawImage(clip, 0, 0);
       const data = ctx.getImageData(0, 0, ref.width, ref.height).data;
-      return Array.from({ length: 1024 }, (_, i) => data[i * 2021]);
+      return Array.from({ length: 1024 }, (_, i) => data[Math.floor(i * (ref.width * ref.height / 1024)) * 4 + i % 3]);
     });
     const difference = () => stage.evaluate((canvas: HTMLCanvasElement, pixels) => {
       const ctx = canvas.getContext('2d');
       const actual = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      return pixels.reduce((sum, v, i) => sum + Math.abs(v - actual[i * 2021]), 0) / pixels.length;
+      return pixels.reduce((sum, v, i) => sum + Math.abs(v - actual[Math.floor(i * (canvas.width * canvas.height / 1024)) * 4 + i % 3]), 0) / pixels.length;
     }, reference);
     await expect.poll(difference).toBeLessThan(6);
     await capture('brett-balls');
@@ -115,7 +125,7 @@ for (const width of [390, 1366]) {
     await expect(photo.locator('img')).toBeVisible();
     await expect.poll(async () => (await photo.boundingBox())?.height || 0).toBeGreaterThan(100);
     const frame = await photo.boundingBox();
-    for (const [x, y] of [[0.37, 0.59], [0.58, 0.59], [0.6, 0.75], [0.4, 0.75]]) {
+    for (const [x, y] of [[0.67, 0.54], [0.84, 0.54], [0.83, 0.66], [0.61, 0.64]]) {
       await photo.click({ position: { x: frame.width * x, y: frame.height * y } });
     }
     await capture('beat-outline');

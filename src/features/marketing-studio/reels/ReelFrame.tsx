@@ -1,6 +1,28 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { beatPoster } from './beatPosters';
 import { isPhoto, samplePath, sourceKey, sourceWindow, type Shot } from './reelModel';
+
+// Timeline cells can be much wider than the embedded still on a Retina
+// display. Only visible cells that need extra pixels request a larger copy.
+function PhotoThumb({ poster, url }: { poster?: string; url?: string }) {
+  const ref = useRef<HTMLImageElement>(null);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const image = ref.current;
+    if (!image || !poster || !url || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      observer.disconnect();
+      if (entry.boundingClientRect.width * window.devicePixelRatio > (image.naturalWidth || 216)) {
+        image.fetchPriority = 'low';
+        setFull(true);
+      }
+    });
+    observer.observe(image);
+    return () => observer.disconnect();
+  }, [poster, url]);
+  return <img ref={ref} src={full ? url : poster || url} alt="" onError={() => setFull(false)} />;
+}
 
 export function Thumb({ shot, urls }: { shot: Shot; urls: Record<string, string> }) {
   const ref = useRef<HTMLVideoElement>(null);
@@ -19,7 +41,7 @@ export function Thumb({ shot, urls }: { shot: Shot; urls: Record<string, string>
     else video.addEventListener('loadedmetadata', position);
     return () => video.removeEventListener('loadedmetadata', position);
   }, [frame, url]);
-  if (isPhoto(shot)) return <img src={beatPoster(sourceKey(shot)) || url} alt="" />;
+  if (isPhoto(shot)) return <PhotoThumb key={url} poster={beatPoster(sourceKey(shot))} url={url} />;
   return shot.source ? (
     <video ref={ref} muted preload="metadata" playsInline src={url} />
   ) : (
@@ -80,7 +102,7 @@ export function FilmStrip({ shot, urls }: { shot: Shot; urls: Record<string, str
       release();
     };
   }, [url, trim, span]);
-  if (isPhoto(shot)) return <img src={beatPoster(sourceKey(shot)) || url} alt="" />;
+  if (isPhoto(shot)) return <PhotoThumb key={url} poster={beatPoster(sourceKey(shot))} url={url} />;
   return shot.source ? <canvas ref={ref} aria-hidden /> : <img src={samplePath(shot.clip)} alt="" />;
 }
 

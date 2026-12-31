@@ -101,7 +101,7 @@ it.each(['client', 'editing_manager'])('keeps the full 44s seek range and the 30
 it('streams Beat tour directly with sound and seeking, without requesting a worker film', () => {
   open(9001);
   const video = screen.getByLabelText('Beat tour film') as HTMLVideoElement;
-  expect(video.getAttribute('src')).toBe('/studio-video/beat-tour.mp4?v=brett2');
+  expect(video.getAttribute('src')).toBe('/studio-video/beat-tour.mp4?v=hd3');
   expect(screen.getByLabelText('Playback position').getAttribute('max')).toBe('26');
   fireEvent.click(screen.getByLabelText('Unmute'));
   expect(video.muted).toBe(false);

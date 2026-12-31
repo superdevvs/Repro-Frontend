@@ -53,6 +53,30 @@ function review(recipe: Recipe) {
   );
   return saveDraft;
 }
+it('checks the Beat tour download and the size-limited Social draft separately', async () => {
+  const beat = verticalById.get(9001).recipe;
+  vi.mocked(canEncodeVideo).mockResolvedValue(true);
+  vi.mocked(canEncodeAudio).mockResolvedValue(true);
+  review({
+    ...beat,
+    shots: beat.shots.map((s, i) => ({
+      ...s, demoStill: undefined, focus: undefined, photo: true,
+      source: { kind: 'social', name: 'photo', duration: 5, id: String(i) },
+    })),
+  });
+  await waitFor(() => expect(button('Download MP4').disabled).toBe(false));
+  expect(button('Create Social draft').disabled).toBe(false);
+  expect(vi.mocked(canEncodeVideo).mock.calls.map(([, config]) => config.bitrate)).toEqual([16_000_000, 7_872_000]);
+});
+
+it('keeps the existing Beat tour download on lower bitrate encoders', async () => {
+  vi.mocked(canEncodeVideo).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  vi.mocked(canEncodeAudio).mockResolvedValue(true);
+  review(verticalById.get(9001).recipe);
+  await waitFor(() => expect(button('Download sample MP4').disabled).toBe(false));
+  expect(vi.mocked(canEncodeVideo).mock.calls.map(([, config]) => config.bitrate)).toEqual([16_000_000, 8_000_000]);
+});
+
 it('disables both fresh MP4 renders during beta but keeps photo covers and editable drafts', () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));

@@ -46,7 +46,11 @@ function loopCaption(recipe: Recipe, index: number, local: number, time: number)
 }
 
 // Timeline time is authoritative for playback, still previews and export.
-export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, string>, scale = 1) {
+export function createMotion(
+  canvas: HTMLCanvasElement, videos: Record<string, string>, scale = 1,
+  mode: 'preview' | 'export' = scale === 1 ? 'preview' : 'export',
+) {
+  const preview = mode === 'preview';
   const W = 540,
     H = 960,
     TAU = 2 * Math.PI;
@@ -81,6 +85,19 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     lastIndex = -1;
   let active = new Set();
 
+  // Full-resolution media can arrive after a paused seek or the initial
+  // paint. Coalesce those upgrades and never run a second playback clock.
+  let previewRecipe: Recipe | undefined;
+  let advancing = false;
+  let repaint: number | undefined;
+  function refreshStill() {
+    if (disposed || advancing || !previewRecipe || repaint !== undefined) return;
+    repaint = requestAnimationFrame(() => {
+      repaint = undefined;
+      if (!disposed && !advancing && previewRecipe) draw(previewRecipe, lastTime, false);
+    });
+  }
+
   function locate(recipe: Recipe, seconds: number) {
     const shots = recipe.shots || [];
     if (!shots.length) return null;
@@ -97,7 +114,10 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
 
   function release(player) {
     const v = player.video;
-    if (!player.photo) v.pause();
+    if (!player.photo) {
+      v.onloadeddata = v.onseeked = null;
+      v.pause();
+    }
     if (player.detail) {
       player.detail.onload = null;
       player.detail.removeAttribute('src');
@@ -109,7 +129,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
 
   // The silent, pre-rendered insert has a separate decoder. Keep the
   // original photo available for immediate preview on slow connections.
-  const breakUrl = scale === 1 ? '/studio-video/beat/brett-break-preview.mp4' : '/studio-video/beat/brett-break.mp4';
+  const breakUrl = scale === 1 ? '/studio-video/beat/brett-break-preview.mp4' : '/studio-video/beat/brett-break.mp4?v=hd3';
   const breakPlayer = () => acquire(-1, 'brett', 0, false, breakUrl);
 
   function acquire(index, clip, role = 0, photo = false, src = videos[clip]) {
@@ -124,7 +144,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     if (player) players.delete(key);
     else if (photo) {
       const image = new Image();
-      const poster = scale === 1 && beatPoster(clip);
+      const poster = preview && beatPoster(clip);
       if (!poster && /^https?:/.test(src)) image.crossOrigin = 'anonymous';
       const ready = new Promise<boolean>((resolve) => {
         const finish = () => {
@@ -142,9 +162,11 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
         // The soundtrack and first paint take priority. Upgrade each visible
         // still when it arrives without pausing the beat or the next cut.
         const detail = new Image();
-        detail.fetchPriority = 'low';
+        detail.fetchPriority = index === 0 ? 'high' : 'low';
         detail.onload = () => {
-          if (players.get(key) === player && !disposed) player.video = detail;
+          if (disposed || players.get(key) !== player) return;
+          player.video = detail;
+          refreshStill();
         };
         player.detail = detail;
         detail.src = src;
@@ -156,6 +178,7 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
       video.playsInline = true;
       video.preload = 'auto';
       video.crossOrigin = 'anonymous';
+      if (preview && src === breakUrl) video.onloadeddata = video.onseeked = refreshStill;
       video.src = src;
       player = { video, key, src, pending: false };
       video.load();
@@ -287,11 +310,15 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
   }
 
   async function ready(recipe: Recipe, time = 0) {
+    previewRecipe = undefined;
     const s = locate(recipe, time);
     if (disposed || !s) return false;
     const waiting = sources(s.shots, s.index).map((x) => warm(x.player, x.camera, s.p));
     if (hasBrettBreak(recipe, s.shot)) {
-      waiting.push(warm(breakPlayer(), s.shot, s.p).then(ok => ok || scale === 1));
+      // The editor can show the real room immediately and redraw once
+      // the decoder seeks. Exports must always wait for the actual frame.
+      const insert = breakPlayer();
+      if (!preview) waiting.push(warm(insert, s.shot, s.p));
     }
     if (isBeat(recipe) && s.index === 0 && s.shot.fx !== 'split') {
       for (const { player } of openingPhotos(s.shots)) waiting.push(player.ready.then(() => true));
@@ -659,7 +686,8 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
       impulse = 0.15 * pulse(0.034) + 0.38 * pulse(0) + 0.3 * pulse(-0.038) + 0.17 * pulse(-0.083);
     }
     // Preload before the rapid cuts and keep this player in the bounded cache.
-    if (beat && s.index !== lastIndex && s.index < 8 && hasBrettBreak(recipe, s.shots[8])) breakPlayer();
+    if (beat && s.index < 8 && (playing || s.index === 7) &&
+        (s.index !== lastIndex || !advancing) && hasBrettBreak(recipe, s.shots[8])) breakPlayer();
     picture(recipe, s, playing, jump, beat, impulse);
     title(recipe, s, timeSeconds, beat);
     const disclosure = recipe.showText !== false && reelDisclosure(recipe, s.shot);
@@ -696,12 +724,15 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
     for (const player of players.values()) {
       if (!player.photo && !active.has(player) && !player.video.paused) player.video.pause();
     }
+    previewRecipe = preview && beat ? recipe : undefined;
+    advancing = playing;
     lastTime = timeSeconds;
     lastIndex = s.index;
     lastKey = key;
   }
 
   function stop() {
+    advancing = false;
     for (const player of players.values()) {
       player.request = undefined;
       if (!player.photo) player.video.pause();
@@ -714,6 +745,8 @@ export function createMotion(canvas: HTMLCanvasElement, videos: Record<string, s
   function dispose() {
     if (disposed) return;
     disposed = true;
+    if (repaint !== undefined) cancelAnimationFrame(repaint);
+    previewRecipe = undefined;
     stop();
     for (const player of players.values()) release(player);
     layouts.clear();

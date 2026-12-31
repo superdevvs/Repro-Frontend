@@ -71,6 +71,7 @@ export type VerticalCard = {
   group: string;
   cover: string;
   previewSrc?: string;
+  hoverSrc?: string;
   tag: string;
   recipe: Recipe;
   host?: string;
@@ -278,8 +279,9 @@ export const continuousCards = [...verticalCards, ...classicCards];
 export const beatTour: VerticalCard = {
   key: '9001',
   group: 'Music',
-  cover: '/studio-video/beat-tour.jpg',
-  previewSrc: '/studio-video/beat-tour.mp4?v=brett2',
+  cover: '/studio-video/beat-tour.jpg?v=hd3',
+  previewSrc: '/studio-video/beat-tour.mp4?v=hd3',
+  hoverSrc: '/studio-video/beat/intro.mp4',
   tag: '120 BPM',
   propertyCheck: 'Choose a room with character for the opening. Give your standout feature the four-second hold at 12 seconds and finish with a wide exterior.',
   recipe: {
@@ -302,11 +304,32 @@ export const beatTour: VerticalCard = {
       }, room: 'Library', line: 'The opening chapter', motion: 'Hold a wide view as the opening effect moves to the beat.' },
       { clip: 19, sec: 2.5, fx: 'cut', demoStill: 2, room: 'Aerial approach', line: 'From above', motion: 'Descend toward the front entrance and accelerate into the cut.' },
       { clip: 7, sec: 0.5, fx: 'cut', demoStill: 3, room: 'Foyer', line: 'Step inside', motion: 'Push quickly through the entry.' },
-      { clip: 20, sec: 1.5, fx: 'cut', demoStill: 4, focus: { x: 0.48, y: 0.667, w: 0.252, h: 0.177, label: 'Chair' }, room: 'Living room', line: 'Room to gather', motion: 'Glide right into the seating area.' },
+      { clip: 20, sec: 1.5, fx: 'cut', demoStill: 4, focus: {
+        x: 0.466, y: 0.73, w: 0.445, h: 0.244, label: 'Chair', outline: [
+          0.24444,0.61458,0.24815,0.60938,0.26481,0.60833,0.30741,0.61042,0.36111,0.61771,0.39815,0.62292,
+          0.46296,0.63021,0.52222,0.63646,0.57963,0.64271,0.61481,0.64896,0.63519,0.65833,0.65556,0.67396,
+          0.67963,0.68125,0.68704,0.69271,0.68704,0.70833,0.67963,0.72708,0.67593,0.76563,0.67593,0.78333,
+          0.66852,0.80208,0.65926,0.8125,0.63704,0.82396,0.60185,0.83437,0.54259,0.84375,0.49259,0.84896,
+          0.42963,0.85104,0.38889,0.84688,0.35,0.8375,0.31852,0.82604,0.30185,0.81042,0.29444,0.79063,
+          0.27963,0.77083,0.27778,0.75104,0.28704,0.72396,0.29074,0.70417,0.28704,0.68021,0.27778,0.66042,
+          0.25741,0.63958,0.2463,0.62396,
+        ],
+      }, room: 'Living room', line: 'Room to gather', motion: 'Glide right into the seating area.' },
       { clip: 23, sec: 1, fx: 'cut', demoStill: 5, room: 'Dining room', line: 'Around the table', motion: 'Pan right across the dining table.' },
       { clip: 20, sec: 1, fx: 'cut', demoStill: 6, room: 'Kitchen', line: 'Morning light', motion: 'Ease back along the counter.' },
       { clip: 23, sec: 1, fx: 'cut', demoStill: 7, room: 'Kitchen island', line: 'At the center', motion: 'Track along the island and push in on the last beat.' },
-      { clip: 9, sec: 0.5, fx: 'cut', demoStill: 8, focus: { x: 0.707, y: 0.595, w: 0.281, h: 0.126, label: 'Chair' }, room: 'Conservatory', line: 'Sunlit', motion: 'Pull back slightly to reveal the room.' },
+      { clip: 9, sec: 0.5, fx: 'cut', demoStill: 8, focus: {
+        x: 0.722, y: 0.611, w: 0.269, h: 0.153, label: 'Chair', outline: [
+          0.58704,0.56563,0.59815,0.56354,0.63333,0.55833,0.66852,0.55729,0.67222,0.53646,0.68148,0.53438,
+          0.72593,0.5375,0.76852,0.53854,0.81296,0.53542,0.83704,0.53438,0.84444,0.53854,0.84259,0.55833,
+          0.85556,0.56354,0.8463,0.58021,0.83704,0.60625,0.83519,0.63854,0.82963,0.64375,0.81852,0.64479,
+          0.82407,0.66354,0.81481,0.66458,0.80556,0.64583,0.76852,0.64583,0.78148,0.68646,0.76852,0.6875,
+          0.7537,0.64583,0.67037,0.64167,0.65926,0.65625,0.65185,0.65521,0.65556,0.64167,0.63704,0.67708,
+          0.62593,0.675,0.64444,0.63958,0.61481,0.63333,0.60185,0.62813,0.59259,0.60625,0.58889,0.58021,
+          0.58704,0.56563,0.6,0.56875,0.6,0.59167,0.60556,0.60833,0.62037,0.60208,0.65185,0.59896,
+          0.66296,0.56146,0.62963,0.56354,0.6,0.56875,
+        ],
+      }, room: 'Conservatory', line: 'Sunlit', motion: 'Pull back slightly to reveal the room.' },
       {
         clip: 16, sec: 4, fx: 'cut', demoStill: 9, room: 'Billiards room', line: 'Game on',
         motion: 'Follow the billiard balls out of the break and into the chandelier cut.',

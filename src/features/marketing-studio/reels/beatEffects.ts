@@ -512,8 +512,11 @@ export function createBeatEffects() {
     let texture = textures.get(source);
     if (!texture) {
       const image = document.createElement('canvas');
-      image.width = 512;
-      image.height = 340;
+      // The last print fills the HD frame. Bound the texture by available
+      // source pixels so the instant poster remains cheap to draw.
+      const size = Math.min(2, w / 512, h / 340);
+      image.width = Math.max(1, Math.round(512 * size));
+      image.height = Math.max(1, Math.round(340 * size));
       texture = { image, key: '' };
       textures.set(source, texture);
     }

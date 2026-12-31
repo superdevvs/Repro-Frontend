@@ -64,7 +64,7 @@ export const maxShots = 12;
 export const shotLimit = (r: Recipe) => isBeat(r) ? 19 : maxShots;
 export const minimumShot = (r: Recipe) => isBeat(r) ? 0.5 : 1;
 export const isPhoto = (s: Shot) => !!s.photo || (!s.source && !!s.demoStill);
-export const demoPhoto = (n: number) => '/studio-video/beat/' + n + '.jpg';
+export const demoPhoto = (n: number) => '/studio-video/beat/' + n + '.jpg?v=hd3';
 export const sourceKey = (s: Shot) =>
   !s.source
     ? s.demoStill ? 'demo-photo:' + s.demoStill : 'sample:' + s.clip

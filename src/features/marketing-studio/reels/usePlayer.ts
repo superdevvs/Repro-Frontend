@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createMotion } from './motion';
+import { isBeat } from './beatMusic';
 import { createScore } from './sound';
 import { clamp, duration, indexAt, startAt, type Recipe } from './reelModel';
 
 export function usePlayer(r: Recipe, urls: Record<string, string>, enabled: boolean) {
+  const beat = isBeat(r);
   const canvas = useRef<HTMLCanvasElement>(null);
   const motion = useRef<ReturnType<typeof createMotion>>();
   const score = useRef<ReturnType<typeof createScore>>();
@@ -32,14 +34,14 @@ export function usePlayer(r: Recipe, urls: Record<string, string>, enabled: bool
       setTime(0);
       return;
     }
-    const engine = (motion.current = createMotion(canvas.current, urls));
+    const engine = (motion.current = createMotion(canvas.current, urls, beat ? 2 : 1, 'preview'));
     const music = (score.current = createScore());
     return () => {
       pause();
       engine.dispose();
       music.dispose();
     };
-  }, [pause, urls, enabled]);
+  }, [beat, pause, urls, enabled]);
   const seek = useCallback(
     async (t: number) => {
       pause();
