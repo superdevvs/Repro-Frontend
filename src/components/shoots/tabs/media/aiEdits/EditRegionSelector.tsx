@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import { Check, CornerUpLeft, Scan, X } from 'lucide-react';
-import type { DetectedItem, EditRegions, RegionPoint } from '@/services/lightboxAiEdits';
+import type { DetectedItem, EditRegions, EditSourceMode, RegionPoint } from '@/services/lightboxAiEdits';
 import { useSelectionSource } from './useSelectionSource';
 import { useAutomaticArea } from './useAutomaticArea';
 import { useEditTask } from './useEditActivity';
@@ -10,7 +10,7 @@ import './declutterItems.css';
 type Props = {
   tool: 'declutter' | 'virtual-staging' | 'green-grass' | 'sky-replacement'; path: string; signature?: string; parentId?: number; stack: number[];
   regions: EditRegions; autoMask?: string; required: boolean; onDone: (regions: EditRegions, autoMask?: string) => void; onCancel: () => void; onRefresh: () => void;
-  detectItemsOnOpen?: boolean;
+  detectItemsOnOpen?: boolean; sourceKind?: EditSourceMode;
 };
 const round = (n: number) => Math.round(Math.max(0, Math.min(1, n)) * 100000) / 100000;
 const approximateHint = 'Approximate outline. Deselect this item and trace around it manually for a closer fit.';
@@ -30,13 +30,13 @@ function rectangle(a: RegionPoint, b: RegionPoint): RegionPoint[] {
   return [a, [b[0], a[1]], b, [a[0], b[1]]];
 }
 
-export function EditRegionSelector({ tool, path, signature, parentId, stack, regions, autoMask, required, onDone, onCancel, onRefresh, detectItemsOnOpen }: Props) {
+export function EditRegionSelector({ tool, path, signature, parentId, stack, regions, autoMask, required, onDone, onCancel, onRefresh, detectItemsOnOpen, sourceKind }: Props) {
   const [draft, setDraft] = useState(regions);
   const semantic = tool === 'green-grass' || tool === 'sky-replacement' ? tool : undefined;
-  const automatic = useAutomaticArea(path, semantic, signature, parentId, stack, autoMask);
+  const automatic = useAutomaticArea(path, semantic, signature, parentId, stack, autoMask, sourceKind);
   const maskId = useId();
   const [attempt, setAttempt] = useState(0);
-  const { photo, error, elapsed } = useSelectionSource(path, parentId, signature, stack, attempt);
+  const { photo, error, elapsed } = useSelectionSource(path, parentId, signature, stack, attempt, sourceKind);
   const addDetected = useCallback((items: DetectedItem[]) => {
     setDraft(previous => {
       const next = [...previous], keys = new Set(previous.map(regionKey));
@@ -61,7 +61,7 @@ export function EditRegionSelector({ tool, path, signature, parentId, stack, reg
   const remaining = 1024 - draft.reduce((sum, region) => sum + region.length, 0);
   const atLimit = draft.length >= 20 || remaining < 3;
   const ready = Boolean(photo && aspect && !imageError);
-  const detected = useDeclutterItems(path, ready ? signature : undefined, parentId, stack, Boolean(clutter && detectItemsOnOpen), addDetected);
+  const detected = useDeclutterItems(path, ready ? signature : undefined, parentId, stack, Boolean(clutter && detectItemsOnOpen), addDetected, sourceKind);
   useEditTask(automatic.loading || detected.running || (!photo && !error));
   const issue = error || (imageError ? 'The selection photo could not be displayed.' : '');
   const canSave = ready && !drawing.current && !automatic.loading && (!detected.running || draft.length > 0) && (!automatic.error || draft.length > 0)

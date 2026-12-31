@@ -26,12 +26,14 @@ async function loadPhoto() {
 
 it('selects sky only on request and submits the cached mask together with a hand-drawn area', async () => {
   const done = vi.fn();
-  render(<EditRegionSelector {...props} onDone={done} />);
+  render(<EditRegionSelector {...props} sourceKind="review" onDone={done} />);
   await loadPhoto();
   expect(lightboxAiEdits.startMask).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Auto-select sky' }));
   await screen.findByText('Automatic selection');
-  expect(lightboxAiEdits.startMask).toHaveBeenCalledExactlyOnceWith(props.path, props.tool, props.signature, undefined, [4], expect.any(AbortSignal));
+  expect(lightboxAiEdits.selectionSource).toHaveBeenCalledExactlyOnceWith(props.path, props.signature, [4], expect.any(AbortSignal), 'review');
+  expect(lightboxAiEdits.startMask).toHaveBeenCalledExactlyOnceWith(props.path, props.tool, props.signature, undefined, [4], expect.any(AbortSignal), 'review');
+  expect(lightboxAiEdits.mask).toHaveBeenCalledExactlyOnceWith(props.path, props.tool, props.signature, undefined, [4], token, expect.any(AbortSignal), 'review');
   expect(document.querySelector('svg mask image')).toHaveAttribute('href', 'blob:private');
   await userEvent.click(screen.getByText('Enter rectangle coordinates'));
   for (const [label, value] of Object.entries({ Left: '10', Top: '10', Width: '40', Height: '30' })) {
@@ -60,12 +62,12 @@ const cable: DetectedItem = { label: 'Loose cable', region: [[.3,.67],[.46,.69],
 it('marks detected clutter for review and submits just the chosen objects', async () => {
   const detect = vi.spyOn(lightboxAiEdits, 'declutterItems').mockResolvedValue({ token, status: 'ready', items: [bottle, { ...cable, approximate: true }] });
   const done = vi.fn();
-  render(<EditRegionSelector {...props} tool="declutter" required detectItemsOnOpen onDone={done} />);
+  render(<EditRegionSelector {...props} tool="declutter" sourceKind="review" required detectItemsOnOpen onDone={done} />);
   await screen.findByAltText('Source photo for area selection');
   expect(detect).not.toHaveBeenCalled();
   await loadPhoto();
   const item = await screen.findByRole('button', { name: 'Bottle', pressed: true });
-  expect(detect).toHaveBeenCalledExactlyOnceWith(props.path, props.signature, undefined, [4], expect.any(AbortSignal), undefined);
+  expect(detect).toHaveBeenCalledExactlyOnceWith(props.path, props.signature, undefined, [4], expect.any(AbortSignal), undefined, 'review');
   expect(document.querySelectorAll('.ai-detected-polygon[data-selected=true]')).toHaveLength(2);
   expect(document.querySelectorAll('svg polygon')).toHaveLength(2);
   const estimate = screen.getByRole('button', { name: 'Loose cable' });

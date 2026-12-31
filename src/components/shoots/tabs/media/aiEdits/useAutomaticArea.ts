@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { lightboxAiEdits, type AreaTool } from '@/services/lightboxAiEdits';
+import { lightboxAiEdits, type AreaTool, type EditSourceMode } from '@/services/lightboxAiEdits';
 import { normalizeApiError } from '@/services/apiError';
 
-export function useAutomaticArea(path: string, tool: AreaTool | undefined, signature: string | undefined, parent: number | undefined, stack: number[], saved?: string) {
+export function useAutomaticArea(path: string, tool: AreaTool | undefined, signature: string | undefined, parent: number | undefined, stack: number[], saved?: string, sourceKind?: EditSourceMode) {
   const [request, setRequest] = useState<{ saved?: string } | null>(saved ? { saved } : null);
   const [result, setResult] = useState<{ token: string; url: string }>();
   const [error, setError] = useState('');
@@ -15,9 +15,9 @@ export function useAutomaticArea(path: string, tool: AreaTool | undefined, signa
     let timer: ReturnType<typeof setTimeout>;
     let url = '';
     const load = async () => {
-      const token = request.saved ?? await lightboxAiEdits.startMask(path, tool, signature, parent, ids, controller.signal);
+      const token = request.saved ?? await lightboxAiEdits.startMask(path, tool, signature, parent, ids, controller.signal, sourceKind);
       const poll = async () => {
-        const blob = await lightboxAiEdits.mask(path, tool, signature, parent, ids, token, controller.signal);
+        const blob = await lightboxAiEdits.mask(path, tool, signature, parent, ids, token, controller.signal, sourceKind);
         if (controller.signal.aborted) return;
         if (!blob) { timer = setTimeout(() => { void poll().catch(fail); }, 3500); return; }
         url = URL.createObjectURL(blob);
@@ -32,6 +32,6 @@ export function useAutomaticArea(path: string, tool: AreaTool | undefined, signa
     };
     void load().catch(fail);
     return () => { controller.abort(); clearTimeout(timer); if (url) URL.revokeObjectURL(url); };
-  }, [path, tool, signature, parent, stackKey, request]);
+  }, [path, tool, signature, parent, stackKey, request, sourceKind]);
   return { result, error, loading: Boolean(request && !error && !result), detect: () => setRequest({}), clear: () => setRequest(null) };
 }

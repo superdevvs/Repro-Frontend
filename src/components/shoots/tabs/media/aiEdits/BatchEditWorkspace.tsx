@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
-import { defaultSettings, editLabels, lightboxAiEdits, sceneWorking, type BatchPhotoReceipt, type EditCatalog, type EditRegions, type EditSettings, type EditTool } from '@/services/lightboxAiEdits';
+import { defaultSettings, editLabels, lightboxAiEdits, sceneWorking, type BatchPhotoReceipt, type EditCatalog, type EditRegions, type EditSettings, type EditSourceMode, type EditTool } from '@/services/lightboxAiEdits';
 import { useHolidayVideoLock } from '@/components/listing-studio/client/useHolidayVideoLock';
 import { normalizeApiError } from '@/services/apiError';
 import type { MediaFile } from '@/hooks/useShootFiles';
@@ -14,6 +14,7 @@ import { useEditActivity, useEditTask } from './useEditActivity';
 
 export type BatchSeed = { fileId: string; catalog: EditCatalog; tool?: EditTool; settings: EditSettings };
 export type BatchView = {
+  mode: EditSourceMode;
   selection: FilmstripSelection; tool?: EditTool; settings: EditSettings; selectTool: (tool: EditTool) => void;
   setSettings: (settings: EditSettings) => void; mark: (detectItems?: boolean) => void; canMark: boolean; drawing?: ReactNode;
   footer: ReactNode; busy: boolean; currentJobId?: number; sourceRevision: number; onSource: (id: string, source: BatchSource) => void;
@@ -26,6 +27,7 @@ type Props = {
 };
 
 export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, cancelAreaSelection, closePanel, returnToPanel }: Props) {
+  const mode = seed.catalog.source.kind;
   const firstPreset = seed.tool ?? seed.catalog.scene.suggestions[0] ?? seed.catalog.scene.tools[0];
   const [ids, setIds] = useState<string[]>([]);
   const [sources, setSources] = useState<Record<string, BatchSource>>({});
@@ -55,7 +57,8 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
   const sourceChanged = useCallback((id: string, source: BatchSource) => setSources(old => ({ ...old, [id]: source })), []);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const closeMark = useCallback(() => { setMarkId(undefined); returnToPanel(); }, [returnToPanel]);
-  const markCatalog = sources[currentId]?.catalog;
+  const current = sources[currentId]?.catalog;
+  const markCatalog = current?.destination === seed.catalog.destination ? current : undefined;
   const area = marks[currentId];
   const saved = area && area.tool === tool && area.signature === markCatalog?.source.signature ? area.settings : {};
   const areaTool = tool === 'declutter' || tool === 'virtual-staging' || tool === 'green-grass' || tool === 'sky-replacement' ? tool : undefined;
@@ -78,7 +81,7 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
     setError('');
   };
   const videoLocked = useHolidayVideoLock(tool, settings);
-  const plan = batchEditPlan([...selected], sources, tool, settings, marks);
+  const plan = batchEditPlan([...selected], sources, tool, settings, marks, seed.catalog.destination);
   const showLimit = useGenerationLimit();
   const showOptions = plan.quotaShortfall && seed.catalog.billing?.plan === 'free' && showLimit;
   const offer = (remaining = 0) => {
@@ -125,8 +128,9 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
   </div>;
   return <>
     {selectedFiles.filter(file => file.id !== currentId).map(file => <BatchSourceObserver key={file.id} id={file.id} version={file.content_version} path={pathFor(file)!}
-      stack={stackFor(file.id)?.join(',') ?? ''} revision={revision} onSource={sourceChanged} />)}
+      mode={mode} stack={stackFor(file.id)?.join(',') ?? ''} revision={revision} onSource={sourceChanged} />)}
     {children({
+      mode,
       selection: { active: true, selected, eligible: file => Boolean(pathFor(file)), toggle, locked: busy || Boolean(drawing), checksLocked: Boolean(receipts.length), changeMode: onExit },
       tool, settings: { ...settings, ...saved }, selectTool: next => {
         if (next !== tool) { setTool(next); setSettings(defaultSettings(next)); setError(''); }
@@ -136,7 +140,7 @@ export function BatchEditWorkspace({ seed, model, pathFor, onExit, children, can
       sourceRevision: revision,
       onSource: sourceChanged,
       mark: (detectItems = false) => { setDetectItemsOnOpen(detectItems); setMarkId(currentId); closePanel(); }, busy: busy || Boolean(receipts.length),
-      drawing: drawing && <EditRegionSelector key={JSON.stringify([currentId, tool, markCatalog!.source.signature])} tool={areaTool!} path={pathFor(model.currentFile)!} signature={markCatalog!.source.signature} detectItemsOnOpen={detectItemsOnOpen}
+      drawing: drawing && <EditRegionSelector key={JSON.stringify([currentId, tool, markCatalog!.source.signature])} tool={areaTool!} path={pathFor(model.currentFile)!} sourceKind={mode} signature={markCatalog!.source.signature} detectItemsOnOpen={detectItemsOnOpen}
         stack={stackFor(currentId) ?? []} regions={saved.regions ?? []} autoMask={saved.auto_mask} required={tool === 'declutter'} onDone={saveMark}
         onCancel={closeMark} onRefresh={() => setRevision(n => n + 1)} />, footer,
     })}

@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
-import { lightboxAiEdits, sceneWorking } from '@/services/lightboxAiEdits';
+import { lightboxAiEdits, sceneWorking, type EditSourceMode } from '@/services/lightboxAiEdits';
 import { normalizeApiError } from '@/services/apiError';
 import type { BatchSource } from './batchEditPlan';
 import { useEditActivity } from './useEditActivity';
 
-export function BatchSourceObserver({ id, version, path, stack, revision, onSource }: {
-  id: string; version?: number | null; path: string; stack: string; revision: number;
+export function BatchSourceObserver({ id, version, path, stack, revision, onSource, mode }: {
+  id: string; version?: number | null; path: string; stack: string; revision: number; mode?: EditSourceMode;
   onSource: (id: string, source: BatchSource) => void;
 }) {
   const reportJobs = useEditActivity()?.reportJobs;
@@ -14,7 +14,7 @@ export function BatchSourceObserver({ id, version, path, stack, revision, onSour
     let timer: ReturnType<typeof setTimeout>;
     async function read() {
       try {
-        const catalog = await lightboxAiEdits.catalog(path, undefined, stack ? stack.split(',').map(Number) : [], controller.signal);
+        const catalog = await lightboxAiEdits.catalog(path, undefined, stack ? stack.split(',').map(Number) : [], controller.signal, mode);
         if (controller.signal.aborted) return;
         onSource(id, { catalog });
         reportJobs?.(path, catalog.jobs);
@@ -26,6 +26,6 @@ export function BatchSourceObserver({ id, version, path, stack, revision, onSour
     }
     void read();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [id, version, path, stack, revision, onSource, reportJobs]);
+  }, [id, version, path, stack, revision, onSource, reportJobs, mode]);
   return null;
 }

@@ -28,13 +28,15 @@ const isCompactViewer = () => window.matchMedia?.('(max-width: 600px), (max-widt
 
 export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHeader, enhancementReview, enhancementLabel, reviewId, setReviewId, mobileOpen, setMobileOpen, cancelAreaSelection, onVideoDurationChange, batch, onStartSelecting }: Props) {
   const path = aiEditPath(model, authenticated, canEditRaw);
-  const session = useLightboxAiEdits(path, model.stackFileIds, model.currentFile);
+  const session = useLightboxAiEdits(path, model.stackFileIds, model.currentFile, batch?.mode);
   const { catalog, job: selectedJob, generatingJob } = session;
   const selectedHere = batch?.selection.selected.has(model.currentFile.id);
   const onBatchSource = batch?.onSource;
   useEffect(() => {
-    if (selectedHere && catalog) onBatchSource?.(model.currentFile.id, { catalog });
-  }, [selectedHere, catalog, onBatchSource, model.currentFile.id]);
+    if (!selectedHere) return;
+    const error = session.forbidden ? 'Remove photos that are unavailable for this edit.' : session.connectionError;
+    onBatchSource?.(model.currentFile.id, error ? { error } : { catalog: catalog ?? undefined });
+  }, [selectedHere, catalog, onBatchSource, model.currentFile.id, session.forbidden, session.connectionError]);
   const [aiTab, setAiTab] = useState(Boolean(batch || model.openAiEdits));
   const batchJob = batch?.currentJobId;
   const sourceRevision = batch?.sourceRevision;
@@ -55,7 +57,7 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
   const publishedJob = useRef<string>();
   const parentVisible = Boolean(session.parent && aiTab && !enhancementReview && !reviewId && !marking);
   const parentPreview = useEditPreview(path ?? '', parentVisible ? session.parent!.id : null, 0);
-  const tabAvailable = Boolean(path && !session.forbidden && (catalog || session.connectionError || session.parent));
+  const tabAvailable = Boolean(path && !session.forbidden && (catalog || session.switching || session.connectionError || session.parent));
   const review = catalog?.jobs.find(item => item.id === reviewId && item.has_preview);
   useEffect(() => {
     if (reviewId !== null && (enhancementReview || (catalog && !review) || session.forbidden)) setReviewId(null);
@@ -127,7 +129,7 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
     return () => { cancelAreaSelection.current = null; };
   }, [cancelAreaSelection, marking, markingKey, endMarking, batch]);
   const overlay = enhancementReview ? null : marking && catalog && path && areaTool
-    ? <EditRegionSelector key={selectionKey} tool={areaTool} path={path} signature={catalog.source.signature} parentId={session.parent?.id} detectItemsOnOpen={detectItemsOnOpen}
+    ? <EditRegionSelector key={selectionKey} tool={areaTool} path={path} sourceKind={catalog.source.kind} signature={catalog.source.signature} parentId={session.parent?.id} detectItemsOnOpen={detectItemsOnOpen}
       stack={model.stackFileIds ?? []} regions={session.settings.regions ?? []} autoMask={session.settings.auto_mask} required={areaTool === 'declutter' || (areaTool === 'green-grass' && Boolean(markLawn))} onRefresh={session.refresh} onCancel={endMarking}
       onDone={(regions, autoMask) => {
         const settings = { ...session.settings };
@@ -166,9 +168,9 @@ export function AiEditWorkspace({ model, authenticated, canEditRaw, controlsInHe
         active: false, selected: new Set(), eligible: file => Boolean(aiEditPath(model, authenticated, canEditRaw, file)), toggle: () => {},
         changeMode: () => onStartSelecting({ fileId: model.currentFile.id, catalog, tool: session.selection, settings: session.settings }),
       } : undefined)} />
-    <MediaViewerInspector ordered={catalog?.destination === 'review'} model={model} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} stageOwnsFocus={isDrawing || Boolean(review)} mobileAiButton={mobileAiButton} aiActive={Boolean(tabAvailable || batch) && aiTab} setAiActive={value => { setAiTab(value); setMarkingKey(undefined); }}
+    <MediaViewerInspector ordered={catalog?.destination === 'review' && !catalog.can_switch_mode} model={model} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} stageOwnsFocus={isDrawing || Boolean(review)} mobileAiButton={mobileAiButton} aiActive={Boolean(tabAvailable || batch) && aiTab} setAiActive={value => { setAiTab(value); setMarkingKey(undefined); }}
       aiPanel={tabAvailable && (!batch || catalog) ? <EditSidebar session={batchSession ?? session} onReview={showReview} marking={isDrawing}
-        canMark={batch?.canMark} batchFooter={batch?.footer}
+        canMark={batch?.canMark} batchFooter={batch?.footer} reviewing={Boolean(review || enhancementReview)}
         onMark={batch?.mark ?? ((detectItems = false) => { setDetectItemsOnOpen(detectItems); setMarkingKey(selectionKey); setMobileOpen(false); })}
         onStarted={() => { setInitiated(true); setMobileOpen(false); }} /> : batch?.footer} />
   </div>;

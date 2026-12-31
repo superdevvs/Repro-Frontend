@@ -7,7 +7,7 @@ import type { LightboxAiSession } from './useLightboxAiEdits';
 import { EditOptions } from './EditOptions';
 import { SceneSelector } from './SceneSelector';
 
-export function EditSidebar({ session, onStarted, onReview, onMark, marking, batchFooter, canMark = true }: { session: LightboxAiSession; onStarted: () => void; onReview: (job: EditJob) => void; onMark: (detectItems?: boolean) => void; marking: boolean; batchFooter?: ReactNode; canMark?: boolean }) {
+export function EditSidebar({ session, onStarted, onReview, onMark, marking, reviewing, batchFooter, canMark = true }: { session: LightboxAiSession; onStarted: () => void; onReview: (job: EditJob) => void; onMark: (detectItems?: boolean) => void; marking: boolean; reviewing: boolean; batchFooter?: ReactNode; canMark?: boolean }) {
   const { catalog, selection, busy, error, connectionError, parent } = session;
   const catalogReady = Boolean(catalog);
   const presets = useRef<HTMLDivElement>(null);
@@ -51,6 +51,7 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking, bat
   const canStart = !session.videoLocked && canStartEdit(chosen) && !pending && !busy && !connectionError && !requiresArea && !marking;
   const showOptions = !session.videoLocked && !pending && !connectionError && chosen?.quota_exhausted && session.offer;
   const ordered = catalog.destination === 'review';
+  const modeLocked = busy || marking || reviewing || catalog.jobs.some(editWorking);
   // Every preset includes the same shared balance on top of its own allowance.
   const preset = catalog.tools[0];
   const shared = !ordered && preset && !preset.unlimited && preset.included_remaining != null
@@ -59,8 +60,15 @@ export function EditSidebar({ session, onStarted, onReview, onMark, marking, bat
     : !chosen.enabled ? chosen.reason || 'This edit is currently unavailable.' : null);
   return <div className="ai-edit-panel">
     <div className="ai-edit-scroll">
-      {ordered && <div className="px-3 pt-2 text-xs leading-5">
-        <strong>Prepare in Listing Studio</strong>
+      {catalog.can_switch_mode && !batchFooter && <div className="ai-edit-mode" role="group" aria-label="Edit mode">
+        <button type="button" disabled={modeLocked} aria-pressed={ordered} onClick={() => session.switchMode('ordered')}>Booked edits</button>
+        <button type="button" disabled={modeLocked} aria-pressed={!ordered} onClick={() => session.switchMode('review')}>Edit photo</button>
+      </div>}
+      {catalog.source.kind === 'review' && <p className="ai-edit-mode-note">
+        Previews use your staff allowance. Saving updates this photo in Edited without releasing it to the client.
+      </p>}
+      {ordered && <div className="ai-edit-mode-note">
+        {!catalog.can_switch_mode && <strong>Prepare in Listing Studio</strong>}
         <p>Private until released. No client credits used.</p>
         {catalog.tools.map(tool => <p key={tool.id}>{tool.order_label} · {tool.remaining} of {tool.limit} available</p>)}
       </div>}

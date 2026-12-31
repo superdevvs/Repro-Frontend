@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { lightboxAiEdits } from '@/services/lightboxAiEdits';
+import { lightboxAiEdits, type EditSourceMode } from '@/services/lightboxAiEdits';
 import { useDeclutterItems } from './useDeclutterItems';
 
 const path = '/shoots/12/files/4/ai-edits';
@@ -12,9 +12,9 @@ const networkError = { response: { status: 502 } };
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
-function start() {
+function start(sourceKind?: EditSourceMode) {
   const receive = vi.fn();
-  return { receive, ...renderHook(() => useDeclutterItems(path, signature, undefined, [4], true, receive)) };
+  return { receive, ...renderHook(() => useDeclutterItems(path, signature, undefined, [4], true, receive, sourceKind)) };
 }
 function advance(ms: number) {
   return act(async () => { await vi.advanceTimersByTimeAsync(ms); });
@@ -23,8 +23,9 @@ function advance(ms: number) {
 it('recovers a transient GET and accepts an empty room with a single submission', async () => {
   const read = vi.spyOn(lightboxAiEdits, 'declutterItems')
     .mockResolvedValueOnce(pending).mockRejectedValueOnce(networkError).mockResolvedValueOnce(ready);
-  const { result, receive } = start();
+  const { result, receive } = start('review');
   await advance(6000);
+  expect(read.mock.calls.map(call => call[6])).toEqual(['review', 'review', 'review']);
   expect(read.mock.calls.map(call => call[5])).toEqual([undefined, token, token]);
   expect(receive).toHaveBeenCalledExactlyOnceWith([]);
   expect(result.current.running).toBe(false);

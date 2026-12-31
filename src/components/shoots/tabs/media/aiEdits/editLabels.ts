@@ -5,7 +5,7 @@ export function jobLabel(job: EditJob) {
   if (job.status === 'published') return 'Saved';
   if (job.status === 'ready') return 'Draft ready';
   if (job.status === 'reconciling') return 'Checking provider status';
-  if (job.status === 'publishing') return job.phase === 'undoing' ? 'Restoring gallery' : 'Saving edit';
+  if (job.status === 'publishing') return job.phase === 'undoing' ? 'Restoring photo' : 'Saving edit';
   if (job.status === 'processing') {
     if (job.tool === 'extend-vertically' && ['processing', 'rendering'].includes(job.phase ?? 'processing')) return 'Extending vertically';
     if (job.phase === 'checking-staging') return 'Checking furniture and room layout';

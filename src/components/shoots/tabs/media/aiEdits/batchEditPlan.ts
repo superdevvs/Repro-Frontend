@@ -9,7 +9,7 @@ export function sharedSettings(settings: EditSettings): EditSettings {
 }
 
 export function batchEditPlan(ids: string[], sources: Record<string, BatchSource>, tool: EditTool | undefined,
-  settings: EditSettings, marks: Record<string, PhotoMark>) {
+  settings: EditSettings, marks: Record<string, PhotoMark>, destination = sources[ids[0]]?.catalog?.destination) {
   const signatures = new Set<string>();
   const needsPreview = new Set<string>();
   let remaining = Infinity;
@@ -20,6 +20,10 @@ export function batchEditPlan(ids: string[], sources: Record<string, BatchSource
     const catalog = source?.catalog;
     if (!tool || !catalog?.source.signature) {
       reason ||= source?.error || (tool ? 'Checking selected photos…' : 'Choose a preset.');
+      continue;
+    }
+    if (catalog.destination !== destination) {
+      reason ||= 'Choose photos with the same edit mode and release status.';
       continue;
     }
     const signature = catalog.source.signature;
@@ -44,7 +48,7 @@ export function batchEditPlan(ids: string[], sources: Record<string, BatchSource
       needsPreview.add(id);
     }
     if (!allowance?.unlimited) remaining = Math.min(remaining, allowance?.remaining ?? 0);
-    photos.push({ file_id: Number(id), source_signature: signature, source_version: catalog.source.version, settings: options });
+    photos.push({ file_id: Number(id), source_kind: catalog.source.kind, source_signature: signature, source_version: catalog.source.version, settings: options });
   }
   const newPreviews = needsPreview.size;
   const quotaShortfall = !reason && newPreviews > remaining;

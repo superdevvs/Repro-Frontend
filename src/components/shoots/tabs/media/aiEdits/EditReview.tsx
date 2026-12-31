@@ -44,12 +44,13 @@ export function EditReview({ session, job, original, filename, close, configure,
   const comparing = showingBefore && sourcePhoto && preview.image;
   const issue = error || session.error || preview.error || (showingBefore && before.error);
   const ordered = catalog.destination === 'review';
+  const staffEdit = catalog.destination === 'edited';
   const isGallery = catalog.destination === 'gallery';
   const sourceSize = source.width && source.height ? source.width + ' × ' + source.height : '';
   const size = job.width && job.height ? job.width + ' × ' + job.height : '';
   const smaller = Boolean(source.width && source.height && job.width && job.height && (source.width > job.width || source.height > job.height));
   const unknownSize = !sourceSize || !size;
-  const requiresConsent = smaller || (isGallery && unknownSize);
+  const requiresConsent = smaller || ((isGallery || staffEdit) && unknownSize);
   const expired = job.status === 'expired';
   const saved = job.status === 'published';
   const date = job.expires_at && new Date(job.expires_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -59,7 +60,9 @@ export function EditReview({ session, job, original, filename, close, configure,
   const offer = tool?.quota_exhausted && session.offer;
   const hasMore = !expired && (canGenerate || offer);
   const compareLabel = showingBefore ? 'View edited' : 'Compare original';
-  const status = job.undone_at ? 'Gallery restored' : saved ? (ordered ? 'Ready for staff review' : isGallery ? 'Published to gallery' : 'Saved in Versions') : date ? 'Draft until ' + date : 'Private draft';
+  const savedLabel = staffEdit ? 'Saved to Edited' : ordered ? 'Ready for staff review' : isGallery ? 'Published to gallery' : 'Saved in Versions';
+  const saveLabel = staffEdit ? 'Save to Edited' : ordered ? 'Save for review' : isGallery ? 'Publish to gallery' : 'Save to Versions';
+  const status = job.undone_at ? (staffEdit ? 'Previous photo restored' : 'Gallery restored') : saved ? savedLabel : date ? 'Draft until ' + date : 'Private draft';
   const closeButton = <button type="button" className="ai-close-review" onClick={close} aria-label="Close edit review"><X aria-hidden /></button>;
   const changed = async (action: 'publish' | 'undo') => {
     if (privateOnly) return;
@@ -98,14 +101,15 @@ export function EditReview({ session, job, original, filename, close, configure,
         load={signal => lightboxAiEdits.video(session.path!, job.id, signal)} />}
       {issue && <p role="alert">{issue} <button type="button" onClick={() => { setError(''); setReload(n => n + 1); }}>Reload preview</button></p>}
       {(!decoded || (showingBefore && !sourcePhoto)) && !issue && <p role="status"><Loader2 className="animate-spin" aria-hidden />{showingBefore ? 'Loading original…' : 'Loading preview…'}</p>}
+      {staffEdit && job.status === 'ready' && <p>Saving replaces the current version in Edited. The photo stays private.</p>}
       {!privateOnly && job.status === 'ready' && requiresConsent && <label className="ai-size-warning"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
-        <span>{unknownSize ? 'Publish with unverified dimensions.' : 'Use ' + size + ' output. The source is ' + sourceSize + '.'}</span></label>}
+        <span>{unknownSize ? (staffEdit ? 'Save with unverified dimensions.' : 'Publish with unverified dimensions.') : 'Use ' + size + ' output. The source is ' + sourceSize + '.'}</span></label>}
       <div className="ai-review-buttons">{originalAvailable && <button type="button" aria-label={compareLabel} aria-pressed={showingBefore} disabled={!decoded} onClick={() => { setError(''); setCompare(!compare); }}>
         <ArrowLeftRight aria-hidden />{compact && !showingBefore ? 'Compare' : compareLabel}</button>}
         {job.has_download && <button type="button" className="ai-review-download" disabled={downloading} onClick={() => void download()} aria-label="Download edited photo"><Download aria-hidden /></button>}
         {!privateOnly && job.status === 'ready' && <button type="button" className="ai-primary" disabled={!decoded || Boolean(preview.error) || session.busy || (requiresConsent && !confirmed)}
-          onClick={() => void changed('publish')}>{ordered ? 'Save for review' : isGallery ? 'Publish to gallery' : 'Save to Versions'}</button>}
-        {!privateOnly && job.can_undo && !job.undone_at && <button type="button" disabled={session.busy} onClick={() => void changed('undo')}>Undo publish</button>}
+          onClick={() => void changed('publish')}>{saveLabel}</button>}
+        {!privateOnly && job.can_undo && !job.undone_at && <button type="button" disabled={session.busy} onClick={() => void changed('undo')}>{staffEdit ? 'Undo edit' : 'Undo publish'}</button>}
       </div>
       {hasMore && <div id={moreId} hidden={compact && !moreOpen} className="ai-review-secondary">
         <button type="button" disabled={session.busy || (!offer && !canStartEdit(tool)) || !currentRecipe(job, tool, catalog.scene)}

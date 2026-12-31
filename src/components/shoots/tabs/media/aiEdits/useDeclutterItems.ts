@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { lightboxAiEdits, type DetectedItem, type RegionPoint } from '@/services/lightboxAiEdits';
+import { lightboxAiEdits, type DetectedItem, type EditSourceMode, type RegionPoint } from '@/services/lightboxAiEdits';
 import { normalizeApiError } from '@/services/apiError';
 
 export const regionKey = (region: RegionPoint[]) => region.map(point => point.map(n => n.toFixed(4)).join(',')).join(' ');
@@ -8,13 +8,13 @@ const pollInterval = 3000;
 const pollWindow = 120000;
 
 export function useDeclutterItems(path: string, signature: string | undefined, parent: number | undefined, stack: number[],
-  requested: boolean, onDetected: (items: DetectedItem[]) => void) {
+  requested: boolean, onDetected: (items: DetectedItem[]) => void, sourceKind?: EditSourceMode) {
   const [active, setActive] = useState(requested);
   const [items, setItems] = useState<DetectedItem[]>();
   const [error, setError] = useState('');
   const resumeToken = useRef<string>();
   const stackKey = stack.join(',');
-  useEffect(() => { resumeToken.current = undefined; }, [path, signature, parent, stackKey]);
+  useEffect(() => { resumeToken.current = undefined; }, [path, signature, parent, stackKey, sourceKind]);
   useEffect(() => {
     if (!active || !signature) return;
     const controller = new AbortController();
@@ -35,7 +35,7 @@ export function useDeclutterItems(path: string, signature: string | undefined, p
     }
     async function read(token?: string) {
       try {
-        const result = await lightboxAiEdits.declutterItems(path, signature!, parent, ids, controller.signal, token);
+        const result = await lightboxAiEdits.declutterItems(path, signature!, parent, ids, controller.signal, token, sourceKind);
         if (controller.signal.aborted) return;
         missedPolls = 0;
         if (result.status === 'preparing' && result.token) {
@@ -64,7 +64,7 @@ export function useDeclutterItems(path: string, signature: string | undefined, p
     }
     void read(resumeToken.current);
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [active, path, signature, parent, stackKey, onDetected]);
+  }, [active, path, signature, parent, stackKey, onDetected, sourceKind]);
   return { items, error, running: active && Boolean(signature), canResume: Boolean(resumeToken.current),
     detect: () => { setError(''); setActive(true); }, cancel: () => { setActive(false); setError(''); } };
 }

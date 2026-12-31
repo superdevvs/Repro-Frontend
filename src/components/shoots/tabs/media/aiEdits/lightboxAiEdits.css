@@ -5,6 +5,12 @@
 .ai-edit-tabpanel { grid-column: 1/-1; grid-row: 2; min-height: 0; min-width: 0; }
 .ai-edit-panel { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; color: #edeaf2; }
 .ai-edit-scroll { overflow: auto; padding: 12px 15px; scrollbar-width: thin; scrollbar-color: #4d4856 transparent; }
+.ai-edit-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; padding: 3px; margin-bottom: 8px; border: 1px solid #ffffff21; border-radius: 10px; background: #ffffff06; }
+.ai-edit-mode button { min-height: 32px; border-radius: 7px; color: #c5c0cd; font-size: 12px; font-weight: 600; }
+.ai-edit-mode button[aria-pressed=true] { color: #f6eaff; background: #d8b8ff23; box-shadow: inset 0 0 0 1px #d6afff4a; }
+.ai-edit-mode button:disabled[aria-pressed=false] { opacity: .55; }
+.ai-edit-mode button:focus-visible { outline: 2px solid #d6afff; }
+.ai-edit-mode-note { margin: 0 0 10px; color: #c5c0cd; font-size: 12px; line-height: 1.45; }
 .ai-edit-context { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
 .ai-mobile-presets-title { display: none; }
 .ai-scene-selector { min-width: 0; }

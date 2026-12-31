@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useHolidayVideoLock } from '@/components/listing-studio/client/useHolidayVideoLock';
 import { normalizeApiError } from '@/services/apiError';
-import { currentRecipe, defaultSettings, editWorking, lightboxAiEdits, sceneWorking, type EditCatalog, type EditJob, type EditSignal, type EditTool } from '@/services/lightboxAiEdits';
+import { currentRecipe, defaultSettings, editWorking, lightboxAiEdits, sceneWorking, type EditCatalog, type EditJob, type EditSignal, type EditSourceMode, type EditTool } from '@/services/lightboxAiEdits';
 import { isFreeGenerationLimit, useGenerationLimit } from './useGenerationLimit';
 import type { MediaFile } from '@/hooks/useShootFiles';
 import { useEditActivity, useEditTask } from './useEditActivity';
 
-export function useLightboxAiEdits(path: string | null, stackIds: number[] = [], file?: MediaFile) {
+export function useLightboxAiEdits(path: string | null, stackIds: number[] = [], file?: MediaFile, initialMode?: EditSourceMode) {
   const [catalog, setCatalog] = useState<EditCatalog | null>(null);
+  // This hook is mounted per photo. Keep the chosen mode through polling, retries and chained edits.
+  const mode = useRef(initialMode);
+  const [switching, setSwitching] = useState(false);
   const [parent, setParent] = useState<EditJob>();
   const [selection, setSelection] = useState<EditTool>();
   const [settings, setSettings] = useState<EditJob['settings']>({});
@@ -36,9 +39,14 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [],
     request.current = controller;
     const read = async () => {
       try {
-        const next = await lightboxAiEdits.catalog(path, parent?.id, stackKey ? stackKey.split(',').map(Number) : [], controller.signal);
+        const next = await lightboxAiEdits.catalog(path, parent?.id, stackKey ? stackKey.split(',').map(Number) : [], controller.signal, mode.current);
         if (controller.signal.aborted) return;
+        setSwitching(false);
         if (!next?.source || !Array.isArray(next.tools) || !next.scene) { reportJobs?.(path, [], true); setCatalog(null); return; }
+        if (mode.current && next.source.kind !== mode.current) {
+          setCatalog(null); setConnectionError('The edit options changed. Reopen the photo to check available edits.'); return;
+        }
+        mode.current = next.source.kind;
         const identity = JSON.stringify([parent?.id, next.source.version, next.source.signature, stackKey]);
         if (sourceIdentity.current && sourceIdentity.current !== identity) {
           setSettings(previous => {
@@ -58,9 +66,13 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [],
         }
       } catch (cause) {
         if (controller.signal.aborted) return;
+        setSwitching(false);
         const failure = normalizeApiError(cause);
         if (parent && [404, 409, 410].includes(failure.status ?? 0)) {
           setParent(undefined); setSelection(undefined); setError(failure.message); setCatalog(null); return;
+        }
+        if (failure.status === 409 && mode.current) {
+          reportJobs?.(path, [], true); setCatalog(null); setConnectionError(failure.message); return;
         }
         if ([401, 403, 404, 410, 422].includes(failure.status ?? 0)) { reportJobs?.(path, [], true); setCatalog(null); setForbidden(true); return; }
         setConnectionError(failure.message);
@@ -109,7 +121,7 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [],
   };
   const start = async () => {
     if (videoLocked || !catalog || !selection || !path || (selection === 'declutter' && !settings.regions?.length)) return false;
-    const data = { tool: selection, settings, parent_id: parent?.id, source_version: catalog.source.version, source_signature: catalog.source.signature, variation };
+    const data = { tool: selection, settings, parent_id: parent?.id, source_kind: catalog.source.kind, source_version: catalog.source.version, source_signature: catalog.source.signature, variation };
     const payload = JSON.stringify(data);
     // A timeout can arrive after a paid submission. Retrying that intent must reuse its key.
     if (intent.current?.payload !== payload) intent.current = { payload, key: crypto.randomUUID() };
@@ -130,6 +142,15 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [],
     setParent(next); setCatalog(null); setSelection(undefined); setSettings({}); setSelectedJobId(undefined);
     setVariation(false); setError(''); intent.current = undefined;
   };
+  const switchMode = (next: 'review' | 'ordered') => {
+    if (!catalog?.can_switch_mode || actionLock.current || mode.current === next) return;
+    request.current?.abort();
+    mode.current = next;
+    changeParent(undefined);
+    setConnectionError('');
+    setSwitching(true);
+    refresh();
+  };
   const prepareVariation = (job: EditJob) => {
     const targetParent = job.parent_id ? catalog?.jobs.find(candidate => candidate.id === job.parent_id) ?? parent : undefined;
     if (job.parent_id && targetParent?.id !== job.parent_id) return false;
@@ -138,7 +159,7 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [],
     return true;
   };
   const correct = (scene: 'interior' | 'exterior', signals: Partial<Record<EditSignal, boolean>>) => perform(async () => {
-    const next = await lightboxAiEdits.correct(path!, scene, signals, parent?.id, stackIds, catalog?.source.signature);
+    const next = await lightboxAiEdits.correct(path!, scene, signals, parent?.id, stackIds, catalog?.source.signature, catalog?.source.kind);
     if (mounted.current) { if (next?.source) setCatalog(next); setSelection(undefined); }
   });
   const update = (job: EditJob, action: 'publish' | 'undo', confirmed?: boolean) => perform(async () => {
@@ -151,6 +172,6 @@ export function useLightboxAiEdits(path: string | null, stackIds: number[] = [],
   const job = jobs.find(item => item.id === selectedJobId) ?? currentJobs.find(editWorking) ?? currentJobs[0];
   const generatingJob = path ? sourceJobs.find(item => item.status === 'queued' || item.status === 'processing') : undefined;
   return { path, catalog, videoLocked, offer: showLimit && catalog?.billing?.plan === 'free' ? offer : undefined, parent, changeParent, prepareVariation, selection, select, settings, setSettings, variation, start,
-    job, generatingJob, selectJob: setSelectedJobId, busy, error, connectionError, forbidden, refresh, correct, update };
+    job, generatingJob, selectJob: setSelectedJobId, busy, error, connectionError, forbidden, refresh, correct, update, switching, switchMode };
 }
 export type LightboxAiSession = ReturnType<typeof useLightboxAiEdits>;

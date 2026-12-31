@@ -12,6 +12,17 @@ function catalog(signature: string, tools: EditTool[] = ['green-grass'], remaini
 }
 
 describe('Selected photo preview requests', () => {
+  it('blocks mixed destinations even when the original photo is not selected', () => {
+    const staff = catalog('a');
+    staff.source.kind = 'review'; staff.destination = 'edited';
+    const booked = catalog('b');
+    booked.source.kind = 'ordered'; booked.destination = 'review';
+    const sources = { 1: { catalog: staff }, 2: { catalog: booked }, 3: { catalog: catalog('c') } };
+    for (const ids of [['1', '2'], ['1', '3'], ['2']]) {
+      expect(batchEditPlan(ids, sources, 'green-grass', {}, {}, 'edited').reason).toMatch(/same edit mode/);
+    }
+    expect(batchEditPlan(['2'], sources, 'green-grass', {}, {}, 'review').photos[0].source_kind).toBe('ordered');
+  });
   it.each([{ santa: true }, { video: true }] as const)('retains holiday settings %j on every selected exterior without sharing source-specific masks', flags => {
     const options = { style: 'champagne', snow: 'none', decorations: 'medium', ...flags } as const;
     const first = catalog('a', ['holiday']);

@@ -15,6 +15,8 @@ const source: MediaFile = { id: '13', filename: 'photo.CR3', shoot_id: 12, fileT
 const base = { isOpen: true, onClose: vi.fn(), files: [source], currentIndex: 0, sourceTab: 'uploaded' as const,
   stackFileIds: [12, 13, 14], onIndexChange: vi.fn(), getImageUrl: () => '/web.jpg', canInteractSingleMedia: true, isAdmin: true };
 const path = '/shoots/12/files/13/ai-edits';
+const edited = { ...source, filename: 'exterior.jpg', media_type: 'edited', fileType: 'image/jpeg', workflowStage: 'completed' };
+const editedProps = { ...base, files: [edited], stackFileIds: undefined, sourceTab: 'edited' as const };
 const ready: EditJob = { id: 6, shoot_file_id: 13, tool: 'sky-replacement', source_version: 2, source_signature: 'group', parent_id: null, settings: { sky: 'CLEAR' },
   lineage: ['sky-replacement'], status: 'ready', width: 2048, height: 1365, current_version: 2, can_undo: false, has_preview: true, has_download: true, has_original: true, expires_at: '2027-01-01' };
 let catalog: EditCatalog;
@@ -133,6 +135,92 @@ describe('Lightbox AI edits', () => {
     const review = await openReview();
     expect(within(review).getByRole('button', { name: 'Save for review' })).toBeInTheDocument();
     expect(screen.queryByText('Publish to gallery')).not.toBeInTheDocument();
+  });
+
+  it('updates an unreleased photo in Edited and allows undo without a booked service or gallery release', async () => {
+    catalog.source.kind = 'review';
+    catalog.destination = 'edited';
+    catalog.jobs = [ready];
+    const update = vi.spyOn(lightboxAiEdits, 'update').mockImplementation(async (_path, job, action) => {
+      const next = { ...job, status: 'published' as const, current_version: job.current_version + 1, can_undo: action === 'publish', undone_at: action === 'undo' ? 'today' : null };
+      catalog.jobs = [next]; return next;
+    });
+    render(<MediaViewer {...editedProps} />);
+    await openTab();
+    expect(screen.getByText(/Previews use your staff allowance/)).toBeVisible();
+    expect(screen.queryByRole('group', { name: 'Edit mode' })).toBeNull();
+    const review = within(await openReview());
+    expect(review.queryByText(/gallery/i)).toBeNull();
+    expect(review.getByText(/photo stays private/i)).toBeVisible();
+    const save = review.getByRole('button', { name: 'Save to Edited' });
+    expect(save).toBeDisabled();
+    await userEvent.click(review.getByRole('checkbox'));
+    await userEvent.click(save);
+    expect(update).toHaveBeenCalledWith(path, ready, 'publish', true);
+    await userEvent.click(await review.findByRole('button', { name: 'Undo edit' }));
+    expect(update).toHaveBeenLastCalledWith(path, expect.objectContaining({ current_version: 3 }), 'undo', false);
+    expect(await review.findByText(/Previous photo restored/)).toBeVisible();
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
+  });
+
+  it.each(['ordered', 'review'] as const)('keeps the %s allowance selected through scene correction and preview', async mode => {
+    const booked: EditCatalog = { ...catalog, can_switch_mode: true, source: { ...catalog.source, kind: 'ordered' }, destination: 'review' };
+    const staff: EditCatalog = { ...catalog, can_switch_mode: true, source: { ...catalog.source, kind: 'review' }, destination: 'edited' };
+    vi.mocked(lightboxAiEdits.catalog).mockImplementation(async (_path, _parent, _stack, _signal, kind) => kind === 'review' ? staff : booked);
+    const correct = vi.spyOn(lightboxAiEdits, 'correct').mockResolvedValue(mode === 'review' ? staff : booked);
+    render(<MediaViewer {...editedProps} />);
+    await openTab();
+    expect(screen.getByRole('button', { name: 'Booked edits', pressed: true })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: /Green grass,/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit photo' }));
+    expect(await screen.findByText(/Previews use your staff allowance/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Preview edit' })).toBeDisabled();
+    if (mode === 'ordered') {
+      await userEvent.click(screen.getByRole('button', { name: 'Booked edits' }));
+      await screen.findByRole('button', { name: 'Booked edits', pressed: true });
+    }
+    expect(lightboxAiEdits.catalog).toHaveBeenLastCalledWith(path, undefined, [], expect.any(AbortSignal), mode);
+    await userEvent.click(screen.getByRole('button', { name: /Change scene/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Update scene' }));
+    expect(correct).toHaveBeenCalledWith(path, 'exterior', {}, undefined, [], 'group', mode);
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /Green grass,/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Preview edit' }));
+    expect(lightboxAiEdits.start).toHaveBeenCalledWith(path, expect.objectContaining({ source_kind: mode, tool: 'green-grass' }), []);
+  });
+
+  it('stops a prepared private edit if the photo is released while open', async () => {
+    catalog.source.kind = 'review'; catalog.destination = 'edited';
+    render(<MediaViewer {...editedProps} />);
+    await openTab();
+    await userEvent.click(screen.getByRole('button', { name: /Green grass,/ }));
+    expect(screen.getByRole('button', { name: 'Preview edit' })).toBeEnabled();
+    vi.mocked(lightboxAiEdits.catalog).mockRejectedValue({ response: { status: 409, data: { message: 'Reopen the photo.' } } });
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    expect(lightboxAiEdits.catalog).toHaveBeenLastCalledWith(path, undefined, [], expect.any(AbortSignal), 'review');
+    expect(await screen.findByText(/Reopen the photo/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Preview edit' })).toBeNull();
+    expect(lightboxAiEdits.start).not.toHaveBeenCalled();
+  });
+
+  it('keeps staff mode for every photo in a batch when booked edits are also available', async () => {
+    vi.mocked(lightboxAiEdits.catalog).mockImplementation(async (address, _parent, _stack, _signal, mode) => ({
+      ...catalog, can_switch_mode: true, source: { ...catalog.source, signature: address, kind: mode ?? 'ordered' },
+      destination: mode === 'review' ? 'edited' : 'review',
+    }));
+    const submit = vi.spyOn(lightboxAiEdits, 'startBatch').mockResolvedValue([]);
+    render(<MediaViewer {...editedProps} files={[edited, { ...edited, id: '19', filename: 'second.jpg' }]} />);
+    await openTab();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit photo' }));
+    await screen.findByRole('button', { name: 'Edit photo', pressed: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Select' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Select exterior.jpg' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Select second.jpg' }));
+    expect(screen.queryByRole('group', { name: 'Edit mode' })).toBeNull();
+    const apply = screen.getByRole('button', { name: 'Apply to all 2 images' });
+    await waitFor(() => expect(apply).toBeEnabled());
+    await userEvent.click(apply);
+    expect(submit.mock.calls[0][2].map(p => [p.file_id, p.source_kind])).toEqual([[13, 'review'], [19, 'review']]);
   });
 
   it('refreshes one shared balance on every preset badge and keeps unlimited previews available at zero', async () => {
@@ -366,7 +454,7 @@ describe('Lightbox AI edits', () => {
     await userEvent.selectOptions(screen.getByLabelText('Scene'), 'interior');
     await userEvent.click(screen.getByLabelText('Empty room'));
     await userEvent.click(screen.getByRole('button', { name: 'Update scene' }));
-    expect(correction).toHaveBeenCalledWith(path, 'interior', { emptyRoom: true }, undefined, base.stackFileIds, 'group');
+    expect(correction).toHaveBeenCalledWith(path, 'interior', { emptyRoom: true }, undefined, base.stackFileIds, 'group', 'raw');
     expect(lightboxAiEdits.start).not.toHaveBeenCalled();
   });
   it('reviews recovered pixels in the viewport and confirms reduced-size publication and version-guarded undo', async () => {
@@ -412,7 +500,7 @@ describe('Lightbox AI edits', () => {
     expect(lightboxAiEdits.start).not.toHaveBeenCalled();
     review = await openReview();
     await userEvent.click(within(review).getByRole('button', { name: 'Edit this result' }));
-    await waitFor(() => expect(lightboxAiEdits.catalog).toHaveBeenCalledWith(path, ready.id, base.stackFileIds, expect.any(AbortSignal)));
+    await waitFor(() => expect(lightboxAiEdits.catalog).toHaveBeenCalledWith(path, ready.id, base.stackFileIds, expect.any(AbortSignal), 'raw'));
     await userEvent.click(await screen.findByRole('button', { name: 'Golden hour, 3 of 3 remaining' }));
     await userEvent.click(screen.getByRole('button', { name: 'Preview edit' }));
     expect(lightboxAiEdits.start).toHaveBeenCalledWith(path, expect.objectContaining({ tool: 'golden-hour', parent_id: ready.id }), base.stackFileIds);
@@ -438,7 +526,7 @@ describe('Lightbox AI edits', () => {
     expect(more).toHaveAttribute('aria-expanded', 'true');
     expect(review.getByRole('button', { name: 'Try another variation' })).toBeEnabled();
     await userEvent.click(review.getByRole('button', { name: 'Edit this result' }));
-    await waitFor(() => expect(lightboxAiEdits.catalog).toHaveBeenCalledWith(path, ready.id, base.stackFileIds, expect.any(AbortSignal)));
+    await waitFor(() => expect(lightboxAiEdits.catalog).toHaveBeenCalledWith(path, ready.id, base.stackFileIds, expect.any(AbortSignal), 'raw'));
     expect(lightboxAiEdits.start).not.toHaveBeenCalled();
   });
   it('reuses the submission key after a lost response and filters unauthorized media', async () => {
@@ -464,7 +552,7 @@ describe('Lightbox AI edits', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mark areas' }));
     const editor = await screen.findByRole('region', { name: 'Select areas on the source photo' });
     expect(editor.closest('.media-viewer-stage')).toBeTruthy();
-    expect(lightboxAiEdits.selectionSource).toHaveBeenCalledWith(path, 'group', base.stackFileIds, expect.any(AbortSignal));
+    expect(lightboxAiEdits.selectionSource).toHaveBeenCalledWith(path, 'group', base.stackFileIds, expect.any(AbortSignal), 'raw');
     const photo = await within(editor).findByAltText('Source photo for area selection');
     Object.defineProperties(photo, { naturalWidth: { value: 1200 }, naturalHeight: { value: 800 } }); fireEvent.load(photo);
     await userEvent.click(within(editor).getByText('Enter rectangle coordinates'));
