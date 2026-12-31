@@ -7,6 +7,8 @@ import { useAuth } from '@/components/auth/AuthProvider';
 import { canUseListingStudioDashboard, LISTING_STUDIO_QUERY } from '@/utils/listingStudio';
 import { StudioMediaProvider } from './media';
 import { useStudioPreview } from './StudioPreview';
+import { useStudioChrome } from './useStudioChrome';
+import { StudioRailContext, useRailState } from './studioRail';
 import styles from './StudioSwitcher.module.css';
 
 const ListingDialog = lazy(() => import('@/components/listing-studio/ListingStudioDialog'));
@@ -14,6 +16,8 @@ const ListingDialog = lazy(() => import('@/components/listing-studio/ListingStud
 export default function MarketingMediaLayout() {
   const { isImpersonating, stopImpersonating, role, user, isLoading } = useAuth();
   const preview = useStudioPreview();
+  useStudioChrome(preview);
+  const rail = useRailState();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = params.get('listingStudioTab');
@@ -53,7 +57,9 @@ export default function MarketingMediaLayout() {
         >
           <ErrorBoundary key={preview ? user?.id + ':' + pathname : pathname}>
             <EmailVerificationNotice>
-              <Outlet />
+              <StudioRailContext.Provider value={rail}>
+                <Outlet />
+              </StudioRailContext.Provider>
             </EmailVerificationNotice>
           </ErrorBoundary>
           {dialog && (

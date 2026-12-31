@@ -333,7 +333,8 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
     modal();
     pause();
     writeRecovery(key);
-    if (project || !r || saved || requested) onExit();
+    // Only an explicit personal-library session has a template list to return to.
+    if (!params.has('library') || project || !r || saved || requested) onExit();
     else {
       setCurrent(undefined);
       past.current = [];
@@ -437,7 +438,7 @@ function ReelDocument({ onExit, project, order }: Props & { order?: V4Workspace 
   return (
     <main className={'rs-ui rs-root' + (wide ? ' rs-wide' : '')}>
       {!r ? (
-        <Library
+        overlay !== 'brief' && <Library
           onExit={onExit}
           select={(next) => {
             setPristine(next);

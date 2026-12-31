@@ -4,7 +4,13 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   BookOpen,
   Presentation,
-  Film,
+  Clapperboard,
+  ChevronDown,
+  FolderOpen,
+  Image as ImageIcon,
+  RectangleVertical,
+  WandSparkles,
+  X,
   LayoutGrid,
   ArrowUpRight,
   Sparkles,
@@ -13,15 +19,16 @@ import {
   Search,
   GalleryHorizontal,
   Mail,
-  CalendarDays,
-  Palette,
   Plus,
   ArrowRight,
-  ScanLine,
-  RefreshCw,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useStudioMedia } from './media';
+import { mediaShoots, shootPhotos } from './media/mediaApi';
+import sofa from './social/artwork/sofa.jpg';
+import courtyard from './social/artwork/courtyard.jpg';
+import table from './social/artwork/table.jpg';
+import terrace from './social/artwork/terrace.jpg';
 import { isMarketingStaff } from '@/utils/listingStudio';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { MobileHome, MobileHomePreview } from './MobileHome';
@@ -66,16 +73,31 @@ function Cover({ scope, art, photo }: { scope: string; art?: Artwork; photo?: st
   );
 }
 const choices = [
-  ['Flyer', 'print?template=heritage', FileText, 'US Letter', 'workflow-photo-enhancement'],
-  ['Postcard', 'print?template=postcard', Mail, '6 × 4 in', 'hero-after'],
-  ['Carousel', 'social?create=carousel', Images, 'Swipeable post', 'queue-twilight'],
-  ['Verticals', 'social?format=vertical-videos', Film, 'Music and video templates', 'workflow-reel-generator'],
-  ['Presentation', 'presentation', Presentation, 'Static slides', 'workflow-listing-video'],
-  ['Motion deck', 'presentation?motion=1', GalleryHorizontal, 'Animated slides', 'workflow-twilight'],
-  ['Property book', 'book', BookOpen, 'Print or digital', 'selected-shoot'],
-  ['Post', 'social?format=post', Images, 'Square, portrait or custom size', 'hero-after'],
-  ['Story', 'social?format=story', Images, '9:16 portrait', 'workflow-twilight'],
+  ['Photo', 'listing', WandSparkles, 'Edit listing photos', '/studio-video/verticals/183.jpg'],
+  ['Post', 'social?format=post', ImageIcon, 'Square, portrait or custom size', sofa],
+  [
+    'Reels',
+    'social?format=vertical-videos',
+    Clapperboard,
+    'Music and video templates',
+    '/studio-video/verticals/25.jpg',
+  ],
+  ['Carousel', 'social?format=carousel', Images, 'Swipeable post', courtyard],
+  ['Story', 'social?format=story', RectangleVertical, '9:16 portrait', table],
+  ['Flyer', 'print?template=heritage', FileText, 'US Letter', terrace],
+  ['Postcard', 'print?template=postcard', Mail, '6 × 4 in'],
+  ['Presentation', 'presentation', Presentation, 'Static slides'],
+  ['Motion deck', 'presentation?motion=1', GalleryHorizontal, 'Animated slides'],
+  ['Property book', 'book', BookOpen, 'Print or digital'],
 ] as const;
+
+const formatIcons: Record<string, typeof FileText> = {
+  print: FileText,
+  reel: Clapperboard,
+  book: BookOpen,
+  presentation: Presentation,
+  social: Images,
+};
 
 function StudioCards({ href }: { href: (route: string) => string }) {
   return (
@@ -118,21 +140,34 @@ function StudioCards({ href }: { href: (route: string) => string }) {
 export function StudioHomePreview() {
   const mobile = useIsMobile();
   const href = (route: string) => root + '/' + route;
-  if (mobile) return <MobileHomePreview><StudioCards href={href} /></MobileHomePreview>;
+  if (mobile)
+    return (
+      <MobileHomePreview>
+        <StudioCards href={href} />
+      </MobileHomePreview>
+    );
   return (
     <>
       <StudioSwitcher />
       <section className={css.home}>
-        <div className={css.row}><h1>Home</h1></div>
+        <div className={css.row}>
+          <h1>Home</h1>
+        </div>
         <div className={css.hero}>
-          <div className={css.photo}><img alt="" src="/studio-assets/hero-after.webp" /></div>
+          <div className={css.photo}>
+            <img alt="" src="/studio-assets/hero-after.webp" />
+          </div>
           <div className={css.copy}>
             <span>Marketing Studio</span>
             <h2>Explore design ideas</h2>
             <p>Browse templates and preview Reels. Private designs stay hidden in this view.</p>
             <div className={css.buttons}>
-              <Link to={href('social?view=home')}><Images size={15} /> Social feed</Link>
-              <Link to={href('print')}><LayoutGrid size={15} /> Print templates</Link>
+              <Link to={href('social?view=home')}>
+                <Images size={15} /> Social feed
+              </Link>
+              <Link to={href('print')}>
+                <LayoutGrid size={15} /> Print templates
+              </Link>
             </div>
           </div>
         </div>
@@ -144,15 +179,17 @@ export function StudioHomePreview() {
 }
 
 export function StudioHome({ scope }: { scope: string }) {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const mobile = useIsMobile();
   const { user, role } = useAuth();
-  const { selection, openMedia, clearMedia } = useStudioMedia();
+  const { selection, openMedia, clearMedia, restoring } = useStudioMedia();
   const pick = selection[0];
   const [selected, select] = useState<Listing>();
   const [search, query] = useState('');
   const [projectPage, showPage] = useState(1);
-  const browsing = !mobile || params.get('view') === 'projects';
+  const library = params.get('view') === 'projects';
+  const browsing = !mobile || library;
+  const [searchOpen, setSearchOpen] = useState(false);
   const page = browsing ? projectPage : 1;
   // Home and Campaign share this route. Never reopen new designs under an old search or page.
   useEffect(() => {
@@ -197,6 +234,25 @@ export function StudioHome({ scope }: { scope: string }) {
     retry: false,
   });
   const listing = pick ? target.data : (selected ?? (requested ? target.data : listings.data?.listings[0]));
+  const shootId = listing?.shootId;
+  // The listing endpoint exposes original IDs. Use released web renditions for the panoramic strip.
+  const gallery = useQuery({
+    queryKey: ['marketing', scope, 'home-photos', shootId],
+    enabled: !mobile && !library && !pick && !!shootId,
+    queryFn: async ({ signal }) => {
+      if (!shootId) return [];
+      const { listings } = await mediaShoots({ shoots: [shootId] }, signal);
+      const shoot = listings.find((item) => item.shootId === shootId);
+      return shoot
+        ? shootPhotos(shoot)
+            .filter((item) => item.url)
+            .slice(0, 3)
+        : [];
+    },
+    retry: false,
+    gcTime: 0,
+  });
+  const photos = pick ? selection.slice(0, 3) : (gallery.data ?? []);
   const local = new Map(prints.data?.projects.map((p) => [p.id, p]));
   const cloud = new Map(projects.data?.projects.map((p) => [p.project_id, p]));
   const rows = [
@@ -272,6 +328,24 @@ export function StudioHome({ scope }: { scope: string }) {
   };
 
   const failed = [projects, social, prints].filter((q) => q.isError);
+  const address = pick?.address || (pick ? 'Selected media' : listing?.address);
+  const changeView = (projects: boolean) => {
+    const next = new URLSearchParams(params);
+    if (projects) next.set('view', 'projects');
+    else next.delete('view');
+    if (listing) next.set('listing', listing.id);
+    query('');
+    showPage(1);
+    setSearchOpen(false);
+    setParams(next);
+  };
+  const changeProperty = () => {
+    // Keep the current selection intact when the user cancels the picker.
+    if (listing && !pick) select(listing);
+    filter('');
+    setPropertyPage(1);
+    open('listing');
+  };
   if (mobile)
     return (
       <MobileHome
@@ -298,88 +372,139 @@ export function StudioHome({ scope }: { scope: string }) {
     <>
       <StudioSwitcher listingId={listing?.id} />
       <section className={css.home}>
-        <div className={css.row}>
-          <h1>Home</h1>
+        <header className={css.header}>
+          <h1>{library ? 'My designs' : 'Home'}</h1>
+          <button
+            type="button"
+            className={css.property}
+            disabled={restoring}
+            onClick={changeProperty}
+            title={address || 'Choose listing'}
+          >
+            {photos[0] ? <img alt="" src={photos[0].thumbnail || photos[0].url} /> : <Images size={16} />}
+            <span>{restoring ? 'Restoring photos…' : address || 'Choose listing'}</span>
+            <ChevronDown size={14} />
+          </button>
+          <button
+            type="button"
+            aria-label={searchOpen ? 'Close search' : 'Search designs'}
+            aria-expanded={searchOpen}
+            onClick={() => {
+              setSearchOpen(!searchOpen);
+              query('');
+            }}
+          >
+            {searchOpen ? <X size={17} /> : <Search size={17} />}
+          </button>
+          <button
+            type="button"
+            className={css.projects}
+            aria-label={library ? 'Studio home' : 'My designs'}
+            onClick={() => changeView(!library)}
+          >
+            <FolderOpen size={16} />
+            <span>{library ? 'Studio home' : 'My designs'}</span>
+          </button>
+          <button type="button" className={css.create} onClick={() => open('formats')}>
+            <Plus size={16} /> Create
+          </button>
+        </header>
+        {searchOpen && (
           <label className={css.search}>
             <Search size={15} />
             <input
+              autoFocus
               type="search"
               aria-label="Search designs"
               value={search}
               onChange={(e) => query(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  query('');
+                  setSearchOpen(false);
+                }
+              }}
               placeholder="Search your designs"
             />
           </label>
-        </div>
-        <div className={css.hero}>
-          <div className={css.photo}>
-            {pick ? (
-              <img src={pick.url} alt="" />
-            ) : listing?.coverId ? (
-              <MediaThumb id={listing.coverId} />
-            ) : (
-              <img alt="" src="/studio-assets/workflow-twilight.webp" />
-            )}
-          </div>
-          <div className={css.copy}>
-            <span>{pick ? 'Selected media' : listing ? 'Current shoot' : 'Marketing Studio'}</span>
-            <h2>{pick?.address || (pick ? 'Your photos' : listing?.address) || 'Start a new design'}</h2>
-            <p>
-              {pick
-                ? selection.length + (selection.length === 1 ? ' photo selected' : ' photos selected')
-                : listing
-                  ? [listing.city, listing.state, listing.assetCount + ' files'].filter(Boolean).join('  ·  ')
-                  : listings.isLoading
-                    ? 'Loading your listings…'
-                    : 'Start with a template or add your own media.'}
-            </p>
-            <div className={css.buttons}>
-              <button onClick={() => openMedia()}>
-                <Images size={15} />
-                {isMarketingStaff(user?.role ?? role) ? 'Select shoot' : 'My shoots'}
-              </button>
+        )}
+        {!library && !searchOpen && (
+          <>
+            <div className={css.hero}>
+              <div className={css.photo} data-count={photos.length}>
+                {photos.length ? (
+                  photos.map((item) => <img key={item.id} alt="" src={item.url || item.thumbnail} />)
+                ) : listing?.coverId &&
+                  !gallery.isLoading &&
+                  listing.assets?.some((a) => a.id === listing.coverId && a.mime.startsWith('image/')) ? (
+                  <MediaThumb id={listing.coverId} />
+                ) : (
+                  !listing && <img alt="" src="/studio-assets/workflow-twilight.webp" />
+                )}
+              </div>
+              <div className={css.copy}>
+                <span>{pick ? 'Selected media' : listing ? 'Current listing' : 'Marketing Studio'}</span>
+                <h2 title={address}>{address || 'Start a new design'}</h2>
+                <p>
+                  {pick
+                    ? selection.length + (selection.length === 1 ? ' photo selected' : ' photos selected')
+                    : listing
+                      ? [
+                          [listing.city, listing.state].filter(Boolean).join(', '),
+                          listing.assetCount + (listing.assetCount === 1 ? ' file' : ' files'),
+                        ]
+                          .filter(Boolean)
+                          .join('  ·  ')
+                      : listings.isLoading
+                        ? 'Loading your listings…'
+                        : 'Start with a template or add your own media.'}
+                </p>
+                <div className={css.buttons}>
+                  {listing ? (
+                    <Link to={href('listing')}>
+                      <Images size={15} /> View photos
+                    </Link>
+                  ) : (
+                    <button type="button" disabled={restoring} onClick={() => openMedia()}>
+                      <Images size={15} />{' '}
+                      {isMarketingStaff(user?.role ?? role) ? 'Select shoot' : 'My shoots'}
+                    </button>
+                  )}
+                  <button type="button" disabled={restoring} onClick={changeProperty}>
+                    {address ? 'Change listing' : 'Choose listing'}
+                    <ChevronDown size={14} />
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div className={css.row}>
+              <h2>Create</h2>
               <button onClick={() => open('formats')}>
-                <Plus size={15} /> Create a design
-              </button>
-              <button
-                className={css.switchProperty}
-                onClick={() => {
-                  if (pick) clearMedia();
-                  if (listing) select(listing);
-                  open('listing');
-                }}
-              >
-                <RefreshCw size={14} />
-                {listing ? 'Change property' : 'Choose listing'}
-              </button>
-              <Link to={href('listing')}>
-                <ScanLine size={15} /> {listing ? 'Edit listing photos' : 'Edit a photo'}
-              </Link>
-              <button onClick={() => open('robbie')}>
-                <Sparkles size={15} /> Ask Robbie
+                All formats <ArrowUpRight size={15} />
               </button>
             </div>
+            <div className={css.tiles}>
+              {choices.map(
+                ([label, route, Icon, detail, image]) =>
+                  image && (
+                    <Link key={route} to={href(route)} title={detail}>
+                      <img alt="" src={image} />
+                      <Icon size={16} />
+                      {label}
+                    </Link>
+                  ),
+              )}
+            </div>
+          </>
+        )}
+        {!library && (
+          <div className={css.row}>
+            <h2>{searchOpen ? 'Search designs' : 'Continue designing'}</h2>
+            <button onClick={() => changeView(true)}>
+              My designs <ArrowUpRight size={15} />
+            </button>
           </div>
-        </div>
-        <h2>Choose a studio</h2>
-        <StudioCards href={href} />
-        <div className={css.row}>
-          <h2>Continue designing</h2>
-          <div className={css.links}>
-            <Link to={root + '/print?tab=Templates'}>
-              <LayoutGrid />
-              Templates
-            </Link>
-            <Link to={root + '/print?tab=Brand+kit'}>
-              <Palette />
-              Brand kit
-            </Link>
-            <Link to={root + '/social/calendar'}>
-              <CalendarDays />
-              Calendar
-            </Link>
-          </div>
-        </div>
+        )}
         {!!failed.length && (
           <button
             className="text-sm underline text-left"
@@ -391,21 +516,29 @@ export function StudioHome({ scope }: { scope: string }) {
         {!!visible.length && (
           <div className={css.grid}>
             {visible.map((p) => {
-              const [, , Icon] =
-                choices[{ print: 0, reel: 3, book: 6, presentation: 4, social: 2 }[p.kind] ?? 0];
+              const Icon = formatIcons[p.kind] ?? FileText;
               return (
                 <Link key={p.link} to={root + '/' + p.link}>
                   <div className={css.preview} data-kind={p.kind}>
                     <Cover scope={scope} art={p.art} photo={p.photo} />
                     <span className={css.kind}>
                       <Icon size={14} />
-                      {p.kind}
+                      <span className="sr-only">{p.kind}</span>
                     </span>
                   </div>
-                  <b>{p.title || 'Untitled'}</b>
-                  <small>
-                    {p.subtitle} · {new Date(p.modified).toLocaleDateString()} <ArrowUpRight size={15} />
-                  </small>
+                  <div className={css.caption}>
+                    <b>{p.title || 'Untitled'}</b>
+                    <small>
+                      {p.kind === 'social' ? p.subtitle : p.kind} ·{' '}
+                      {library
+                        ? new Date(p.modified).toLocaleDateString()
+                        : p.kind === 'social'
+                          ? p.draft
+                            ? 'Draft'
+                            : 'Saved'
+                          : p.subtitle}
+                    </small>
+                  </div>
                 </Link>
               );
             })}
@@ -471,7 +604,11 @@ export function StudioHome({ scope }: { scope: string }) {
                     className={css.choice}
                     key={l.id}
                     onClick={() => {
+                      if (pick) clearMedia();
                       select(l);
+                      const next = new URLSearchParams(params);
+                      next.set('listing', l.id);
+                      setParams(next, { replace: true });
                       open(undefined);
                     }}
                   >
@@ -501,13 +638,20 @@ export function StudioHome({ scope }: { scope: string }) {
                 </div>
               </>
             ) : (
-              choices.map(([label, route, Icon, detail]) => (
-                <Link className={css.choice} key={route} to={href(route)}>
-                  <Icon size={18} />
-                  {label}
-                  <small>{detail}</small>
-                </Link>
-              ))
+              <>
+                {dialog === 'formats' && (
+                  <button type="button" className={css.choice} onClick={() => open('robbie')}>
+                    <Sparkles size={18} /> Ask Robbie <ArrowRight size={16} />
+                  </button>
+                )}
+                {choices.map(([label, route, Icon, detail]) => (
+                  <Link className={css.choice} key={route} to={href(route)}>
+                    <Icon size={18} />
+                    {label}
+                    <small>{detail}</small>
+                  </Link>
+                ))}
+              </>
             )}
           </DialogContent>
         </Dialog>

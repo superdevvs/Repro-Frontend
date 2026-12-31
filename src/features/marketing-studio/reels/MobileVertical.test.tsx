@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { VerticalGallery } from './VerticalGallery';
 import ReelEditor from './ReelEditor';
@@ -121,8 +121,8 @@ it('renders all 201 ideas, previews a presenter, preserves listing and filters f
     '/marketing-studio/reel?template=1003&listing=23&film=' + clean.sha256 + '&start=generate',
   );
   fireEvent.click(milo.getByRole('button', { name: 'Back to videos' }));
-  expect(screen.getByRole('link', { name: 'Back to Social Studio' }).getAttribute('href')).toBe(
-    '/marketing-studio/social?listing=23',
+  expect(screen.getByRole('link', { name: 'Social Media Studio' }).getAttribute('href')).toBe(
+    '/marketing-studio/social?view=home&listing=23',
   );
   fireEvent.click(container.querySelector('.vg-feature'));
   const preview = within(screen.getByRole('dialog'));
@@ -139,11 +139,77 @@ it('renders all 201 ideas, previews a presenter, preserves listing and filters f
   fireEvent.click(screen.getByText('Full tours'));
   expect(container.querySelectorAll('article')).toHaveLength(50);
   fireEvent.click(screen.getByText('For you'));
-  fireEvent.click(screen.getByLabelText('Search and video tools'));
-  fireEvent.click(screen.getByText(/Saved/));
+  fireEvent.click(screen.getByLabelText('Search designs'));
+  fireEvent.click(screen.getByLabelText('Saved videos'));
   expect(container.querySelectorAll('article')).toHaveLength(1);
   expect(container.querySelector('article').textContent).toContain('The Pocket Tour');
 });
+it('closes a linked preview without losing the selected listing or reopening it on refresh', () => {
+  function Location() {
+    return <output data-testid="location">{useLocation().search}</output>;
+  }
+  const view = (query: string) => (
+    <MemoryRouter initialEntries={['/marketing-studio/social' + query]}>
+      <Location />
+      <VerticalGallery />
+    </MemoryRouter>
+  );
+  const gallery = render(view('?format=vertical-videos&listing=lane&preview=9001'));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Back to videos' }));
+  const current = screen.getByTestId('location').textContent;
+  expect(current).toBe('?format=vertical-videos&listing=lane');
+  gallery.unmount();
+  render(view(current!));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('region', { name: 'Reels' })).toBeTruthy();
+});
+
+it('manages personal templates without opening the retired Reel Studio gallery', () => {
+  const exit = vi.fn();
+  const key = 'reel-templates:v1:7';
+  localStorage.setItem(key, JSON.stringify([{ ...verticalById.get(1001).recipe, name: 'Dusk tour' }]));
+  render(
+    <MemoryRouter initialEntries={['/marketing-studio/reel?library=personal']}>
+      <ReelEditor onExit={exit} />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole('heading', { name: 'My templates' })).toBeTruthy();
+  expect(screen.queryByText(/Start with a story|Reel Studio/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^Dusk tour/ }));
+  expect(screen.getByDisplayValue('Dusk tour')).toBeTruthy();
+  fireEvent.click(button('Back'));
+  fireEvent.click(button('Delete Dusk tour'));
+  fireEvent.click(button('Cancel'));
+  expect(localStorage.getItem(key)).toContain('Dusk tour');
+  fireEvent.click(button('Delete Dusk tour'));
+  fireEvent.click(button('Confirm delete Dusk tour'));
+  expect(localStorage.getItem(key)).toBe('[]');
+  expect(screen.getByText('No templates yet')).toBeTruthy();
+  fireEvent.click(button('Browse Reels'));
+  expect(exit).toHaveBeenCalledOnce();
+});
+
+it('leaves a recovered Robbie edit only after explicit discard and returns to Reels', () => {
+  const exit = vi.fn();
+  const key = recoveryKey('7');
+  writeRecovery(key, {
+    projectId: crypto.randomUUID(), version: 0, editIds: [], recipe: verticalById.get(1001).recipe,
+  });
+  render(
+    <MemoryRouter initialEntries={['/marketing-studio/reel?robbie=1']}>
+      <ReelEditor onExit={exit} />
+    </MemoryRouter>,
+  );
+  fireEvent.click(button('Back'));
+  expect(screen.getByText('Leave this reel?')).toBeTruthy();
+  expect(sessionStorage.getItem(key)).toBeTruthy();
+  expect(exit).not.toHaveBeenCalled();
+  fireEvent.click(button('Discard changes'));
+  expect(sessionStorage.getItem(key)).toBeNull();
+  expect(exit).toHaveBeenCalledOnce();
+  expect(screen.queryByText(/Start with a story|Reel Studio/)).toBeNull();
+});
+
 it('edits, reorders, duplicates, deletes and reviews from the phone tools', () => {
   const recipe = verticalById.get(1001).recipe;
   render(

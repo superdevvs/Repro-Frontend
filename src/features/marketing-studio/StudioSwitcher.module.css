@@ -10,8 +10,12 @@
   font-display: swap;
   src: url('/fonts/maison/fraunces-latin-opsz-italic.woff2') format('woff2');
 }
+/* The Studio scroll container and preview strip already reserve the safe area. */
+html.chrome, .chrome :global(body), .chrome :global(#root),
+.chrome :global(.app-root), .chrome :global(.app-shell) { background-color:var(--studio-top) }
+.chrome :global(.app-root) { padding-block:0 }
 .studio, .page {
-  --desk-bg: #fffefb;
+  --desk-bg: var(--studio-surface, #fffefb);
   --desk-panel: #fff;
   --desk-rail-bg: #f4f3ec;
   --desk-ink: #172522;
@@ -22,7 +26,7 @@
   --desk-tint: #dcede4;
 }
 :global(.dark) :is(.studio, .page) {
-  --desk-bg: #101012;
+  --desk-bg: var(--studio-surface, #101012);
   --desk-panel: #19181c;
   --desk-rail-bg: #131315;
   --desk-ink: #f3f4f6;
@@ -41,13 +45,12 @@
   min-width: 0;
   overflow: auto;
   overscroll-behavior-y: contain;
-  background: hsl(var(--background));
+  background: var(--desk-bg);
   color: hsl(var(--foreground));
   padding-top: env(safe-area-inset-top);
 }
 .studio > * { flex-shrink: 0; min-width: 0 }
 .studio > :only-child { flex-grow: 1 }
-.studio:has(.page) { background: var(--desk-bg) }
 .previewBar {
   height: calc(40px + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) 12px 0;
@@ -55,7 +58,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: #fef3c7;
+  background: var(--studio-top, #fef3c7);
   color: #78350f;
   font: 550 13px/1.25 Inter, system-ui, sans-serif;
 }
@@ -81,8 +84,8 @@
   height: calc(100dvh - var(--studio-preview-height));
   padding-top: 0;
 }
-.studio[data-preview] .rail { top: var(--studio-preview-height); padding-top: 12px }
-:global(.dark) .previewBar { background: #322920; color: #ffdfb4 }
+.studio[data-preview] .rail { top: var(--studio-preview-height); padding-top: 0 }
+:global(.dark) .previewBar { background: var(--studio-top, #322920); color: #ffdfb4 }
 :global(.dark) .previewBar strong { background: #fbbf2424 }
 @media (max-width: 380px) {
   .previewBar { gap: 5px; padding-inline: 9px; font-size: 12px }
@@ -114,19 +117,10 @@
   --muted: 257 7% 16%;
   --border: 258 9% 23%;
 }
-.page:has(.rail) { --desk-rail: 224px }
-.page:has(.rail[data-compact]) { --desk-rail: 78px; --gutter: 18px }
+.page:has(.rail) { --desk-rail: 224px; --gutter:22px }
+.page:has(.rail[data-compact]) { --desk-rail: 78px; --gutter:20px }
 .inset { padding-top: 18px }
-.dashboard, .rail a, .rail button, .bottom a, .bar button, .bar a, .shootPill, .tabs :is(a, button) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-family: Inter, system-ui, sans-serif;
-  letter-spacing: -.01em;
-  touch-action: manipulation;
-}
-.dashboard { color: var(--desk-muted); font-size: 13px; min-height: 40px }
+
 .rail {
   position: fixed;
   inset: 0 auto 0 0;
@@ -134,108 +128,44 @@
   width: var(--desk-rail);
   background: var(--desk-rail-bg);
   color: var(--desk-ink);
-  padding: calc(18px + env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom));
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  font: 500 13px/1.25 Inter, system-ui, sans-serif;
+  padding: env(safe-area-inset-top) 11px env(safe-area-inset-bottom);
+  border-right:1px solid var(--desk-line);
+  display:flex;
+  flex-direction:column;
+  font:500 13px/1.25 Inter,system-ui,sans-serif;
 }
-.rail > * { flex-shrink: 0 }
-.rail nav { display: grid; gap: 4px }
-.rail nav a, .rail nav button, .foot a {
-  gap: 11px;
-  padding: 0 11px;
-  min-height: 38px;
-  border-radius: 10px;
+.rail[data-compact] { padding-inline:9px }
+.rail :is(button,a) { touch-action:manipulation }
+@media(prefers-reduced-motion:no-preference){
+ .page:has(.rail) { transition:padding-left .22s ease }
+ .rail { transition:width .22s ease }
 }
-.rail svg, .bar svg, .shootPill svg {
-  flex-shrink: 0;
-  stroke-width: 1.65;
+.dashboard, .bar a.dashboard {
+  display: inline-flex;
+  gap:1px;
+  flex:none;
+  align-items:center;
+  justify-content:center;
+  color:var(--desk-muted);
+  min-height:40px;
+  touch-action:manipulation;
 }
-.rail svg, .bar svg { color: var(--desk-muted) }
-.rail .wordmark {
-  min-height: 32px;
-  padding-left: 4px;
-  font-size: 15px;
-  letter-spacing: -.04em;
-  font-weight: 700;
+.dashboard img { width:28px; height:26px; object-fit:contain }
+.dashboard svg { flex:none }
+.dashboard:hover svg { color:var(--desk-accent); transform:translateX(-1px) }
+.bar button, .bar a, .shootPill, .tabs :is(a,button) {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  font-family:Inter,system-ui,sans-serif;
+  letter-spacing:-.01em;
+  touch-action:manipulation;
 }
-.wordmark img, .top img { width: 28px; height: 26px; object-fit: contain }
-.rail .property {
-  width: 100%;
-  text-align: left;
-  padding: 12px;
-  border: 1px solid var(--desk-line);
-  background: var(--desk-panel);
-  border-radius: 14px;
-}
-.property span, .shootPill span { flex: 1; min-width: 0 }
-.property strong, .shootPill strong {
-  display: block;
-  font-size: 14px;
-  font-weight: 580;
-  letter-spacing: -.02em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.property small { color: var(--desk-muted); display: block; font-size: 11px; margin-top: 4px }
-.rail :is(a, button):hover, .bar :is(a, button):hover {
-  background: color-mix(in srgb, var(--desk-ink) 6%, transparent);
-}
-.rail nav [aria-current] {
-  background: var(--desk-tint);
-  color: var(--desk-accent);
-  font-weight: 600;
-}
-.rail nav [aria-current] svg { color: inherit }
-.primary [aria-current]::after {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  margin-left: auto;
-}
-.secondary { border-top: 1px solid var(--desk-line); padding-top: 9px }
-.foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-top: auto;
-}
-.foot a { font-size: 12px; padding-inline: 7px }
-.foot button {
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--desk-tint);
-  color: var(--desk-accent);
-  font-weight: 650;
-  font-size: 10px;
-  margin-right: 6px;
-}
-.rail[data-compact] { padding-inline: 9px; gap: 6px }
-.rail[data-compact] .wordmark { justify-content: center; padding: 0 0 10px; border-bottom: 1px solid var(--desk-line) }
-.rail[data-compact] .primary a {
-  min-height: 49px;
-  flex-direction: column;
-  justify-content: center;
-  font-size: 10.5px;
-  gap: 4px;
-  border-radius: 13px;
-}
-.rail[data-compact] .primary [aria-current]::after, .rail[data-compact] :is(.secondary, .foot) span { display: none }
-.rail[data-compact] .secondary { margin-top: auto; border: none; padding: 0; gap: 1px }
-.rail[data-compact] .secondary > * { justify-content: center; min-height: 33px }
-.rail[data-compact] .foot { flex-direction: column; margin: 0; gap: 3px }
-.rail[data-compact] .foot button { margin: 0 }
-.rail[data-compact] .foot a { min-height: 30px }
+.bar svg,.shootPill svg { color:var(--desk-muted); flex-shrink:0; stroke-width:1.65 }
+.shootPill span { flex:1; min-width:0 }
+.shootPill strong { display:block; font-size:14px; font-weight:580; letter-spacing:-.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.bar :is(a, button):hover { background:color-mix(in srgb,var(--desk-ink) 6%,transparent) }
 .tabs {
   display: flex;
   align-items: stretch;
@@ -260,7 +190,7 @@
   font-weight: 600;
 }
 .tabs b { border-radius: 12px; padding: 1px 6px; font-size: 11px; background: var(--desk-tint) }
-:is(.rail, .bar, .tabs, .bottom) :is(a, button):focus-visible, .shootPill:focus-visible {
+:is(.rail, .bar, .tabs) :is(a, button):focus-visible, .shootPill:focus-visible {
   outline: 2px solid var(--desk-accent);
   outline-offset: -2px;
 }
@@ -341,28 +271,21 @@
   .bar[data-switcher] h1 { font-size: 19px; margin-right: 6px }
   .bar[data-switcher] .projects { display: none }
 }
-@media (max-height: 680px) {
-  .rail { gap: 10px; padding-block: 13px }
-  .rail nav { gap: 3px }
-  .rail nav a, .rail nav button { min-height: 32px }
+
+@media (min-width:768px) {
+ .bar .top h1 { font:650 22px/1.2 Inter,system-ui,sans-serif; white-space:nowrap }
+ .bar .top .shootPill { margin-left:auto; min-height:36px; padding:5px 9px; width:auto; max-width:min(21vw,230px); background:color-mix(in srgb,var(--desk-muted) 13%,transparent) }
+ .bar .shootPill img { width:26px; height:26px }
+ .bar .shootPill strong { font-size:12px }
 }
-@media (max-width: 1100px) {
-  .page:has(.rail) { --desk-rail: 78px; --gutter: 18px }
-  .rail { padding-inline: 9px; gap: 8px }
-  .rail .wordmark { justify-content: center; padding: 0 }
-  .rail .wordmark span, .rail .property, .primary [aria-current]::after, .rail .foot span { display: none }
-  .rail nav a, .rail nav button {
-    padding: 4px 0;
-    min-height: 43px;
-    flex-direction: column;
-    justify-content: center;
-    text-align: center;
-    font-size: 10px;
-    gap: 3px;
-  }
-  .rail .secondary span { overflow-wrap: anywhere }
-  .rail .foot { flex-direction: column }
-  .rail .foot button { margin: 0 }
+@container (max-width:700px){
+ .bar[data-switcher] .top .shootPill { max-width:42px; padding:4px; min-width:34px }
+ .bar[data-switcher] .shootPill span, .bar[data-switcher] .shootPill > svg:last-child { display:none }
+ .bar[data-switcher] .switcher button { width:57px }
+ .bar[data-switcher] .create { padding-inline:8px }
+}
+@container (max-width:576px){
+ .bar[data-switcher] .top h1 { position:absolute; overflow:hidden; width:1px; height:1px; clip-path:inset(50%) }
 }
 @media (max-width: 767px), (max-height: 500px) and (max-width: 1024px) {
   .studio { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)) }
@@ -405,35 +328,11 @@
     color: var(--desk-muted);
     padding: 8px 10px;
   }
-  .bottom {
-    display: flex;
-    position: fixed;
-    z-index: 32;
-    bottom: max(12px, env(safe-area-inset-bottom));
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(460px, calc(100vw - 24px));
-    backdrop-filter: blur(18px);
-    background: color-mix(in srgb, var(--desk-panel) 94%, transparent);
-    border: 1px solid var(--desk-line);
-    box-shadow: 0 4px 24px #16132226;
-    border-radius: 24px;
-    padding: 6px;
-  }
-  .bottom a {
-    flex: 1;
-    flex-direction: column;
-    justify-content: center;
-    gap: 4px;
-    min-height: 50px;
-    border-radius: 18px;
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--desk-muted);
-  }
-  .bottom [aria-current] {
-    background: var(--desk-accent);
-    color: var(--desk-on-accent);
-    font-weight: 600;
-  }
+  .bar .top a.dashboard:first-child { width:42px; min-width:42px; margin:0; gap:0; background:none }
+  .bar .top a.dashboard img { width:25px }
+}
+@media(max-width:355px) {
+ .bar[data-switcher] .top { gap:1px }
+ .bar[data-switcher] .switcher button { width:48px }
+ .bar[data-switcher] .top > :is(a,button) { width:32px; min-width:32px }
 }

@@ -2,13 +2,19 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { ThemeContext } from '@/hooks/useTheme';
 import { MediaContext } from './media/useStudioMedia';
 import { DeskHeader } from './DeskHeader';
 import { StudioSwitcher } from './StudioSwitcher';
 
 const session = vi.hoisted(() => ({ role: 'client', phone: false, isImpersonating: false }));
-vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => session }));
+vi.mock('@/components/auth/AuthProvider', () => ({
+  useAuth: () => ({ ...session, user: { id: '7', role: session.role, name: 'Casey Agent' }, isAuthenticated: true }),
+}));
+vi.mock('@/hooks/useStudioAccount', () => ({
+  useStudioAccount: () => ({ data: { credits: { availableCents: 4800 }, generationCredits: { sharedRemaining: 20 } } }),
+}));
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => session.phone }));
 
 afterEach(() => {
@@ -27,10 +33,10 @@ function setup(path: string, compact = false) {
   render(
     <ThemeContext.Provider value={{ theme: 'dark', setTheme: change }}>
       <MediaContext.Provider value={{ selection: [shoot], restoring: false, clearMedia: vi.fn(), openMedia: select }}>
-        <MemoryRouter initialEntries={[path]}>
+        <TooltipProvider><MemoryRouter initialEntries={[path]}>
           <StudioSwitcher compact={compact} />
           {!compact && <DeskHeader title="Social Studio" createLabel="Create" onSearch={search} onCreate={create} />}
-        </MemoryRouter>
+        </MemoryRouter></TooltipProvider>
       </MediaContext.Provider>
     </ThemeContext.Provider>,
   );
@@ -44,7 +50,7 @@ it.each([false, true])('preserves the selected shoot without bypassing galleries
   expect(nav.getByRole('link', { name: 'Social Media Studio' })).toHaveAttribute(
     'href', '/marketing-studio/social?view=home&listing=17%2F1',
   );
-  expect(nav.getByRole('link', { name: 'Brand Kit' })).toHaveAttribute(
+  if (!phone) expect(nav.getByRole('link', { name: 'Brand Kit' })).toHaveAttribute(
     'href', '/marketing-studio/print?tab=Brand+kit&listing=17%2F1',
   );
   expect(nav.getByRole('link', { name: 'Listings' })).toHaveAttribute('href', '/marketing-studio/listing');
@@ -71,10 +77,34 @@ it('leaves mobile Listing navigation to the combined Robbie dock', () => {
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
 });
 
-it.each(['admin', 'salesRep', 'client'])('links %s to their own plans destination', role => {
+it.each(['admin', 'salesRep', 'superadmin', 'editingmanager', 'photographer'])('hides client credit and billing for %s at both widths', role => {
   session.role = role;
   setup('/marketing-studio/listing', true);
-  expect(screen.getByRole('link', { name: 'Credits and plans' })).toHaveAttribute(
-    'href', '/marketing-studio/listing' + (role === 'client' ? '?tab=billing' : '/manage'),
-  );
+  for (const action of ['Expand sidebar', 'Collapse sidebar']) {
+    expect(screen.queryByLabelText('Editing credit')).toBeNull();
+    expect(screen.queryByRole('link', { name: /credits|plans/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open saved ideas' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: action }));
+  }
+});
+
+it('keeps the client balance and plan link in the footer and resets width on changing studios', () => {
+  setup('/marketing-studio');
+  const rail = screen.getByRole('complementary', { name: 'Studio sidebar' });
+  const nav = within(rail);
+  expect(rail).not.toHaveAttribute('data-compact');
+  expect(nav.getByText('$48')).toBeVisible();
+  expect(nav.getByText('20 generation credits')).toBeVisible();
+  expect(nav.getByRole('link', { name: /editing credit available/ })).toHaveAttribute('href','/marketing-studio/listing?tab=billing');
+  fireEvent.click(nav.getByRole('link', { name: 'Social Media Studio' }));
+  expect(rail).toHaveAttribute('data-compact');
+  expect(nav.getByText('20')).toBeVisible();
+  fireEvent.click(nav.getByRole('button', { name: 'Expand sidebar' }));
+  expect(rail).not.toHaveAttribute('data-compact');
+  fireEvent.click(nav.getByRole('link', { name: 'Listings' }));
+  expect(rail).toHaveAttribute('data-compact');
+  fireEvent.click(nav.getByRole('link', { name: 'Marketing Studio home' }));
+  expect(rail).not.toHaveAttribute('data-compact');
+  expect(nav.getByRole('link', { name: 'Back to dashboard' })).toHaveAttribute('href','/dashboard');
+  expect(nav.queryByText('Back to dashboard')).toBeNull();
 });

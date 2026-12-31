@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { DeskHeader } from './DeskHeader';
+import { useSavedFilter } from './useSavedFilter';
 import { PrintDesk } from './PrintDesk';
 import type { Listing } from './social/studioApi';
 import type { ProjectInfo } from './studioProject';
@@ -281,7 +282,7 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
   const storageKey = 'marketing:print:bookmarks:' + scope;
   const [saved, setSaved] = useState(() => readOnly ? [] : readBookmarks(storageKey));
   const [temporary, setTemporary] = useState(false);
-  const [savedOnly, setSavedOnly] = useState(false);
+  const { params, savedOnly, setSavedOnly } = useSavedFilter(readOnly);
   const bookmark = (choice: Choice) => {
     if (readOnly) return null;
     const id = templateId(choice);
@@ -300,8 +301,7 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
       </button>
     );
   };
-  const [params] = useSearchParams(),
-    go = useNavigate();
+  const go = useNavigate();
   const [preview, setPreview] = useState<Choice>(),
     [page, show] = useState(0),
     [playing, play] = useState(false);
@@ -310,6 +310,13 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
     [order, sort] = useState('Featured'),
     [compact, setCompact] = useState(false);
   const all = useMemo(() => catalog(), []);
+  useEffect(() => {
+    if (!savedOnly) return;
+    search('');
+    setFilter('All');
+    setStyle('Featured');
+    setSearchOpen(false);
+  }, [savedOnly]);
   const home = tab === 'Overview';
   const mixed = tab === 'Templates' || home;
   const active = mixed ? filter : tab;
@@ -388,11 +395,11 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
   );
   const overview = home && !savedOnly && !searchOpen;
   const groups = phone ? ['Flyers', 'Postcards', 'Slides', 'Property books'] : labels;
-  const reset = () => {
+  const reset = (showSaved = false) => {
     search('');
     setFilter('All');
     setStyle('Featured');
-    setSavedOnly(false);
+    setSavedOnly(showSaved);
     setSearchOpen(false);
   };
   const toggleSearch = () => {
@@ -418,10 +425,7 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
         </div>
         {phone && <button aria-pressed={tab === 'Motion decks' && !savedOnly}
           onClick={() => navigate('Motion decks')}>Motion decks</button>}
-        {!readOnly && <button className="pd-saved" aria-pressed={savedOnly} onClick={() => {
-          reset();
-          setSavedOnly(!savedOnly);
-        }}>
+        {!readOnly && <button className="pd-saved" aria-pressed={savedOnly} onClick={() => reset(!savedOnly)}>
           <Bookmark size={16} fill={savedOnly ? 'currentColor' : 'none'} /> Saved
         </button>}
         <button aria-label="Filter designs" aria-pressed={searchOpen} onClick={() => {
@@ -486,7 +490,7 @@ export function PrintGallery({ scope, brand, projects, tab, navigate, start, edi
           {!list.length && (
             <div className="ps-empty">
               <h2>{savedOnly ? 'No saved designs here' : 'No matching designs'}</h2>
-              <button onClick={reset}>Clear filters</button>
+              <button onClick={() => reset()}>Clear filters</button>
             </div>
           )}
           </div>

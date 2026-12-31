@@ -57,10 +57,10 @@ it.each([true, false])('opens a browse-only home and exits to Accounts (mobile %
   expect(screen.getByText('Read-only')).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Choose a studio' })).toBeVisible();
   const nav = within(screen.getByRole('navigation', { name: 'Marketing Studio' }));
-  expect(nav.getByRole('link', { name: 'Social Media Studio' })).toHaveAttribute('href', '/marketing-studio/social');
+  expect(nav.getByRole('link', { name: 'Social Media Studio' })).toHaveAttribute('href', '/marketing-studio/social?view=home');
   expect(nav.getByRole('link', { name: 'Print Studio' })).toHaveAttribute('href', '/marketing-studio/print');
   expect(nav.getByRole('link', { name: 'Listings' })).toHaveAttribute('href', '/marketing-studio/listing');
-  expect(nav.getByRole('link', { name: 'Brand Kit' })).toHaveAttribute('href', '/marketing-studio/print?tab=Brand+kit');
+  expect((mobile ? screen : nav).getByRole('link', { name: /Brand [Kk]it/ })).toHaveAttribute('href', '/marketing-studio/print?tab=Brand+kit');
   if (mobile) expect(screen.getByText('Slides').closest('a')).toHaveAttribute('href', '/marketing-studio/print?tab=Slides');
   expect(screen.queryByText(/Create a campaign|Continue designing/)).toBeNull();
   expect(canOpenMarketing('client', true)).toBe(false);

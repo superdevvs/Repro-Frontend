@@ -1,3 +1,4 @@
+import styles from '../StudioSwitcher.module.css';
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, ChevronDown, Film, Images } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -77,7 +78,7 @@ export function ReelProperty({ listing }: { listing?: string }) {
   }, [listing, pick, restoring]);
   return (
     <button
-      className="cine-property"
+      className={styles.shootPill}
       disabled={restoring}
       onClick={() =>
         openMedia({
@@ -101,9 +102,11 @@ export function ReelProperty({ listing }: { listing?: string }) {
         <Images size={16} />
       )}
       <span>
-        {pick?.address ||
-          property?.address ||
-          (listing && failed !== listing ? 'Opening property…' : 'Choose property')}
+        <strong>
+          {pick?.address ||
+            property?.address ||
+            (listing && failed !== listing ? 'Opening property…' : 'Choose property')}
+        </strong>
       </span>
       <ChevronDown size={14} />
     </button>

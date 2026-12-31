@@ -7,11 +7,13 @@ import {
   ChevronDown,
   ChevronLeft,
   Images,
+  Palette,
   Plus,
   Search,
   Sparkles,
 } from 'lucide-react';
-import { DashboardReturn, StudioSwitcher } from './StudioSwitcher';
+import { StudioSwitcher } from './StudioSwitcher';
+import { DashboardReturn } from './DashboardReturn';
 import { useStudioMedia } from './media';
 import { MediaThumb } from './social/StudioParts';
 import type { Listing } from './social/studioApi';
@@ -21,7 +23,7 @@ import s from './MobileHome.module.css';
 const create = [
   ['Photo', 'listing', 'hero-after'],
   ['Post', 'social?format=post', 'queue-twilight'],
-  ['Verticals', 'social?format=vertical-videos', 'workflow-reel-generator'],
+  ['Reels', 'social?format=vertical-videos', 'workflow-reel-generator'],
   ['Flyer', 'print?template=heritage', 'selected-shoot'],
   ['Carousel', 'social?format=carousel', 'workflow-listing-video'],
   ['Story', 'social?format=story', 'workflow-photo-enhancement'],
@@ -32,7 +34,7 @@ const create = [
 ] as const;
 const root = '/marketing-studio';
 const formats: Record<string, string> = {
-  reel: 'Verticals',
+  reel: 'Reels',
   print: 'Print',
   book: 'Book',
   presentation: 'Slides',
@@ -74,15 +76,15 @@ function MobileFormats({ all, href }: Pick<Props, 'href'> & { all: boolean }) {
             <img
               src={
                 title === 'Photo' ? '/studio-video/verticals/186.jpg' :
-                title === 'Verticals' ? '/studio-video/verticals/182.jpg' :
+                title === 'Reels' ? '/studio-video/verticals/182.jpg' :
                 '/studio-assets/' + asset + '.webp'
               }
               alt=""
             />
-            {title !== 'Photo' && title !== 'Verticals' && (
+            {title !== 'Photo' && title !== 'Reels' && (
               <span>{title === 'Story' ? 'Open house' : 'Just listed'}</span>
             )}
-            {title === 'Verticals' && <i>▶</i>}
+            {title === 'Reels' && <i>▶</i>}
           </figure>
           {title}
         </Link>
@@ -104,14 +106,14 @@ export function MobileHomePreview({ children }: { children: ReactNode }) {
     <>
       <StudioSwitcher />
       <div className={s.page}>
-        <div className={s.dashboard}><DashboardReturn /></div>
         <header className={s.title}>
-          <img src="/REPRO-HQ-icon.png" alt="" />
+          <DashboardReturn />
           <h1>Marketing Studio</h1>
         </header>
         <div className={s.hero}>
           <h2>Explore design ideas</h2>
           <div className={s.row + ' ' + s.previewLinks}>
+            <Link to={root + '/print?tab=Brand+kit'}>Brand kit <Palette size={15} /></Link>
             <Link to={root + '/social?view=home'}>Social feed <ArrowUpRight size={16} /></Link>
             <Link to={root + '/print'}>Print templates <ArrowUpRight size={16} /></Link>
           </div>
@@ -188,16 +190,8 @@ export function MobileHome({
           </header>
         ) : (
           <>
-            <div className={s.dashboard}>
-              <DashboardReturn />
-              {staff && (
-                <Link to={root + '/insights'}>
-                  <ChartNoAxesCombined size={16} /> Insights
-                </Link>
-              )}
-            </div>
             <header className={s.title}>
-              <img src="/REPRO-HQ-icon.png" alt="" />
+              <DashboardReturn />
               <h1>Marketing Studio</h1>
               <Link to={go('projects')} aria-label="Search projects">
                 <Search />
@@ -255,6 +249,12 @@ export function MobileHome({
                   </div>
                 )}
                 <MobileFormats all={all} href={href} />
+                {!all && (
+                  <div className={s.dashboard}>
+                    <Link to={href('print?tab=Brand+kit')}><Palette size={16} /> Brand kit</Link>
+                    {staff && <Link to={root + '/insights'}><ChartNoAxesCombined size={16} /> Insights</Link>}
+                  </div>
+                )}
                 {all && (
                   <Link className={s.primary} to={go('campaign')}>
                     <Sparkles size={17} />

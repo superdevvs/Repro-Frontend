@@ -1,11 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUp, House, Layers, Palette, Printer } from 'lucide-react';
+import { ArrowUp, House, Layers, Printer, WandSparkles } from 'lucide-react';
 import { Mark } from './RobbieMark';
 import s from './MobileRobbieDock.module.css';
 
 type Props = {
-  studio: 'social' | 'listing';
+  studio: 'home' | 'social' | 'listing' | 'print' | 'other';
   listing?: string;
   draft: string;
   write: (text: string) => void;
@@ -15,7 +15,7 @@ type Props = {
 };
 
 export function MobileRobbieDock({ studio, listing, draft, write, onSubmit, blocked, readOnly }: Props) {
-  const social = studio === 'social';
+  const social = studio !== 'listing';
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -71,9 +71,9 @@ export function MobileRobbieDock({ studio, listing, draft, write, onSubmit, bloc
 
   return (
     <nav className={s.dock} data-expanded={open} data-cinema-no-swipe="" aria-label="Marketing Studio">
-      <Link aria-label="Marketing Studio home" to={href('')}><House />Home</Link>
-      <Link aria-label="Social Media Studio" aria-current={social ? 'page' : undefined}
-        to={href(listing ? '/social?view=home' : '/social')}><Layers />Social</Link>
+      <Link aria-label="Marketing Studio home" aria-current={studio === 'home' ? 'page' : undefined} to={href('')}><House />Home</Link>
+      <Link aria-label="Social Media Studio" aria-current={studio === 'social' ? 'page' : undefined}
+        to={href('/social?view=home')}><Layers />Social</Link>
       <form
         className={s.composer}
         ref={form}
@@ -102,8 +102,8 @@ export function MobileRobbieDock({ studio, listing, draft, write, onSubmit, bloc
         <button type="submit" aria-hidden={!open} className={s.send} disabled={!open || empty || blocked}
           aria-label={social ? 'Start with Robbie' : 'Review your edit'}><ArrowUp size={20} /></button>
       </form>
-      <Link aria-label="Print Studio" to={href('/print')}><Printer />Print</Link>
-      <Link aria-label="Brand Kit" to={href('/print?tab=Brand+kit')}><Palette />Brand</Link>
+      <Link aria-label="Print Studio" aria-current={studio === 'print' ? 'page' : undefined} to={href('/print')}><Printer />Print</Link>
+      <Link aria-label="Listings" aria-current={studio === 'listing' ? 'page' : undefined} to="/marketing-studio/listing"><WandSparkles />Listing</Link>
     </nav>
   );
 }

@@ -74,7 +74,7 @@ export function StudioShell({ scope }: { scope: string }) {
   if (params.get('format') === 'vertical-videos' && pathname.replace(/\/$/, '') === root)
     return (
       <div className="sg-video-page">
-        <Suspense fallback={<p role="status">Loading Verticals…</p>}>
+        <Suspense fallback={<p role="status">Loading Reels…</p>}>
           <Videos />
         </Suspense>
       </div>
@@ -85,7 +85,7 @@ export function StudioShell({ scope }: { scope: string }) {
 function socialView(params: URLSearchParams) {
   return (
     params.get('view') ||
-    (params.has('create') || (params.has('listing') && !params.has('format'))
+    (params.has('create')
       ? 'listing'
       : socialFormats.some((k) => k === params.get('format'))
         ? 'ideas'

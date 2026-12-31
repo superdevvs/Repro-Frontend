@@ -1,40 +1,86 @@
-import type { ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, CalendarDays, ChartNoAxesCombined, CreditCard, FolderOpen, House, Images, Layers,
-  LayoutTemplate, Link2, Moon, Palette, Printer, Sun, WandSparkles, Zap,
+  CalendarDays, ChartNoAxesCombined, ChevronDown, ChevronRight, FolderOpen, Folders, History,
+  House, Images, Layers, LayoutTemplate, Link2, Moon, Palette, PanelLeftClose, PanelLeftOpen,
+  Printer, Sun, WandSparkles, Zap, type LucideIcon,
 } from 'lucide-react';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { useOptionalTheme } from '@/hooks/useTheme';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { StudioCreditCard } from '@/components/layout/sidebar/StudioCreditCard';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { usePermission } from '@/hooks/usePermission';
+import { useOptionalTheme } from '@/hooks/useTheme';
 import { isMarketingRep, isMarketingStaff } from '@/utils/listingStudio';
-import { LISTING_STUDIO_CLIENT_PATH, listingStudioManageHref } from '@/config/listingStudio';
-import { useStudioMedia } from './media';
+import { LISTING_STUDIO_CLIENT_PATH } from '@/config/listingStudio';
+import { DashboardReturn } from './DashboardReturn';
 import { DeskShoot } from './DeskHeader';
+import { useStudioMedia } from './media';
+import { MobileRobbieDock } from './MobileRobbieDock';
+import { briefKey, useReelBrief } from './reels/reelBriefDraft';
 import { useStudioPreview } from './StudioPreview';
+import { StudioSaved } from './StudioSaved';
+import { useStudioRail } from './studioRail';
 import styles from './StudioSwitcher.module.css';
+import s from './StudioSidebar.module.css';
+
+export { DashboardReturn };
+export const StudioShootPill = DeskShoot;
 
 const root = '/marketing-studio';
+type Shortcut = [string, string, LucideIcon, boolean];
+type Destination = {
+  id: string; title: string; label: string; short: string; url: string; icon: LucideIcon; links?: Shortcut[];
+};
 
-export function StudioShootPill() {
-  return <DeskShoot />;
-}
-
-export function DashboardReturn() {
+function Group({ item, active, compact }: { item: Destination; active: boolean; compact: boolean }) {
+  const [folded, fold] = useState(false);
+  const [dismissed, dismiss] = useState(false);
+  const { icon: Icon, title, id, short, label, url, links } = item;
   return (
-    <Link to="/dashboard" className={styles.dashboard}>
-      <ArrowLeft size={16} /> Back to dashboard
-    </Link>
+    <div className={s.group} data-dismissed={dismissed || undefined}
+      onMouseLeave={() => dismiss(false)}
+      onKeyDown={e => { if (e.key === 'Escape') { e.currentTarget.querySelector('a')?.focus(); dismiss(true); } }}>
+      <div className={s.row}>
+        <Link className={s.primary} to={url} onFocus={() => dismiss(false)} onClick={() => dismiss(true)}
+          aria-label={label} aria-current={active ? 'page' : undefined}>
+          <Icon size={compact ? 18 : 17} /><span>{compact ? short : title}</span>
+        </Link>
+        {!!links?.length && !compact && (
+          <button type="button" className={s.disclosure} onClick={() => fold(!folded)} aria-expanded={!folded}
+            aria-label={(folded ? 'Show ' : 'Hide ') + title + ' shortcuts'}>
+            {folded ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
+          </button>
+        )}
+      </div>
+      {!!links?.length && (compact || !folded) && (
+        <div className={s.shortcuts}>
+          {compact && <strong>{title}</strong>}
+          {links.map(([name, path, Glyph, selected]) =>
+            <Link key={name} to={path} aria-current={selected ? 'page' : undefined} onClick={() => dismiss(true)}>
+              <Glyph size={15} />{name}
+            </Link>)}
+        </div>
+      )}
+    </div>
   );
 }
 
-export function StudioSwitcher({
-  label, children, listingId, compact = false,
-}: {
-  label?: string;
-  children?: ReactNode;
-  listingId?: string;
-  /** The listing gallery has its own prompt and mobile navigation. */
+type MobileProps = { section: string; property?: string };
+function mobileStudio(section: string) {
+  if (section === 'social' || section === 'home' || section === 'print' || section === 'listing') return section;
+  return 'other';
+}
+
+function MobileNavigation({ section, property, storageKey }: MobileProps & { storageKey: string }) {
+  const navigate = useNavigate();
+  const [draft, write] = useReelBrief(storageKey);
+  return <MobileRobbieDock studio={mobileStudio(section)} listing={property} draft={draft} write={write}
+    onSubmit={() => navigate(root + '/reel?robbie=1' + (property ? '&listing=' + encodeURIComponent(property) : ''))} />;
+}
+
+export function StudioSwitcher({ label, children, listingId, compact: ownDock = false }: {
+  label?: string; children?: ReactNode; listingId?: string;
+  /** The mobile listing gallery and cinema feed supply their own Robbie prompt. */
   compact?: boolean;
 }) {
   const { user, role, isImpersonating } = useAuth();
@@ -43,90 +89,81 @@ export function StudioSwitcher({
   const { selection, openMedia } = useStudioMedia();
   const mobile = useIsMobile();
   const theme = useOptionalTheme();
-  const staff = isMarketingStaff(user?.role ?? role) && !isImpersonating;
-  const rep = isMarketingRep(user?.role ?? role) && !isImpersonating;
+  const { can } = usePermission();
+  const section = pathname.split('/')[2] || 'home';
+  const { compact, toggle } = useStudioRail(section);
   const params = new URLSearchParams(search);
-  const property = preview ? undefined : selection[0]?.listingId || listingId || params.get('listing');
+  const property = preview ? undefined : selection[0]?.listingId || listingId || params.get('listing') || undefined;
+  if (mobile) {
+    if (ownDock && section === 'listing') return <span className={styles.mobileListing} hidden />;
+    if (preview) return <MobileRobbieDock studio={mobileStudio(section)} draft="" write={() => {}} onSubmit={() => {}} readOnly />;
+    const storageKey = briefKey(String(user?.id ?? ''), property);
+    return <MobileNavigation key={storageKey} section={section} property={property} storageKey={storageKey} />;
+  }
   const link = (path: string) => root + path + (property
     ? (path.includes('?') ? '&' : '?') + 'listing=' + encodeURIComponent(property) : '');
-  const section = pathname.split('/')[2] || 'home';
-  const print = section === 'print';
-  const social = section === 'social';
+  const staff = isMarketingStaff(user?.role ?? role) && !isImpersonating;
+  const rep = isMarketingRep(user?.role ?? role) && !isImpersonating;
   const tab = params.get('tab');
-  const active = print && tab === 'Brand kit' ? 'brand' : section;
-  const tabs = [
-    ['home', 'Home', 'Marketing Studio home', link(''), House],
-    ['social', 'Social', 'Social Media Studio', link(property ? '/social?view=home' : '/social'), Layers],
-    ['print', 'Print', 'Print Studio', link('/print'), Printer],
-    // The listing parameter opens the photo picker. Selecting the studio should always show ideas.
-    ['listing', 'Listing', 'Listings', LISTING_STUDIO_CLIENT_PATH, WandSparkles],
-    ['brand', mobile || compact ? 'Brand' : 'Brand kit', 'Brand Kit', link('/print?tab=Brand+kit'), Palette],
-  ] as const;
-  const primary = (
-    <nav className={mobile ? styles.bottom : styles.primary} aria-label="Marketing Studio">
-      {tabs.map(([key, title, name, path, Icon]) => (
-        <Link key={key} to={path} aria-label={name} aria-current={key === active ? 'page' : undefined} title={title}>
-          <Icon size={mobile || compact ? 19 : 17} strokeWidth={1.75} />
-          <span>{title}</span>
-        </Link>
-      ))}
-    </nav>
-  );
-  if (mobile) return compact ? <span className={styles.mobileListing} hidden /> : primary;
-
-  const initials = (user?.name || '').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
-  const links = social ? [
-    ['My designs', '/social?view=recent', FolderOpen, params.get('view') === 'recent'],
-    ['Calendar', '/social/calendar', CalendarDays, pathname.endsWith('/calendar')],
-    ['Automations', '/social/automations', Zap, pathname.endsWith('/automations')],
-    ['Accounts', '/social/accounts', Link2, pathname.endsWith('/accounts')],
-  ] as const : print ? [
-    ['Projects', '/print?tab=Projects', FolderOpen, tab === 'Projects'],
-    ['Templates', '/print?tab=Templates', LayoutTemplate, tab === 'Templates'],
-  ] as const : [];
+  const active = section === 'print' && tab === 'Brand kit' ? 'brand' : section;
+  // Listing opens ideas by default. Its listing query explicitly opens the photo picker.
+  const history = staff ? (can('ai-editing', 'view') ? '?d=projects' : '') : rep ? '?section=video&d=projects' : '?tab=photos';
+  const destinations: Destination[] = [
+    { id: 'home', short: 'Home', title: 'Home', label: 'Marketing Studio home', url: link(''), icon: House },
+    { id: 'social', short: 'Social', title: 'Social Studio', label: 'Social Media Studio', url: link('/social?view=home'), icon: Layers,
+      links: preview ? [] : [
+        ['My designs', link('/social?view=recent'), FolderOpen, section === 'social' && params.get('view') === 'recent'],
+        ['Calendar', link('/social/calendar'), CalendarDays, pathname.endsWith('/calendar')],
+        ['Automations', link('/social/automations'), Zap, pathname.endsWith('/automations')],
+        ['Accounts', link('/social/accounts'), Link2, pathname.endsWith('/accounts')],
+      ] },
+    { id: 'print', short: 'Print', title: 'Print Studio', label: 'Print Studio', url: link('/print'), icon: Printer,
+      links: [
+        ...(!preview ? [['Projects', link('/print?tab=Projects'), Folders, active === 'print' && tab === 'Projects'] as Shortcut] : []),
+        ['Templates', link('/print?tab=Templates'), LayoutTemplate, active === 'print' && tab === 'Templates'],
+      ] },
+    { id: 'listing', short: 'Listing', title: 'Listing Studio', label: 'Listings', url: LISTING_STUDIO_CLIENT_PATH, icon: WandSparkles,
+      links: history && !preview ? [['My edits', LISTING_STUDIO_CLIENT_PATH + history, History,
+        section === 'listing' && (tab === 'photos' || params.get('d') === 'projects')]] : [] },
+    { id: 'brand', short: 'Brand', title: 'Brand kit', label: 'Brand Kit', url: link('/print?tab=Brand+kit'), icon: Palette },
+  ];
+  if (staff) destinations.push({ id: 'insights', short: 'Insights', title: 'Insights', label: 'Insights',
+    url: root + '/insights', icon: ChartNoAxesCombined });
+  const name = user?.name?.trim() || 'Profile';
+  const initials = name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
   const targetTheme = theme?.theme === 'dark' ? 'light' : 'dark';
-  const themeLabel = 'Switch to ' + targetTheme + ' mode';
   return (
     <>
-      <aside className={styles.rail} data-compact={compact || undefined}>
-        <Link className={styles.wordmark} to={link('')} aria-label="Marketing Studio">
-          <img alt="" src="/REPRO-HQ-icon.png" />
+      <aside className={styles.rail} data-compact={compact || undefined} aria-label="Studio sidebar">
+        <div className={s.mast}>
+          <DashboardReturn />
           {!compact && <span>Marketing Studio</span>}
-        </Link>
-        {!compact && !preview && <DeskShoot inRail />}
-        {primary}
-        <nav className={styles.secondary} aria-label="Studio shortcuts">
-          {links.filter(([, path]) => !preview || path === '/print?tab=Templates').map(([title, path, Icon, current]) => (
-            <Link to={link(path)} key={path} aria-current={current ? 'page' : undefined} title={title} aria-label={title}>
-              <Icon size={17} /><span>{title}</span>
-            </Link>
-          ))}
-          {!social && !preview && (
-            <button type="button" onClick={() => openMedia()} title="Media" aria-label="Media">
-              <Images size={17} /><span>Media</span>
-            </button>
-          )}
-          {(compact || preview) && (
-            <Link to={staff || rep ? listingStudioManageHref() : LISTING_STUDIO_CLIENT_PATH + '?tab=billing'}
-              title="Credits and plans" aria-label="Credits and plans">
-              <CreditCard size={17} />{!compact && <span>Credits and plans</span>}
-            </Link>
-          )}
-          {staff && (
-            <Link to={root + '/insights'} aria-label="Insights" title="Insights" aria-current={section === 'insights' ? 'page' : undefined}>
-              <ChartNoAxesCombined size={17} /><span>Insights</span>
-            </Link>
-          )}
+          <button type="button" className={s.toggle} onClick={toggle} aria-expanded={!compact}
+            aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'} title={compact ? 'Expand sidebar' : 'Collapse sidebar'}>
+            {compact ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </button>
+        </div>
+        <nav className={s.nav} aria-label="Marketing Studio">
+          {destinations.map(item => <Group key={item.id} item={item} active={item.id === active} compact={compact} />)}
         </nav>
-        <div className={styles.foot}>
-          <Link to="/dashboard" aria-label="Back to dashboard" title="Dashboard">
-            <ArrowLeft size={16} /><span>Dashboard</span>
-          </Link>
-          {theme && !preview && (
-            <button type="button" onClick={() => theme.setTheme(targetTheme)} aria-label={themeLabel} title={themeLabel}>
-              {initials || (targetTheme === 'dark' ? <Moon size={15} /> : <Sun size={15} />)}
-            </button>
-          )}
+        {!preview && (
+          <div className={s.utilities}>
+            <div className={s.library}>
+              <button type="button" onClick={() => openMedia()} title="Media" aria-label="Media">
+                <Images size={17} /><span>Media</span>
+              </button>
+              <StudioSaved listingId={property} />
+            </div>
+            {!isImpersonating && user?.role === 'client' && <StudioCreditCard isCollapsed={compact} />}
+          </div>
+        )}
+        <div className={s.foot}>
+          <span className={s.avatar} title={name}>{initials}</span>
+          {!compact && <span className={s.name}>{name}</span>}
+          {theme && !preview && <button type="button" aria-label={'Switch to ' + targetTheme + ' mode'}
+            title={'Switch to ' + targetTheme + ' mode'} onClick={() => theme.setTheme(targetTheme)}>
+            {targetTheme === 'light' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>}
         </div>
       </aside>
       {children && <nav className={styles.tabs} aria-label={label}>{children}</nav>}

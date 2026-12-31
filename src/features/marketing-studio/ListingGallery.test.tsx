@@ -51,6 +51,16 @@ it('preserves the Christmas weather video deep link and explicit manual review',
   expect(await screen.findByText('Preview holiday-video')).toBeVisible();
 });
 
+it('opens the account’s saved photo ideas directly and lets the user return to Explore', () => {
+  localStorage.setItem('listing-ideas:44:admin', JSON.stringify(['twilight']));
+  localStorage.setItem('listing-ideas:44:rep', JSON.stringify(['green-grass']));
+  renderGallery('/marketing-studio/listing?saved=1');
+  expect(screen.getByRole('button', { name: 'Bookmark Twilight' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByRole('button', { name: 'Bookmark Green grass' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Explore' }));
+  expect(screen.getByRole('button', { name: 'Bookmark Green grass' })).toBeVisible();
+});
+
 it.each(['admin', 'rep'])('blocks %s from opening a hidden file via a previously saved listing link', async role => {
   session.role = role;
   renderGallery('/?listing=lTest&file=2&preset=twilight');
@@ -102,6 +112,9 @@ it('opens a mobile Robbie draft for review without submitting an edit and restor
     matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn(),
   }));
   const a = renderGallery();
+  const dashboard = screen.getByRole('link', { name: 'Back to dashboard' });
+  expect(dashboard).toHaveAttribute('href', '/dashboard');
+  expect(dashboard.querySelector('img')).toHaveAttribute('src', '/REPRO-HQ-icon.png');
   const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
   const request = 'Warm golden hour';
   expect(screen.queryByRole('textbox', { name: 'Describe your edit' })).toBeNull();

@@ -17,7 +17,6 @@ vi.mock('../media', () => ({
 }));
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: '7', role: 'client' } }) }));
 vi.mock('@/services/api', () => ({ apiClient: {} }));
-vi.mock('../reels/VerticalGallery', () => ({ VerticalGallery: () => <h1>Video gallery</h1> }));
 afterEach(() => {
   cleanup();
   picks.length = 0;
@@ -127,11 +126,11 @@ it.each([[1003, 'Milo Gets a Vote'], [1004, 'The Tabby Verdict'], [1005, 'Pool R
   },
 );
 
-it('enters Studio directly for a search link and keeps For you in Studio', () => {
+it('enters Studio directly for a search link and keeps All in Studio', () => {
   setup('/marketing-studio/social?q=Willow');
   expect(screen.getByRole('searchbox')).toHaveValue('Willow');
   fireEvent.click(screen.getByRole('link', { name: 'Posts' }));
-  fireEvent.click(screen.getByRole('link', { name: 'For you' }));
+  fireEvent.click(screen.getByRole('link', { name: 'All' }));
   expect(screen.getByRole('button', { name: 'Studio', pressed: true })).toBeVisible();
   expect(screen.getByRole('button', { name: 'This week' })).toBeVisible();
 });
@@ -156,7 +155,7 @@ it('reserves mobile controls, the queue and vertical gestures while allowing hor
   swipe(feed, 240, 60);
   expect(main.scrollTop).toBe(0);
   const formats = screen.getByRole('navigation', { name: 'Social formats' });
-  expect(screen.getByRole('link', { name: 'Verticals' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Reels' })).toHaveAttribute(
     'href',
     '/marketing-studio/social?format=vertical-videos&listing=lane',
   );
@@ -170,17 +169,50 @@ it('reserves mobile controls, the queue and vertical gestures while allowing hor
 
 it('uses one gallery route, retaining the selected listing on all four format tabs', async () => {
   setup();
-  for (const name of ['Carousels', 'Stories', 'Verticals']) {
+  for (const name of ['Carousels', 'Stories', 'Reels']) {
     const link = screen.getByRole('link', { name });
     expect(link.getAttribute('href')).toContain('listing=lane');
     fireEvent.click(link);
-    if (name !== 'Verticals')
+    if (name !== 'Reels')
       expect(screen.getByRole('link', { name }).getAttribute('aria-current')).toBe('page');
   }
-  expect(await screen.findByText('Video gallery')).toBeTruthy();
-  expect(screen.queryByRole('navigation', { name: 'Social formats' })).toBeNull();
-  expect(screen.queryByRole('navigation', { name: 'Marketing Studio' })).toBeNull();
+  expect(await screen.findByRole('region', { name: 'Reels' })).toBeVisible();
+  expect(screen.getByRole('navigation', { name: 'Social formats' })).toBeVisible();
+  expect(screen.getByRole('navigation', { name: 'Marketing Studio' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Reels' })).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByRole('link', { name: 'Posts' })).toHaveAttribute('href', '/marketing-studio/social?format=post&listing=lane');
+  expect(screen.getByRole('button', { name: 'Studio', pressed: true })).toBeVisible();
+  press('Feed');
+  expect(screen.getByRole('region', { name: 'Cinema feed' })).toBeVisible();
+  press('Studio');
+  expect(screen.getByRole('link', { name: 'Reels' })).toHaveAttribute('href', '/marketing-studio/social?format=vertical-videos&listing=lane');
 });
+
+it('opens the feed for a listing link without requiring a separate view parameter', () => {
+  setup('/marketing-studio/social?listing=lane');
+  expect(screen.getByRole('region', { name: 'Cinema feed' })).toBeVisible();
+});
+
+it('links directly to saved Studio ideas and returns to the Feed', () => {
+  setup('/marketing-studio/social?view=home&tab=studio&saved=1');
+  expect(screen.getByRole('button', { name: 'Saved', pressed: true })).toBeVisible();
+  press('Feed');
+  expect(screen.getByRole('region', { name: 'Cinema feed' })).toBeVisible();
+});
+it('uses a single phone dock and returns to the feed from saved Reels', async () => {
+  phone();
+  localStorage.setItem('marketing-studio:ideas:7', JSON.stringify(['reel-1003']));
+  setup('/marketing-studio/social?format=vertical-videos&saved=1&listing=lane');
+  const reels = await screen.findByRole('region', { name: 'Reels' });
+  expect(reels.querySelectorAll('article')).toHaveLength(1);
+  expect(screen.getByRole('navigation', { name: 'Marketing Studio' })).toBeVisible();
+  expect(screen.queryByRole('navigation', { name: 'Reel tools' })).toBeNull();
+  const social = screen.getByRole('link', { name: 'Social Media Studio' });
+  expect(social).toHaveAttribute('href', '/marketing-studio/social?view=home&listing=lane');
+  fireEvent.click(social);
+  expect(screen.getByRole('region', { name: 'Cinema feed' })).toBeVisible();
+});
+
 it('stores favorites for the current user and creates editable landscape drafts', async () => {
   const create = vi
     .spyOn(studio, 'create')
@@ -189,7 +221,7 @@ it('stores favorites for the current user and creates editable landscape drafts'
   fireEvent.change(screen.getByLabelText('Post size'), { target: { value: '1' } });
   fireEvent.click(screen.getByLabelText('Save The Willow Lane Edit'));
   expect(localStorage.getItem('marketing-studio:ideas:7')).toContain('p01');
-  fireEvent.click(screen.getByText('Saved'));
+  press('Saved');
   expect(document.querySelectorAll('.sg-card')).toHaveLength(1);
   fireEvent.click(screen.getByText('The Willow Lane Edit'));
   fireEvent.click(await screen.findByText('Use this template'));
@@ -376,7 +408,7 @@ it('uses one dock on mobile, keeps shortcuts, and sends the scoped draft to the 
   phone();
   setup('/marketing-studio/social?view=home&listing=lane%20%26%20park');
   expect(screen.getAllByRole('navigation', { name: 'Marketing Studio' })).toHaveLength(1);
-  expect(screen.getByRole('link', { name: 'Listing Studio' })).toHaveAttribute('href', '/marketing-studio/listing');
+  expect(screen.getByRole('link', { name: 'Listings' })).toHaveAttribute('href', '/marketing-studio/listing');
   expect(screen.queryByRole('textbox', { name: 'Your Reel idea' })).toBeNull();
   press('Saved');
   expect(screen.getByText('No saved ideas yet')).toBeVisible();

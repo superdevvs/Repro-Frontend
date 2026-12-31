@@ -136,7 +136,7 @@ it.each(['editing_manager', 'superadmin'])('opens the featured continuous tour f
   expect(card.recipe.loop).toBeFalsy();
   expect(duration(card.recipe)).toBe(30);
   expect(canFilmContinuous(card.recipe)).toBe(true);
-  expect(screen.getByRole('link', { name: 'Verticals' }).getAttribute('href')).toBe(
+  expect(screen.getByRole('link', { name: 'Reels' }).getAttribute('href')).toBe(
     '/marketing-studio/social?format=vertical-videos&listing=lane+%26+park',
   );
   fireEvent.click(remix);

@@ -1,7 +1,7 @@
 import { duration } from '../reels/reelModel';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useVideoBeta } from '@/features/studio-video/VideoBeta';
-import { useEffect, useMemo, useRef, useState, type Touch, type TouchEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Bookmark,
@@ -39,15 +39,10 @@ import { useTemplateLikes } from './useTemplateLikes';
 import { CinemaFeed } from './CinemaFeed';
 import { CinemaViewer } from './CinemaViewer';
 import { FeaturedReel, RecentDesigns, SocialDesk, type SocialOverview } from './SocialDesk';
+import { useSocialNavigation } from './useSocialNavigation';
+import { SocialFormats, SocialViews } from './SocialNavigation';
 import './gallery.css';
 
-const tabs = [
-  ['home', 'For you'],
-  ['post', 'Posts'],
-  ['carousel', 'Carousels'],
-  ['story', 'Stories'],
-  ['vertical-videos', 'Verticals'],
-] as const;
 const highlights = ['p18', 'p27', 'p21', 'p08', 'p28', 'p05'].map(
   (id) => ideas.find((idea) => idea.id === id)!,
 );
@@ -98,7 +93,6 @@ function Gallery({ scope, format, blank, listing, recent, desk, likes, readOnly 
   const navigate = useNavigate();
   const { selection, restoring, openMedia, clearMedia } = useStudioMedia();
   const [favorites, setFavorites] = useState(() => readOnly ? [] : readStudioBookmarks(scope));
-  const [saved, showSaved] = useState(false);
   const [category, filter] = useState('');
   const [search, setSearch] = useState(() => params.get('q') || '');
   const [size, setSize] = useState(0);
@@ -122,57 +116,10 @@ function Gallery({ scope, format, blank, listing, recent, desk, likes, readOnly 
     [format, home],
   );
   const selectedListing = readOnly ? undefined : selection.find((item) => item.listingId)?.listingId || params.get('listing');
-  const feed = home && params.get('tab') !== 'studio' && !params.get('q');
+  const { saved, showSaved, feed, panel, switchView, swipe, path } = useSocialNavigation(
+    selectedListing, home, mobile && !preview && !reel, readOnly,
+  );
   const { canGenerate } = useReelAvailability(canRemix && home && !feed);
-  const swipeStart = useRef<Touch>();
-  const panel = useRef<HTMLDivElement>(null);
-  function path(id: GalleryFormat | 'home', showFeed = false) {
-    const next = new URLSearchParams();
-    if (id !== 'home') next.set('format', id);
-    else {
-      if (!showFeed) next.set('tab', 'studio');
-      if (selectedListing) next.set('view', 'home');
-    }
-    if (selectedListing) next.set('listing', selectedListing);
-    return root + (next.size ? '?' + next : '');
-  }
-  function switchView(toFeed: boolean) {
-    if (toFeed === feed) return;
-    const scroller = panel.current?.closest('main');
-    if (scroller) scroller.scrollTop = 0;
-    navigate(path('home', toFeed), { replace: true });
-  }
-  // Keep vertical pull-to-refresh and the Up next rail independent of page swipes.
-  const swipe =
-    mobile && !preview && !reel
-      ? {
-          onTouchStart(event: TouchEvent) {
-            const target = event.target as Element;
-            const touch = event.touches[0];
-            swipeStart.current =
-              event.touches.length === 1 &&
-              touch.clientX > 20 &&
-              touch.clientX < window.innerWidth - 20 &&
-              !target.closest(
-                '[data-cinema-rail], [data-cinema-no-swipe], [role="dialog"], [role="slider"], form, input, select, textarea, [contenteditable], .sd-bar, .sg-options, .cf-tools, .cf-next, .cf-corner, .cf-bookmark, .cf-use',
-              )
-                ? touch
-                : undefined;
-          },
-          onTouchCancel() {
-            swipeStart.current = undefined;
-          },
-          onTouchEnd(event: TouchEvent) {
-            const start = swipeStart.current;
-            swipeStart.current = undefined;
-            const end = event.changedTouches[0];
-            if (!start || !end || event.touches.length || start.identifier !== end.identifier) return;
-            const dx = end.clientX - start.clientX;
-            const dy = end.clientY - start.clientY;
-            if (Math.abs(dx) >= 58 && Math.abs(dx) > Math.abs(dy) * 1.6) switchView(dx > 0);
-          },
-        }
-      : {};
   const categories = [...new Set(available.map((i) => i.group))];
   const matched = available.filter(
     (i) =>
@@ -340,23 +287,14 @@ function Gallery({ scope, format, blank, listing, recent, desk, likes, readOnly 
   );
   return (
     <>
-      {mobile && !feed && <StudioSwitcher />}
+      {mobile && !feed && <StudioSwitcher listingId={selectedListing || undefined} />}
       <DeskHeader
         title="Social Studio"
         createLabel="Create"
         onCreate={blank}
         overlay={mobile && feed}
         onProjects={recent}
-        switcher={
-          <div className="sd-views" role="group" aria-label="Social Studio views">
-            <button type="button" aria-pressed={feed} onClick={() => switchView(true)}>
-              Feed
-            </button>
-            <button type="button" aria-pressed={!feed} onClick={() => switchView(false)}>
-              Studio
-            </button>
-          </div>
-        }
+        switcher={<SocialViews feed={feed} change={switchView} />}
         onSearch={() => {
           if (feed) switchView(false);
           if (!feed && searching) reset();
@@ -386,21 +324,10 @@ function Gallery({ scope, format, blank, listing, recent, desk, likes, readOnly 
         ) : (
           <>
             <div className="sd-bar">
-              <nav aria-label="Social formats">
-                {tabs.map(([id, label]) => (
-                  <Link
-                    key={id}
-                    to={path(id)}
-                    aria-current={id === format ? 'page' : undefined}
-                    onClick={() => {
-                      reset();
-                      toggle(false);
-                    }}
-                  >
-                    {mobile && id === 'home' ? 'All' : label}
-                  </Link>
-                ))}
-              </nav>
+              <SocialFormats format={format} path={path} reset={() => {
+                reset();
+                toggle(false);
+              }} />
               <div className="sd-actions">
                 {!readOnly && mobile && !saved && (
                   <button onClick={recent} aria-label="My designs">

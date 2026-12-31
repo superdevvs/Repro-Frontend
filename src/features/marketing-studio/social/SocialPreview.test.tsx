@@ -100,7 +100,7 @@ it('switches to Studio and plays searchable video variants after launch without 
   expect(screen.getByRole('region', { name: 'Featured designs' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'This week' })).toBeNull();
   expect(screen.queryByRole('link', { name: /Accounts|Calendar|My designs/ })).toBeNull();
-  fireEvent.click(screen.getByRole('link', { name: 'Verticals' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Reels' }));
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Milo Gets a Vote' } });
   press('Preview Milo Gets a Vote');
   expect(await screen.findByLabelText('Milo Gets a Vote captioned loop')).toBeVisible();

@@ -140,7 +140,8 @@
   font:
     normal clamp(26px, 7.6vw, 38px) / 1.05 'Desk Serif', Georgia,
     serif;
-  letter-spacing: -0.055em;
+  font-variation-settings: 'wght' 430;
+  letter-spacing: -0.025em;
   overflow-wrap: anywhere;
   text-shadow: 0 1px 4px #09173350;
 }
@@ -456,4 +457,15 @@
 }
 .page .search:focus-within {
   outline: 2px solid var(--blue);
+}
+
+.title { min-height:54px; margin-bottom:4px }
+.title > a:first-child { display:flex; align-items:center; justify-content:center; gap:0; background:none; flex-shrink:0 }
+.title > a:first-child img { width:25px; height:25px }
+.title > a:first-child svg { width:16px }
+.title h1 { font:650 clamp(17px,5.5vw,22px)/1.1 Inter,system-ui,sans-serif; white-space:nowrap }
+.previewLinks { flex-wrap:wrap }
+@media(max-width:370px) {
+ .title { gap:4px }
+ .title > a:not(:first-child) { width:33px; height:34px }
 }

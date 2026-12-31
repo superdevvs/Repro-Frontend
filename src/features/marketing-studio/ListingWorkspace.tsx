@@ -1,3 +1,4 @@
+import { DashboardReturn } from './DashboardReturn';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePageLoading } from '@/hooks/use-page-loading';
 import { canViewStudioPricing } from '@/lib/studioBillingAccess';
@@ -74,7 +75,7 @@ export default function ListingWorkspace({ videoOnly = false }: { videoOnly?: bo
       {!inWorkspace && <div className="flex items-center justify-between gap-3 pt-4 text-sm">
         {canOpenMarketing(user?.role ?? role, isImpersonating, user?.isActive) &&
           <Link className="inline-flex min-h-11 items-center gap-1 font-semibold" to={LISTING_STUDIO_CLIENT_PATH}><ArrowLeft size={16} /> Luxury Listing Studio</Link>}
-        <Link className="inline-flex min-h-11 items-center gap-1 text-muted-foreground" to="/dashboard">Back to dashboard</Link>
+        <DashboardReturn />
       </div>}
       <Tabs value={section} onValueChange={changeSection} className={inWorkspace ? 'flex h-full min-h-0 flex-col' : 'min-w-0'}>
         {!inWorkspace && !videoOnly && (

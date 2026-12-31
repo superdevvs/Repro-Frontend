@@ -24,11 +24,11 @@ function Path() {
   const location = useLocation();
   return <output data-testid="path">{location.pathname + location.search}</output>;
 }
-function open(tab: string, scope = "1") {
+function open(tab: string, scope = "1", path = '/marketing-studio/print?listing=abc') {
   const start = vi.fn(),
     navigate = vi.fn();
   render(
-    <MemoryRouter initialEntries={['/marketing-studio/print?listing=abc']}>
+    <MemoryRouter initialEntries={[path]}>
       <PrintGallery
         scope={scope}
         brand={blankBrand}
@@ -97,6 +97,24 @@ it('saves specific templates across visits, scoped to an individual account', ()
   open('Overview', '2');
   fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
   expect(screen.getByText('No saved designs here')).toBeVisible();
+});
+
+it('respects the saved shortcut and keeps the selected listing when clearing it', () => {
+  open('Templates', '1', '/marketing-studio/print?tab=Templates&saved=1&listing=abc');
+  expect(screen.getByText('No saved designs here')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  expect(screen.getByTestId('path')).toHaveTextContent('/marketing-studio/print?tab=Templates&listing=abc');
+  expect(screen.getByText('All templates')).toBeVisible();
+});
+
+it('ignores the saved shortcut in the read-only template gallery', () => {
+  render(
+    <MemoryRouter initialEntries={['/marketing-studio/print?tab=Templates&saved=1']}>
+      <PrintGallery scope="preview" brand={blankBrand} projects={[]} tab="Templates" navigate={vi.fn()} readOnly />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText('All templates')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Saved' })).toBeNull();
 });
 
 it('lets people filter the desk and go back to their print details without starting a design', () => {

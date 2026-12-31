@@ -10,7 +10,6 @@ import {
   Pause,
   Play,
   WandSparkles,
-  ArrowUpRight,
 } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { VideoBetaPill } from '@/features/studio-video/VideoBeta';
@@ -19,7 +18,6 @@ import { canFilmContinuous } from '../reels/continuous';
 import { Mark } from '../RobbieMark';
 import { MobileRobbieDock } from '../MobileRobbieDock';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { LISTING_STUDIO_CLIENT_PATH } from '@/config/listingStudio';
 import { briefKey, useReelBrief } from '../reels/reelBriefDraft';
 import { reelRoute } from '../reels/reelRoute';
 import { orderTemplateId, previewTag, templateClips, type VerticalCard } from '../reels/verticals';
@@ -174,10 +172,7 @@ function ComposerControls({
   );
   if (mobile) return (
     <>
-      <div className="cf-shortcuts" data-cinema-no-swipe="">
-        <Link to={LISTING_STUDIO_CLIENT_PATH}>Listing Studio <ArrowUpRight size={15} /></Link>
-        {bookmarks}
-      </div>
+      {bookmarks && <div className="cf-shortcuts" data-cinema-no-swipe="">{bookmarks}</div>}
       <MobileRobbieDock studio="social" listing={listing} draft={draft} write={write} onSubmit={start} readOnly={readOnly} />
     </>
   );

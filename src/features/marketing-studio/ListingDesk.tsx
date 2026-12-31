@@ -18,6 +18,8 @@ import type { StudioCatalog, StudioService } from '@/types/listingStudioClient';
 import { useStudioMedia, type StudioMediaItem } from './media';
 import { ListingCard, ListingPreview } from './ListingReveal';
 import { ListingDock } from './ListingDock';
+import { DashboardReturn } from './DashboardReturn';
+import { useSavedFilter } from './useSavedFilter';
 import { RepGenerationBalance } from './RepGenerationBalance';
 import { categories, listingIdeas, uploadServices, type Category, type ListingIdea, type ListingPreset } from './ListingIdeas';
 import s from './ListingDesk.module.css';
@@ -72,13 +74,18 @@ export function ListingDesk({ scope, choose, client, readOnly }: {
   };
   const [saved, setSaved] = useState(() => readOnly ? [] : bookmarks(key));
   const [temporary, setTemporary] = useState(false);
-  const [category, setCategory] = useState<Category>('Explore');
+  const { savedOnly, setSavedOnly } = useSavedFilter(readOnly);
+  const [topic, setTopic] = useState<Category>('Explore');
+  const category = savedOnly ? 'Saved' : topic;
   const [error, setError] = useState('');
   const [preview, show] = useState<ListingIdea>();
   const [searching, setSearching] = useState(false);
   const [search, setSearch] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const section = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (savedOnly) { setTopic('Explore'); setSearch(''); setSearching(false); }
+  }, [savedOnly]);
   useLayoutEffect(() => {
     const main = section.current?.closest('main');
     if (main) main.scrollTop = 0;
@@ -110,7 +117,12 @@ export function ListingDesk({ scope, choose, client, readOnly }: {
     if (photo && ((photo.file && upload) || (photo.fileId && photo.listingId))) review(photo);
     else openMedia({ max: 1, shootsOnly: !upload, onApply: ([item]) => { if (item) review(item); } });
   };
-  const filter = (value: Category) => { setCategory(value); setSearch(''); setSearching(false); };
+  const filter = (value: Category) => {
+    setSavedOnly(value === 'Saved');
+    setTopic(value === 'Saved' ? 'Explore' : value);
+    setSearch('');
+    setSearching(false);
+  };
   const words = search.toLowerCase().trim().split(/\s+/);
   const visible = listingIdeas.filter(idea =>
     (category === 'Explore' || category === idea.category || (category === 'Saved' && saved.includes(idea.id))) &&
@@ -130,7 +142,7 @@ export function ListingDesk({ scope, choose, client, readOnly }: {
 
   return <section ref={section} className={s.desk} aria-label="Listing photos">
     <header className={s.header}>
-      {mobile && <Link to="/dashboard" aria-label="Back to dashboard"><img width="29" alt="" src="/REPRO-HQ-icon.png" /></Link>}
+      {mobile && <DashboardReturn />}
       <h1>Listing Studio</h1>
       {!mobile && shoot}
       <button aria-label="Search ideas" title="Search ideas" aria-expanded={searching}
