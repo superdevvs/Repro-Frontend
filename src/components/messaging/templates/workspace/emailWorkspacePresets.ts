@@ -1,5 +1,6 @@
 import type { EmailTemplateSection, EmailWorkspaceDraft } from '@/types/emailTemplateWorkspace';
 import { newSection, startingEmail } from './emailWorkspaceModel';
+import { newYearLetters, newYearSections } from './emailWorkspaceNewYear';
 
 export const emailSectionTypes = {
   hero: 'Headline + hero', feature: 'Image + text', text: 'Text & heading', columns: 'Columns / cards', video: 'Video thumbnail',
@@ -23,7 +24,7 @@ export function emailSectionPattern(id: string): EmailTemplateSection {
     return [block('feature', `Benefit ${i + 1}`, 'Explain the benefit in one or two sentences.')];
   }) };
 }
-export const emailPresets = [
+const standardPresets = [
   { id: 'sales', name: 'Sales & services', description: 'A strong opening, benefits, service cards and a clear next step.' },
   { id: 'offer', name: 'Offer & packages', description: 'Package cards, inclusions, supplied prices and offer terms.' },
   { id: 'portfolio', name: 'Property & portfolio', description: 'Photography, a gallery, video and booking action.' },
@@ -35,10 +36,23 @@ export const emailPresets = [
   { id: 'letter', name: 'Personal message', description: 'A simple, thoughtful letter with your signature.' },
 ] as const;
 
+export const emailPresets = [
+  ...newYearLetters.map(({ id, name, description }) => ({ id, name, description })),
+  ...standardPresets,
+] as const;
+
 export function emailPreset(id: string): EmailWorkspaceDraft {
   const draft = startingEmail('blank');
-  const preset = emailPresets.find(item => item.id === id) ?? emailPresets[0];
+  const preset = emailPresets.find(item => item.id === id) ?? standardPresets[0];
   draft.name = preset.name; draft.subject = ''; draft.editor_document_json.version = 2;
+  const letter = newYearLetters.find(item => item.id === id);
+  if (letter) {
+    draft.subject = letter.subject;
+    draft.editor_document_json.letter_audience = letter.audience;
+    draft.editor_document_json.preheader = letter.preheader;
+    draft.editor_document_json.sections = newYearSections(letter);
+    return draft;
+  }
   const hero = block('hero', id === 'letter' ? 'Hello,' : 'Your next great listing starts here.', 'Add your introduction, or ask Robbie to write it.');
   hero.eyebrow = id === 'letter' ? '' : 'R/E PRO PHOTOS';
   const signature = block('signature', 'The R/E Pro Photos team', 'Have a question? Reply to this email and we’ll help.');

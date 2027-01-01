@@ -28,6 +28,7 @@ import { useEmailDraftSync } from './useEmailDraftSync';
 import { useEmailWorkspaceMedia } from './useEmailWorkspaceMedia';
 import { flattenEmailSections, freshEmailSection, mapEmailSections } from './emailWorkspaceTree';
 import { emailPreset } from './emailWorkspacePresets';
+import { supportsHandwriting } from './emailHandwriting';
 import { htmlEmailMediaIds, pendingHtmlMedia, readyHtmlMedia } from './emailWorkspaceHtmlMedia';
 import './emailWorkspace.css';
 
@@ -111,6 +112,12 @@ export function EmailTemplateWorkspace({ template: initialTemplate, open, onClos
   const askingForDetails = !busy && !suggestedArtwork.running && Boolean(assistantContext?.needs_input?.length);
   const deliveryBlocked = Boolean(mediaTransfers || media.running || suggestedArtwork.running);
   const document = visible.editor_document_json;
+  const offerHandwriting = document.format === 'html'
+    ? scope === 'email' && /<\/head>/i.test(visible.body_html ?? '')
+      && /<(?:td|div|section|main)\b[^>]*\sdata-email-content\s*=\s*["']true["']/i.test(visible.body_html ?? '')
+    : document.format === 'sections' && scope !== 'subject'
+      && (scope === 'email' || flattenEmailSections(document.sections).some(item => item.id === selected
+        && (item.type === 'columns' || (supportsHandwriting(item.type) && (item.type !== 'image' || item.caption?.trim())))));
   const connected = Boolean(template?.editable_content_blocks?.length);
   const source = useQuery({
     queryKey: ['workspace-html-source', template?.id, visible],
@@ -329,7 +336,18 @@ export function EmailTemplateWorkspace({ template: initialTemplate, open, onClos
             motion={animateHeader ? 'loop' : askingForDetails ? 'once' : 'off'} paused={!assistantVisible} /></span>
           <div><h2>Robbie</h2><p>Draft and refine your email</p></div>
         </div>
-        <div className="ews-conversation" aria-live="polite"><div className="ews-welcome"><h3>How can I help?</h3><p>Start fresh, open a template, or select a section. Tell me what you need and we’ll shape it together.</p>{['Write a helpful email with photographer preparation tips', 'Create a client update using the details I provide', 'Make this email shorter and warmer'].map(text => <button key={text} disabled={disabled} onClick={() => { setInstruction(text); promptRef.current?.focus(); }}>{text}<span>↗</span></button>)}</div>
+        <div className="ews-conversation" aria-live="polite"><div className="ews-welcome"><h3>How can I help?</h3><p>Start fresh, open a template, or select a section. Tell me what you need and we’ll shape it together.</p>
+          {offerHandwriting && <fieldset className="ews-writing-prompts" disabled={disabled}>
+            <legend>Handwriting</legend>
+            {(['natural', 'cursive'] as const).map(style => {
+              const prompt = `Use ${style} handwriting`;
+              return <button type="button" key={style} aria-label={prompt} data-ews-writing={style}
+                onClick={() => { setInstruction(prompt); promptRef.current?.focus(); }}>
+                {style === 'natural' ? 'Natural' : 'Cursive'}
+              </button>;
+            })}
+          </fieldset>}
+          {['Write a helpful email with photographer preparation tips', 'Create a client update using the details I provide', 'Make this email shorter and warmer'].map(text => <button key={text} disabled={disabled} onClick={() => { setInstruction(text); promptRef.current?.focus(); }}>{text}<span>↗</span></button>)}</div>
           {chat.map((message, index) => (
             <div key={index} className={'ews-chat ews-chat-'+message.role}>
               {message.role === 'assistant' && <strong><ReproAiIcon size={16} className="inline-block align-middle" motion="off" /> Robbie</strong>}

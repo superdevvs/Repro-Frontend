@@ -36,12 +36,17 @@ function SortableSection({ section, props, index }: { section: EmailTemplateSect
 export function EmailWorkspaceCanvas(props: Props) {
   const { draft, template, selected, disabled, onSelect, onAdd } = props;
   const sections = draft.editor_document_json.sections;
+  const letter = draft.editor_document_json.format === 'sections' && draft.editor_document_json.letter_audience;
   const blocks = template?.editable_content_blocks ?? [];
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   return <>
     <article className="ews-paper" aria-label="Email canvas" onPaste={event => { const file = [...event.clipboardData.items].find(item => item.kind === 'file')?.getAsFile(); if (file && props.onUpload && !disabled) { event.preventDefault(); props.onUpload(file, selected ?? undefined); } }}>
       <header className="ews-content-heading"><strong>Email content</strong><span>Select a section to edit</span></header>
-      <div className="ews-email-content">
+      {letter && <div className="ews-letter-brand">
+        <img src="/images/repro-email-logo-grey.png" alt="R/E Pro Photos" width={126} height={38} />
+        <span>Elevating your status quo!</span>
+      </div>}
+      <div className="ews-email-content" data-ews-letter={letter || undefined}>
         {draft.editor_document_json.format === 'sections' ? <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => { if (over && over.id !== active.id) props.onReorder?.(String(active.id), String(over.id)); }}><SortableContext items={sections.map(item => item.id)} strategy={verticalListSortingStrategy}>{sections.map((section, index) => <SortableSection key={section.id} section={section} props={props} index={index}/>)}</SortableContext></DndContext> : blocks.length ? <>
           <p className="ews-connected-note"><LockKeyhole size={14}/>Live details and conditional sections stay connected.</p>
           {blocks.map(block => <button key={block.key} disabled={disabled} className="ews-editable-section" data-selected={selected === block.key} onClick={() => onSelect(block.key)} aria-label={`Edit ${block.label}`}><span className="ews-section-tag">{block.label}</span><div className="ews-rich-copy" dangerouslySetInnerHTML={{ __html: safeEditorHtml(draft.content_blocks_json?.[block.key]?.body_html ?? block.body_html) }}/></button>)}

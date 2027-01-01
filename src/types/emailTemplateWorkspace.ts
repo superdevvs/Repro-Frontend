@@ -1,5 +1,7 @@
 import type { MessageTemplate } from './messaging';
 
+export type EmailHandwriting = 'natural' | 'cursive';
+
 export interface EmailTemplateSection {
   id: string;
   type: 'text' | 'tips' | 'notice' | 'image' | 'button' | 'divider' | 'hero' | 'feature' | 'steps' | 'details' | 'columns' | 'video' | 'quote' | 'spacer' | 'signature' | 'faq' | 'offer';
@@ -10,7 +12,7 @@ export interface EmailTemplateSection {
   duration?: string;
   caption?: string;
   image_link?: string;
-  styles?: { color?: string; background?: string; font_size?: number; padding?: number; radius?: number; fit?: 'contain' | 'cover'; aspect?: 'auto' | '1:1' | '3:2' | '16:9' | '12:5'; focal_x?: number; focal_y?: number };
+  styles?: { handwriting?: EmailHandwriting; color?: string; background?: string; font_size?: number; padding?: number; radius?: number; fit?: 'contain' | 'cover'; aspect?: 'auto' | '1:1' | '3:2' | '16:9' | '12:5'; focal_x?: number; focal_y?: number };
   heading: string;
   body: string;
   image_url: string;
@@ -30,6 +32,7 @@ export interface EmailTemplateSection {
 export interface EmailEditorDocument {
   version: 1 | 2;
   format: 'sections' | 'html' | 'legacy';
+  letter_audience?: 'clients' | 'photographers' | 'sales-reps';
   preheader: string;
   sections: EmailTemplateSection[];
 }

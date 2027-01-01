@@ -12,6 +12,7 @@ import { emailSectionTypes } from './emailWorkspacePresets';
 import { saveEmailSection } from '@/services/emailWorkspaceV2';
 import { toast } from '@/lib/sonner-toast';
 import { plainText } from './emailWorkspaceModel';
+import { defaultWritingSize, supportsHandwriting, writingStyles } from './emailHandwriting';
 
 const RichText = lazy(() => import('./EmailRichText').then(module => ({ default: module.EmailRichText })));
 
@@ -47,8 +48,18 @@ export function EmailWorkspaceInspector({ selected, draft, template, disabled, o
         <label>Section layout<select value={section.type} onChange={event => {
           const type = event.target.value as EmailTemplateSection['type'];
           updateSection({ type, columns: type === 'columns' ? section.columns ?? [[{ id: crypto.randomUUID(), type: 'text', heading: 'First card', body: '', image_url: '', alt: '', url: '', alignment: 'left', spacing: 24 }], [{ id: crypto.randomUUID(), type: 'text', heading: 'Second card', body: '', image_url: '', alt: '', url: '', alignment: 'left', spacing: 24 }]] : undefined, layout: type === 'feature' ? 'image-left' : 'stacked', tone: ['notice', 'steps', 'details'].includes(type) ? 'soft' : 'plain',
+            ...(!supportsHandwriting(type) && section.styles?.handwriting ? { styles: writingStyles(section, '') } : {}),
             ...(type === 'feature' && !section.image_url ? { image_url: window.location.origin+'/images/email-atelier/v6/editing.png' } : {}) });
         }}>{Object.entries(v2 ? Object.fromEntries(Object.entries(emailSectionTypes).filter(([type]) => type !== 'columns' || draft.editor_document_json.sections.some(item => item.id === selected))) : { text: 'Body text', hero: 'Headline + hero', feature: 'Image + text', tips: 'Bullet list', steps: 'Numbered steps', details: 'Details card', notice: 'Callout', image: 'Image', button: 'Button', divider: 'Divider' }).map(([type, label]) => <option key={type} value={type}>{label}</option>)}</select></label>
+        {supportsHandwriting(section.type) && (section.type !== 'image' || v2 || section.caption) && (
+          <label>Writing style
+            <select value={section.styles?.handwriting ?? ''} onChange={event => updateSection({ styles: writingStyles(section, event.target.value) })}>
+              <option value="">Standard</option>
+              <option value="natural">Natural handwriting</option>
+              <option value="cursive">Cursive handwriting</option>
+            </select>
+          </label>
+        )}
         {!['image', 'button', 'divider', 'columns', 'spacer'].includes(section.type) && <label>Eyebrow / label<Input value={section.eyebrow ?? ''} placeholder="FOR YOUR NEXT SHOOT" onChange={event => updateSection({ eyebrow: event.target.value })}/></label>}
         {!['image', 'divider'].includes(section.type) && <label>Heading<Input value={section.heading} onChange={event => updateSection({ heading: event.target.value })}/></label>}
         {['text', 'tips', 'notice', 'hero', 'feature', 'steps', 'details', 'quote', 'signature', 'offer', 'faq'].includes(section.type) && (v2 && richInInspector && ['text','hero','feature','notice','quote','offer','signature','faq'].includes(section.type) ? <Suspense fallback={<p>Loading text editor…</p>}><RichText section={section} disabled={disabled} onChange={updateSection}/></Suspense> : <EmailSectionTextField label={section.type === 'tips' ? 'Tips · one per line' : section.type === 'steps' ? 'Steps · one per line' : section.type === 'details' ? 'Details · Label | Value per line' : 'Message'} value={section.body} onChange={body => updateSection({ body, rich_text: undefined })}/>)}
@@ -63,7 +74,7 @@ export function EmailWorkspaceInspector({ selected, draft, template, disabled, o
         {section.type === 'button' && <label>Button link<Input value={section.url} placeholder="https://… or {{portal_url}}" onChange={event => updateSection({ url: event.target.value })}/></label>}
         <label>Alignment<select value={section.alignment} onChange={event => updateSection({ alignment: event.target.value as EmailTemplateSection['alignment'] })}><option>left</option><option>center</option><option>right</option></select></label>
         <label>Space below<select value={section.spacing} onChange={event => updateSection({ spacing: Number(event.target.value) })}>{[8, 16, 24, 32, 40, 48].map(value => <option key={value} value={value}>{value}px</option>)}</select></label>
-        {v2 && <details><summary>Design settings</summary>{([['font_size','Text size',12,48],['padding','Padding',0,48],['radius','Rounded corners',0,24]] as const).map(([key,label,min,max]) => <label key={key}>{label}<input type="number" min={min} max={max} value={section.styles?.[key] ?? (key === 'font_size' ? 16 : 0)} onChange={event => updateSection({ styles: { ...section.styles, [key]: Math.max(min, Math.min(max, Number(event.target.value))) } })}/></label>)}<label>Section color<input type="color" value={section.styles?.background ?? '#ffffff'} onChange={event => updateSection({ styles: { ...section.styles, background: event.target.value } })}/></label><label>Text color<input type="color" value={section.styles?.color ?? '#09223c'} onChange={event => updateSection({ styles: { ...section.styles, color: event.target.value } })}/></label><Button variant="ghost" onClick={() => updateSection({ styles: undefined })}>Reset design</Button></details>}
+        {v2 && <details><summary>Design settings</summary>{([['font_size','Text size',12,48],['padding','Padding',0,48],['radius','Rounded corners',0,24]] as const).map(([key,label,min,max]) => <label key={key}>{label}<input type="number" min={min} max={max} value={section.styles?.[key] ?? (key === 'font_size' ? defaultWritingSize(section) : 0)} onChange={event => updateSection({ styles: { ...section.styles, [key]: Math.max(min, Math.min(max, Number(event.target.value))) } })}/></label>)}<label>Section color<input type="color" value={section.styles?.background ?? '#ffffff'} onChange={event => updateSection({ styles: { ...section.styles, background: event.target.value } })}/></label><label>Text color<input type="color" value={section.styles?.color ?? '#09223c'} onChange={event => updateSection({ styles: { ...section.styles, color: event.target.value } })}/></label><Button variant="ghost" onClick={() => updateSection({ styles: undefined })}>Reset design</Button></details>}
         {v2 && <Button variant="outline" onClick={onCopy}>Copy section</Button>}
         {v2 && <Button variant="outline" onClick={async () => { try { await saveEmailSection(section.heading || emailSectionTypes[section.type], section); toast.success('Reusable section saved'); } catch { toast.error('Could not save this section.'); } }}>Save reusable section</Button>}
         <div className="ews-section-actions">{([['up', ArrowUp, 'Move section up'], ['down', ArrowDown, 'Move section down'], ['duplicate', Copy, 'Duplicate section'], ['delete', Trash2, 'Delete section']] as const).map(([action, Icon, label]) => <Button key={action} variant="outline" size="icon" aria-label={label} onClick={() => onSectionAction(action)}><Icon size={15}/></Button>)}</div>

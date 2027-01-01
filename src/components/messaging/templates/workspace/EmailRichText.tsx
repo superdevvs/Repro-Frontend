@@ -6,6 +6,7 @@ import TextAlign from '@tiptap/extension-text-align';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
 import { Button } from '@/components/ui/button';
 import type { EmailTemplateSection } from '@/types/emailTemplateWorkspace';
+import { writingVariables } from './emailHandwriting';
 
 export function EmailRichText({ section, disabled, onChange }: { section: EmailTemplateSection; disabled: boolean; onChange: (patch: Partial<EmailTemplateSection>) => void }) {
   const onChangeRef = useRef(onChange); onChangeRef.current = onChange;
@@ -45,6 +46,8 @@ export function EmailRichText({ section, disabled, onChange }: { section: EmailT
       <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => { setLink(editor.getAttributes('link').href ?? 'https://'); setLinkOpen(!linkOpen); }}>Link</Button>
     </div>
     {linkOpen && <div className="ews-link-editor"><input aria-label="Text link URL" value={link} onChange={event => setLink(event.target.value)} placeholder="https://…"/><Button size="sm" disabled={!/^(https?:\/\/|mailto:|tel:|\{\{)/i.test(link)} onClick={() => { editor.chain().focus().extendMarkRange('link').setLink({ href: link }).run(); setLinkOpen(false); }}>Apply link</Button><Button size="sm" variant="ghost" onClick={() => { editor.chain().focus().unsetLink().run(); setLinkOpen(false); }}>Remove link</Button></div>}
-    <EditorContent editor={editor}/>
+    <EditorContent editor={editor} data-ews-writing={section.styles?.handwriting}
+      data-ews-signature={section.styles?.handwriting && section.type === 'signature' ? true : undefined}
+      style={writingVariables(section)} />
   </div>;
 }

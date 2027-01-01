@@ -324,3 +324,105 @@
 .ews-column-row h2, .ews-column-row .ews-inline-heading { font-size:20px; }
 .ews-column-row[data-columns="3"] h2, .ews-column-row[data-columns="3"] .ews-inline-heading { font-size:18px; }
 .ews-column-row[data-columns="3"] .ews-section-paragraphs p { font-size:14px; }
+
+/* Match the fonts served in the delivered letter. Only copy gets the pen treatment. */
+@font-face {
+  font-family: 'Caveat';
+  src: url('/api/email-fonts/caveat') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Dancing Script';
+  src: url('/api/email-fonts/dancing-script') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+[data-ews-writing=natural] {
+  --ews-pen: 'Caveat', 'Segoe Print', 'Bradley Hand', 'Chalkboard SE', Georgia, serif;
+  --ews-pen-weight: 465;
+  --ews-pen-size: 27px;
+  --ews-pen-height: 35px;
+}
+[data-ews-writing=cursive] {
+  --ews-pen: 'Dancing Script', 'Segoe Print', 'Bradley Hand', 'Chalkboard SE', Georgia, serif;
+  --ews-pen-weight: 510;
+  --ews-pen-size: 25px;
+  --ews-pen-height: 36px;
+}
+.ews-writing-prompts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+.ews-writing-prompts legend { margin-bottom:6px; color:var(--ews-muted); font-size:12px; }
+.ews-writing-prompts button { min-height:44px; border:1px solid var(--ews-line); border-radius:8px; font:530 23px/1.3 var(--ews-pen); }
+.ews-writing-prompts button:hover { background:hsl(var(--accent)); }
+.ews-letter-brand { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:32px 48px; background:#fff; color:#5d6e84; font:600 12px/16px Inter,Arial,Helvetica,sans-serif; }
+.ews-letter-brand img { width:126px; height:38px; }
+.ews-email-content[data-ews-letter] { background:#fffdf8; }
+.dark .ews-email-content[data-ews-letter] { background:#11243a; }
+.ews-email-content[data-ews-letter] .ews-section-signature { border-top:0; padding-top:0; }
+.ews-email-content[data-ews-letter] .ews-email-button { background:#0c2b4e; color:#fff; font:700 16px/20px Arial,Helvetica,sans-serif; }
+[data-ews-writing] {
+  --ews-ink-body: #153963;
+  --ews-ink-title: #0b386f;
+  --ews-ink-date: #98602d;
+  --ews-ink-job: #52647c;
+}
+.dark [data-ews-writing], .ews-section-offer[data-ews-writing], .ews-section-offer [data-ews-writing] {
+  --ews-ink-body: #e0ecfa;
+  --ews-ink-title: #f1f7ff;
+  --ews-ink-date: #fac681;
+  --ews-ink-job: #bdd0e8;
+}
+[data-ews-writing] :is(.ews-section-paragraphs p, .ews-rich-editor, .ews-rich-editor p, .ews-rich-view p, ul li, .ews-numbered-steps li > div, .ews-detail-rows dd),
+.ews-editable-section [data-ews-writing] > p,
+.ews-column-row [data-ews-writing] .ews-section-paragraphs p {
+  font:var(--ews-pen-weight) var(--ews-letter-size, var(--ews-pen-size))/var(--ews-letter-leading, var(--ews-pen-height)) var(--ews-pen);
+  color:var(--ews-letter-color, var(--ews-ink-body));
+}
+.ews-editable-section [data-ews-writing] :is(h1, h2, h3, h4, .ews-inline-heading),
+.ews-inspector [data-ews-writing] .ews-rich-editor :is(h2,h3,h4) {
+  font:560 36px/46px var(--ews-pen);
+  color:var(--ews-letter-color, var(--ews-ink-title));
+  letter-spacing:normal;
+}
+[data-ews-writing] .ews-inline-heading { field-sizing:content; overflow:auto; min-height:1lh; }
+.ews-section-quote[data-ews-writing] > :is(h2, .ews-inline-heading) { margin:16px 0 0; }
+.ews-letter-greeting { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:8px; margin-bottom:11px; }
+.ews-letter-greeting :is(h2, .ews-inline-heading) { margin:0; }
+.ews-letter-date { text-align:right; font:455 23px/32px var(--ews-pen); color:var(--ews-letter-color, var(--ews-ink-date)); }
+.ews-editable-section [data-ews-signature] > :is(h2, .ews-inline-heading) {
+  font:575 49px/63px var(--ews-pen);
+  letter-spacing:-1px;
+  margin-bottom:0;
+}
+[data-ews-signature][data-ews-writing] :is(.ews-section-paragraphs p, .ews-rich-editor, .ews-rich-editor p, .ews-rich-view p, ul li) {
+  font:400 var(--ews-letter-size, 13px)/var(--ews-letter-leading, 20px) Arial, Helvetica, sans-serif;
+  color:var(--ews-letter-color, var(--ews-ink-job));
+  margin:0;
+}
+.ews-image-caption[data-ews-writing] {
+  display:block;
+  margin-top:6px;
+  font:500 var(--ews-letter-size, 23px)/var(--ews-letter-leading, 30px) var(--ews-pen);
+  color:var(--ews-letter-color, var(--ews-ink-title));
+}
+@container (max-width:650px) {
+  .ews-letter-greeting { grid-template-columns:minmax(0, 1fr); gap:4px; }
+  .ews-letter-date { grid-row:1; }
+}
+@container (max-width:480px) {
+  .ews-letter-brand { padding:20px 24px; }
+  .ews-letter-brand span { display:none; }
+  [data-ews-writing=natural] { --ews-pen-size:24px; --ews-pen-height:31px; }
+  [data-ews-writing=cursive] { --ews-pen-size:22px; --ews-pen-height:31px; }
+  .ews-editable-section [data-ews-writing] :is(h1, h2, h3, h4, .ews-inline-heading) { font-size:31px; line-height:40px; }
+  .ews-editable-section [data-ews-writing] .ews-letter-greeting :is(h2,.ews-inline-heading) { font-size:clamp(20px,7cqw,31px); }
+  .ews-editable-section [data-ews-signature] > :is(h2, .ews-inline-heading) { font-size:43px; line-height:57px; }
+  .ews-letter-date { font-size:19px; line-height:27px; }
+  .ews-image-caption[data-ews-writing] { font-size:var(--ews-letter-size, 20px); line-height:var(--ews-letter-leading, 27px); }
+}
+@media (max-width:767px) {
+  /* Show the font sample above the dashboard's 16px mobile control minimum. */
+  .ews-writing-prompts button { font-size:22px!important; }
+}
