@@ -11,17 +11,18 @@ import { ErrorNote } from '../../ui/primitives';
 import { TEMPLATE_KIND } from './templateKind';
 
 type AudienceList = { id: number; name: string; group: string };
-export type CampaignDraft = { name: string; list?: AudienceList; ownerId: number; templateId: number };
+export type CampaignDraft = { name: string; list?: AudienceList; clientAccounts?: boolean; ownerId: number; templateId: number };
 type Props = {
   kind: 'campaign' | 'template';
   onClose: () => void;
   list?: AudienceList;
   initialName?: string;
   initialTemplateId?: number;
+  initialClientAccounts?: boolean;
 };
 type Created = { campaign: { id: number } } | { template: { id: number } };
 
-export function CreateDialog({ kind, onClose, list, initialName = '', initialTemplateId }: Props) {
+export function CreateDialog({ kind, onClose, list, initialName = '', initialTemplateId, initialClientAccounts = false }: Props) {
   const navigate = useNavigate();
   const { data: meta } = useCrmMeta();
   const [campaignName, setCampaignName] = useState(initialName);
@@ -29,16 +30,23 @@ export function CreateDialog({ kind, onClose, list, initialName = '', initialTem
   const [templateKind, setTemplateKind] = useState('one_off');
   const [templateId, setTemplateId] = useState(String(initialTemplateId ?? ''));
   const [newTemplate, setNewTemplate] = useState(false);
+  const [clientAccounts, setClientAccounts] = useState(initialClientAccounts);
   const campaign = kind === 'campaign' && !newTemplate;
   const name = (campaign ? campaignName : templateName).trim();
   const templates = useCrmQuery<{ data: EmailTemplate[] }>(
     ['crm', 'templates', 'campaign-approved'], '/templates', { kind: 'campaign', approved_only: 1 }, campaign,
   );
   const options = (templates.data?.data ?? []).map((t) => ({ value: String(t.id), label: t.name }));
+  const clients = useCrmQuery<{ total: number; reachable: number; no_consent: number }>(
+    ['crm', 'campaigns', 'client-audience'], '/campaigns/client-audience', undefined,
+    Boolean(campaign && clientAccounts && !list && meta?.can.select_client_accounts),
+  );
   const selected = options.some((t) => t.value === templateId);
-  const allowed = campaign ? meta?.can.create_campaigns && selected && !templates.error : meta?.can.approve_templates;
+  const allowed = campaign ? meta?.can.create_campaigns && selected && !templates.error
+    && (!clientAccounts || (meta.can.select_client_accounts && !list)) : meta?.can.approve_templates;
+  const audience = list ? { list_id: list.id, list_group: list.group || null } : clientAccounts ? { account_group: 'client' } : undefined;
   const create = useCrmMutation<void, Created>(() => campaign
-    ? crmApi.post<Created>('/campaigns', { name, template_id: Number(templateId), ...(list && { audience: { list_id: list.id, list_group: list.group || null } }) })
+    ? crmApi.post<Created>('/campaigns', { name, template_id: Number(templateId), ...(audience && { audience }) })
     : crmApi.post<Created>('/templates', { name, kind: newTemplate ? 'campaign' : templateKind, subject: name, body_html: '<p>Hi {{first_name}},</p><p></p>' }));
 
   function openEditor(result: Created) {
@@ -49,7 +57,7 @@ export function CreateDialog({ kind, onClose, list, initialName = '', initialTem
     }
     const templateId = result.template.id;
     const campaignDraft: CampaignDraft | undefined = newTemplate && meta
-      ? { ownerId: meta.me.id, templateId, name: campaignName, list } : undefined;
+      ? { ownerId: meta.me.id, templateId, name: campaignName, list, clientAccounts } : undefined;
     navigate(`/crm/email/templates/${templateId}`, { state: { campaignDraft } });
   }
 
@@ -62,7 +70,7 @@ export function CreateDialog({ kind, onClose, list, initialName = '', initialTem
             {newTemplate ? 'Write your email in the editor and submit it for review. Once approved, you can continue your campaign here.'
               : !campaign ? 'Write it, then submit it for review. Only approved versions can be sent.'
               : list ? `Start with an approved template for ${list.name} · ${list.group || 'all active contacts'}. Review recipients before sending.`
-              : 'Start from an approved campaign template, then choose who receives it.'}
+              : 'Choose an approved template and review recipients before sending.'}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
@@ -71,6 +79,21 @@ export function CreateDialog({ kind, onClose, list, initialName = '', initialTem
               onChange={(e) => (campaign ? setCampaignName : setTemplateName)(e.target.value)} autoFocus />
           )}</Field>
           {campaign && <>
+            {!list && meta?.can.select_client_accounts && (
+              <Field label="Audience" hint={clientAccounts ? 'Only active clients with a matching CRM email and recorded marketing consent can receive this campaign.' : 'You can narrow the audience in the next step.'}>
+                {(id, hint) => <Select id={id} aria-describedby={hint} value={clientAccounts ? 'client' : 'contacts'}
+                  onChange={(e) => setClientAccounts(e.target.value === 'client')}
+                  options={[{ value: 'contacts', label: 'CRM contacts' }, { value: 'client', label: 'Clients · Account group' }]} />}
+              </Field>
+            )}
+            {clientAccounts && meta && !meta.can.select_client_accounts && <p role="alert" className="text-sm">You no longer have access to the Clients account group.</p>}
+            {clientAccounts && meta?.can.select_client_accounts && (clients.error ? <ErrorNote error={clients.error} onRetry={() => clients.refetch()} />
+              : <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm tabular-nums">
+                {clients.data ? <>
+                  <strong>{clients.data.reachable.toLocaleString()} eligible</strong> of {clients.data.total.toLocaleString()} matching clients
+                  {clients.data.no_consent > 0 && <span className="block text-xs text-muted-foreground">{clients.data.no_consent.toLocaleString()} without marketing consent</span>}
+                </> : 'Checking eligible clients…'}
+              </p>)}
             {templates.error ? <ErrorNote error={templates.error} /> : options.length > 0 ? (
               <Field label="Template" required>{(id) => <Select id={id} value={selected ? templateId : ''} onChange={(e) => setTemplateId(e.target.value)} placeholder="Choose…" options={options} />}</Field>
             ) : <p className="text-sm text-muted-foreground">{templates.isLoading ? 'Loading templates…' : 'No approved campaign templates yet.'}</p>}

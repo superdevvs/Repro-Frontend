@@ -47,7 +47,9 @@ export function EmailComposeDesk({ scheduleDialog, ...props }: EmailComposeViewP
               </div>
             )}
             {canSendExternal && (
-              <div className="border-b border-border/70">
+              <div className="max-h-[35vh] shrink-0 overflow-y-auto border-b border-border/70">
+                {props.accountGroups}
+                {!props.audience && <>
                 <div className="flex items-center gap-3 px-4 py-2">
                   <span className="w-14 text-sm text-muted-foreground">To</span>
                   {renderRecipientField('to', 'To', '')}
@@ -67,6 +69,7 @@ export function EmailComposeDesk({ scheduleDialog, ...props }: EmailComposeViewP
                     {renderRecipientField('bcc', 'Bcc', '')}
                   </div>
                 )}
+                </>}
               </div>
             )}
             <div className="border-b border-border/70 px-4">
@@ -131,14 +134,14 @@ export function EmailComposeDesk({ scheduleDialog, ...props }: EmailComposeViewP
                 <Trash2 className="mr-2 h-4 w-4" />
                 Discard
               </Button>
-              <Button type="button" className="ml-auto rounded-full" aria-label={currentMode.sendLabel} onClick={handleSendNow} disabled={sendMutation.isPending || scheduleMutation.isPending || isMissingRequiredShootContext}>
+              <Button type="button" className="ml-auto rounded-full" aria-label={props.audience ? 'Review group email' : currentMode.sendLabel} onClick={handleSendNow} disabled={sendMutation.isPending || scheduleMutation.isPending || isMissingRequiredShootContext}>
                 <Send className="mr-2 h-4 w-4" />
-                {sendMutation.isPending ? 'Sending' : 'Send'}
+                {sendMutation.isPending ? 'Sending' : props.audience ? 'Review' : 'Send'}
               </Button>
             </div>
           </div>
           <aside className="min-h-0 space-y-5 overflow-y-auto px-4 py-4">
-            {canSendExternal && (
+            {canSendExternal && !props.audience && (
               <div className="flex items-center justify-between">
                 <h3 className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Priority</h3>
                 <div className="inline-flex rounded-full border border-border/70 p-1">
@@ -162,7 +165,7 @@ export function EmailComposeDesk({ scheduleDialog, ...props }: EmailComposeViewP
                 {templatePreviewData?.missing_variables?.length ? <p className="text-xs text-amber-600">{templatePreviewData.missing_variables.length} variables still empty</p> : null}
               </div>
             )}
-            {canSendExternal && (
+            {canSendExternal && !props.audience && (
               <ComposeVariables
                 suggestions={templateSuggestions}
                 variables={parsedVariables}
@@ -179,7 +182,7 @@ export function EmailComposeDesk({ scheduleDialog, ...props }: EmailComposeViewP
                 }}
               />
             )}
-            {canSendExternal && (
+            {canSendExternal && !props.audience && (
               <div className="space-y-2">
                 <h3 className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Sender channel</h3>
                 <Select value={form.channel_id} onValueChange={(value) => setFormValue('channel_id', value)}>
@@ -194,20 +197,20 @@ export function EmailComposeDesk({ scheduleDialog, ...props }: EmailComposeViewP
                 <Input id="compose-reply-to" value={form.reply_to} onChange={(event) => setFormValue('reply_to', event.target.value)} placeholder="reply@company.com" />
               </div>
             )}
-            {canSendExternal && (
+            {canSendExternal && !props.audience && (
               <div className="grid grid-cols-3 gap-2">
                 <Field label="Shoot ID" id="compose-shoot-id" value={form.related_shoot_id} onChange={(value) => setFormValue('related_shoot_id', value)} />
                 <Field label="Account ID" id="compose-account-id" value={form.related_account_id} onChange={(value) => setFormValue('related_account_id', value)} />
                 <Field label="Invoice ID" id="compose-invoice-id" value={form.related_invoice_id} onChange={(value) => setFormValue('related_invoice_id', value)} />
               </div>
             )}
-            <ComposeFiles
+            {!props.audience && <ComposeFiles
               attachments={attachments}
               draftAttachments={draftAttachments}
               onAdd={() => fileInputRef.current?.click()}
               onRemove={(file) => setAttachments((prev) => prev.filter((item) => item !== file))}
               onRemoveDraft={(file) => setDraftAttachments((prev) => prev.filter((item) => item !== file))}
-            />
+            />}
             <div className="space-y-2">
               <h3 className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Send summary</h3>
               <div className="grid grid-cols-4 gap-2">

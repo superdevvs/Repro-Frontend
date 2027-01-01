@@ -398,6 +398,31 @@ export const getEmailComposeRecipients = async (params?: {
   return Array.isArray(response.data) ? response.data : [];
 };
 
+export type StaffEmailRole = 'photographer' | 'salesRep';
+export interface EmailAccountGroups {
+  groups: { role: StaffEmailRole; eligible: number; excluded: number }[];
+  fingerprint: string;
+}
+
+export async function getEmailAccountGroups() {
+  return (await apiClient.get<EmailAccountGroups>('/messaging/email/account-groups')).data;
+}
+
+export async function scheduleAccountGroupEmail(data: {
+  roles: StaffEmailRole[];
+  fingerprint: string;
+  subject: string;
+  body_html: string;
+  body_text?: string;
+  template_id?: number;
+  scheduled_at?: string;
+  request_id: string;
+}) {
+  return (await apiClient.post<{ scheduled: number; scheduled_at: string }>(
+    '/messaging/email/account-groups/schedule', data,
+  )).data;
+}
+
 export const getEmailThreads = async (params?: {
   per_page?: number;
   page?: number;

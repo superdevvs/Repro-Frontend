@@ -1,3 +1,5 @@
+import type { StaffEmailRole } from '@/services/messaging';
+import { buildShootScheduleTimestamp } from '@/utils/shootScheduleSubmission';
 import type {
   EmailComposeRecipient,
   Message,
@@ -57,7 +59,36 @@ export type ComposeDraft = {
   priority: Priority;
   previewMode: boolean;
   attachments: DraftAttachmentPlaceholder[];
+  audience?: StaffAudience;
 };
+
+export type StaffAudience = {
+  roles: StaffEmailRole[];
+  eligible: number;
+  excluded: number;
+  fingerprint: string;
+  requestId: string;
+};
+
+export const staffEmailLabels: Record<StaffEmailRole, string> = {
+  photographer: 'Photographers',
+  salesRep: 'Sales reps',
+};
+
+const emailZone = 'America/New_York';
+export const easternToday = (now = new Date()) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: emailZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+
+export function emailScheduleUtc(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  const [date, time] = value.split('T');
+  try {
+    return buildShootScheduleTimestamp(date, time, emailZone);
+  } catch {
+    // Missing and repeated hours on daylight saving transitions are both ambiguous to a sender.
+    return null;
+  }
+}
 
 export const EMPTY_RECIPIENTS: ComposeRecipients = { to: [], cc: [], bcc: [] };
 export const EMPTY_INPUTS: RecipientInputs = { to: '', cc: '', bcc: '' };

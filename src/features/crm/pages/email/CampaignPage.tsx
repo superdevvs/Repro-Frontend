@@ -12,7 +12,7 @@ import { Card, Chip, CrmPage, ErrorNote, Loading, Note } from '../../ui/primitiv
 import { EmailFrame, RichText } from '../../components/RichText';
 import { CAMPAIGN_STATUS } from './campaignStatus';
 
-interface Audience { list_id?: number; list_name?: string; list_group?: string | null; segment?: string | null; client_type?: string | null; stage?: string | null; market_state?: string | null; rep_id?: number | null }
+interface Audience { account_group?: 'client'; list_id?: number; list_name?: string; list_group?: string | null; segment?: string | null; client_type?: string | null; stage?: string | null; market_state?: string | null; rep_id?: number | null }
 interface Campaign {
   id: number; name: string; status: string; owner: Person | null; subject: string; audience: Audience; submitted_at: string | null; scheduled_at: string | null;
   delivery_summary?: { sent: number; skipped: number; unconfirmed: number };
@@ -119,7 +119,7 @@ export default function CampaignPage() {
         <Card title="Send">
           {dirty && <Note tone="warn" className="mb-3">Save your changes and send this version through review before scheduling delivery.</Note>}
           <div className="flex flex-wrap items-end gap-3">
-            <Field label="When" hint="Leave empty to send now.">{(fid, d) => <TextInput id={fid} aria-describedby={d} type="datetime-local" min={toLocalInput(new Date())} value={at} onChange={(e) => setAt(e.target.value)} />}</Field>
+            <Field label="When" hint={`${Intl.DateTimeFormat().resolvedOptions().timeZone} · Leave empty to send now.`}>{(fid, d) => <TextInput id={fid} aria-describedby={d} type="datetime-local" min={toLocalInput(new Date())} value={at} onChange={(e) => setAt(e.target.value)} />}</Field>
             <Button size="sm" className="h-8" disabled={dirty || save.isPending || action.isPending || !c.audience_summary.reachable} onClick={() => action.mutate({ name: 'schedule', body: { at: at ? new Date(at).toISOString() : null } })}><CalendarClock className="mr-1.5 h-3.5 w-3.5" />{at ? 'Schedule' : 'Send now'} to {c.audience_summary.reachable}</Button>
           </div>
         </Card>
@@ -128,6 +128,7 @@ export default function CampaignPage() {
       <div className="grid min-w-0 gap-5 xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3">
           <Card title={<h2 className="flex items-center gap-2 text-[13px] font-semibold"><Users className="h-4 w-4 text-muted-foreground" />Audience</h2>}>
+            {audience.account_group === 'client' && <p className="mb-3 text-sm"><strong>Clients · Account group</strong><br />Only matching clients from this draft can receive it. We recheck account status and marketing consent before sending.</p>}
             {audience.list_id && <p className="mb-3 text-sm"><strong>{audience.list_name}</strong> · {audience.list_group || 'All active contacts'}<br />New list members are excluded from this draft. Removed members are skipped.</p>}
             <div className="grid grid-cols-2 gap-3">
               <Field label="Segment">{(fid) => <Select id={fid} disabled={!editable} value={audience.segment ?? ''} onChange={setAud('segment')} placeholder="All" options={(meta?.segments ?? []).map((s) => ({ value: s.key, label: s.label }))} />}</Field>

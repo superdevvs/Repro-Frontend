@@ -69,7 +69,9 @@ export function EmailComposeMobile({ scheduleDialog, ...props }: EmailComposeVie
           )}
 
           {canSendExternal && (
-            <div className="border-b border-border/70">
+            <div className="max-h-[35dvh] shrink-0 overflow-y-auto border-b border-border/70">
+              {props.accountGroups}
+              {!props.audience && <>
               <div className="grid grid-cols-[3.25rem_minmax(0,1fr)] items-center gap-x-2 px-4 py-2">
                 <span className="text-sm text-muted-foreground">To</span>
                 {renderRecipientField('to', 'To', '')}
@@ -90,6 +92,7 @@ export function EmailComposeMobile({ scheduleDialog, ...props }: EmailComposeVie
                   {renderRecipientField('bcc', 'Bcc', '')}
                 </div>
               )}
+              </>}
             </div>
           )}
 
@@ -105,7 +108,7 @@ export function EmailComposeMobile({ scheduleDialog, ...props }: EmailComposeVie
           </div>
 
           {previewMode ? (
-            <div className="min-h-[40vh] px-4 py-3">
+            <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
               {props.previewUsesRecipientSample && <p className="mb-3 text-xs text-muted-foreground">{RECIPIENT_PREVIEW_NOTE}</p>}
               {previewBodyHtml ? <div className="prose prose-sm max-w-none dark:prose-invert" dangerouslySetInnerHTML={{ __html: previewBodyHtml }} /> : <p className="text-sm text-muted-foreground">Nothing to preview yet.</p>}
             </div>
@@ -160,12 +163,12 @@ export function EmailComposeMobile({ scheduleDialog, ...props }: EmailComposeVie
           <Button
             type="button"
             className="ml-auto h-11 rounded-full px-4"
-            aria-label={currentMode.sendLabel}
+            aria-label={props.audience ? 'Review group email' : currentMode.sendLabel}
             onClick={handleSendNow}
             disabled={sendMutation.isPending || scheduleMutation.isPending || isMissingRequiredShootContext}
           >
             <Send className="h-4 w-4" />
-            {sendMutation.isPending ? 'Sending' : 'Send'}
+            {sendMutation.isPending ? 'Sending' : props.audience ? 'Review' : 'Send'}
           </Button>
           <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(event) => { attachFiles(event.target.files); event.target.value = ''; }} />
         </div>
@@ -178,7 +181,7 @@ export function EmailComposeMobile({ scheduleDialog, ...props }: EmailComposeVie
             <Button type="button" variant="ghost" className="h-11" onClick={() => setDetailsOpen(false)}>Done</Button>
           </div>
           <div className="space-y-6">
-            {canSendExternal && (
+            {canSendExternal && !props.audience && (
               <div className="grid grid-cols-3 gap-2">
                 {(['normal', 'high', 'urgent'] as const).map((level) => (
                   <button key={level} type="button" onClick={() => setPriority(level)} className={cn('h-11 rounded-lg border text-sm font-medium capitalize', priority === level ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground')}>{level}</button>
@@ -197,7 +200,7 @@ export function EmailComposeMobile({ scheduleDialog, ...props }: EmailComposeVie
             {canSendExternal && templatePreviewData?.missing_variables?.length ? (
               <p className="text-sm text-amber-600">{templatePreviewData.missing_variables.length} variables still empty</p>
             ) : null}
-            {canSendExternal && (
+            {canSendExternal && !props.audience && (
               <ComposeVariables
                 suggestions={templateSuggestions}
                 variables={parsedVariables}
@@ -214,7 +217,7 @@ export function EmailComposeMobile({ scheduleDialog, ...props }: EmailComposeVie
                 }}
               />
             )}
-            {canSendExternal && channels.length > 0 && (
+            {canSendExternal && !props.audience && channels.length > 0 && (
               <div className="space-y-2">
                 <Label>Sender</Label>
                 <Select value={form.channel_id} onValueChange={(value) => setFormValue('channel_id', value)}>
@@ -227,7 +230,7 @@ export function EmailComposeMobile({ scheduleDialog, ...props }: EmailComposeVie
                 <Input id="compose-reply-to-mobile" className="h-11" value={form.reply_to} onChange={(event) => setFormValue('reply_to', event.target.value)} placeholder="reply@company.com" />
               </div>
             )}
-            {canSendExternal && (
+            {canSendExternal && !props.audience && (
               <div className="space-y-2">
                 <Label htmlFor="compose-shoot-id-mobile">Shoot ID</Label>
                 <Input id="compose-shoot-id-mobile" className="h-11" value={form.related_shoot_id} onChange={(event) => setFormValue('related_shoot_id', event.target.value)} />
@@ -237,13 +240,13 @@ export function EmailComposeMobile({ scheduleDialog, ...props }: EmailComposeVie
                 <Input id="compose-invoice-id-mobile" className="h-11" value={form.related_invoice_id} onChange={(event) => setFormValue('related_invoice_id', event.target.value)} />
               </div>
             )}
-            <ComposeFiles
+            {!props.audience && <ComposeFiles
               attachments={attachments}
               draftAttachments={draftAttachments}
               onAdd={() => fileInputRef.current?.click()}
               onRemove={(file) => setAttachments((prev) => prev.filter((item) => item !== file))}
               onRemoveDraft={(file) => setDraftAttachments((prev) => prev.filter((item) => item !== file))}
-            />
+            />}
             <div className="grid grid-cols-2 gap-2 text-sm">
               <p>Recipients <span className="font-medium">{messageInfo.recipients}</span></p>
               <p>Attachments <span className="font-medium">{messageInfo.attachments}</span></p>

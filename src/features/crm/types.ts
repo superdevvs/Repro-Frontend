@@ -11,7 +11,7 @@ export interface CrmMeta {
   me: Person;
   can: {
     view_all: boolean; create: boolean; update: boolean; assign: boolean; import: boolean; manage_event_types: boolean;
-    enrol_drips: boolean; manage_drips: boolean; create_campaigns: boolean; approve_campaigns: boolean; approve_templates: boolean;
+    enrol_drips: boolean; manage_drips: boolean; create_campaigns: boolean; select_client_accounts?: boolean; approve_campaigns: boolean; approve_templates: boolean;
     approve_signatures: boolean; approve_quotes: boolean; recruiting: boolean; recruiting_manage: boolean; recruiting_documents: boolean;
   };
   counts: { unassigned: number; duplicate_attempts: number; unread_notices: number; follow_ups_due?: number };

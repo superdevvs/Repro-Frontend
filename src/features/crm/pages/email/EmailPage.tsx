@@ -35,6 +35,15 @@ export default function EmailPage() {
     return updated;
   }, { replace: true });
   const [creating, setCreating] = useState<'campaign' | 'template' | null>(null);
+  const fromClientGroup = tab === 'campaigns' && params.get('audience') === 'client' && meta?.can.select_client_accounts;
+  function closeDialog() {
+    setCreating(null);
+    if (fromClientGroup) {
+      const next = new URLSearchParams(params);
+      next.delete('audience');
+      setParams(next, { replace: true });
+    }
+  }
 
   return (
     <CrmPage
@@ -50,7 +59,7 @@ export default function EmailPage() {
       {tab === 'drips' && <DripsTab />}
       {tab === 'templates' && <TemplatesTab />}
       {tab === 'signatures' && <SignaturesTab />}
-      {creating && <CreateDialog kind={creating} onClose={() => setCreating(null)} />}
+      {(creating || fromClientGroup) && <CreateDialog kind={creating ?? 'campaign'} initialClientAccounts={fromClientGroup} onClose={closeDialog} />}
     </CrmPage>
   );
 }

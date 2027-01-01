@@ -68,7 +68,7 @@ export default function TemplateEditorPage() {
       </>}
     >
       {creating && canUse && <CreateDialog kind="campaign" list={resume?.list} initialName={resume?.name}
-        initialTemplateId={t.id} onClose={() => setCreating(false)} />}
+        initialTemplateId={t.id} initialClientAccounts={resume?.clientAccounts} onClose={() => setCreating(false)} />}
       {t.latest?.status === 'rejected' && t.latest.review_comment && <Note tone="bad">{t.latest.reviewed_by?.name} asked for changes: {t.latest.review_comment}</Note>}
       {pending && canEdit && (
         <Card title="Review this version" className="border-amber-300/60">

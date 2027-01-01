@@ -5,7 +5,8 @@ import { CalendarClock } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { ServiceDatePicker, ServiceTimePicker, buildServiceTimeOptions } from '@/components/shoots/ServiceSchedulePicker';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { easternToday, staffEmailLabels, type StaffAudience } from './emailComposeModel';
 import type {
   Message, MessageChannelConfig, MessageTemplate, MessagingJsonObject, TemplatePreviewResult,
 } from '@/types/messaging';
@@ -17,6 +18,10 @@ type TemplateSuggestion = { name: string; label: string; source: string };
 type MessageInfo = { recipients: number; words: number; characters: number; attachments: number };
 
 export interface EmailComposeViewProps {
+  accountGroups?: ReactNode;
+  audience?: StaffAudience;
+  reviewGroupNow?: boolean;
+  closeGroupReview?: () => void;
   currentMode: { title: string; subtitle: string; sendLabel: string };
   lastSaved: Date | null;
   draftAttachments: DraftAttachmentPlaceholder[];
@@ -66,27 +71,40 @@ export interface EmailComposeViewProps {
 }
 
 export function EmailComposeView(props: EmailComposeViewProps) {
-  const { form, previewSubject, messageInfo, setShowScheduleDialog, setFormValue, handleSchedule, scheduleMutation } = props;
+  const { form, previewSubject, messageInfo, setShowScheduleDialog, setFormValue, handleSchedule, scheduleMutation, audience, reviewGroupNow } = props;
   const isCompact = useMediaQuery('(max-width: 1024px)');
+  const close = () => {
+    if (scheduleMutation.isPending) return;
+    props.closeGroupReview?.();
+    setShowScheduleDialog(false);
+  };
   const scheduleDialog = (
-    <Dialog open={props.showScheduleDialog} onOpenChange={setShowScheduleDialog}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
+    <Dialog open={props.showScheduleDialog || Boolean(reviewGroupNow)} onOpenChange={open => { if (!open) close(); }}>
+      <DialogContent className="max-h-[85dvh] w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Schedule this message</DialogTitle>
+          <DialogTitle>{reviewGroupNow ? 'Review group email' : 'Schedule this message'}</DialogTitle>
+          <DialogDescription>{reviewGroupNow
+            ? 'Each person will receive an individual email on the next queue run.'
+            : 'Choose a date and time in Eastern time (New York).'}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-5">
-          <ScheduleAtField value={form.scheduled_at} onChange={(value) => setFormValue('scheduled_at', value)} />
+        <div className="min-w-0 space-y-5">
+          {!reviewGroupNow && <ScheduleAtField value={form.scheduled_at} onChange={(value) => setFormValue('scheduled_at', value)} />}
           <div className="rounded-2xl border border-border/60 bg-muted/20 p-4 text-sm text-muted-foreground">
-            <p>{previewSubject || 'No subject yet'}</p>
-            <p className="mt-2">
+            <p className="break-words font-medium text-foreground">{previewSubject || 'No subject yet'}</p>
+            {audience ? <div className="mt-3 space-y-1">
+              <p>{audience.roles.map(role => staffEmailLabels[role]).join(' · ')}</p>
+              <p>{audience.eligible} eligible · {audience.excluded} skipped</p>
+              <p>Separate emails from the default sender. Clients are excluded.</p>
+            </div> : <p className="mt-2">
               {messageInfo.recipients} recipient{messageInfo.recipients === 1 ? '' : 's'} • {messageInfo.attachments} attachment{messageInfo.attachments === 1 ? '' : 's'}
-            </p>
+            </p>}
           </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setShowScheduleDialog(false)}>Cancel</Button>
-            <Button type="button" onClick={handleSchedule} disabled={scheduleMutation.isPending}>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="ghost" disabled={scheduleMutation.isPending} onClick={close}>Cancel</Button>
+            <Button type="button" onClick={handleSchedule} disabled={scheduleMutation.isPending || Boolean(audience && !audience.fingerprint)}>
               <CalendarClock className="mr-2 h-4 w-4" />
-              {scheduleMutation.isPending ? 'Scheduling...' : 'Schedule send'}
+              {scheduleMutation.isPending ? 'Scheduling...' : audience
+                ? `${reviewGroupNow ? 'Send now to' : 'Schedule for'} ${audience.eligible}` : 'Schedule send'}
             </Button>
           </div>
         </div>
@@ -104,8 +122,7 @@ export function EmailComposeView(props: EmailComposeViewProps) {
 function ScheduleAtField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [date = '', rawTime = ''] = value.split('T');
   const time = rawTime.slice(0, 5);
-  const today = new Date();
-  const minDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const minDate = easternToday();
   const options = buildServiceTimeOptions(time);
 
   return (
@@ -113,6 +130,7 @@ function ScheduleAtField({ value, onChange }: { value: string; onChange: (value:
       <div className="space-y-2">
         <p className="text-sm font-medium">Date</p>
         <ServiceDatePicker
+          ariaLabel="Date in New York"
           value={date}
           minDate={minDate}
           triggerClassName="h-11 text-sm"
@@ -120,8 +138,9 @@ function ScheduleAtField({ value, onChange }: { value: string; onChange: (value:
         />
       </div>
       <div className="space-y-2">
-        <p className="text-sm font-medium">Time</p>
+        <p className="text-sm font-medium">Time (ET)</p>
         <ServiceTimePicker
+          ariaLabel="Time in New York"
           value={time}
           options={options}
           triggerClassName="h-11 text-sm"

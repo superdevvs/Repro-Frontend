@@ -1,5 +1,6 @@
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { usePageLoading } from '@/hooks/use-page-loading';
+import { usePermission } from '@/hooks/usePermission';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -16,6 +17,7 @@ import {
   getEmailSettings,
   getTemplates,
   previewTemplate,
+  scheduleAccountGroupEmail,
   scheduleEmail,
 } from '@/services/messaging';
 import { canSendExternalEmail } from '@/utils/messagingRoles';
@@ -25,6 +27,7 @@ import type {
   MessagingJsonValue,
 } from '@/types/messaging';
 import { ComposeDirectoryButton } from './ComposeDirectory';
+import { ComposeAccountGroups } from './ComposeAccountGroups';
 import { EmailComposeView } from './EmailComposeView';
 import { previewRecipientNames } from './emailRecipientPreview';
 import {
@@ -34,6 +37,7 @@ import {
   EMPTY_FORM,
   EMPTY_INPUTS,
   EMPTY_RECIPIENTS,
+  emailScheduleUtc,
   getComposeErrorMessage,
   getComposeOutcome,
   groupComposeRecipients,
@@ -52,12 +56,14 @@ import {
   type RecipientErrors,
   type RecipientField,
   type RecipientInputs,
+  type StaffAudience,
 } from './emailComposeModel';
 
 export default function EmailCompose() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { role, user } = useAuth();
+  const { role, user, isImpersonating } = useAuth();
+  const { can } = usePermission();
   const composeState = (location.state as EmailComposeLocationState | null) ?? {};
   const composeMode: EmailComposeMode =
     composeState.mode === 'reply' || composeState.mode === 'forward' || composeState.mode === 'compose'
@@ -66,6 +72,8 @@ export default function EmailCompose() {
   const originalMessage = composeState.message;
   const isInternalReply = composeMode === 'reply' && originalMessage?.provider === 'INTERNAL';
   const canSendExternal = canSendExternalEmail(role) && !isInternalReply;
+  const canUseGroups = canSendExternal && composeMode === 'compose' && !originalMessage
+    && !isImpersonating && (role === 'admin' || role === 'superadmin') && can('accounts', 'view');
   const compactDirectory = useMediaQuery('(max-width: 1024px)');
 
   const [form, setForm] = useState<ComposeFormState>(EMPTY_FORM);
@@ -82,6 +90,9 @@ export default function EmailCompose() {
   const [directorySearch, setDirectorySearch] = useState('');
   const [debouncedDirectorySearch, setDebouncedDirectorySearch] = useState('');
   const [showScheduleDialog, setShowScheduleDialog] = useState(false);
+  const [reviewGroupNow, setReviewGroupNow] = useState(false);
+  const [selectedGroups, setSelectedGroups] = useState<StaffAudience>();
+  const audience = canUseGroups ? selectedGroups : undefined;
   const [draftHydrated, setDraftHydrated] = useState(false);
   const [draftWasRestored, setDraftWasRestored] = useState(false);
   const [templateCustomized, setTemplateCustomized] = useState(false);
@@ -172,7 +183,9 @@ export default function EmailCompose() {
       }
 
       setForm((prev) => ({ ...prev, ...parsedDraft.form }));
-      setRecipients(parsedDraft.recipients ?? EMPTY_RECIPIENTS);
+      // Addresses hidden by a group selection must never become the recipients on a restricted session.
+      setRecipients(parsedDraft.audience && !canUseGroups ? EMPTY_RECIPIENTS : parsedDraft.recipients ?? EMPTY_RECIPIENTS);
+      setSelectedGroups(canUseGroups ? parsedDraft.audience : undefined);
       setShowCcBcc(Boolean(parsedDraft.showCcBcc));
       setPriority(parsedDraft.priority ?? 'normal');
       setPreviewMode(Boolean(parsedDraft.previewMode));
@@ -184,7 +197,7 @@ export default function EmailCompose() {
     } finally {
       setDraftHydrated(true);
     }
-  }, [draftKey]);
+  }, [draftKey, canUseGroups]);
 
   useEffect(() => {
     if (!originalMessage || draftWasRestored) {
@@ -232,7 +245,8 @@ export default function EmailCompose() {
       ];
 
       const hasContent = Boolean(
-        recipients.to.length
+        audience
+        || recipients.to.length
         || recipients.cc.length
         || recipients.bcc.length
         || form.subject.trim()
@@ -254,6 +268,7 @@ export default function EmailCompose() {
 
       const draft: ComposeDraft = {
         version: 1,
+        audience,
         form,
         recipients,
         showCcBcc,
@@ -267,7 +282,7 @@ export default function EmailCompose() {
     }, 700);
 
     return () => window.clearTimeout(timer);
-  }, [attachments, draftAttachments, draftHydrated, draftKey, form, previewMode, priority, recipients, showCcBcc]);
+  }, [attachments, audience, draftAttachments, draftHydrated, draftKey, form, previewMode, priority, recipients, showCcBcc]);
 
   useEffect(() => {
     if (isInternalReply) {
@@ -355,17 +370,23 @@ export default function EmailCompose() {
   usePageLoading(!draftHydrated || settingsLoading || templatesLoading || isLoadingContactShoots || templatePreviewLoading);
 
   const channels = useMemo(() => settingsData?.channels ?? [], [settingsData?.channels]);
+  const defaultChannel = channels.find((channel) => channel.is_default) ?? channels[0];
+  const groupConflict = attachments.length || draftAttachments.length ? 'Remove attachments before using account groups.'
+    : form.related_shoot_id || form.related_shoot_context_type || form.related_invoice_id || form.related_account_id
+      ? 'Remove the linked shoot, invoice or account before using account groups.'
+    : form.reply_to || form.variables.trim() || (form.channel_id && defaultChannel && form.channel_id !== String(defaultChannel.id))
+      ? 'Use the default sender and clear Reply-To and custom variables before using account groups.'
+    : undefined;
 
   useEffect(() => {
-    if (!canSendExternal || form.channel_id || channels.length === 0) {
+    if (!canSendExternal || form.channel_id || !defaultChannel) {
       return;
     }
 
-    const defaultChannel = channels.find((channel) => channel.is_default) ?? channels[0];
     if (defaultChannel?.id) {
       setForm((prev) => ({ ...prev, channel_id: String(defaultChannel.id) }));
     }
-  }, [canSendExternal, channels, form.channel_id]);
+  }, [canSendExternal, defaultChannel, form.channel_id]);
 
   const selectedTemplate = useMemo(
     () => templates.find((template) => template.id === Number(form.template_id)),
@@ -397,20 +418,20 @@ export default function EmailCompose() {
     const previewText = form.body_text.trim() || templatePreviewData?.body_text?.trim() || '';
 
     return {
-      recipients: totalRecipients,
+      recipients: audience?.eligible ?? totalRecipients,
       words: previewText ? previewText.split(/\s+/).filter(Boolean).length : 0,
       characters: previewText.length,
       attachments: attachments.length,
     };
-  }, [attachments.length, canSendExternal, form.body_text, form.related_shoot_id, recipients.bcc.length, recipients.cc.length, recipients.to.length, templatePreviewData?.body_text]);
+  }, [attachments.length, audience, canSendExternal, form.body_text, form.related_shoot_id, recipients.bcc.length, recipients.cc.length, recipients.to.length, templatePreviewData?.body_text]);
 
   const subjectPreview = previewRecipientNames(form.subject);
   const bodyPreview = previewRecipientNames(form.body_html || bodyTextToHtml(form.body_text));
   const previewUsesRecipientSample = canSendExternal && (subjectPreview.usesSample || bodyPreview.usesSample);
-  const previewSubject = !templateCustomized && templatePreviewData?.subject
+  const previewSubject = !audience && !templateCustomized && templatePreviewData?.subject
     ? templatePreviewData.subject
     : canSendExternal ? subjectPreview.content : form.subject;
-  const previewBodyHtml = !templateCustomized && templatePreviewData?.body_html
+  const previewBodyHtml = !audience && !templateCustomized && templatePreviewData?.body_html
     ? templatePreviewData.body_html
     : canSendExternal ? bodyPreview.content : form.body_html || bodyTextToHtml(form.body_text);
   const isMissingRequiredShootContext = !canSendExternal && !isInternalReply
@@ -447,6 +468,23 @@ export default function EmailCompose() {
     onSuccess: (result) => onComposeSuccess(result, 'scheduled'),
     onError: (error) => {
       toast.error(getComposeErrorMessage(error, 'Failed to schedule email.'));
+    },
+  });
+
+  const groupMutation = useMutation({
+    mutationFn: scheduleAccountGroupEmail,
+    onSuccess: ({ scheduled }) => {
+      window.localStorage.removeItem(draftKey);
+      toast.success(`${scheduled} individual ${scheduled === 1 ? 'email' : 'emails'} ${reviewGroupNow ? 'queued' : 'scheduled'}.`);
+      navigate('/messaging/email/inbox');
+    },
+    onError: (error) => {
+      if ((error as { response?: { status?: number } }).response?.status === 409) {
+        setSelectedGroups(current => current && { ...current, fingerprint: '' });
+        setReviewGroupNow(false);
+        setShowScheduleDialog(false);
+      }
+      toast.error(getComposeErrorMessage(error, 'Could not schedule the group email.'));
     },
   });
 
@@ -537,6 +575,8 @@ export default function EmailCompose() {
 
   const resetCompose = () => {
     setForm(EMPTY_FORM);
+    setSelectedGroups(undefined);
+    setReviewGroupNow(false);
     setRecipients(EMPTY_RECIPIENTS);
     setRecipientInputs(EMPTY_INPUTS);
     setRecipientErrors({});
@@ -558,13 +598,28 @@ export default function EmailCompose() {
       return false;
     }
 
-    if (canSendExternal && recipients.to.length === 0) {
+    if (audience) {
+      if (!audience.fingerprint || !audience.eligible || groupConflict) {
+        toast.error(groupConflict || 'Review the account groups before sending.');
+        return false;
+      }
+      if (!form.subject.trim() || !((form.body_html || form.body_text).trim())) {
+        toast.error('Enter a subject and a message for the group.');
+        return false;
+      }
+    } else if (canSendExternal && recipients.to.length === 0) {
       setRecipientErrors((prev) => ({ ...prev, to: 'Select or enter a recipient email.' }));
       toast.error('Add at least one recipient.');
       return false;
     }
 
-    if (!form.body_text.trim() && !form.template_id) {
+    if (!audience && canSendExternal && (recipients.cc.length + recipients.bcc.length > 49 || recipients.to.length > 25)) {
+      toast.error('Use up to 25 To addresses and 49 Cc and Bcc addresses combined.');
+      setShowCcBcc(true);
+      return false;
+    }
+
+    if (!audience && !form.body_text.trim() && !form.template_id) {
       toast.error('Add a message body or choose a template.');
       return false;
     }
@@ -611,6 +666,10 @@ export default function EmailCompose() {
       return;
     }
 
+    if (audience) {
+      setReviewGroupNow(true);
+      return;
+    }
     if (draftAttachments.length > 0 && attachments.length === 0) {
       toast.warning('Draft attachments need to be reattached before they will be included.');
     }
@@ -619,14 +678,28 @@ export default function EmailCompose() {
   };
 
   const handleSchedule = () => {
-    if (!ensureReadyToSend('schedule')) {
+    if (groupMutation.isPending || !ensureReadyToSend(reviewGroupNow ? 'send' : 'schedule')) {
       return;
     }
-
-    scheduleMutation.mutate({
-      ...buildPayload(),
-      scheduled_at: form.scheduled_at,
-    });
+    const scheduledAt = reviewGroupNow ? null : emailScheduleUtc(form.scheduled_at);
+    if (!reviewGroupNow && (!scheduledAt || Date.parse(scheduledAt) <= Date.now())) {
+      toast.error('Choose a future Eastern time outside any skipped or repeated daylight saving hour.');
+      return;
+    }
+    if (audience) {
+      groupMutation.mutate({
+        roles: audience.roles,
+        fingerprint: audience.fingerprint,
+        request_id: audience.requestId,
+        subject: form.subject,
+        body_html: form.body_html || bodyTextToHtml(form.body_text),
+        body_text: form.body_text || undefined,
+        template_id: form.template_id ? Number(form.template_id) : undefined,
+        scheduled_at: scheduledAt ?? undefined,
+      });
+    } else if (scheduledAt) {
+      scheduleMutation.mutate({ ...buildPayload(), scheduled_at: scheduledAt });
+    }
   };
 
   const applyTemplate = (templateId: string) => {
@@ -698,6 +771,7 @@ export default function EmailCompose() {
   ) => {
     const selected = recipients[field];
     const canType = !singleRecipient || selected.length === 0;
+    const copies = recipients.cc.length + recipients.bcc.length;
 
     const compact = description === '';
 
@@ -744,8 +818,13 @@ export default function EmailCompose() {
             )}
           </div>
           {field === 'to' && selected.length > 1 && (
-            <p className="mt-1 text-xs text-muted-foreground">Each person gets their own copy.</p>
+            selected.length > 25
+              ? <p role="alert" className="mt-1 text-xs text-destructive">Use up to 25 To addresses.{canUseGroups && ' Choose account groups for larger lists.'}</p>
+              : <p className="mt-1 text-xs text-muted-foreground">Each person gets their own copy.</p>
           )}
+          {field === 'bcc' && (copies > 49
+            ? <p role="alert" className="mt-1 text-xs text-destructive">Remove {copies - 49} {copies === 50 ? 'address' : 'addresses'} from Cc or Bcc to continue.</p>
+            : <p className="mt-1 text-xs text-muted-foreground">{copies} of 49 Cc and Bcc addresses combined</p>)}
           {recipientErrors[field] && (
             <div className="mt-2 flex items-center gap-2 text-xs text-amber-600">
               <AlertCircle className="h-3.5 w-3.5" />
@@ -774,7 +853,15 @@ return (
         resetCompose,
         handleSendNow,
         sendMutation,
-        scheduleMutation,
+        scheduleMutation: { isPending: scheduleMutation.isPending || groupMutation.isPending },
+        audience,
+        reviewGroupNow,
+        closeGroupReview: () => setReviewGroupNow(false),
+        accountGroups: canUseGroups && (
+          <ComposeAccountGroups ownerId={String(user?.id)} audience={audience} conflict={groupConflict}
+            individualCount={recipients.to.length + recipients.cc.length + recipients.bcc.length}
+            onChange={setSelectedGroups} />
+        ),
         isMissingRequiredShootContext,
         isInternalReply,
         setPriority,
